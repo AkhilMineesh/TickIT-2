@@ -9,14 +9,14 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Message is required' }, { status: 400 })
     }
 
-    // Execute the 3-part pipeline
+    // Execute the 4-part pipeline (now includes general/self-service)
     const pipelineResult = await processUserRequest(message, 'chat')
     
     return NextResponse.json({ 
       success: true,
       pipeline: pipelineResult,
       user_message: message,
-      message: `Action '${pipelineResult.action}' executed successfully` 
+      message: `Action '${pipelineResult.action}' processed successfully` 
     })
   } catch (error) {
     console.error('Pipeline error:', error)

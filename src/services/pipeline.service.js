@@ -1,11 +1,10 @@
 import { determineGLPIAction } from './llm-router.service'
 import { generateGLPIRequestBody } from './glpi-request-generator.service'
+import { handleGeneralQuery } from './self-service.service'
 import { glpi } from '@/lib/glpi'
 
 export async function processUserRequest(userMessage, source = 'chat') {
   console.log('=== STARTING 3-PART PIPELINE ===')
-  
-  // PART 1: Collection
   console.log('📥 PART 1: Collected message:', userMessage.substring(0, 100))
   
   try {
@@ -14,19 +13,64 @@ export async function processUserRequest(userMessage, source = 'chat') {
     const action = await determineGLPIAction(userMessage)
     console.log('LLM determined action:', action)
     
-    // Generate proper GLPI request body
-    const requestBody = await generateGLPIRequestBody(userMessage, action)
-    console.log('Generated request body:', requestBody)
-    
-    // PART 3: Execution
-    console.log('⚡ PART 3: Executing GLPI API call...')
     let result
+    let requestBody = null
     
-    // For now, just simulate GLPI API call until we configure it
-    result = { 
-      success: true, 
-      message: `Simulated ${action} action`,
-      data: requestBody 
+    if (action === 'general') {
+      // Self-service - no GLPI API call needed
+      console.log('💡 PART 3: Handling general query (self-service)')
+      const selfServiceResponse = await handleGeneralQuery(userMessage)
+      result = {
+        success: true,
+        message: selfServiceResponse,
+        action: 'general',
+        glpi_api_called: false
+      }
+    } else {
+      // GLPI actions - generate request and call API
+      requestBody = await generateGLPIRequestBody(userMessage, action)
+      console.log('Generated request body:', requestBody)
+      
+      console.log('⚡ PART 3: Executing GLPI API call for action:', action)
+      
+      // REAL GLPI API CALLS
+      try {
+        switch (action) {
+          case 'create':
+            result = await glpi.createTicket(requestBody)
+            break
+          case 'update':
+            if (!requestBody.id) {
+              throw new Error('Ticket ID required for update')
+            }
+            const { id, ...updateFields } = requestBody
+            result = await glpi.updateTicket(id, updateFields)
+            break
+          case 'list':
+            result = await glpi.searchTickets(requestBody)
+            break
+          default:
+            throw new Error(`Unknown GLPI action: ${action}`)
+        }
+        
+        result = {
+          success: true,
+          action: action,
+          glpi_api_called: true,
+          data: result,
+          glpi_response: result
+        }
+        
+      } catch (glpiError) {
+        console.error('GLPI API call failed:', glpiError)
+        result = {
+          success: false,
+          action: action,
+          glpi_api_called: true,
+          error: glpiError.message,
+          fallback_message: `GLPI ${action} action failed. Please try again or contact support.`
+        }
+      }
     }
     
     console.log('Pipeline result:', result)
@@ -34,11 +78,17 @@ export async function processUserRequest(userMessage, source = 'chat') {
     
   } catch (error) {
     console.error('Pipeline error:', error)
-    // Return a simulated result if GLPI not configured
+    // Fallback to self-service on error
+    const fallbackResponse = await handleGeneralQuery(userMessage)
     return {
-      action: 'create',
-      requestBody: { content: userMessage },
-      result: { success: true, message: 'Simulated fallback' }
+      action: 'general',
+      requestBody: null,
+      result: { 
+        success: false, 
+        message: fallbackResponse,
+        error: error.message,
+        glpi_api_called: false 
+      }
     }
   }
 }

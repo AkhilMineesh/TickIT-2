@@ -35,6 +35,7 @@ export default function ChatInterface() {
         throw new Error(data.error || 'Failed to process request')
       }
 
+      // In the handleSend function, update the success handling:
       if (data.success) {
         // Show what the AI decided to do
         let systemMessage = ''
@@ -49,6 +50,10 @@ export default function ChatInterface() {
           case 'list':
             systemMessage = `📋 Tickets retrieved! AI detected you wanted to view ticket information.`
             break
+          case 'general':
+            // For general queries, show the self-service response directly
+            systemMessage = data.pipeline.result.message
+            break
           default:
             systemMessage = `⚡ Action '${data.pipeline.action}' completed successfully!`
         }
@@ -58,13 +63,11 @@ export default function ChatInterface() {
           content: systemMessage
         }])
 
-        // If it's a list action, show the results
-        if (data.pipeline.action === 'list' && data.pipeline.result) {
-          setMessages(prev => [...prev, { 
-            role: 'system', 
-            content: `Found ${data.pipeline.result.length || 0} tickets.` 
-          }])
+        // Additional handling for list action
+        if (data.pipeline.action === 'list' && data.pipeline.result.data) {
+          // Show list results if available
         }
+
 
       } else {
         throw new Error(data.error || 'Unknown error occurred')
@@ -101,13 +104,12 @@ export default function ChatInterface() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto bg-white/90 backdrop-blur-md rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
+    <div className="backdrop-blur-md bg-white shadow-xl overflow-hidden">
       {/* Header */}
-      <div className="p-6 bg-gradient-to-r from-blue-600 via-blue-500 to-blue-700 text-white">
+      <div className="p-2 pl-5 pr-5 mt-2 ml-2 mr-2 rounded-2xl box-shadow-xl bg-black text-white">
         <div className="flex justify-between items-center">
           <div>
             <h2 className="text-2xl font-bold tracking-tight">⚡ POWERGRID AI Support</h2>
-            <p className="text-blue-100 mt-1 text-sm">Describe your issue in natural language</p>
           </div>
           <button 
             onClick={clearChat}
@@ -174,7 +176,7 @@ export default function ChatInterface() {
               onChange={(e) => setInput(e.target.value)}
               onKeyPress={handleKeyPress}
               placeholder="Type your request... (e.g., 'VPN not working', 'Check my ticket status')"
-              className="w-full border border-gray-300 rounded-2xl p-4 pr-12 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 resize-none"
+              className="w-full border border-gray-300 rounded-2xl p-4 pr-12 text-black text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 resize-none"
               rows="2"
               disabled={isLoading}
             />
