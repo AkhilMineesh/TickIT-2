@@ -14,12 +14,36 @@ export async function generateGLPIRequestBody(userMessage, action) {
     Respond with ONLY valid JSON, no other text.
   `
 
-  const response = await openai.chat.completions.create({
-    model: 'gpt-4',
-    temperature: 0.1,
-    messages: [{ role: 'user', content: prompt }],
-    response_format: { type: 'json_object' }
-  })
+  try {
+    const response = await openai.chat.completions.create({
+      model: 'gpt-3.5-turbo', // Use this if gpt-4 not available
+      temperature: 0.1,
+      messages: [{ role: 'user', content: prompt }],
+      max_tokens: 500,
+    })
 
-  return JSON.parse(response.choices[0].message.content)
+    // Parse the JSON response (even without response_format, GPT usually returns JSON)
+    const content = response.choices[0].message.content.trim()
+    
+    // Extract JSON from the response (in case it includes extra text)
+    const jsonMatch = content.match(/\{[\s\S]*\}/)
+    if (jsonMatch) {
+      return JSON.parse(jsonMatch[0])
+    }
+    
+    // Fallback if no JSON found
+    return {
+      name: userMessage.substring(0, 100),
+      content: userMessage,
+      action: action
+    }
+  } catch (error) {
+    console.error('GLPI request generator error:', error)
+    // Fallback request body
+    return {
+      name: `Ticket from ${action} action`,
+      content: userMessage,
+      action: action
+    }
+  }
 }

@@ -101,76 +101,63 @@ export default function ChatInterface() {
   }
 
   return (
-    <div className="max-width mx-auto bg-white rounded-xl shadow-2xl border border-gray-200">
+    <div className="max-w-3xl mx-auto bg-white/90 backdrop-blur-md rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
       {/* Header */}
-      <div className="p-6 border-b border-gray-200 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-t-xl">
+      <div className="p-6 bg-gradient-to-r from-blue-600 via-blue-500 to-blue-700 text-white">
         <div className="flex justify-between items-center">
           <div>
-            <h2 className="text-2xl font-bold">POWERGRID AI Support</h2>
-            <p className="text-blue-100 mt-1">Describe your issue in natural language</p>
+            <h2 className="text-2xl font-bold tracking-tight">⚡ POWERGRID AI Support</h2>
+            <p className="text-blue-100 mt-1 text-sm">Describe your issue in natural language</p>
           </div>
           <button 
             onClick={clearChat}
-            className="px-4 py-2 bg-blue-500 hover:bg-blue-400 rounded-lg text-sm font-medium transition-colors"
+            className="px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg text-sm font-medium transition-all backdrop-blur-sm"
           >
-            Clear Chat
+            Clear Chat ✨
           </button>
         </div>
       </div>
       
       {/* Messages Container */}
-      <div className="h-96 overflow-y-auto p-6 bg-gray-50">
+      <div className="h-[28rem] overflow-y-auto p-6 bg-gradient-to-b from-gray-50 to-gray-100">
         {messages.length === 0 ? (
-          <div className="text-center text-gray-500 mt-16">
-            <div className="text-6xl mb-4">🤖</div>
-            <p className="text-lg font-medium">How can I help you today?</p>
-            <p className="text-sm mt-3 text-gray-600 max-w-md mx-auto">
-              Try saying: 
-              <br />• "I can't connect to the VPN" 
-              <br />• "What's the status of my ticket?"
+          <div className="text-center text-gray-500 mt-20">
+            <div className="text-6xl mb-4 animate-bounce">🤖</div>
+            <p className="text-lg font-semibold">How can I help you today?</p>
+            <p className="text-sm mt-3 text-gray-600 max-w-md mx-auto leading-relaxed">
+              Try asking:  
+              <br />• "I can't connect to the VPN"  
+              <br />• "What's the status of my ticket?"  
               <br />• "Update ticket #123 with new information"
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-4 animate-fadeIn">
             {messages.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[80%] rounded-2xl p-4 ${
+                <div className={`max-w-[75%] rounded-2xl px-5 py-3 shadow-sm ${
                   msg.role === 'user' 
                     ? 'bg-blue-600 text-white rounded-br-none' 
-                    : 'bg-gray-200 text-gray-800 rounded-bl-none'
+                    : 'bg-white text-gray-800 rounded-bl-none border border-gray-200'
                 }`}>
                   <div className="flex items-start gap-2">
-                    {msg.role === 'system' && (
-                      <span className="text-lg mt-0.5">🤖</span>
-                    )}
+                    {msg.role === 'system' && <span className="text-lg">🤖</span>}
                     <div>
-                      <p className="whitespace-pre-wrap">{msg.content}</p>
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.content}</p>
                       {msg.role === 'user' && (
                         <span className="text-blue-200 text-xs block mt-1">You</span>
                       )}
                     </div>
-                    {msg.role === 'user' && (
-                      <span className="text-lg mt-0.5">👤</span>
-                    )}
+                    {msg.role === 'user' && <span className="text-lg">👤</span>}
                   </div>
                 </div>
               </div>
             ))}
             {isLoading && (
               <div className="flex justify-start">
-                <div className="bg-gray-200 text-gray-800 rounded-2xl rounded-bl-none p-4 max-w-[80%]">
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">⏳</span>
-                    <div className="flex items-center gap-1">
-                      <span>AI is thinking</span>
-                      <div className="flex space-x-1">
-                        <div className="w-2 h-2 bg-gray-600 rounded-full animate-bounce"></div>
-                        <div className="w-2 h-2 bg-gray-600 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-                        <div className="w-2 h-2 bg-gray-600 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
-                      </div>
-                    </div>
-                  </div>
+                <div className="bg-white border border-gray-200 rounded-2xl rounded-bl-none px-5 py-3 shadow-sm max-w-[75%] text-gray-600 flex items-center gap-3">
+                  <span className="text-lg">⏳</span>
+                  <span className="animate-pulse">AI is thinking...</span>
                 </div>
               </div>
             )}
@@ -179,26 +166,26 @@ export default function ChatInterface() {
       </div>
       
       {/* Input Area */}
-      <div className="p-6 border-t border-gray-200">
+      <div className="p-6 border-t border-gray-200 bg-white">
         <div className="flex gap-3">
           <div className="flex-1 relative">
             <textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyPress={handleKeyPress}
-              placeholder="Describe your issue or request... (e.g., 'VPN not working', 'Check my ticket status', 'Update ticket #123')"
-              className="w-full border border-gray-300 rounded-xl p-4 pr-12 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 resize-none"
+              placeholder="Type your request... (e.g., 'VPN not working', 'Check my ticket status')"
+              className="w-full border border-gray-300 rounded-2xl p-4 pr-12 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 resize-none"
               rows="2"
               disabled={isLoading}
             />
-            <div className="absolute right-3 bottom-3 text-gray-400 text-sm">
+            <div className="absolute right-4 bottom-3 text-gray-400 text-xs">
               ⏎ Enter to send
             </div>
           </div>
           <button 
             onClick={handleSend}
             disabled={isLoading || !input.trim()}
-            className="bg-blue-600 text-white px-8 rounded-xl hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed font-medium transition-colors flex items-center gap-2"
+            className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white px-6 rounded-2xl font-medium transition-all flex items-center gap-2 shadow-md"
           >
             {isLoading ? (
               <>
@@ -208,7 +195,7 @@ export default function ChatInterface() {
             ) : (
               <>
                 <span>Send</span>
-                <span>↗</span>
+                <span className="text-lg">↗</span>
               </>
             )}
           </button>
@@ -216,43 +203,30 @@ export default function ChatInterface() {
         
         {/* Quick Action Buttons */}
         <div className="flex flex-wrap gap-2 mt-4">
-          <button 
-            onClick={() => setInput("I can't connect to the VPN")}
-            disabled={isLoading}
-            className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded-lg transition-colors"
-          >
-            VPN Issue
-          </button>
-          <button 
-            onClick={() => setInput("What's the status of my tickets?")}
-            disabled={isLoading}
-            className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded-lg transition-colors"
-          >
-            Check Status
-          </button>
-          <button 
-            onClick={() => setInput("My printer is not working")}
-            disabled={isLoading}
-            className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded-lg transition-colors"
-          >
-            Printer Problem
-          </button>
-          <button 
-            onClick={() => setInput("I need software installed")}
-            disabled={isLoading}
-            className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded-lg transition-colors"
-          >
-            Software Request
-          </button>
+          {[
+            { label: "VPN Issue", text: "I can't connect to the VPN" },
+            { label: "Check Status", text: "What's the status of my tickets?" },
+            { label: "Printer Problem", text: "My printer is not working" },
+            { label: "Software Request", text: "I need software installed" },
+          ].map((btn, i) => (
+            <button 
+              key={i}
+              onClick={() => setInput(btn.text)}
+              disabled={isLoading}
+              className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1 rounded-lg transition-all border border-gray-200 shadow-sm"
+            >
+              {btn.label}
+            </button>
+          ))}
         </div>
       </div>
-
-      {/* Footer Info */}
-      <div className="px-6 py-3 bg-gray-50 border-t border-gray-200 rounded-b-xl">
+  
+      {/* Footer */}
+      <div className="px-6 py-3 bg-gradient-to-r from-gray-50 to-gray-100 border-t border-gray-200">
         <p className="text-xs text-gray-500 text-center">
-          Powered by AI • GLPI Integration • Natural Language Processing
+          ⚡ Powered by AI • Integrated with GLPI • NLP Ready
         </p>
       </div>
     </div>
-  )
+  ) 
 }
