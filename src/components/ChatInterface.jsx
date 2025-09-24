@@ -7,6 +7,37 @@ export default function ChatInterface() {
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
 
+
+  // Add this helper function in your ChatInterface component
+  const formatTickets = (tickets) => {
+    if (!tickets || tickets.length === 0) {
+      return 'No tickets found.'
+    }
+    
+
+    return tickets.map((ticket, index) => {
+      // GLPI returns tickets with numeric keys - map them to meaningful names
+      const ticketId = ticket['2'] || ticket.id || 'N/A'
+      const ticketTitle = ticket['1'] || ticket.name || 'No title'
+      const ticketStatus = ticket['12'] || ticket.status || 'Unknown'
+      return `${ticket}`;
+      // return `🎫 Ticket #${ticketId}: ${ticketTitle} (Status: ${getStatusText(ticketStatus)})`
+    }).join('\n\n')
+  }
+
+  const getStatusText = (statusCode) => {
+    const statusMap = {
+      '1': 'New',
+      '2': 'Processing',
+      '3': 'Pending',
+      '4': 'Solved',
+      '5': 'Closed',
+      '6': 'Canceled'
+    }
+    return statusMap[statusCode] || statusCode
+  }
+
+
   const handleSend = async () => {
     if (!input.trim() || isLoading) return
 
@@ -35,41 +66,51 @@ export default function ChatInterface() {
         throw new Error(data.error || 'Failed to process request')
       }
 
-      // In the handleSend function, update the success handling:
+      // In the handleSend function, replace the success handling:
       if (data.success) {
         // Show what the AI decided to do
         let systemMessage = ''
         
         switch (data.pipeline.action) {
           case 'create':
-            systemMessage = `✅ Ticket created successfully! AI detected you wanted to create a new support ticket.`
+            systemMessage = `✅ Ticket created successfully! Ticket ID: ${data.pipeline.result.glpi_response?.id || 'Created'}`
             break
           case 'update':
-            systemMessage = `✏️ Ticket updated! AI detected you wanted to update an existing ticket.`
+            systemMessage = `✏️ Ticket updated successfully!`
             break
           case 'list':
-            systemMessage = `📋 Tickets retrieved! AI detected you wanted to view ticket information.`
+            const tickets = data.pipeline.result.glpi_response?.data || []
+            const totalCount = data.pipeline.result.glpi_response?.totalcount || 0
+            
+            if (tickets.length > 0) {
+              systemMessage = `📋 **Found ${totalCount} tickets:**\n\n` +
+                tickets.map((ticket, index) => {
+                  const ticketId = ticket['2'] || 'N/A'
+                  const ticketTitle = ticket['1'] || 'No title'
+                  const ticketStatus = ticket['12'] || '1'
+                  
+                  return `🎫 **Ticket #${ticketId}**\n` +
+                          `📝 ${ticketTitle}\n` +
+                          `📊 Status: ${getStatusText(ticketStatus)}\n` +
+                          `━━━━━━━━━━━━━━━━━━━━`
+                }).join('\n\n')
+            } else {
+              systemMessage = `📋 No tickets found matching your criteria.`
+            }
             break
           case 'general':
             // For general queries, show the self-service response directly
             systemMessage = data.pipeline.result.message
             break
           default:
-            systemMessage = `⚡ Action '${data.pipeline.action}' completed successfully!`
+            systemMessage = `⚡ Action '${data.pipeline.result.action}' completed successfully!`
         }
 
         setMessages(prev => [...prev, { 
           role: 'system', 
           content: systemMessage
         }])
-
-        // Additional handling for list action
-        if (data.pipeline.action === 'list' && data.pipeline.result.data) {
-          // Show list results if available
-        }
-
-
-      } else {
+} else {
         throw new Error(data.error || 'Unknown error occurred')
       }
 

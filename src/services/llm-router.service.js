@@ -6,7 +6,7 @@ export async function determineGLPIAction(userMessage) {
       You are a POWERGRID IT support assistant. Analyze the user's intent and determine the appropriate action.
 
       Available actions:
-      - "create" - User wants to create a new support ticket (specific technical issues)
+      - "create" - User wants to create a new support ticket (specific technical issues) (Generally provided in a negative sentiment)
       - "update" - User wants to update an existing ticket 
       - "list" - User wants to view/search tickets
       - "general" - General questions, FAQs, self-service, password resets, how-to guides
