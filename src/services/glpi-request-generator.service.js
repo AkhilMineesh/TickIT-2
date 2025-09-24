@@ -1,32 +1,119 @@
 import { openai } from '@/lib/openai'
 
 export async function generateGLPIRequestBody(userMessage, action) {
+  console.log(`🛠️ Generating GLPI request for action: ${action}`)
+  
+  switch (action) {
+    case 'create':
+      return await generateCreateRequestWithAI(userMessage, "test@gmail.com")
+      
+    case 'update':
+      // Extract ticket ID from message with better pattern matching
+      const ticketIdMatch = userMessage.match(/#(\d+)/) || 
+                           userMessage.match(/(?:ticket|issue)[^\d]*(\d+)/i) || 
+                           userMessage.match(/\b(\d{2,})\b/) // match numbers with 2+ digits
+      const ticketId = ticketIdMatch ? parseInt(ticketIdMatch[1]) : null
+      
+      // Smart status detection from message content
+      let status = 2; // default to processing
+      const messageLower = userMessage.toLowerCase()
+      
+      if (messageLower.includes('solve') || messageLower.includes('resolv')) status = 4
+      if (messageLower.includes('close') || messageLower.includes('done')) status = 5
+      if (messageLower.includes('pending') || messageLower.includes('waiting')) status = 3
+      if (messageLower.includes('cancel')) status = 6
+      if (messageLower.includes('new')) status = 1
+      
+      return {
+        id: ticketId,
+        status: status,
+        content: `Update via AI: ${userMessage}`
+      }
+
+    case 'list':
+      const lower = userMessage.toLowerCase()
+      const params = { is_deleted: 0 }
+      
+      if (lower.includes('open')) params.status = 'notclosed'
+      else if (lower.includes('close')) params.status = '5' 
+      else if (lower.includes('pending')) params.status = '3'
+      else params.status = 'notclosed' // default to open tickets
+      
+      return params
+      
+    default:
+      return { content: userMessage }
+  }
+}
+
+async function generateCreateRequestWithAI(userMessage, userEmail) {
   const prompt = `
-    Based on the user message and action, generate a proper JSON request body for GLPI API.
+    Analyze this support request and extract ALL ticket properties for GLPI API.
 
-    GLPI Ticket Fields:
-    - name: Ticket title/subject (string)
-    - content: Ticket description (string)
-    - urgency: 1 (low), 2 (medium), 3 (high), 4 (very high), 5 (critical)
-    - itilcategories_id: Category ID (number)
-    - type: 1 (incident), 2 (request)
+    USER REQUEST: "${userMessage}"
+    REQUESTER EMAIL: ${userEmail}
 
-    Action: ${action}
-    User message: "${userMessage}"
+    Extract and return JSON with these EXACT field names and values:
 
-    For "create" action: Generate ticket creation JSON with name, content, urgency, type
-    For "update" action: Generate JSON with id and fields to update
-    For "list" action: Generate search criteria JSON (like: {"searchText": "keyword"})
+    ### TICKET CONTEXT:
+    - name: "Descriptive title (max 80 chars)"
+    - content: "Detailed description with context"
+    - status: Number (1=new, 2=processing (assigned), 3=processing (planned), 4=pending, 5=solved, 6=closed)
+    - requesttypes_id: Number (1=Helpdesk, 2=Maintenance, 3=Incident, 4=Request) 
+    - urgency: Number (1=very low, 2=low, 3=medium, 4=high, 5=very high)
+    - impact: Number (1=very low, 2=low, 3=medium, 4=high, 5=very high)
+    - priority: Number (1=very low, 2=low, 3=medium, 4=high, 5=very high, 6=major)
+    - itilcategories_id: Number (category ID based on content)
 
-    Respond with ONLY valid JSON that matches GLPI API format.
+    ### ACTORS CONTEXT:
+    - _users_id_requester: ${userEmail} (requester email)
+    - _groups_id_assign: Number (1=Network Team, 2=Software Team, 3=Hardware Team)
+    - _users_id_observer: Number (optional: observer user ID)
+
+    ### TECHNICAL CONTEXT:
+    - type: Number (1=incident, 2=request)
+    - actiontime: Number (estimated minutes to resolve) (cannot be null, assume according to urgency and impact)
+    - global_validation: Number (1=waiting, 2=refused, 3=accepted) [approval status]
+
+    ### CATEGORY MAPPING (itilcategories_id):
+    1=VPN Access, 2=Password Reset, 3=Network Issues, 4=Software Installation,
+    5=Hardware Repair, 6=Email Issues, 7=Phone/Telecom, 8=Permissions,
+    9=Database, 10=Server Issues, 11=Security, 12=General IT
+
+    ### GROUP MAPPING (_groups_id_assign):
+    1=Network Team (VPN, Network, Internet, WiFi)
+    2=Software Team (Software, Applications, Password Reset, Email)
+    3=Hardware Team (Laptops, Printers, Monitors, Peripherals)
+
+    ### URGENCY/IMPACT/PRIORITY LOGIC:
+    - urgency: based on time sensitivity ("urgent", "asap", "whenever")
+    - impact: based on affected users/systems ("entire team", "only me", "department")
+    - priority: calculated from urgency + impact
+
+    Respond with ONLY valid JSON. Example:
+    {
+      "name": "VPN Authentication Failure - Sales Team Blocked",
+      "content": "User reports VPN connection failing with error 619...",
+      "status": 1,
+      "requesttypes_id": 3,
+      "urgency": 5,
+      "impact": 4,
+      "priority": 6,
+      "itilcategories_id": 1,
+      "_users_id_requester": "user@company.com",
+      "_groups_id_assign": 1,
+      "type": 1,
+      "actiontime": 45,
+      "global_validation": 1
+    }
   `
 
   try {
     const response = await openai.chat.completions.create({
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-4', // Use GPT-4 for better understanding
       temperature: 0.1,
       messages: [{ role: 'user', content: prompt }],
-      max_tokens: 500,
+      max_tokens: 1000,
     })
 
     const content = response.choices[0].message.content.trim()
@@ -34,55 +121,102 @@ export async function generateGLPIRequestBody(userMessage, action) {
     // Extract JSON from the response
     const jsonMatch = content.match(/\{[\s\S]*\}/)
     if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[0])
+      let parsed = JSON.parse(jsonMatch[0])
       
-      // Add defaults for create action
-      if (action === 'create') {
-        return {
-          name: parsed.name || `Ticket: ${userMessage.substring(0, 50)}...`,
-          content: parsed.content || userMessage,
-          urgency: parsed.urgency || 2, // medium
-          type: parsed.type || 1, // incident
-          itilcategories_id: parsed.itilcategories_id || 1, // default category
-          ...parsed
-        }
-      }
-      
+      // Validate and enhance the ticket data
+      parsed = validateAndCompleteTicket(parsed, userMessage, userEmail)
+      console.log('✅ AI-generated comprehensive ticket:', parsed)
       return parsed
     }
     
-    // Fallback if no JSON found
-    return getFallbackRequestBody(userMessage, action)
+    throw new Error('No JSON found in AI response')
+    
   } catch (error) {
-    console.error('GLPI request generator error:', error)
-    return getFallbackRequestBody(userMessage, action)
+    console.error('AI ticket generation failed, using fallback:', error)
+    return getFallbackCreateRequest(userMessage, userEmail)
   }
 }
 
-function getFallbackRequestBody(userMessage, action) {
-  switch (action) {
-    case 'create':
-      return {
-        name: `Ticket: ${userMessage.substring(0, 80)}`,
-        content: userMessage,
-        urgency: 2, // medium
-        type: 1, // incident
-        itilcategories_id: 1
-      }
-    case 'update':
-      // Extract ticket ID from message if possible
-      const ticketIdMatch = userMessage.match(/#(\d+)/) || userMessage.match(/(\d+)/)
-      return {
-        id: ticketIdMatch ? parseInt(ticketIdMatch[1]) : null,
-        content: userMessage
-      }
-    case 'list':
-      return {
-        searchText: userMessage,
-        is_deleted: 0,
-        status: 'notclosed'
-      }
-    default:
-      return { content: userMessage }
+function validateAndCompleteTicket(parsed, userMessage, userEmail) {
+  // Ensure all critical fields are present with sensible defaults
+  const defaults = {
+    name: `Support Request: ${userMessage.substring(0, 70)}`,
+    content: `Original request: "${userMessage}"\n\nSubmitted via AI Chat Interface`,
+    status: 1, // new
+    requesttypes_id: 1, // Helpdesk
+    urgency: 3, // medium
+    impact: 3, // medium
+    priority: calculatePriority(parsed.urgency || 3, parsed.impact || 3),
+    itilcategories_id: 12, // General IT
+    _users_id_requester: userEmail,
+    _groups_id_assign: detectGroupFromCategory(parsed.itilcategories_id),
+    type: 1, // incident
+    actiontime: 30,
+    global_validation: 1 // waiting approval
+  }
+  
+  // Merge AI-generated fields with defaults
+  const completed = {
+    ...defaults,
+    ...parsed,
+    // Ensure critical fields are properly set
+    name: (parsed.name || defaults.name).substring(0, 80),
+    content: parsed.content || defaults.content,
+    _users_id_requester: userEmail, // Always use the actual requester
+    priority: parsed.priority || calculatePriority(parsed.urgency || 3, parsed.impact || 3)
+  }
+  
+  return completed
+}
+
+function calculatePriority(urgency, impact) {
+  // Priority calculation: urgency + impact (both 1-5 scale)
+  const score = urgency + impact
+  
+  if (score >= 9) return 6 // major
+  if (score >= 8) return 5 // very high
+  if (score >= 7) return 4 // high
+  if (score >= 5) return 3 // medium
+  if (score >= 3) return 2 // low
+  return 1 // very low
+}
+
+function detectGroupFromCategory(categoryId) {
+  // Map categories to appropriate teams
+  const groupMapping = {
+    1: 1, // VPN Access → Network Team
+    2: 2, // Password Reset → Software Team  
+    3: 1, // Network Issues → Network Team
+    4: 2, // Software Installation → Software Team
+    5: 3, // Hardware Repair → Hardware Team
+    6: 2, // Email Issues → Software Team
+    7: 1, // Phone/Telecom → Network Team
+    8: 2, // Permissions → Software Team
+    9: 2, // Database → Software Team
+    10: 1, // Server Issues → Network Team
+    11: 2, // Security → Software Team
+    12: 2 // General IT → Software Team (default)
+  }
+  
+  return groupMapping[categoryId] || 2 // Default to Software Team
+}
+
+// ADDED MISSING FUNCTION
+function getFallbackCreateRequest(userMessage, userEmail = 'user@powergrid.com') {
+  // Enhanced fallback with all required fields
+  return {
+    name: `Ticket: ${userMessage.substring(0, 80)}`,
+    content: `User request: ${userMessage}`,
+    status: 1,
+    requesttypes_id: 1,
+    urgency: 3,
+    impact: 3,
+    priority: 3,
+    itilcategories_id: 12,
+    _users_id_requester: userEmail,
+    _groups_id_assign: 2, // Default to Software Team
+    type: 1,
+    actiontime: 30,
+    global_validation: 1
   }
 }
