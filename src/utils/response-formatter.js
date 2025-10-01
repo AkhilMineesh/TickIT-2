@@ -30,7 +30,7 @@ export function formatTicketResponse(pipelineResult, userMessage) {
   📋 **Ticket Details:**\n
   • **Ticket ID**: #${ticketId}
   • **Title**: ${ticketData.name || 'Support Request'}
-  • **Priority**: ${getPriorityText(ticketData.priority)}\n
+  • **Priority**: ${getPriorityText(ticketData.priority)}\n\n
   • **Status**: ${getStatusText(ticketData.status || 1)}
   • **Assigned Team**: ${getTeamText(ticketData._groups_id_assign)}
   
@@ -156,9 +156,14 @@ export function formatTicketResponse(pipelineResult, userMessage) {
   }
   
   function getUpdateType(userMessage) {
-    const lower = userMessage.toLowerCase()
-    if (lower.includes('status')) return 'Status Change'
-    if (lower.includes('comment') || lower.includes('note')) return 'Additional Comments'
-    if (lower.includes('priority') || lower.includes('urgent')) return 'Priority Update'
-    return 'General Update'
-  } 
+    if (!userMessage || typeof userMessage !== 'string') {
+      return 'General Update'; // fallback if not a string
+    }
+  
+    const lower = userMessage.toLowerCase();
+    if (lower.includes('status')) return 'Status Change';
+    if (lower.includes('comment') || lower.includes('note')) return 'Additional Comments';
+    if (lower.includes('priority') || lower.includes('urgent')) return 'Priority Update';
+    return 'General Update';
+  }
+  

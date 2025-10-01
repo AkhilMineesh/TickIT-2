@@ -51,7 +51,7 @@ export default function ChatInterface() {
 
     try {
       // Send to API pipeline
-      const response = await fetch('/api/ingestion/chat', {
+      const response = await fetch('/api/chatreq', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json' 
@@ -115,11 +115,11 @@ export default function ChatInterface() {
   return (
     <div className="relative bg-white h-full text-black shadow-lg overflow-hidden flex flex-col items-center">
       {/* Header */}
-      <div className="pt-2 pb-2 justify-center items-center text-center shadow-lg w-full">
+      {/* <div className="pt-2 pb-2 justify-center items-center text-center shadow-lg w-full">
         <h2 className="text-3xl font-bold bg-gradient-to-r from-zinc-900 via-neutral-800 to-slate-700 bg-clip-text text-transparent">
           TickIT.
         </h2>
-      </div>
+      </div> */}
       
       {/* Messages Container */}
       <div className="h-[90vh] overflow-y-auto justify-center items-center w-[75%] p-6 space-y-4 scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-transparent">
@@ -211,35 +211,7 @@ export default function ChatInterface() {
             </div>
             
           </div>
-          {/*  */}
-        {/* </div> */}
-        
-        {/* Quick Action Buttons */}
-        {/* <div className="flex flex-wrap gap-2 mt-3">
-          {[
-            { label: "VPN Issue", text: "I can't connect to the VPN" },
-            { label: "Check Status", text: "What's the status of my tickets?" },
-            { label: "Printer Problem", text: "My printer is not working" },
-            { label: "Software Request", text: "I need software installed" },
-          ].map((btn, i) => (
-            <button
-              key={i}
-              onClick={() => setInput(btn.text)}
-              disabled={isLoading}
-              className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 rounded-md transition-all border border-gray-200"
-            >
-              {btn.label}
-            </button>
-          ))}
-        </div> */}
       </div>
-  
-      {/* Footer */}
-      {/* <div className="pt-2 h-10 w-full flex items-center justify-center text-center bg-black text-white">
-        <p className="text-xs text-white flex justify-center items-center text-center">
-          ⚡ Powered by AI • Integrated with GLPI • NLP Ready
-        </p>
-      </div> */}
     </div>
   )
 }  

@@ -1,10 +1,9 @@
-
-import ChatInterface from "../components/ChatInterface";
+import EmployeeDashboard from '@/components/EmployeeDashboard'
 
 export default function Home() {
-  return (
+  return(
     <>
-      <ChatInterface />
+      <EmployeeDashboard />
     </>
-  );
+  )
 }
