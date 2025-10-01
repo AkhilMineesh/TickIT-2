@@ -3,9 +3,9 @@ export default function TicketStats({ stats, loading }) {
       {
         title: 'Open Tickets',
         value: stats.open,
-        color: 'bg-red-500',
-        textColor: 'text-red-600',
-        borderColor: 'border-red-200',
+        color: 'bg-yellow-500',
+        textColor: 'text-yellow-600',
+        borderColor: 'border-yellow-200',
         description: 'New tickets awaiting assignment'
       },
       {

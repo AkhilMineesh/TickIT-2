@@ -140,7 +140,7 @@ export default function EmployeeDashboard() {
         {/* Dashboard Header */}
         <div className="mb-12">
           <h1 className="text-4xl font-bold text-black tracking-tight">
-            IT Support Dashboard
+            TickIT Hub
           </h1>
           <p className="text-gray-500 mt-2 text-lg">
             Monitor and manage support tickets efficiently

@@ -38,18 +38,18 @@ export default function TicketOverlay({ ticket, onClose }) {
     const urgencyInfo = getUrgencyInfo(ticket.urgency)
   
     return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      <div className="fixed inset-0 bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 border border-gray-100 flex items-center justify-center p-4 z-50">
         <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
           {/* Header */}
-          <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6">
+          <div className="bg-white text-black p-3 pl-6 pr-6">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-2xl font-bold">Ticket #{ticket.id}</h2>
-                <p className="text-blue-100 mt-1">{ticket.name}</p>
+                <p className="text-black mt-1">{ticket.name}</p>
               </div>
               <button
                 onClick={onClose}
-                className="text-white hover:text-blue-200 transition-colors duration-200"
+                className="text-gray-800 hover:text-black cursor-pointer transition-colors duration-200"
               >
                 <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -94,33 +94,33 @@ export default function TicketOverlay({ ticket, onClose }) {
             {/* Ticket Details */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Left Column */}
-              <div className="space-y-6">
+              <div className="space-y-6 text-black">
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-3">📝 Description</h3>
                   <div className="bg-gray-50 rounded-lg p-4 border">
-                    <p className="text-gray-700 whitespace-pre-wrap">{ticket.content}</p>
+                    <p className="whitespace-pre-wrap">{ticket.content}</p>
                   </div>
                 </div>
   
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-3">🏷️ Category</h3>
                   <div className="bg-gray-50 rounded-lg p-4 border">
-                    <p className="text-gray-700">{ticket.category}</p>
+                    <p className="">{ticket.category}</p>
                   </div>
                 </div>
               </div>
-  
+            
               {/* Right Column */}
-              <div className="space-y-6">
+              <div className="space-y-6 text-black">
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-3">👥 Assignment</h3>
+                  <h3 className="text-lg font-semibold mb-3">👥 Assignment</h3>
                   <div className="bg-gray-50 rounded-lg p-4 border space-y-3">
                     <div className="flex justify-between">
-                      <span className="text-gray-600">Assigned Team:</span>
+                      <span className="">Assigned Team:</span>
                       <span className="font-medium">{ticket.assigned_team}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-gray-600">Requester:</span>
+                      <span className="">Requester:</span>
                       <span className="font-medium">{ticket.requester}</span>
                     </div>
                   </div>
@@ -143,9 +143,13 @@ export default function TicketOverlay({ ticket, onClose }) {
                     </div>
                   </div>
                 </div>
-  
+              </div>
+              <br></br>
+            </div>
+            <hr />
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-3">⚡ Actions</h3>
+                  <br></br>
+                  {/* <h3 className="text-lg font-semibold text-gray-900 mb-3">⚡ Actions</h3> */}
                   <div className="flex gap-3">
                     <button className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors">
                       Update Status
@@ -158,8 +162,6 @@ export default function TicketOverlay({ ticket, onClose }) {
                     </button>
                   </div>
                 </div>
-              </div>
-            </div>
           </div>
         </div>
       </div>

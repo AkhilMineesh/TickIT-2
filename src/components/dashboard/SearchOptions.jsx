@@ -15,6 +15,12 @@ export default function SearchOptions({ onSearch, searchResults, onTicketClick, 
     onSearch('status', status) // status filter
   }
 
+  const handleInputChange = (e) => {
+    const value = e.target.value
+    setQuery(value)
+    onSearch(searchType, value) // 🔥 live search as user types
+  }
+
   return (
     <div>
       {/* Quick Filters */}
@@ -50,7 +56,7 @@ export default function SearchOptions({ onSearch, searchResults, onTicketClick, 
           type="text"
           placeholder="Search..."
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={handleInputChange} // 🔥 quick search here
           className="flex-1 border border-gray-300 rounded-lg px-4 py-2 text-sm 
                      focus:ring-2 focus:ring-blue-500 focus:outline-none text-black"
         />
@@ -83,8 +89,14 @@ export default function SearchOptions({ onSearch, searchResults, onTicketClick, 
                 {ticket.category} • {ticket.requester}
               </p>
               <span
-                className="inline-block mt-2 text-xs px-2 py-1 rounded-full 
-                           bg-blue-100 text-blue-700 font-medium"
+                className={`inline-block mt-2 text-xs px-2 py-1 rounded-full font-medium
+                  ${ticket.status === "Resolved"
+                    ? "text-green-700 bg-green-100"
+                    : ticket.status === "Open"
+                    ? "text-red-700 bg-red-100"
+                    : ticket.status === "In Progress"
+                    ? "text-blue-700 bg-blue-100"
+                    : "text-gray-700 bg-gray-100"}`}
               >
                 {ticket.status}
               </span>
