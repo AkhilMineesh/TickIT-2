@@ -90,10 +90,14 @@ export default function Header() {
               Raise a Ticket
             </button>
               
-            
-            <span className="bg-[linear-gradient(270deg,#1d4ed8,#10b981,#8b5cf6)] bg-[length:200%_200%] bg-clip-text text-transparent text-xl animate-[gradientMove_2s_ease_infinite]">
-              Akhil Mineesh
-            </span>
+            <div className='flex flex-col'>
+              <span className="bg-[linear-gradient(270deg,#1d4ed8,#10b981,#8b5cf6)] bg-[length:200%_200%] bg-clip-text text-transparent text-md w-full text-right animate-[gradientMove_2s_ease_infinite]">
+                William Jones
+              </span>
+              <span className='text-gray-400 text-sm'>
+                IT Customer Relations
+              </span>
+            </div>
             {/* Inline keyframes for the moving gradient */}
             <style jsx>{`
               @keyframes gradientMove {

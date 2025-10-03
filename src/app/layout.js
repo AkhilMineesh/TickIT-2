@@ -1,6 +1,5 @@
 import { DM_Sans } from "next/font/google";
 import "./globals.css";
-import Header from '@/components/Header'
 import { emailService } from '@/services/email-pipeline.service'
 
 const dm_sans = DM_Sans({
@@ -23,8 +22,7 @@ export default function RootLayout({ children }) {
       <body
         className={`${dm_sans.className} bg-white text-black w-full overflow-x-hidden antialiased`}
       >
-        <Header />
-        <main className="pt-16">
+        <main>
           {children}
         </main>
       </body>
