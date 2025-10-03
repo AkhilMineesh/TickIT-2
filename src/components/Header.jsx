@@ -3,6 +3,7 @@
 import { useRouter, usePathname } from 'next/navigation'
 import { useState } from 'react'
 
+
 export default function Header() {
   const router = useRouter()
   const pathname = usePathname()
@@ -69,7 +70,7 @@ export default function Header() {
           <nav className="flex items-center space-x-4">
             <button
               onClick={() => router.push('/')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors duration-200 ${
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer    ${
                 pathname === '/'
                   ? 'bg-blue-100 text-blue-700 border border-blue-200'
                   : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
@@ -80,7 +81,7 @@ export default function Header() {
 
             <button
               onClick={() => router.push('/chat')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all hover:scale-105 duration-200 ${
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer ${
                 pathname === '/chat'
                   ? 'bg-blue-100 text-blue-700 border border-blue-200'
                   : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
@@ -88,18 +89,28 @@ export default function Header() {
             >
               Raise a Ticket
             </button>
-            <span className='text-black'>Hey, </span>
-            nbsp&
-            <span className="bg-gradient-to-r from-purple-400 via-yellow-400 to-pink-400 bg-clip-text text-transparent font-semibold">
-             William Rogers
+              
+            
+            <span className="bg-[linear-gradient(270deg,#1d4ed8,#10b981,#8b5cf6)] bg-[length:200%_200%] bg-clip-text text-transparent text-xl animate-[gradientMove_2s_ease_infinite]">
+              Akhil Mineesh
             </span>
+            {/* Inline keyframes for the moving gradient */}
+            <style jsx>{`
+              @keyframes gradientMove {
+                0% { background-position: 0% 50%; }
+                50% { background-position: 100% 50%; }
+                100% { background-position: 0% 50%; }
+              }
+            `}</style>
+
+
             
 
             {/* Profile Dropdown */}
             <div className="relative">
               <button
                 onClick={() => setOpen(!open)}
-                className="rounded-full aspect-square w-10 h-10 border border-gray-200 hover:scale-105 transition-all duration-300 overflow-hidden"
+                className="rounded-full aspect-square w-10 h-10 border border-gray-200 hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer"
               >
                 <img
                   src="/profile.png"
@@ -111,7 +122,7 @@ export default function Header() {
               {open && (
                 <div className="absolute right-0 mb-2 w-25 bg-white border border-gray-200 rounded-xl shadow-lg align-center bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 border border-gray-100">
                   <button
-                    onClick={() => alert("Logging out...")}
+                    onClick={() => setOpen(!open)}
                     className="w-full px-2 py-2 text-red-700 rounded-xl hover:scale-105 active:scale-95 cursor-pointer transition-all duration-200"
                   >
                     Sign Out

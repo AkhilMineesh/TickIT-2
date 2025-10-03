@@ -33,7 +33,7 @@ export default function SearchOptions({ onSearch, searchResults, onTicketClick, 
             }
             className="px-4 py-2 rounded-lg text-sm font-medium border border-gray-300 
                        bg-white hover:bg-blue-50 text-gray-700 hover:text-blue-700 
-                       transition"
+                       transition cursor-pointer"
           >
             {status}
           </button>
@@ -45,7 +45,7 @@ export default function SearchOptions({ onSearch, searchResults, onTicketClick, 
         <select
           value={searchType}
           onChange={(e) => setSearchType(e.target.value)}
-          className="border border-gray-300 rounded-lg px-2 py-2 bg-white text-black text-sm"
+          className="border border-gray-300 rounded-lg px-2 py-2 bg-white text-black text-sm cursor-pointer"
         >
           <option value="title">Title</option>
           <option value="category">Category</option>
@@ -76,7 +76,7 @@ export default function SearchOptions({ onSearch, searchResults, onTicketClick, 
       ) : searchResults.length === 0 ? (
         <p className="text-gray-500">No tickets found.</p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid grid-cols-2 gap-3">
           {searchResults.map((ticket) => (
             <li
               key={ticket.id}
@@ -86,7 +86,8 @@ export default function SearchOptions({ onSearch, searchResults, onTicketClick, 
             >
               <h3 className="font-semibold text-gray-900">{ticket.name}</h3>
               <p className="text-sm text-gray-500">
-                {ticket.category} • {ticket.requester}
+                {ticket.category} 
+                {/* • {ticket.requester} */}
               </p>
               <span
                 className={`inline-block mt-2 text-xs px-2 py-1 rounded-full font-medium
