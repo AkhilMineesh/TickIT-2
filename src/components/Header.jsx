@@ -69,7 +69,7 @@ export default function Header() {
           {/* Navigation */}
           <nav className="flex items-center space-x-4">
             <button
-              onClick={() => router.push('/')}
+              onClick={() => router.push('/employee')}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer    ${
                 pathname === '/'
                   ? 'bg-blue-100 text-blue-700 border border-blue-200'

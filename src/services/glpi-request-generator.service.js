@@ -76,14 +76,14 @@ async function generateCreateRequestWithAI(userMessage, userEmail) {
     - global_validation: Number (1=waiting, 2=refused, 3=accepted) [approval status]
 
     ### CATEGORY MAPPING (itilcategories_id):
-    1=VPN Access, 2=Password Reset, 3=Network Issues, 4=Software Installation,
-    5=Hardware Repair, 6=Email Issues, 7=Phone/Telecom, 8=Permissions,
-    9=Database, 10=Server Issues, 11=Security, 12=General IT
+    1=VPN Access, 2=Network Issues, 3=Software Installation, 4=Hardware Repair,
+    5=Phone/Telecom, 6=Permissions & Access, 7=Database Issues, 8=Server Issues,
+    9=Security Incidents, 10=Application Access/Onboarding, 11=System Integration, 12=General IT
 
     ### GROUP MAPPING (_groups_id_assign):
-    1=Network Team (VPN, Network, Internet, WiFi)
-    2=Software Team (Software, Applications, Password Reset, Email)
-    3=Hardware Team (Laptops, Printers, Monitors, Peripherals)
+    1=Network Team (VPN, Network, Internet, WiFi, Servers, Telecom)
+    2=Software Team (Software, Applications, Permissions, Database, Security, Integration)
+    3=Hardware Team (Laptops, Printers, Monitors, Peripherals, Hardware Repair)
 
     ### URGENCY/IMPACT/PRIORITY LOGIC:
     - urgency: based on time sensitivity ("urgent", "asap", "whenever")
@@ -185,16 +185,16 @@ function detectGroupFromCategory(categoryId) {
   // Map categories to appropriate teams
   const groupMapping = {
     1: 1, // VPN Access → Network Team
-    2: 2, // Password Reset → Software Team  
-    3: 1, // Network Issues → Network Team
-    4: 2, // Software Installation → Software Team
-    5: 3, // Hardware Repair → Hardware Team
-    6: 2, // Email Issues → Software Team
-    7: 1, // Phone/Telecom → Network Team
-    8: 2, // Permissions → Software Team
-    9: 2, // Database → Software Team
-    10: 1, // Server Issues → Network Team
-    11: 2, // Security → Software Team
+    2: 1, // Network Issues → Network Team
+    3: 2, // Software Installation → Software Team
+    4: 3, // Hardware Repair → Hardware Team
+    5: 1, // Phone/Telecom → Network Team
+    6: 2, // Permissions & Access → Software Team
+    7: 2, // Database Issues → Software Team
+    8: 1, // Server Issues → Network Team
+    9: 2, // Security Incidents → Software Team
+    10: 2, // Application Access/Onboarding → Software Team
+    11: 2, // System Integration → Software Team
     12: 2 // General IT → Software Team (default)
   }
   
