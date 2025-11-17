@@ -2,9 +2,11 @@
 
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useRouter } from "next/navigation";
 import TicketStats from "./dashboard/TicketStats";
 import SearchOptions from "./dashboard/SearchOptions";
 import TicketOverlay from "./dashboard/TicketOverlay";
+import { supabase } from "@/lib/supabaseClient";
 
 // Global mock tickets
 const mockTickets = [
@@ -121,6 +123,7 @@ const mockTickets = [
 ];
 
 export default function EmployeeDashboard() {
+  const router = useRouter();
   const [tickets, setTickets] = useState(mockTickets);
   const [stats, setStats] = useState({
     open: 1,
@@ -176,6 +179,16 @@ export default function EmployeeDashboard() {
 
   const recentTickets = tickets.slice(0, 4); // Last 4 tickets
 
+  const handleLogout = async () => {
+    try {
+      await supabase?.auth?.signOut();
+    } catch (error) {
+      console.error("Logout error", error);
+    } finally {
+      router.push("/login");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
       <div className="max-w-7xl mx-auto px-6 py-8">
@@ -213,6 +226,12 @@ export default function EmployeeDashboard() {
                 className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md transition-shadow text-sm font-medium"
               >
                 + New Ticket
+              </button>
+              <button
+                onClick={handleLogout}
+                className="cursor-pointer px-4 py-2 bg-gray-900 text-white rounded-xl shadow-md hover:bg-gray-800 transition-colors text-sm font-semibold"
+              >
+                Logout
               </button>
             </div>
           </div>
