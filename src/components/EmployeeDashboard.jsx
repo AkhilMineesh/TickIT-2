@@ -1,66 +1,180 @@
-'use client'
+"use client";
 
-import { useState, useEffect, useRef } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import TicketStats from './dashboard/TicketStats'
-import SearchOptions from './dashboard/SearchOptions'
-import TicketOverlay from './dashboard/TicketOverlay'
+import { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import TicketStats from "./dashboard/TicketStats";
+import SearchOptions from "./dashboard/SearchOptions";
+import TicketOverlay from "./dashboard/TicketOverlay";
 
 // Global mock tickets
 const mockTickets = [
-  { id: 1234, name: 'VPN Access Issue', status: 'Open', urgency: 4, priority: 5, requester: 'john.doe@powergrid.com', assigned_team: 'Network Team', created_at: '2024-01-15 10:30:00', content: 'User cannot connect to VPN.', category: 'Network Access' },
-  { id: 5678, name: 'Email Delivery Delay', status: 'In Progress', urgency: 3, priority: 3, requester: 'susan.smith@powergrid.com', assigned_team: 'Messaging Team', created_at: '2024-01-20 14:45:00', content: 'Emails are taking hours to deliver.', category: 'Email Services' },
-  { id: 9101, name: 'Printer Not Responding', status: 'Resolved', urgency: 2, priority: 2, requester: 'mark.jones@powergrid.com', assigned_team: 'Hardware Support', created_at: '2024-01-25 09:15:00', content: 'Office printer not responding to requests.', category: 'Hardware' },
-  { id: 1121, name: 'Password Reset Request', status: 'Closed', urgency: 1, priority: 1, requester: 'alice.green@powergrid.com', assigned_team: 'IT Helpdesk', created_at: '2024-01-28 08:00:00', content: 'User forgot password and needed reset.', category: 'Account Management' },
+  {
+    id: 1234,
+    name: "VPN Access Issue",
+    status: "Open",
+    urgency: 4,
+    priority: 5,
+    requester: "john.doe@powergrid.com",
+    assigned_team: "Network Team",
+    created_at: "2024-01-15 10:30:00",
+    content: "User cannot connect to VPN.",
+    category: "Network Access",
+  },
+  {
+    id: 5678,
+    name: "Email Delivery Delay",
+    status: "In Progress",
+    urgency: 3,
+    priority: 3,
+    requester: "susan.smith@powergrid.com",
+    assigned_team: "Messaging Team",
+    created_at: "2024-01-20 14:45:00",
+    content: "Emails are taking hours to deliver.",
+    category: "Email Services",
+  },
+  {
+    id: 9101,
+    name: "Printer Not Responding",
+    status: "Resolved",
+    urgency: 2,
+    priority: 2,
+    requester: "mark.jones@powergrid.com",
+    assigned_team: "Hardware Support",
+    created_at: "2024-01-25 09:15:00",
+    content: "Office printer not responding to requests.",
+    category: "Hardware",
+  },
+  {
+    id: 1121,
+    name: "Password Reset Request",
+    status: "Closed",
+    urgency: 1,
+    priority: 1,
+    requester: "alice.green@powergrid.com",
+    assigned_team: "IT Helpdesk",
+    created_at: "2024-01-28 08:00:00",
+    content: "User forgot password and needed reset.",
+    category: "Account Management",
+  },
 
   // New mock tickets
-  { id: 1314, name: 'Software Installation Request', status: 'In Progress', urgency: 2, priority: 3, requester: 'bob.miller@powergrid.com', assigned_team: 'IT Helpdesk', created_at: '2024-02-01 11:20:00', content: 'Request to install new accounting software.', category: 'Software' },
-  { id: 1516, name: 'Network Latency Issue', status: 'In Progress', urgency: 5, priority: 5, requester: 'carol.wilson@powergrid.com', assigned_team: 'Network Team', created_at: '2024-02-03 09:10:00', content: 'High latency on corporate VPN network.', category: 'Network Access' },
-  { id: 1718, name: 'Workstation Hardware Upgrade', status: 'Pending', urgency: 3, priority: 4, requester: 'david.lee@powergrid.com', assigned_team: 'Hardware Support', created_at: '2024-02-05 15:30:00', content: 'Upgrade RAM and SSD on employee workstation.', category: 'Hardware' },
-  { id: 1920, name: 'Email Spam Filter Issue', status: 'Resolved', urgency: 2, priority: 2, requester: 'emily.clark@powergrid.com', assigned_team: 'Messaging Team', created_at: '2024-02-07 13:45:00', content: 'Spam emails not being filtered properly.', category: 'Email Services' },
-  { id: 2122, name: 'Access Request for Shared Drive', status: 'Closed', urgency: 1, priority: 1, requester: 'frank.king@powergrid.com', assigned_team: 'IT Helpdesk', created_at: '2024-02-10 10:05:00', content: 'User needs access to shared finance drive.', category: 'Account Management' }
-]
+  {
+    id: 1314,
+    name: "Software Installation Request",
+    status: "In Progress",
+    urgency: 2,
+    priority: 3,
+    requester: "bob.miller@powergrid.com",
+    assigned_team: "IT Helpdesk",
+    created_at: "2024-02-01 11:20:00",
+    content: "Request to install new accounting software.",
+    category: "Software",
+  },
+  {
+    id: 1516,
+    name: "Network Latency Issue",
+    status: "In Progress",
+    urgency: 5,
+    priority: 5,
+    requester: "carol.wilson@powergrid.com",
+    assigned_team: "Network Team",
+    created_at: "2024-02-03 09:10:00",
+    content: "High latency on corporate VPN network.",
+    category: "Network Access",
+  },
+  {
+    id: 1718,
+    name: "Workstation Hardware Upgrade",
+    status: "Pending",
+    urgency: 3,
+    priority: 4,
+    requester: "david.lee@powergrid.com",
+    assigned_team: "Hardware Support",
+    created_at: "2024-02-05 15:30:00",
+    content: "Upgrade RAM and SSD on employee workstation.",
+    category: "Hardware",
+  },
+  {
+    id: 1920,
+    name: "Email Spam Filter Issue",
+    status: "Resolved",
+    urgency: 2,
+    priority: 2,
+    requester: "emily.clark@powergrid.com",
+    assigned_team: "Messaging Team",
+    created_at: "2024-02-07 13:45:00",
+    content: "Spam emails not being filtered properly.",
+    category: "Email Services",
+  },
+  {
+    id: 2122,
+    name: "Access Request for Shared Drive",
+    status: "Closed",
+    urgency: 1,
+    priority: 1,
+    requester: "frank.king@powergrid.com",
+    assigned_team: "IT Helpdesk",
+    created_at: "2024-02-10 10:05:00",
+    content: "User needs access to shared finance drive.",
+    category: "Account Management",
+  },
+];
 
 export default function EmployeeDashboard() {
-  const [tickets, setTickets] = useState(mockTickets)
-  const [stats, setStats] = useState({ open: 1, inProgress: 1, resolved: 1, closed: 3, total: 3 })
-  const [searchResults, setSearchResults] = useState(mockTickets)
-  const [selectedTicket, setSelectedTicket] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [timeRange, setTimeRange] = useState('7days') // '24h', '7days', '30days'
+  const [tickets, setTickets] = useState(mockTickets);
+  const [stats, setStats] = useState({
+    open: 1,
+    inProgress: 1,
+    resolved: 1,
+    closed: 3,
+    total: 3,
+  });
+  const [searchResults, setSearchResults] = useState(mockTickets);
+  const [selectedTicket, setSelectedTicket] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [timeRange, setTimeRange] = useState("7days"); // '24h', '7days', '30days'
 
   useEffect(() => {
     const derivedStats = {
-      open: mockTickets.filter(t => t.status === 'Open').length,
-      inProgress: mockTickets.filter(t => t.status === 'In Progress').length,
-      resolved: mockTickets.filter(t => t.status === 'Resolved').length,
-      closed: mockTickets.filter(t => t.status === 'Closed').length,
-      total: mockTickets.length
+      open: mockTickets.filter((t) => t.status === "Open").length,
+      inProgress: mockTickets.filter((t) => t.status === "In Progress").length,
+      resolved: mockTickets.filter((t) => t.status === "Resolved").length,
+      closed: mockTickets.filter((t) => t.status === "Closed").length,
+      total: mockTickets.length,
+    };
+    setStats(derivedStats);
+    setLoading(false);
+  }, []);
+
+  const handleSearch = (searchType, query = "") => {
+    setLoading(true);
+    let results = tickets;
+
+    if (searchType === "all") {
+      results = tickets;
+    } else if (searchType === "status") {
+      results = tickets.filter(
+        (t) => t.status.toLowerCase() === query.toLowerCase()
+      );
+    } else if (query.trim() !== "") {
+      query = query.toLowerCase();
+      if (searchType === "title")
+        results = tickets.filter((t) => t.name.toLowerCase().includes(query));
+      else if (searchType === "category")
+        results = tickets.filter((t) =>
+          t.category.toLowerCase().includes(query)
+        );
+      else if (searchType === "requester")
+        results = tickets.filter((t) =>
+          t.requester.toLowerCase().includes(query)
+        );
     }
-    setStats(derivedStats)
-    setLoading(false)
-  }, [])
 
-  const handleSearch = (searchType, query = '') => {
-    setLoading(true)
-    let results = tickets
-  
-    if (searchType === 'all') {
-      results = tickets
-    } else if (searchType === 'status') {
-      results = tickets.filter(t => t.status.toLowerCase() === query.toLowerCase())
-    } else if (query.trim() !== '') {
-      query = query.toLowerCase()
-      if (searchType === 'title') results = tickets.filter(t => t.name.toLowerCase().includes(query))
-      else if (searchType === 'category') results = tickets.filter(t => t.category.toLowerCase().includes(query))
-      else if (searchType === 'requester') results = tickets.filter(t => t.requester.toLowerCase().includes(query))
-    }
+    setSearchResults(results);
+    setLoading(false);
+  };
 
-    setSearchResults(results)
-    setLoading(false)
-  }
-
-  const recentTickets = tickets.slice(0, 4) // Last 4 tickets
+  const recentTickets = tickets.slice(0, 4); // Last 4 tickets
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
@@ -86,17 +200,19 @@ export default function EmployeeDashboard() {
                 <h1 className="text-3xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
                   TickIT Hub
                 </h1>
-                <p className="text-gray-500 mt-1">Support ticket management dashboard</p>
+                <p className="text-gray-500 mt-1">
+                  Support ticket management dashboard
+                </p>
               </div>
             </div>
-            
+
             {/* Quick Action Buttons */}
             <div className="flex gap-3">
-              <button className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md transition-shadow text-sm font-medium">
+              <button
+                onClick={() => (window.location.href = "/chat")}
+                className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md transition-shadow text-sm font-medium"
+              >
                 + New Ticket
-              </button>
-              <button className=" cursor-pointer px-4 py-2 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-colors text-sm font-medium">
-                Export Report
               </button>
             </div>
           </div>
@@ -129,7 +245,7 @@ export default function EmployeeDashboard() {
               </div>
               <div className="space-y-4">
                 {recentTickets.map((ticket, index) => (
-                  <motion.div 
+                  <motion.div
                     key={ticket.id}
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
@@ -137,30 +253,44 @@ export default function EmployeeDashboard() {
                     className="flex items-center gap-3 p-3 hover:bg-gray-50/50 rounded-xl transition-all duration-200 group cursor-pointer"
                     onClick={() => setSelectedTicket(ticket)}
                   >
-                    <div className={`w-3 h-3 rounded-full ${
-                      ticket.status === 'Open' ? 'bg-green-500' :
-                      ticket.status === 'In Progress' ? 'bg-blue-500' :
-                      ticket.status === 'Resolved' ? 'bg-gray-500' : 'bg-purple-500'
-                    }`} />
+                    <div
+                      className={`w-3 h-3 rounded-full ${
+                        ticket.status === "Open"
+                          ? "bg-green-500"
+                          : ticket.status === "In Progress"
+                          ? "bg-blue-500"
+                          : ticket.status === "Resolved"
+                          ? "bg-gray-500"
+                          : "bg-purple-500"
+                      }`}
+                    />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-900 truncate group-hover:text-blue-600 transition-colors">
                         {ticket.name}
                       </p>
                       <p className="text-xs text-gray-500 truncate">
-                        {ticket.assigned_team} • {new Date(ticket.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {ticket.assigned_team} •{" "}
+                        {new Date(ticket.created_at).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
                       </p>
                     </div>
-                    <span className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
-                      ticket.urgency >= 4 ? 'bg-red-100 text-red-700' :
-                      ticket.urgency >= 3 ? 'bg-orange-100 text-orange-700' :
-                      'bg-green-100 text-green-700'
-                    }`}>
+                    <span
+                      className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
+                        ticket.urgency >= 4
+                          ? "bg-red-100 text-red-700"
+                          : ticket.urgency >= 3
+                          ? "bg-orange-100 text-orange-700"
+                          : "bg-green-100 text-green-700"
+                      }`}
+                    >
                       Urgency {ticket.urgency}
                     </span>
                   </motion.div>
                 ))}
               </div>
-              
+
               {/* View All Button */}
               <motion.button
                 whileHover={{ scale: 1.02 }}
@@ -182,11 +312,15 @@ export default function EmployeeDashboard() {
             >
               <div className="flex items-center justify-between mb-6">
                 <div>
-                  <h2 className="text-xl font-semibold text-gray-900">Ticket Search & Management</h2>
-                  <p className="text-gray-500 text-sm mt-1">Find and manage support tickets efficiently</p>
+                  <h2 className="text-xl font-semibold text-gray-900">
+                    Ticket Search & Management
+                  </h2>
+                  <p className="text-gray-500 text-sm mt-1">
+                    Find and manage support tickets efficiently
+                  </p>
                 </div>
                 <div className="flex gap-3">
-                  <select 
+                  <select
                     value={timeRange}
                     onChange={(e) => setTimeRange(e.target.value)}
                     className="cursor-pointer text-black text-sm bg-white/80 border border-gray-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -197,8 +331,8 @@ export default function EmployeeDashboard() {
                   </select>
                 </div>
               </div>
-              
-              <SearchOptions 
+
+              <SearchOptions
                 onSearch={handleSearch}
                 searchResults={searchResults}
                 onTicketClick={setSelectedTicket}
@@ -217,14 +351,14 @@ export default function EmployeeDashboard() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.3 }}
             >
-              <TicketOverlay 
-                ticket={selectedTicket} 
-                onClose={() => setSelectedTicket(null)} 
+              <TicketOverlay
+                ticket={selectedTicket}
+                onClose={() => setSelectedTicket(null)}
               />
             </motion.div>
           )}
         </AnimatePresence>
       </div>
     </div>
-  )
+  );
 }

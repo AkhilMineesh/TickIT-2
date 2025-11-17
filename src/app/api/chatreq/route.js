@@ -10,7 +10,8 @@ export async function POST(request) {
     }
 
     // Execute the 4-part pipeline (now includes general/self-service)
-    const pipelineResult = await processUserRequest(message, 'chat')
+    // Pass 'chat' as source and user_email if available
+    const pipelineResult = await processUserRequest(message, 'chat', user_email || null)
     
     return NextResponse.json({ 
       success: true,

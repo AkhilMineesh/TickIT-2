@@ -79,7 +79,7 @@ export default function Header() {
               Home
             </button>
 
-            <button
+            {/* <button
               onClick={() => router.push('/chat')}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer ${
                 pathname === '/chat'
@@ -88,7 +88,7 @@ export default function Header() {
               }`}
             >
               Raise a Ticket
-            </button>
+            </button> */}
               
             <div className='flex flex-col'>
               <span className="bg-[linear-gradient(270deg,#1d4ed8,#10b981,#8b5cf6)] bg-[length:200%_200%] bg-clip-text text-transparent text-md w-full text-right animate-[gradientMove_2s_ease_infinite]">

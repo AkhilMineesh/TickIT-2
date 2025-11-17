@@ -1,11 +1,11 @@
 import { openai } from '@/lib/openai'
 
-export async function generateGLPIRequestBody(userMessage, action) {
-  console.log(`🛠️ Generating GLPI request for action: ${action}`)
+export async function generateGLPIRequestBody(userMessage, action, requestSource = null, userEmail = null) {
+  console.log(`🛠️ Generating GLPI request for action: ${action}, source: ${requestSource}`)
   
   switch (action) {
     case 'create':
-      return await generateCreateRequestWithAI(userMessage, "test@gmail.com")
+      return await generateCreateRequestWithAI(userMessage, userEmail || "test@gmail.com", requestSource)
       
     case 'update':
       // Extract ticket ID from message with better pattern matching
@@ -46,7 +46,7 @@ export async function generateGLPIRequestBody(userMessage, action) {
   }
 }
 
-async function generateCreateRequestWithAI(userMessage, userEmail) {
+async function generateCreateRequestWithAI(userMessage, userEmail, requestSource = null) {
   const prompt = `
     Analyze this support request and extract ALL ticket properties for GLPI API.
 
@@ -59,7 +59,7 @@ async function generateCreateRequestWithAI(userMessage, userEmail) {
     - name: "Descriptive title (max 80 chars)"
     - content: "Detailed description with context"
     - status: Number (1=new, 2=processing (assigned), 3=processing (planned), 4=pending, 5=solved, 6=closed)
-    - requesttypes_id: Number (1=Helpdesk, 2=Maintenance, 3=Incident, 4=Request) 
+    - requesttypes_id: Number (request source ID: 2=Email, 7=Chat, 8=GLPI Website) 
     - urgency: Number (1=very low, 2=low, 3=medium, 4=high, 5=very high)
     - impact: Number (1=very low, 2=low, 3=medium, 4=high, 5=very high)
     - priority: Number (1=very low, 2=low, 3=medium, 4=high, 5=very high, 6=major)
@@ -95,7 +95,7 @@ async function generateCreateRequestWithAI(userMessage, userEmail) {
       "name": "VPN Authentication Failure - Sales Team Blocked",
       "content": "User reports VPN connection failing with error 619...",
       "status": 1,
-      "requesttypes_id": 3,
+      "requesttypes_id": 2,
       "urgency": 5,
       "impact": 4,
       "priority": 6,
@@ -124,7 +124,7 @@ async function generateCreateRequestWithAI(userMessage, userEmail) {
       let parsed = JSON.parse(jsonMatch[0])
       
       // Validate and enhance the ticket data
-      parsed = validateAndCompleteTicket(parsed, userMessage, userEmail)
+      parsed = validateAndCompleteTicket(parsed, userMessage, userEmail, requestSource)
       console.log('✅ AI-generated comprehensive ticket:', parsed)
       return parsed
     }
@@ -133,17 +133,37 @@ async function generateCreateRequestWithAI(userMessage, userEmail) {
     
   } catch (error) {
     console.error('AI ticket generation failed, using fallback:', error)
-    return getFallbackCreateRequest(userMessage, userEmail)
+    return getFallbackCreateRequest(userMessage, userEmail, requestSource)
   }
 }
 
-function validateAndCompleteTicket(parsed, userMessage, userEmail) {
+function validateAndCompleteTicket(parsed, userMessage, userEmail, requestSource = null) {
+  // Map request source string to requesttypes_id
+  const requestTypeMap = {
+    email: 2,
+    chat: 7,
+    glpi: 8
+  }
+  
+  const normalizedSource = requestSource ? requestSource.toLowerCase() : null
+  const requestTypeId = normalizedSource ? requestTypeMap[normalizedSource] : null
+  
+  // Determine submission text based on source
+  let submissionText = 'Submitted via AI Chat Interface'
+  if (requestSource === 'email') {
+    submissionText = 'Submitted via Email'
+  } else if (requestSource === 'chat') {
+    submissionText = 'Submitted via AI Chat Interface'
+  } else if (requestSource === 'glpi') {
+    submissionText = 'Submitted via GLPI Website'
+  }
+  
   // Ensure all critical fields are present with sensible defaults
   const defaults = {
     name: `Support Request: ${userMessage.substring(0, 70)}`,
-    content: `Original request: "${userMessage}"\n\nSubmitted via AI Chat Interface`,
+    content: `Original request: "${userMessage}"\n\n${submissionText}`,
     status: 1, // new
-    requesttypes_id: 1, // Helpdesk
+    requesttypes_id: requestTypeId || 1,
     urgency: 3, // medium
     impact: 3, // medium
     priority: calculatePriority(parsed.urgency || 3, parsed.impact || 3),
@@ -164,6 +184,11 @@ function validateAndCompleteTicket(parsed, userMessage, userEmail) {
     content: parsed.content || defaults.content,
     _users_id_requester: userEmail, // Always use the actual requester
     priority: parsed.priority || calculatePriority(parsed.urgency || 3, parsed.impact || 3)
+  }
+  
+  // Ensure request source is set if provided (override AI if needed)
+  if (requestTypeId) {
+    completed.requesttypes_id = requestTypeId
   }
   
   return completed
@@ -202,13 +227,33 @@ function detectGroupFromCategory(categoryId) {
 }
 
 // ADDED MISSING FUNCTION
-function getFallbackCreateRequest(userMessage, userEmail = 'user@powergrid.com') {
+function getFallbackCreateRequest(userMessage, userEmail = 'user@powergrid.com', requestSource = null) {
+  // Map request source string to requesttypes_id
+  const requestTypeMap = {
+    email: 2,
+    chat: 7,
+    glpi: 8
+  }
+  
+  const normalizedSource = requestSource ? requestSource.toLowerCase() : null
+  const requestTypeId = normalizedSource ? requestTypeMap[normalizedSource] : null
+  
+  // Determine submission text based on source
+  let submissionText = 'Submitted via AI Chat Interface'
+  if (normalizedSource === 'email') {
+    submissionText = 'Submitted via Email'
+  } else if (normalizedSource === 'chat') {
+    submissionText = 'Submitted via AI Chat Interface'
+  } else if (normalizedSource === 'glpi') {
+    submissionText = 'Submitted via GLPI Website'
+  }
+  
   // Enhanced fallback with all required fields
-  return {
+  const fallback = {
     name: `Ticket: ${userMessage.substring(0, 80)}`,
-    content: `User request: ${userMessage}`,
+    content: `User request: ${userMessage}\n\n${submissionText}`,
     status: 1,
-    requesttypes_id: 1,
+    requesttypes_id: requestTypeId || 1,
     urgency: 3,
     impact: 3,
     priority: 3,
@@ -219,4 +264,6 @@ function getFallbackCreateRequest(userMessage, userEmail = 'user@powergrid.com')
     actiontime: 30,
     global_validation: 1
   }
+  
+  return fallback
 }

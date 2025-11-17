@@ -3,9 +3,10 @@ import { generateGLPIRequestBody } from './glpi-request-generator.service'
 import { handleGeneralQuery } from './self-service.service'
 import { glpi } from '@/lib/glpi'
 
-export async function processUserRequest(userMessage, source = 'chat') {
+export async function processUserRequest(userMessage, source = 'chat', userEmail = null) {
   console.log('=== STARTING 3-PART PIPELINE ===')
   console.log('📥 PART 1: Collected message:', userMessage.substring(0, 100))
+  console.log('📧 Source:', source, userEmail ? `| User: ${userEmail}` : '')
   
   try {
     // PART 2: Analysis & Routing
@@ -28,7 +29,8 @@ export async function processUserRequest(userMessage, source = 'chat') {
       }
     } else {
       // GLPI actions - generate request and call API
-      requestBody = await generateGLPIRequestBody(userMessage, action)
+      // Pass source parameter: 'chat' for chat interface, 'email' for email, 'glpi' for direct
+      requestBody = await generateGLPIRequestBody(userMessage, action, source, userEmail)
       console.log('Generated request body:', requestBody)
       
       console.log('⚡ PART 3: Executing GLPI API call for action:', action)

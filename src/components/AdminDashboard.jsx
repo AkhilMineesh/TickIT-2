@@ -1,10 +1,10 @@
 // pages/admin/dashboard.js
-'use client'
-import { useState, useEffect } from 'react';
-import Head from 'next/head';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Line, Doughnut, Bar } from 'react-chartjs-2';
-import profileIcon from '../../public/profile.png'
+"use client";
+import { useState, useEffect } from "react";
+import Head from "next/head";
+import { motion, AnimatePresence } from "framer-motion";
+import { Line, Doughnut, Bar } from "react-chartjs-2";
+import profileIcon from "../../public/profile.png";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -16,7 +16,7 @@ import {
   Legend,
   ArcElement,
   BarElement,
-} from 'chart.js';
+} from "chart.js";
 
 // Register ChartJS components
 ChartJS.register(
@@ -33,77 +33,80 @@ ChartJS.register(
 
 export default function AdminDashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState("dashboard");
   const [tickets, setTickets] = useState([]);
-  const [filterStatus, setFilterStatus] = useState('all');
-  const [filterCategory, setFilterCategory] = useState('all');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [timeRange, setTimeRange] = useState('7days');
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterCategory, setFilterCategory] = useState("all");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [timeRange, setTimeRange] = useState("7days");
 
   // Mock data - in a real app, this would come from an API
   useEffect(() => {
     const mockTickets = [
       {
-        id: 'TK-001',
-        employeeName: 'John Doe',
-        category: 'Network Access',
-        priority: 'High',
-        status: 'Open',
-        assignedTeam: 'Network Team',
-        createdDate: '2023-06-15',
-        source: 'AI Self-Service'
+        id: "TK-001",
+        employeeName: "John Doe",
+        category: "Network Access",
+        priority: "High",
+        status: "Open",
+        assignedTeam: "Network Team",
+        createdDate: "2023-06-15",
+        source: "AI Self-Service",
       },
       {
-        id: 'TK-002',
-        employeeName: 'Jane Smith',
-        category: 'Software',
-        priority: 'Medium',
-        status: 'In Progress',
-        assignedTeam: 'Software Team',
-        createdDate: '2023-06-14',
-        source: 'Email'
+        id: "TK-002",
+        employeeName: "Jane Smith",
+        category: "Software",
+        priority: "Medium",
+        status: "In Progress",
+        assignedTeam: "Software Team",
+        createdDate: "2023-06-14",
+        source: "Email",
       },
       {
-        id: 'TK-003',
-        employeeName: 'Robert Johnson',
-        category: 'Hardware',
-        priority: 'Low',
-        status: 'Resolved',
-        assignedTeam: 'Hardware Team',
-        createdDate: '2023-06-13',
-        source: 'Portal'
+        id: "TK-003",
+        employeeName: "Robert Johnson",
+        category: "Hardware",
+        priority: "Low",
+        status: "Resolved",
+        assignedTeam: "Hardware Team",
+        createdDate: "2023-06-13",
+        source: "Portal",
       },
       {
-        id: 'TK-004',
-        employeeName: 'Emily Davis',
-        category: 'Account Access',
-        priority: 'High',
-        status: 'Open',
-        assignedTeam: 'Security Team',
-        createdDate: '2023-06-12',
-        source: 'AI Self-Service'
+        id: "TK-004",
+        employeeName: "Emily Davis",
+        category: "Account Access",
+        priority: "High",
+        status: "Open",
+        assignedTeam: "Security Team",
+        createdDate: "2023-06-12",
+        source: "AI Self-Service",
       },
       {
-        id: 'TK-005',
-        employeeName: 'Michael Wilson',
-        category: 'Network Access',
-        priority: 'Medium',
-        status: 'Closed',
-        assignedTeam: 'Network Team',
-        createdDate: '2023-06-11',
-        source: 'Portal'
-      }
+        id: "TK-005",
+        employeeName: "Michael Wilson",
+        category: "Network Access",
+        priority: "Medium",
+        status: "Closed",
+        assignedTeam: "Network Team",
+        createdDate: "2023-06-11",
+        source: "Portal",
+      },
     ];
     setTickets(mockTickets);
   }, []);
 
   // Filter tickets based on selected filters
-  const filteredTickets = tickets.filter(ticket => {
-    const statusMatch = filterStatus === 'all' || ticket.status.toLowerCase() === filterStatus;
-    const categoryMatch = filterCategory === 'all' || ticket.category === filterCategory;
-    const searchMatch = ticket.employeeName.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                        ticket.id.toLowerCase().includes(searchTerm.toLowerCase());
-    
+  const filteredTickets = tickets.filter((ticket) => {
+    const statusMatch =
+      filterStatus === "all" || ticket.status.toLowerCase() === filterStatus;
+    const categoryMatch =
+      filterCategory === "all" || ticket.category === filterCategory;
+    const searchMatch =
+      ticket.employeeName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      ticket.id.toLowerCase().includes(searchTerm.toLowerCase());
+
     return statusMatch && categoryMatch && searchMatch;
   });
 
@@ -113,27 +116,40 @@ export default function AdminDashboard() {
     openTickets: 23,
     resolvedTickets: 89,
     pendingSLA: 12,
-    aiResolved: 45
+    aiResolved: 45,
   };
 
   // Chart data for Tickets Over Time (Line Chart)
   const lineChartData = {
-    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    labels: [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ],
     datasets: [
       {
-        label: 'Tickets Created',
+        label: "Tickets Created",
         data: [65, 59, 80, 81, 56, 55, 40, 50, 65, 59, 80, 81],
         fill: false,
-        backgroundColor: 'rgb(75, 192, 192)',
-        borderColor: 'rgba(75, 192, 192, 0.8)',
+        backgroundColor: "rgb(75, 192, 192)",
+        borderColor: "rgba(75, 192, 192, 0.8)",
         tension: 0.1,
       },
       {
-        label: 'Tickets Resolved',
+        label: "Tickets Resolved",
         data: [45, 49, 60, 71, 46, 45, 30, 40, 55, 49, 70, 71],
         fill: false,
-        backgroundColor: 'rgb(54, 162, 235)',
-        borderColor: 'rgba(54, 162, 235, 0.8)',
+        backgroundColor: "rgb(54, 162, 235)",
+        borderColor: "rgba(54, 162, 235, 0.8)",
         tension: 0.1,
       },
     ],
@@ -143,11 +159,11 @@ export default function AdminDashboard() {
     responsive: true,
     plugins: {
       legend: {
-        position: 'top',
+        position: "top",
       },
       title: {
         display: true,
-        text: 'Tickets Over Time',
+        text: "Tickets Over Time",
       },
     },
     scales: {
@@ -155,36 +171,36 @@ export default function AdminDashboard() {
         beginAtZero: true,
         title: {
           display: true,
-          text: 'Number of Tickets'
-        }
+          text: "Number of Tickets",
+        },
       },
       x: {
         title: {
           display: true,
-          text: 'Month'
-        }
-      }
+          text: "Month",
+        },
+      },
     },
   };
 
   // Chart data for Tickets by Status (Doughnut Chart)
   const doughnutChartData = {
-    labels: ['Open', 'In Progress', 'Resolved', 'Closed'],
+    labels: ["Open", "In Progress", "Resolved", "Closed"],
     datasets: [
       {
-        label: 'Tickets by Status',
+        label: "Tickets by Status",
         data: [18, 27, 27, 28],
         backgroundColor: [
-          'rgba(239, 68, 68, 0.8)',
-          'rgba(59, 130, 246, 0.8)',
-          'rgba(16, 185, 129, 0.8)',
-          'rgba(107, 114, 128, 0.8)',
+          "rgba(239, 68, 68, 0.8)",
+          "rgba(59, 130, 246, 0.8)",
+          "rgba(16, 185, 129, 0.8)",
+          "rgba(107, 114, 128, 0.8)",
         ],
         borderColor: [
-          'rgba(239, 68, 68, 1)',
-          'rgba(59, 130, 246, 1)',
-          'rgba(16, 185, 129, 1)',
-          'rgba(107, 114, 128, 1)',
+          "rgba(239, 68, 68, 1)",
+          "rgba(59, 130, 246, 1)",
+          "rgba(16, 185, 129, 1)",
+          "rgba(107, 114, 128, 1)",
         ],
         borderWidth: 1,
       },
@@ -193,24 +209,30 @@ export default function AdminDashboard() {
 
   // Chart data for Top Recurring Issues (Bar Chart)
   const barChartData = {
-    labels: ['VPN Access', 'Password Reset', 'Software Install', 'Hardware', 'Email Config'],
+    labels: [
+      "VPN Access",
+      "Password Reset",
+      "Software Install",
+      "Hardware",
+      "Email Config",
+    ],
     datasets: [
       {
-        label: 'Number of Tickets',
+        label: "Number of Tickets",
         data: [24, 18, 15, 12, 8],
         backgroundColor: [
-          'rgba(239, 68, 68, 0.8)',
-          'rgba(245, 158, 11, 0.8)',
-          'rgba(16, 185, 129, 0.8)',
-          'rgba(59, 130, 246, 0.8)',
-          'rgba(139, 92, 246, 0.8)',
+          "rgba(239, 68, 68, 0.8)",
+          "rgba(245, 158, 11, 0.8)",
+          "rgba(16, 185, 129, 0.8)",
+          "rgba(59, 130, 246, 0.8)",
+          "rgba(139, 92, 246, 0.8)",
         ],
         borderColor: [
-          'rgba(239, 68, 68, 1)',
-          'rgba(245, 158, 11, 1)',
-          'rgba(16, 185, 129, 1)',
-          'rgba(59, 130, 246, 1)',
-          'rgba(139, 92, 246, 1)',
+          "rgba(239, 68, 68, 1)",
+          "rgba(245, 158, 11, 1)",
+          "rgba(16, 185, 129, 1)",
+          "rgba(59, 130, 246, 1)",
+          "rgba(139, 92, 246, 1)",
         ],
         borderWidth: 1,
       },
@@ -225,7 +247,7 @@ export default function AdminDashboard() {
       },
       title: {
         display: true,
-        text: 'Top Recurring Issues',
+        text: "Top Recurring Issues",
       },
     },
     scales: {
@@ -233,8 +255,8 @@ export default function AdminDashboard() {
         beginAtZero: true,
         title: {
           display: true,
-          text: 'Number of Tickets'
-        }
+          text: "Number of Tickets",
+        },
       },
     },
   };
@@ -249,22 +271,82 @@ export default function AdminDashboard() {
       <div className="flex flex-col items-center justify-between">
         {/* <div className = "flex flex-row items-center gap-1"> */}
         {/* <span className={`p-3 rounded-xl ${color}`} >{icon}</span> */}
-        <p className={`text-md w-full text-center font-medium text-gray-600 font-${color}`}>{title}</p> 
+        <p
+          className={`text-md w-full text-center font-medium text-gray-600 font-${color}`}
+        >
+          {title}
+        </p>
         {/* </div> */}
-        
+
         <div>
-          
-          <p className="text-2xl font-bold text-center w-full text-gray-900 mt-1">{value}</p>
+          <p className="text-2xl font-bold text-center w-full text-gray-900 mt-1">
+            {value}
+          </p>
           {trend && (
-            <p className={`text-xs mt-1 ${trend.includes('+') ? 'text-green-600' : 'text-red-600'}`}>
+            <p
+              className={`text-xs mt-1 ${
+                trend.includes("+") ? "text-green-600" : "text-red-600"
+              }`}
+            >
               {trend} from last week
             </p>
           )}
         </div>
-        
       </div>
     </motion.div>
   );
+
+  // PDF Export Handler
+  const handleExportPDF = async () => {
+    try {
+      // Transform ticket data to match PDF route expectations
+      const transformedTickets = filteredTickets.map((ticket) => {
+        // Convert priority string to number
+        const priorityMap = { High: 5, Medium: 3, Low: 1 };
+        const priority = priorityMap[ticket.priority] || 3;
+
+        return {
+          id: ticket.id,
+          name: `${ticket.category} - ${ticket.employeeName}`,
+          title: `${ticket.category} - ${ticket.employeeName}`,
+          status: ticket.status,
+          priority: priority,
+          requester: ticket.employeeName,
+          created_at: ticket.createdDate || ticket.date,
+          date: ticket.createdDate || ticket.date,
+        };
+      });
+
+      const res = await fetch("/api/export/pdf", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          tickets: transformedTickets,
+          title: "TickIT Hub - Admin Ticket Report",
+        }),
+      });
+
+      if (!res.ok) {
+        console.error("PDF export failed!");
+        return;
+      }
+
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "admin-ticket-report.pdf";
+      a.click();
+
+      // Clean up the object URL
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.log("PDF error: ", err);
+    }
+  };
 
   // Quick Actions Component
   const QuickActions = () => (
@@ -275,10 +357,16 @@ export default function AdminDashboard() {
     >
       <h3 className="font-semibold text-gray-900 mb-4">Quick Actions</h3>
       <div className="grid grid-cols-2 gap-3">
-        <button className="p-3 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors text-blue-700 font-medium text-sm">
+        <button
+          onClick={() => (window.location.href = "/chat")}
+          className="p-3 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors text-blue-700 font-medium text-sm cursor-pointer"
+        >
           New Ticket
         </button>
-        <button className="p-3 bg-green-50 hover:bg-green-100 rounded-xl transition-colors text-green-700 font-medium text-sm">
+        <button
+          onClick={handleExportPDF}
+          className="p-3 bg-green-50 hover:bg-green-100 rounded-xl transition-colors text-green-700 font-medium text-sm cursor-pointer"
+        >
           Generate Report
         </button>
         <button className="p-3 bg-purple-50 hover:bg-purple-100 rounded-xl transition-colors text-purple-700 font-medium text-sm">
@@ -302,21 +390,38 @@ export default function AdminDashboard() {
       <h3 className="font-semibold text-gray-900 mb-4">Recent Activity</h3>
       <div className="space-y-3">
         {tickets.slice(0, 4).map((ticket, index) => (
-          <div key={ticket.id} className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg transition-colors">
-            <div className={`w-2 h-2 rounded-full ${
-              ticket.status === 'Open' ? 'bg-red-500' :
-              ticket.status === 'In Progress' ? 'bg-blue-500' :
-              ticket.status === 'Resolved' ? 'bg-green-500' : 'bg-gray-500'
-            }`} />
+          <div
+            key={ticket.id}
+            className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg transition-colors"
+          >
+            <div
+              className={`w-2 h-2 rounded-full ${
+                ticket.status === "Open"
+                  ? "bg-red-500"
+                  : ticket.status === "In Progress"
+                  ? "bg-blue-500"
+                  : ticket.status === "Resolved"
+                  ? "bg-green-500"
+                  : "bg-gray-500"
+              }`}
+            />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-900 truncate">{ticket.employeeName}</p>
-              <p className="text-xs text-gray-500 truncate">{ticket.category}</p>
+              <p className="text-sm font-medium text-gray-900 truncate">
+                {ticket.employeeName}
+              </p>
+              <p className="text-xs text-gray-500 truncate">
+                {ticket.category}
+              </p>
             </div>
-            <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-              ticket.priority === 'High' ? 'bg-red-100 text-red-700' :
-              ticket.priority === 'Medium' ? 'bg-yellow-100 text-yellow-700' :
-              'bg-green-100 text-green-700'
-            }`}>
+            <span
+              className={`px-2 py-1 rounded-full text-xs font-medium ${
+                ticket.priority === "High"
+                  ? "bg-red-100 text-red-700"
+                  : ticket.priority === "Medium"
+                  ? "bg-yellow-100 text-yellow-700"
+                  : "bg-green-100 text-green-700"
+              }`}
+            >
               {ticket.priority}
             </span>
           </div>
@@ -327,8 +432,8 @@ export default function AdminDashboard() {
 
   // Render different content based on active tab
   const renderContent = () => {
-    switch(activeTab) {
-      case 'dashboard':
+    switch (activeTab) {
+      case "dashboard":
         return (
           <div className="space-y-6">
             {/* Header with Time Filter */}
@@ -341,17 +446,42 @@ export default function AdminDashboard() {
                 <h1 className="text-2xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
                   Admin Dashboard
                 </h1>
-                <p className="text-gray-500 mt-1">Comprehensive overview of ticket management system</p>
+                <p className="text-gray-500 mt-1">
+                  Comprehensive overview of ticket management system
+                </p>
               </div>
-              <select 
-                value={timeRange}
-                onChange={(e) => setTimeRange(e.target.value)}
-                className="cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="24h">Last 24 hours</option>
-                <option value="7days">Last 7 days</option>
-                <option value="30days">Last 30 days</option>
-              </select>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => (window.location.href = "/tickets/glpi")}
+                  className="cursor-pointer px-4 py-2 bg-purple-500 text-white rounded-xl hover:bg-purple-600 transition-colors text-sm font-medium"
+                >
+                  GLPI Tickets
+                </button>
+
+                <button
+                  onClick={() => (window.location.href = "/tickets/email")}
+                  className="cursor-pointer px-4 py-2 bg-yellow-500 text-white rounded-xl hover:bg-yellow-600 transition-colors text-sm font-medium"
+                >
+                  Email Tickets
+                </button>
+
+                <button
+                  onClick={() => (window.location.href = "/tickets/solman")}
+                  className="cursor-pointer px-4 py-2 bg-green-500 text-white rounded-xl hover:bg-green-600 transition-colors text-sm font-medium"
+                >
+                  Solman
+                </button>
+
+                <select
+                  value={timeRange}
+                  onChange={(e) => setTimeRange(e.target.value)}
+                  className="border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="24h">Last 24 hours</option>
+                  <option value="7days">Last 7 days</option>
+                  <option value="30days">Last 30 days</option>
+                </select>
+              </div>
             </motion.div>
 
             {/* Stats Grid */}
@@ -405,10 +535,12 @@ export default function AdminDashboard() {
                 {/* Charts Section */}
                 <div className="grid grid-cols-1 gap-6">
                   <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Tickets Over Time</h3>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                      Tickets Over Time
+                    </h3>
                     <div className="h-64">
-                      <Line 
-                        data={lineChartData} 
+                      <Line
+                        data={lineChartData}
                         options={{
                           ...lineChartOptions,
                           maintainAspectRatio: false,
@@ -419,16 +551,18 @@ export default function AdminDashboard() {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6">
-                      <h3 className="text-lg font-semibold text-gray-900 mb-4">Tickets by Status</h3>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                        Tickets by Status
+                      </h3>
                       <div className="h-64">
-                        <Doughnut 
+                        <Doughnut
                           data={doughnutChartData}
                           options={{
                             responsive: true,
                             maintainAspectRatio: false,
                             plugins: {
                               legend: {
-                                position: 'bottom',
+                                position: "bottom",
                               },
                             },
                           }}
@@ -437,10 +571,12 @@ export default function AdminDashboard() {
                     </div>
 
                     <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6">
-                      <h3 className="text-lg font-semibold text-gray-900 mb-4">Top Recurring Issues</h3>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                        Top Recurring Issues
+                      </h3>
                       <div className="h-64">
-                        <Bar 
-                          data={barChartData} 
+                        <Bar
+                          data={barChartData}
                           options={{
                             ...barChartOptions,
                             maintainAspectRatio: false,
@@ -460,13 +596,24 @@ export default function AdminDashboard() {
               transition={{ delay: 0.4 }}
               className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl border border-blue-200 p-6"
             >
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">AI Insights & Recommendations</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                AI Insights & Recommendations
+              </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <h4 className="font-medium text-gray-700 mb-3">Top Suggested KB Articles</h4>
+                  <h4 className="font-medium text-gray-700 mb-3">
+                    Top Suggested KB Articles
+                  </h4>
                   <div className="space-y-2">
-                    {['How to reset your password', 'VPN access troubleshooting', 'Email setup guide'].map((article, index) => (
-                      <div key={index} className="flex items-center gap-3 p-3 bg-white rounded-xl border">
+                    {[
+                      "How to reset your password",
+                      "VPN access troubleshooting",
+                      "Email setup guide",
+                    ].map((article, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center gap-3 p-3 bg-white rounded-xl border"
+                      >
                         <div className="w-2 h-2 bg-green-500 rounded-full" />
                         <span className="text-sm text-gray-700">{article}</span>
                       </div>
@@ -474,19 +621,33 @@ export default function AdminDashboard() {
                   </div>
                 </div>
                 <div>
-                  <h4 className="font-medium text-gray-700 mb-3">Performance Metrics</h4>
+                  <h4 className="font-medium text-gray-700 mb-3">
+                    Performance Metrics
+                  </h4>
                   <div className="space-y-3">
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-600">AI Resolution Rate</span>
-                      <span className="text-sm font-semibold text-green-600">36%</span>
+                      <span className="text-sm text-gray-600">
+                        AI Resolution Rate
+                      </span>
+                      <span className="text-sm font-semibold text-green-600">
+                        36%
+                      </span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-600">Avg. Response Time</span>
-                      <span className="text-sm font-semibold text-blue-600">2.3h</span>
+                      <span className="text-sm text-gray-600">
+                        Avg. Response Time
+                      </span>
+                      <span className="text-sm font-semibold text-blue-600">
+                        2.3h
+                      </span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-600">Customer Satisfaction</span>
-                      <span className="text-sm font-semibold text-purple-600">94%</span>
+                      <span className="text-sm text-gray-600">
+                        Customer Satisfaction
+                      </span>
+                      <span className="text-sm font-semibold text-purple-600">
+                        94%
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -499,7 +660,9 @@ export default function AdminDashboard() {
       default:
         return (
           <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">{activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">
+              {activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
+            </h3>
             <p className="text-gray-500">Content for {activeTab} section</p>
           </div>
         );
@@ -513,9 +676,9 @@ export default function AdminDashboard() {
       whileTap={{ scale: 0.98 }}
       onClick={() => setActiveTab(tab)}
       className={`w-full text-left flex items-center px-4 py-3 text-sm font-medium rounded-xl transition-all duration-300 cursor-pointer ${
-        isActive 
-          ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25' 
-          : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
+        isActive
+          ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
+          : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
       }`}
     >
       <span className="mr-3 text-lg">{icon}</span>
@@ -527,15 +690,20 @@ export default function AdminDashboard() {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
       <Head>
         <title>Admin Dashboard - PowerGrid AI Ticketing</title>
-        <meta name="description" content="Admin dashboard for PowerGrid AI Ticketing System" />
+        <meta
+          name="description"
+          content="Admin dashboard for PowerGrid AI Ticketing System"
+        />
       </Head>
 
       <div className="flex">
         {/* Enhanced Sidebar */}
-        <motion.div 
+        <motion.div
           initial={{ x: -100, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
-          className={`${sidebarOpen ? 'block' : 'hidden'} md:block md:w-64 bg-white/80 backdrop-blur-xl h-screen sticky top-0 overflow-y-auto border-r border-gray-200/50`}
+          className={`${
+            sidebarOpen ? "block" : "hidden"
+          } md:block md:w-64 bg-white/80 backdrop-blur-xl h-screen sticky top-0 overflow-y-auto border-r border-gray-200/50`}
         >
           <div className="p-6">
             {/* Logo */}
@@ -555,12 +723,42 @@ export default function AdminDashboard() {
 
             {/* Navigation */}
             <nav className="space-y-2">
-              <SidebarButton tab="dashboard" icon="📊" label="Dashboard" isActive={activeTab === 'dashboard'} />
-              <SidebarButton tab="tickets" icon="🎫" label="Tickets" isActive={activeTab === 'tickets'} />
-              <SidebarButton tab="teams" icon="👥" label="Teams & Agents" isActive={activeTab === 'teams'} />
-              <SidebarButton tab="reports" icon="📈" label="Reports & Analytics" isActive={activeTab === 'reports'} />
-              <SidebarButton tab="kb" icon="📚" label="Knowledge Base" isActive={activeTab === 'kb'} />
-              <SidebarButton tab="settings" icon="⚙️" label="Settings" isActive={activeTab === 'settings'} />
+              <SidebarButton
+                tab="dashboard"
+                icon="📊"
+                label="Dashboard"
+                isActive={activeTab === "dashboard"}
+              />
+              <SidebarButton
+                tab="tickets"
+                icon="🎫"
+                label="Tickets"
+                isActive={activeTab === "tickets"}
+              />
+              <SidebarButton
+                tab="teams"
+                icon="👥"
+                label="Teams & Agents"
+                isActive={activeTab === "teams"}
+              />
+              <SidebarButton
+                tab="reports"
+                icon="📈"
+                label="Reports & Analytics"
+                isActive={activeTab === "reports"}
+              />
+              <SidebarButton
+                tab="kb"
+                icon="📚"
+                label="Knowledge Base"
+                isActive={activeTab === "kb"}
+              />
+              <SidebarButton
+                tab="settings"
+                icon="⚙️"
+                label="Settings"
+                isActive={activeTab === "settings"}
+              />
             </nav>
 
             {/* User Profile */}
@@ -575,7 +773,9 @@ export default function AdminDashboard() {
                   <span className="text-white font-semibold text-sm">A</span>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-gray-900">Admin User</p>
+                  <p className="text-sm font-medium text-gray-900">
+                    Admin User
+                  </p>
                   <p className="text-xs text-gray-500">Administrator</p>
                 </div>
               </div>

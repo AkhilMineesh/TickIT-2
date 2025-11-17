@@ -227,9 +227,9 @@ class EmailPipelineService {
     }
 
     console.log('🛠️ Generating GLPI request...')
-    const requestBody = await generateGLPIRequestBody(emailContent, action)
+    const requestBody = await generateGLPIRequestBody(emailContent, action, 'email', emailData.from)
     
-    // Override requester with actual email sender
+    // Override requester with actual email sender (in case it wasn't passed correctly)
     requestBody._users_id_requester = emailData.from
 
     console.log('⚡ Executing GLPI API...')
