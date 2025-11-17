@@ -1,10 +1,12 @@
 // components/LandingPage.js
 'use client';
 import { motion } from 'framer-motion';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 export default function LandingPage() {
   const [activeTab, setActiveTab] = useState('features');
+  const router = useRouter();
 
   const stats = [
     { number: '99%', label: 'Ticket Resolution Rate' },
@@ -124,6 +126,7 @@ export default function LandingPage() {
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
               <motion.button
+                onClick={() => router.push('/login')}
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className="cursor-pointer px-8 py-4 bg-gradient-to-r from-blue-500 to-indigo-600 text-white rounded-2xl font-semibold shadow-lg shadow-blue-500/25 hover:shadow-xl hover:shadow-blue-500/30 transition-all duration-300"
@@ -237,7 +240,7 @@ export default function LandingPage() {
                     <div className="text-xs text-blue-600 font-medium">{testimonial.company}</div>
                   </div>
                 </div>
-                <p className="text-gray-700 leading-relaxed italic">"{testimonial.content}"</p>
+                <p className="text-gray-700 leading-relaxed italic">&quot;{testimonial.content}&quot;</p>
               </motion.div>
             ))}
           </div>
