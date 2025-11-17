@@ -1,10 +1,13 @@
 // pages/admin/dashboard.js
 "use client";
+
 import { useState, useEffect } from "react";
 import Head from "next/head";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Line, Doughnut, Bar } from "react-chartjs-2";
 import profileIcon from "../../public/profile.png";
+import { supabase } from "@/lib/supabaseClient";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -32,6 +35,7 @@ ChartJS.register(
 );
 
 export default function AdminDashboard() {
+  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("dashboard");
   const [tickets, setTickets] = useState([]);
@@ -686,6 +690,16 @@ export default function AdminDashboard() {
     </motion.button>
   );
 
+  const handleLogout = async () => {
+    try {
+      await supabase?.auth?.signOut();
+    } catch (error) {
+      console.error("Logout error", error);
+    } finally {
+      router.push("/login");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
       <Head>
@@ -695,6 +709,30 @@ export default function AdminDashboard() {
           content="Admin dashboard for PowerGrid AI Ticketing System"
         />
       </Head>
+
+      <header className="sticky top-0 z-30 flex flex-col gap-3 md:flex-row md:items-center md:justify-between bg-white/80 backdrop-blur border-b border-white/40 px-6 py-4 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl shadow-lg">
+            <span className="text-white font-bold text-lg">PG</span>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-gray-900">PowerGrid Admin</p>
+            <p className="text-xs text-gray-500">Orchestrating enterprise support</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-4 text-sm text-gray-600">
+          <span className="hidden sm:inline-flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            All systems operational
+          </span>
+          <button
+            onClick={handleLogout}
+            className="cursor-pointer px-4 py-2 rounded-xl bg-gray-900 text-white text-sm font-semibold shadow-lg hover:bg-gray-800 transition-colors"
+          >
+            Logout
+          </button>
+        </div>
+      </header>
 
       <div className="flex">
         {/* Enhanced Sidebar */}
