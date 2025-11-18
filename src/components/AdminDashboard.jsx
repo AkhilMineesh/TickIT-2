@@ -1,7 +1,7 @@
 // pages/admin/dashboard.js
 "use client";
 import { LayoutDashboard, Tags, Users, ChartNoAxesCombined, BookCopy, Settings} from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Head from "next/head";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -44,64 +44,7 @@ export default function AdminDashboard() {
   const [filterCategory, setFilterCategory] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [timeRange, setTimeRange] = useState("7days");
-  const [loading, setLoading] = useState(true);
-
-  // Mock data - in a real app, this would come from an API
-  useEffect(() => {
-    const mockTickets = [
-      {
-        id: "TK-001",
-        employeeName: "John Doe",
-        category: "Network Access",
-        priority: "High",
-        status: "Open",
-        assignedTeam: "Network Team",
-        createdDate: "2023-06-15",
-        source: "AI Self-Service",
-      },
-      {
-        id: "TK-002",
-        employeeName: "Jane Smith",
-        category: "Software",
-        priority: "Medium",
-        status: "In Progress",
-        assignedTeam: "Software Team",
-        createdDate: "2023-06-14",
-        source: "Email",
-      },
-      {
-        id: "TK-003",
-        employeeName: "Robert Johnson",
-        category: "Hardware",
-        priority: "Low",
-        status: "Resolved",
-        assignedTeam: "Hardware Team",
-        createdDate: "2023-06-13",
-        source: "Portal",
-      },
-      {
-        id: "TK-004",
-        employeeName: "Emily Davis",
-        category: "Account Access",
-        priority: "High",
-        status: "Open",
-        assignedTeam: "Security Team",
-        createdDate: "2023-06-12",
-        source: "AI Self-Service",
-      },
-      {
-        id: "TK-005",
-        employeeName: "Michael Wilson",
-        category: "Network Access",
-        priority: "Medium",
-        status: "Closed",
-        assignedTeam: "Network Team",
-        createdDate: "2023-06-11",
-        source: "Portal",
-      },
-    ];
-    setTickets(mockTickets);
-  }, []);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     async function loadTickets() {
@@ -109,6 +52,7 @@ export default function AdminDashboard() {
   
       if (!supabase) {
         console.error("Supabase client not initialized.");
+        setLoading(false);
         return;
       }
   
@@ -117,37 +61,27 @@ export default function AdminDashboard() {
         .select("*")
         .order("id", { ascending: true });
   
-      if (error) console.error("Error fetching tickets:", error);
-      else setTickets(data || []);
-  
+      if (error) {
+        console.error("Error fetching tickets:", error);
+      } else {
+        console.log("Admin tickets loaded:", data?.length ?? 0);
+        setTickets(data || []);
+      }
+
       setLoading(false);
     }
-  
     loadTickets();
   }, []);
-
   const user = getUser()  
-  // Filter tickets based on selected filters
-  // const filteredTickets = tickets.filter((ticket) => {
-  //   const statusMatch =
-  //     filterStatus === "all" || ticket.status.toLowerCase() === filterStatus;
-  //   const categoryMatch =
-  //     filterCategory === "all" || ticket.category === filterCategory;
-  //   const searchMatch =
-  //     ticket.employeeName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-  //     ticket.id.toLowerCase().includes(searchTerm.toLowerCase());
-
-  //   return statusMatch && categoryMatch && searchMatch;
-  // });
-
-  // Stats data
-  const stats = {
+  const stats = useMemo(() => ({
     totalTickets: tickets.length,
-    openTickets: tickets.filter((ticket) => ticket.status === "Open").length,
-    resolvedTickets: tickets.filter((ticket) => ticket.status === "Resolved").length,
-    pendingSLA: tickets.filter((ticket) => ticket.status === "Pending SLA").length,
-    aiResolved: tickets.filter((ticket) => ticket.status === "AI Resolved").length,
-  };
+    NewTickets: tickets.filter((ticket) => ticket.status_label === "New").length,
+    PendingTickets: tickets.filter((ticket) => ticket.status_label === "Pending").length,
+    assignedTickets: tickets.filter((ticket) => ticket.status_label === "Processing (assigned)").length,
+    plannedTickets: tickets.filter((ticket) => ticket.status_label === "Processing (planned)").length,
+    ResolvedTickets: tickets.filter((ticket) => ticket.status_label === "Solved").length,
+    ClosedTickets: tickets.filter((ticket) => ticket.status_label === "Closed").length,
+  }), [tickets]);
 
   // Chart data for Tickets Over Time (Line Chart)
   const lineChartData = {
@@ -292,21 +226,23 @@ export default function AdminDashboard() {
   };
 
   // Enhanced Stats Cards with modern design
-  const StatCard = ({ title, value, icon, color, trend }) => (
+  const StatCard = ({ title, value, icon, color, trend, details = [] }) => (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-3 pt-3 pb-6 hover:shadow-xl transition-all duration-300"
     >
       <div className="flex flex-col items-center justify-between">
-        {/* <div className = "flex flex-row items-center gap-1"> */}
-        {/* <span className={`p-3 rounded-xl ${color}`} >{icon}</span> */}
+        {icon && (
+          <span className={`mb-2 inline-flex h-10 w-10 items-center justify-center rounded-xl ${color}`}>
+            {icon}
+          </span>
+        )}
         <p
           className={`text-md w-full text-center font-medium text-gray-600 font-${color}`}
         >
           {title}
         </p>
-        {/* </div> */}
 
         <div>
           <p className="text-2xl font-bold text-center w-full text-gray-900 mt-1">
@@ -321,11 +257,52 @@ export default function AdminDashboard() {
               {trend} from last week
             </p>
           )}
+          {details.length > 0 && (
+            <div className="mt-3 w-full space-y-2">
+              {details.map((detail) => (
+                <div
+                  key={detail.label}
+                  className="flex items-center justify-between text-sm text-gray-600"
+                >
+                  <span className="flex items-center gap-2">
+                    <span>{detail.icon}</span>
+                    <span>{detail.label}</span>
+                  </span>
+                  <span className={`font-semibold ${detail.color}`}>{detail.value}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </motion.div>
   );
-  console.log(tickets);
+  const DashboardLoading = () => (
+    <div className="space-y-6">
+      <div className="h-14 rounded-2xl border border-white/30 bg-white/60 animate-pulse" />
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        {Array.from({ length: 6 }).map((_, idx) => (
+          <div
+            key={`stat-skeleton-${idx}`}
+            className="h-32 rounded-2xl border border-white/30 bg-white/50 animate-pulse"
+          />
+        ))}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="space-y-6">
+          <div className="h-48 rounded-2xl border border-white/30 bg-white/50 animate-pulse" />
+          <div className="h-48 rounded-2xl border border-white/30 bg-white/50 animate-pulse" />
+        </div>
+        <div className="lg:col-span-2 space-y-6">
+          <div className="h-80 rounded-2xl border border-white/30 bg-white/50 animate-pulse" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="h-64 rounded-2xl border border-white/30 bg-white/50 animate-pulse" />
+            <div className="h-64 rounded-2xl border border-white/30 bg-white/50 animate-pulse" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
   // PDF Export Handler
   const handleExportPDF = async () => {
     try {
@@ -465,6 +442,9 @@ export default function AdminDashboard() {
   const renderContent = () => {
     switch (activeTab) {
       case "dashboard":
+        if (loading && tickets.length === 0) {
+          return <DashboardLoading />;
+        }
         return (
           <div className="space-y-6">
             {/* Header with Time Filter */}
@@ -516,7 +496,7 @@ export default function AdminDashboard() {
             </motion.div>
 
             {/* Stats Grid */}
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
               <StatCard
                 title="Total Tickets"
                 value={stats.totalTickets}
@@ -525,31 +505,47 @@ export default function AdminDashboard() {
                 trend="+12%"
               />
               <StatCard
-                title="Open Tickets"
-                value={stats.openTickets}
-                color="bg-red-500/10 text-red-600"
-                icon="⚠️"
+                title="New Tickets"
+                value={stats.NewTickets}
+                color="bg-sky-500/10 text-sky-600"
+                icon="🆕"
                 trend="+5%"
               />
               <StatCard
-                title="Resolved"
-                value={stats.resolvedTickets}
-                color="bg-green-500/10 text-green-600"
-                icon="✅"
+                title="Pending Tickets"
+                value={stats.PendingTickets}
+                color="bg-amber-500/10 text-amber-600"
+                icon="⏳"
                 trend="+18%"
               />
               <StatCard
-                title="Pending SLA"
-                value={stats.pendingSLA}
-                color="bg-yellow-500/10 text-yellow-600"
-                icon="⏰"
+                title="Assigned Tickets"
+                icon="🗂️"
+                color="bg-green-500/10 text-green-600"
+                value={stats.assignedTickets}
+                trend="+8%"
+              />
+
+              <StatCard
+                title="Planned Tickets"
+                icon="📅"
+                color="bg-blue-500/10 text-blue-600"
+                value={stats.plannedTickets}
+                trend="+4%"
+              />
+
+              <StatCard
+                title="Resolved Tickets"
+                value={stats.ResolvedTickets}
+                color="bg-emerald-500/10 text-emerald-600"
+                icon="✅"
                 trend="-3%"
               />
               <StatCard
-                title="AI Resolved"
-                value={stats.aiResolved}
+                title="Closed Tickets"
+                value={stats.ClosedTickets}
                 color="bg-purple-500/10 text-purple-600"
-                icon="🤖"
+                icon="🔒"
                 trend="+25%"
               />
             </div>
