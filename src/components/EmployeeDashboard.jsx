@@ -7,6 +7,7 @@ import TicketStats from "./dashboard/TicketStats";
 import SearchOptions from "./dashboard/SearchOptions";
 import TicketOverlay from "./dashboard/TicketOverlay";
 import { supabase } from "@/lib/supabaseClient";
+import { clearUser, getUser } from '@/lib/auth'
 
 /**
  * NOTE:
@@ -15,10 +16,7 @@ import { supabase } from "@/lib/supabaseClient";
  *   reduced recomputation, clearer variable names.
  */
 
-/* -----------------------------
-   Mock tickets removed - using only dynamic data from Supabase
-   ----------------------------- */
-
+const user = getUser() 
 /* -----------------------------
    Helper utilities (keeps logic out of JSX)
    ----------------------------- */
@@ -116,14 +114,17 @@ export default function EmployeeDashboard() {
         ) {
           acc.resolved++;
         } else if (
-          normalizedStatus.includes("closed") ||
-          normalizedStatus.includes("pending")
+          normalizedStatus.includes("closed")
         ) {
           acc.closed++;
         }
+        else if (normalizedStatus.includes("pending"))
+        {
+          acc.pending++;
+        }
         return acc;
       },
-      { open: 0, inProgress: 0, resolved: 0, closed: 0, total: 0 }
+      { open: 0, inProgress: 0, pending: 0, resolved: 0, closed: 0, total: 0 }
     );
   }, [tickets]);
 
@@ -177,9 +178,21 @@ export default function EmployeeDashboard() {
         // Fetch tickets from Supabase
         const { data, error: fetchError } = await supabase
           .from("ticket_details")
-          .select("*")
+          .select(`
+            *,
+            users:users!ticket_details_requester_fkey (
+              user_id,
+              username,
+              email,
+              full_name,
+              glpi_id
+            )
+          `)
+          .eq("_users_requester_id", user.glpi_id)
           .gte("created_at", startDate.toISOString())
           .order("created_at", { ascending: false });
+
+
 
         if (fetchError) {
           throw fetchError;
@@ -211,69 +224,82 @@ export default function EmployeeDashboard() {
      Search handler (useCallback)
      - optimized and clearer than many if/else chains
      ----------------------------- */
-  const handleSearch = useCallback(
-    (searchType, query = "") => {
-      setLoading(true);
-
-      // If there's no tickets yet, quickly clear results
-      if (!tickets || tickets.length === 0) {
-        setSearchResults([]);
-        setLoading(false);
-        return;
-      }
-
-      const q = (query || "").trim().toLowerCase();
-
-      // Helper: field matchers (support both schema and legacy fields)
-      const matchers = {
-        title: (t) => t.name?.toLowerCase().includes(q),
-        category: (t) => {
-          const category = t.itilcategory_label || t.category || "";
-          return category.toLowerCase().includes(q);
-        },
-        requester: (t) => {
-          const requester = t._users_requester_label || t.requester || "";
-          return requester.toLowerCase().includes(q);
-        },
-      };
-
-      let results = tickets;
-
-      if (searchType === "all") {
-        results = tickets;
-      } else if (searchType === "status") {
-        // If user passed an empty query for status, show all
-        // Support both schema and legacy status fields
-        results = q
-          ? tickets.filter((t) => {
-              const status = t.status_label || t.status || "";
-              return status.toLowerCase() === q;
-            })
-          : tickets;
-      } else if (q !== "") {
-        const fn = matchers[searchType];
-        if (fn) {
-          results = tickets.filter(fn);
-        } else {
-          // fallback: search title & category & requester (both schema and legacy)
-          results = tickets.filter((t) => {
-            const category = t.itilcategory_label || t.category || "";
-            const requester = t._users_requester_label || t.requester || "";
-            return (
-              t.name?.toLowerCase().includes(q) ||
-              category.toLowerCase().includes(q) ||
-              requester.toLowerCase().includes(q)
-            );
-          });
+     const handleSearch = useCallback(
+      (searchType, query = "") => {
+        setLoading(true);
+    
+        if (!tickets || tickets.length === 0) {
+          setSearchResults([]);
+          setLoading(false);
+          return;
         }
-      }
-
-      setSearchResults(results);
-      setLoading(false);
-    },
-    [tickets]
-  );
-
+    
+        const q = (query || "").trim().toLowerCase();
+    
+        let results = tickets;
+    
+        if (searchType === "all") {
+          results = tickets;
+        } else if (searchType === "status") {
+          if (q === "") {
+            results = tickets;
+          } else {
+            results = tickets.filter((t) => {
+              const status = t.status_label || t.status || "";
+              const normalizedStatus = status.toLowerCase();
+              
+              // Handle multiple possible status values for each filter
+              if (q === "new" || q === "open") {
+                return normalizedStatus.includes("new") || normalizedStatus.includes("open");
+              } else if (q === "in progress") {
+                return normalizedStatus.includes("progress") || 
+                       normalizedStatus.includes("processing") || 
+                       normalizedStatus.includes("assigned") || 
+                       normalizedStatus.includes("planned");
+              } else if (q === "solved" || q === "resolved") {
+                return normalizedStatus.includes("solved") || normalizedStatus.includes("resolved");
+              } else if (q === "closed") {
+                return normalizedStatus.includes("closed");
+              } else {
+                return normalizedStatus === q;
+              }
+            });
+          }
+        } else if (q !== "") {
+          // Your existing search logic for title, category, requester
+          const matchers = {
+            title: (t) => t.name?.toLowerCase().includes(q),
+            category: (t) => {
+              const category = t.itilcategory_label || t.category || "";
+              return category.toLowerCase().includes(q);
+            },
+            requester: (t) => {
+              const requester = t._users_requester_label || t.requester || "";
+              return requester.toLowerCase().includes(q);
+            },
+          };
+    
+          const fn = matchers[searchType];
+          if (fn) {
+            results = tickets.filter(fn);
+          } else {
+            results = tickets.filter((t) => {
+              const category = t.itilcategory_label || t.category || "";
+              const requester = t._users_requester_label || t.requester || "";
+              return (
+                t.name?.toLowerCase().includes(q) ||
+                category.toLowerCase().includes(q) ||
+                requester.toLowerCase().includes(q)
+              );
+            });
+          }
+        }
+    
+        setSearchResults(results);
+        setLoading(false);
+      },
+      [tickets]
+    );
   /* -----------------------------
      Small handlers (wrapped in useCallback for stable refs)
      ----------------------------- */
@@ -333,13 +359,13 @@ export default function EmployeeDashboard() {
             <div className="flex gap-3">
               <button
                 onClick={() => (window.location.href = "/chat")}
-                className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md transition-shadow text-sm font-medium"
+                className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md active:scale-90 transition-all text-sm font-medium"
               >
                 + New Ticket
               </button>
               <button
                 onClick={handleLogout}
-                className="cursor-pointer px-4 py-2 bg-gray-900 text-white rounded-xl shadow-md hover:bg-gray-800 transition-colors text-sm font-semibold"
+                className="cursor-pointer px-4 py-2 bg-gray-900 text-white rounded-xl shadow-md hover:bg-gray-800 active:scale-90 transition-all text-sm font-semibold"
               >
                 Logout
               </button>

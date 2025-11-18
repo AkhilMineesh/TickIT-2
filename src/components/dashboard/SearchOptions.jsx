@@ -17,25 +17,84 @@ export default function SearchOptions({
   };
 
   const handleQuickFilter = (status) => {
-    onSearch("status", status); // status filter
+    if (status === "All") {
+      onSearch("all", "");
+    } else {
+      // Map UI status to actual database status values
+      const statusMap = {
+        "New": "new", // or "open" depending on your database
+        "In Progress": "in progress", 
+        "Solved": "solved", // or "resolved" depending on your database
+        "Closed": "closed"
+      };
+      
+      const dbStatus = statusMap[status] || status.toLowerCase();
+      onSearch("status", dbStatus);
+    }
   };
 
   const handleInputChange = (e) => {
     const value = e.target.value;
     setQuery(value);
-    onSearch(searchType, value); // 🔥 live search as user types
+    
+    // Only search when there's input, otherwise show all
+    if (value.trim() !== "") {
+      onSearch(searchType, value);
+    } else {
+      onSearch("all", "");
+    }
+  };
+
+  // Get status badge class based on actual status value
+  const getStatusBadgeClass = (status) => {
+    const normalizedStatus = status?.toLowerCase() || "";
+    
+    if (normalizedStatus.includes("solved") || normalizedStatus.includes("resolved")) {
+      return "text-green-700 bg-green-100";
+    } else if (normalizedStatus.includes("new") || normalizedStatus.includes("open")) {
+      return "text-red-700 bg-red-100";
+    } else if (
+      normalizedStatus.includes("progress") ||
+      normalizedStatus.includes("processing") ||
+      normalizedStatus.includes("assigned") ||
+      normalizedStatus.includes("planned")
+    ) {
+      return "text-blue-700 bg-blue-100";
+    } else if (normalizedStatus.includes("closed")) {
+      return "text-gray-700 bg-gray-100";
+    }
+    return "text-gray-700 bg-gray-100";
+  };
+
+  // Format status for display - convert database status to UI labels
+  const formatStatusDisplay = (status) => {
+    const normalizedStatus = status?.toLowerCase() || "";
+    
+    if (normalizedStatus.includes("solved") || normalizedStatus.includes("resolved")) {
+      return "Solved";
+    } else if (normalizedStatus.includes("new") || normalizedStatus.includes("open")) {
+      return "New";
+    } else if (
+      normalizedStatus.includes("progress") ||
+      normalizedStatus.includes("processing") ||
+      normalizedStatus.includes("assigned") ||
+      normalizedStatus.includes("planned")
+    ) {
+      return "In Progress";
+    } else if (normalizedStatus.includes("closed")) {
+      return "Closed";
+    }
+    return status || "Unknown";
   };
 
   return (
     <div>
       {/* Quick Filters */}
       <div className="flex flex-wrap gap-2 mb-6">
-        {["All", "Open", "In Progress", "Resolved", "Closed"].map((status) => (
+        {["All", "New", "In Progress", "Solved", "Closed"].map((status) => (
           <button
             key={status}
-            onClick={() =>
-              status === "All" ? onSearch("all", "") : handleQuickFilter(status)
-            }
+            onClick={() => handleQuickFilter(status)}
             className="px-4 py-2 rounded-lg text-sm font-medium border border-gray-300 
                        bg-white hover:bg-blue-50 text-gray-700 hover:text-blue-700 
                        transition cursor-pointer"
@@ -54,14 +113,14 @@ export default function SearchOptions({
         >
           <option value="title">Title</option>
           <option value="category">Category</option>
-          <option value="requester">Requester</option>
+          {/* <option value="requester">Requester</option> */}
         </select>
 
         <input
           type="text"
           placeholder="Search..."
           value={query}
-          onChange={handleInputChange} // 🔥 quick search here
+          onChange={handleInputChange}
           className="flex-1 border border-gray-300 rounded-lg px-4 py-2 text-sm 
                      focus:ring-2 focus:ring-blue-500 focus:outline-none text-black"
         />
@@ -75,53 +134,58 @@ export default function SearchOptions({
         </button>
       </form>
 
-      {/* Results */}
+      {/* Results Table */}
       {loading ? (
         <p className="text-gray-500">Loading...</p>
       ) : searchResults.length === 0 ? (
         <p className="text-gray-500">No tickets found.</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3">
-          {searchResults.map((ticket) => {
-            // Map database schema fields with fallback to legacy fields
-            const status = ticket.status_label || ticket.status || "Open";
-            const category = ticket.itilcategory_label || ticket.category || "";
+        <div className="border border-gray-200 rounded-lg overflow-hidden">
+          <table className="w-full bg-white ">
+            <thead className="bg-gray-50 border-b border-gray-200 text-center">
+              <tr>
+                <th className="text-left py-3 px-4 font-semibold text-gray-700 text-sm">
+                  Title
+                </th>
+                <th className="text-left py-3 px-4 font-semibold text-gray-700 text-sm">
+                  Category
+                </th>
+                <th className="text-left py-3 px-4 font-semibold text-gray-700 text-sm">
+                  Status
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {searchResults.map((ticket) => {
+                const status = ticket.status_label || ticket.status || "New";
+                const category = ticket.itilcategory_label || ticket.category || "";
 
-            return (
-              <li
-                key={ticket.id}
-                onClick={() => onTicketClick(ticket)}
-                className="p-4 rounded-xl border border-gray-200 bg-gray-50 
-                           hover:bg-blue-50 cursor-pointer transition"
-              >
-                <h3 className="font-semibold text-gray-900">{ticket.name}</h3>
-                <p className="text-sm text-gray-500">
-                  {category}
-                  {/* • {ticket._users_requester_label || ticket.requester} */}
-                </p>
-                <span
-                  className={`inline-block mt-2 text-xs px-2 py-1 rounded-full font-medium
-                    ${
-                      status.toLowerCase().includes("resolved") ||
-                      status.toLowerCase().includes("solved")
-                        ? "text-green-700 bg-green-100"
-                        : status.toLowerCase().includes("new") ||
-                          status.toLowerCase().includes("open")
-                        ? "text-red-700 bg-red-100"
-                        : status.toLowerCase().includes("progress") ||
-                          status.toLowerCase().includes("processing") ||
-                          status.toLowerCase().includes("assigned") ||
-                          status.toLowerCase().includes("planned")
-                        ? "text-blue-700 bg-blue-100"
-                        : "text-gray-700 bg-gray-100"
-                    }`}
-                >
-                  {status}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+                return (
+                  <tr
+                    key={ticket.id}
+                    onClick={() => onTicketClick(ticket)}
+                    className="border-b border-gray-100 last:border-b-0 
+                               hover:bg-blue-50 cursor-pointer transition"
+                  >
+                    <td className="py-3 px-4">
+                      <div className="font-medium text-gray-900">{ticket.name}</div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="text-sm text-gray-600">{category}</div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <span
+                        className={`inline-block text-xs px-2 py-1 rounded-full font-medium ${getStatusBadgeClass(status)}`}
+                      >
+                        {formatStatusDisplay(status)}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

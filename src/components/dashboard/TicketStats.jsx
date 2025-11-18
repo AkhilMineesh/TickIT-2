@@ -12,7 +12,6 @@ export default function TicketStats({ stats, loading }) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
         </svg>
       ),
-      description: 'Awaiting assignment',
       trend: '+2 this week'
     },
     {
@@ -27,7 +26,7 @@ export default function TicketStats({ stats, loading }) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       ),
-      description: 'Currently being worked on',
+      
       trend: '+5 this week'
     },
     {
@@ -42,7 +41,7 @@ export default function TicketStats({ stats, loading }) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       ),
-      description: 'Awaiting information',
+      
       trend: '+1 this week'
     },
     {
@@ -57,7 +56,7 @@ export default function TicketStats({ stats, loading }) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       ),
-      description: 'Solved this month',
+      
       trend: '+12 this week'
     },
     {
@@ -72,7 +71,7 @@ export default function TicketStats({ stats, loading }) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
         </svg>
       ),
-      description: 'Completed and archived',
+      
       trend: '+8 this week'
     }
   ];
@@ -91,35 +90,29 @@ export default function TicketStats({ stats, loading }) {
           >
             {/* Header with Icon and Title */}
             <div className="flex items-center justify-center gap-1 mb-4">
-              <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-xl ${stat.bgColor} ${stat.textColor} group-hover:scale-110 transition-transform duration-300`}>
+              <div className="flex flex-row items-center gap-2">
+                <div className={`flex flex-row text-sm font-semibold p-2 gap-3 rounded-xl ${stat.bgColor} ${stat.textColor} group-hover:scale-110 transition-transform duration-300`}>
                   {stat.icon}
-                </div>
-                <div>
-                  <p className={`text-sm font-semibold ${stat.textColor}`}>
-                    {stat.title}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-1">
-                    {stat.description}
-                  </p>
+                  {stat.title}
                 </div>
               </div>
               
               {/* Trend Indicator */}
-              <div className={`text-xs text-center px-2 py-1 rounded-full ${stat.bgColor} ${stat.textColor} font-medium`}>
+              {/* <div className={`text-xs text-center px-2 py-1 rounded-full ${stat.bgColor} ${stat.textColor} font-medium`}>
                 {stat.trend}
-              </div>
+              </div> */}
             </div>
 
             {/* Main Value */}
             <div className="flex items-end justify-between mb-4">
-              <p className="text-3xl font-bold text-gray-900">
+              <h3 className="text-3xl font-bold text-gray-900">
                 {loading ? (
                   <div className="h-8 bg-gray-200 rounded animate-pulse w-12"></div>
                 ) : (
-                  stat.value
+                  stat.value != null ? stat.value : 0
                 )}
-              </p>
+                <p className="text-xs text-gray-500">tickets</p>
+              </h3>
               
               {/* Percentage */}
               <div className="text-right">
@@ -131,7 +124,7 @@ export default function TicketStats({ stats, loading }) {
             </div>
 
             {/* Progress Bar */}
-            <div className="mt-4">
+            {/* <div className="mt-4">
               <div className="flex justify-between text-xs text-gray-500 mb-2">
                 <span>Progress</span>
                 <span>{Math.round(percentage)}%</span>
@@ -144,7 +137,7 @@ export default function TicketStats({ stats, loading }) {
                   }}
                 ></div>
               </div>
-            </div>
+            </div> */}
 
             {/* Additional Metrics */}
             <div className="flex justify-between items-center mt-4 pt-4 border-t border-gray-100">

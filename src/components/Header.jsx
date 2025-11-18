@@ -21,7 +21,7 @@ export default function Header() {
   )
 
   return (
-    <header className="fixed top-0 left-0 right-0 bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 shadow-sm z-50">
+    <header className="fixed top-0 left-0 right-0 bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 shadow-sm z-1">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
@@ -116,12 +116,12 @@ export default function Header() {
             <div className="relative">
               <button
                 onClick={() => setOpen(!open)}
-                className="rounded-full aspect-square w-10 h-10 border border-gray-200 hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer"
+                className="rounded-full aspect-square w-12 h-12 border border-gray-200 hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer"
               >
                 <img
                   src="/profile.png"
                   alt="Profile"
-                  className="w-10 h-10 object-cover rounded-full"
+                  className="w-12 h-12 object-cover rounded-full"
                 />
               </button>
 
