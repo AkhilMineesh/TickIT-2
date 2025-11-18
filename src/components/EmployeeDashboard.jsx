@@ -102,8 +102,8 @@ export default function EmployeeDashboard() {
         ) {
           acc.open++;
         } else if (
-          normalizedStatus.includes("progress") ||
-          normalizedStatus.includes("processing") ||
+          normalizedStatus.includes("in-progress") ||
+          normalizedStatus.includes("process") ||
           normalizedStatus.includes("assigned") ||
           normalizedStatus.includes("planned")
         ) {
@@ -335,7 +335,7 @@ export default function EmployeeDashboard() {
           transition={{ duration: 0.6 }}
           className="mb-8"
         >
-          <div className="flex items-start justify-between">
+          <div className="flex flex-row lg:flex-row sm:flex-col items-center justify-between">
             <div className="flex items-center gap-4">
               <motion.div
                 initial={{ scale: 0 }}

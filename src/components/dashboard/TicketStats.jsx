@@ -4,9 +4,9 @@ export default function TicketStats({ stats, loading }) {
       title: 'New',
       value: stats.open,
       color: 'bg-green-500',
-      textColor: 'text-green-600',
-      borderColor: 'border-green-200',
-      bgColor: 'bg-green-50',
+      textColor: 'text-blue-600',
+      borderColor: 'border-blue-200',
+      bgColor: 'bg-blue-50',
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
@@ -18,9 +18,9 @@ export default function TicketStats({ stats, loading }) {
       title: 'In Progress',
       value: stats.inProgress,
       color: 'bg-blue-500',
-      textColor: 'text-blue-600',
-      borderColor: 'border-blue-200',
-      bgColor: 'bg-blue-50',
+      textColor: 'text-amber-600',
+      borderColor: 'border-amber-200',
+      bgColor: 'bg-amber-50',
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -33,9 +33,9 @@ export default function TicketStats({ stats, loading }) {
       title: 'Pending',
       value: stats.pending,
       color: 'bg-amber-500',
-      textColor: 'text-amber-600',
-      borderColor: 'border-amber-200',
-      bgColor: 'bg-amber-50',
+      textColor: 'text-violet-600',
+      borderColor: 'border-violet-200',
+      bgColor: 'bg-violet-50',
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -48,9 +48,9 @@ export default function TicketStats({ stats, loading }) {
       title: 'Solved',
       value: stats.resolved,
       color: 'bg-gray-500',
-      textColor: 'text-gray-600',
-      borderColor: 'border-gray-200',
-      bgColor: 'bg-gray-50',
+      textColor: 'text-green-600',
+      borderColor: 'border-green-200',
+      bgColor: 'bg-green-50',
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -63,9 +63,9 @@ export default function TicketStats({ stats, loading }) {
       title: 'Closed',
       value: stats.closed,
       color: 'bg-purple-500',
-      textColor: 'text-purple-600',
-      borderColor: 'border-purple-200',
-      bgColor: 'bg-purple-50',
+      textColor: 'text-gray-600',
+      borderColor: 'border-gray-200',
+      bgColor: 'bg-gray-50',
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -86,12 +86,12 @@ export default function TicketStats({ stats, loading }) {
         return (
           <div
             key={index}
-            className={`bg-white/80 backdrop-blur-xl rounded-2xl border ${stat.borderColor} p-6 hover:shadow-lg transition-all duration-300 hover:translate-y-[-2px] group flex-1 min-w-0`}
+            className={`md:scale-100 scale-80 bg-white/80 backdrop-blur-xl rounded-2xl border ${stat.borderColor} p-6 hover:shadow-lg transition-all duration-300 hover:translate-y-[-2px] group flex-1 min-w-0`}
           >
             {/* Header with Icon and Title */}
-            <div className="flex items-center justify-center gap-1 mb-4">
-              <div className="flex flex-row items-center gap-2">
-                <div className={`flex flex-row text-sm font-semibold p-2 gap-3 rounded-xl ${stat.bgColor} ${stat.textColor} group-hover:scale-110 transition-transform duration-300`}>
+            <div className="flex items-center justify-center gap-1 mb-4 transition-all duration-300">
+              <div className="flex flex-row items-center gap-2 md:scale-100 sm:scale-80 transition-all duration-300 ">
+                <div className={`flex flex-row text-sm font-semibold p-2 gap-3 rounded-xl ${stat.bgColor} ${stat.textColor} group-hover:scale-110 transition-all duration-300 `}>
                   {stat.icon}
                   {stat.title}
                 </div>
@@ -104,7 +104,7 @@ export default function TicketStats({ stats, loading }) {
             </div>
 
             {/* Main Value */}
-            <div className="flex items-end justify-between mb-4">
+            <div className="flex flex-col items-end justify-between mb-4 md:flex-row sm:items-center">
               <h3 className="text-3xl font-bold text-gray-900">
                 {loading ? (
                   <div className="h-8 bg-gray-200 rounded animate-pulse w-12"></div>
@@ -140,7 +140,7 @@ export default function TicketStats({ stats, loading }) {
             </div> */}
 
             {/* Additional Metrics */}
-            <div className="flex justify-between items-center mt-4 pt-4 border-t border-gray-100">
+            <div className="hidden md:flex flex justify-between items-center mt-4 pt-4 border-t border-gray-100 ">
               <div className="text-center">
                 <p className="text-xs text-gray-500">Avg. Time</p>
                 <p className="text-sm font-semibold text-gray-900">
@@ -153,10 +153,10 @@ export default function TicketStats({ stats, loading }) {
               <div className="text-center">
                 <p className="text-xs text-gray-500">SLA</p>
                 <p className={`text-sm font-semibold ${
-                  index === 0 ? 'text-green-600' : 
-                  index === 1 ? 'text-blue-600' : 
-                  index === 2 ? 'text-amber-600' :
-                  index === 3 ? 'text-gray-600' : 'text-purple-600'
+                  index === 0 ? 'text-blue-600' : 
+                  index === 1 ? 'text-amber-600' : 
+                  index === 2 ? 'text-violet-600' :
+                  index === 3 ? 'text-green-600' : 'text-gray-600'
                 }`}>
                   {index === 0 ? '95%' : 
                    index === 1 ? '92%' : 

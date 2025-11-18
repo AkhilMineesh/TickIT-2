@@ -1,15 +1,15 @@
 import ReactMarkdown from "react-markdown";
 
 const statusConfig = {
-  Open: "bg-green-100 text-green-700 border border-green-200",
-  "In Progress": "bg-blue-100 text-blue-700 border border-blue-200",
-  Pending: "bg-amber-100 text-amber-700 border border-amber-200",
-  Resolved: "bg-gray-100 text-gray-700 border border-gray-200",
-  Closed: "bg-purple-100 text-purple-700 border border-purple-200",
-  New: "bg-green-100 text-green-700 border border-green-200",
-  "Processing (assigned)": "bg-blue-100 text-blue-700 border border-blue-200",
-  "Processing (planned)": "bg-blue-100 text-blue-700 border border-blue-200",
-  Solved: "bg-gray-100 text-gray-700 border border-gray-200",
+  // Open: "bg-blue-100 text-blue-700 border border-blue-200",
+  "In Progress": "bg-amber-100 text-amber-700 border border-amber-200",
+  Pending: "bg-violet-100 text-violet-700 border border-violet-200",
+  // Resolved: "bg-gray-100 text-gray-700 border border-gray-200",
+  Closed: "bg-gray-100 text-gray-700 border border-purple-200",
+  New: "bg-blue-100 text-blue-700 border border-blue-200",
+  // "Processing (assigned)": "bg-blue-100 text-blue-700 border border-blue-200",
+  // "Processing (planned)": "bg-blue-100 text-blue-700 border border-blue-200",
+  Solved: "bg-green-100 text-green-700 border border-green-200",
 };
 
 const priorityConfig = {

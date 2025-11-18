@@ -52,18 +52,21 @@ export default function SearchOptions({
     if (normalizedStatus.includes("solved") || normalizedStatus.includes("resolved")) {
       return "text-green-700 bg-green-100";
     } else if (normalizedStatus.includes("new") || normalizedStatus.includes("open")) {
-      return "text-red-700 bg-red-100";
+      return "text-blue-700 bg-blue-100";
     } else if (
-      normalizedStatus.includes("progress") ||
-      normalizedStatus.includes("processing") ||
+      normalizedStatus.includes("in-progress") ||
+      normalizedStatus.includes("process") ||
       normalizedStatus.includes("assigned") ||
       normalizedStatus.includes("planned")
     ) {
-      return "text-blue-700 bg-blue-100";
+      return "text-amber-700 bg-amber-100";
     } else if (normalizedStatus.includes("closed")) {
       return "text-gray-700 bg-gray-100";
     }
-    return "text-gray-700 bg-gray-100";
+    else if (normalizedStatus.includes("pending"))
+      {
+        return "text-violet-700 bg-violet-100";
+      }
   };
 
   // Format status for display - convert database status to UI labels
