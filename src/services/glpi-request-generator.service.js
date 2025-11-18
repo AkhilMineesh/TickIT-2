@@ -72,8 +72,7 @@ async function generateCreateRequestWithAI(userMessage, userEmail, requestSource
 
     ### TECHNICAL CONTEXT:
     - type: Number (1=incident, 2=request)
-    - actiontime: Number (estimated minutes to resolve) (cannot be null, assume according to urgency and impact)
-    - global_validation: Number (1=waiting, 2=refused, 3=accepted) [approval status]
+
 
     ### CATEGORY MAPPING (itilcategories_id):
     1=VPN Access, 2=Network Issues, 3=Software Installation, 4=Hardware Repair,
@@ -100,11 +99,9 @@ async function generateCreateRequestWithAI(userMessage, userEmail, requestSource
       "impact": 4,
       "priority": 6,
       "itilcategories_id": 1,
-      "_users_id_requester": "user@company.com",
+      "_users_id_requester": 1,
       "_groups_id_assign": 1,
-      "type": 1,
-      "actiontime": 45,
-      "global_validation": 1
+      "type": 1
     }
   `
 
@@ -226,44 +223,44 @@ function detectGroupFromCategory(categoryId) {
   return groupMapping[categoryId] || 2 // Default to Software Team
 }
 
-// ADDED MISSING FUNCTION
-function getFallbackCreateRequest(userMessage, userEmail = 'user@powergrid.com', requestSource = null) {
-  // Map request source string to requesttypes_id
-  const requestTypeMap = {
-    email: 2,
-    chat: 7,
-    glpi: 8
-  }
+// // ADDED MISSING FUNCTION
+// function getFallbackCreateRequest(userMessage, userEmail = 'user@powergrid.com', requestSource = null) {
+//   // Map request source string to requesttypes_id
+//   const requestTypeMap = {
+//     email: 2,
+//     chat: 7,
+//     glpi: 8
+//   }
   
-  const normalizedSource = requestSource ? requestSource.toLowerCase() : null
-  const requestTypeId = normalizedSource ? requestTypeMap[normalizedSource] : null
+//   const normalizedSource = requestSource ? requestSource.toLowerCase() : null
+//   const requestTypeId = normalizedSource ? requestTypeMap[normalizedSource] : null
   
-  // Determine submission text based on source
-  let submissionText = 'Submitted via AI Chat Interface'
-  if (normalizedSource === 'email') {
-    submissionText = 'Submitted via Email'
-  } else if (normalizedSource === 'chat') {
-    submissionText = 'Submitted via AI Chat Interface'
-  } else if (normalizedSource === 'glpi') {
-    submissionText = 'Submitted via GLPI Website'
-  }
+//   // Determine submission text based on source
+//   let submissionText = 'Submitted via AI Chat Interface'
+//   if (normalizedSource === 'email') {
+//     submissionText = 'Submitted via Email'
+//   } else if (normalizedSource === 'chat') {
+//     submissionText = 'Submitted via AI Chat Interface'
+//   } else if (normalizedSource === 'glpi') {
+//     submissionText = 'Submitted via GLPI Website'
+//   }
   
-  // Enhanced fallback with all required fields
-  const fallback = {
-    name: `Ticket: ${userMessage.substring(0, 80)}`,
-    content: `User request: ${userMessage}\n\n${submissionText}`,
-    status: 1,
-    requesttypes_id: requestTypeId || 1,
-    urgency: 3,
-    impact: 3,
-    priority: 3,
-    itilcategories_id: 12,
-    _users_id_requester: userEmail,
-    _groups_id_assign: 2, // Default to Software Team
-    type: 1,
-    actiontime: 30,
-    global_validation: 1
-  }
+//   // Enhanced fallback with all required fields
+//   const fallback = {
+//     name: `Ticket: ${userMessage.substring(0, 80)}`,
+//     content: `User request: ${userMessage}\n\n${submissionText}`,
+//     status: 1,
+//     requesttypes_id: requestTypeId || 1,
+//     urgency: 3,
+//     impact: 3,
+//     priority: 3,
+//     itilcategories_id: 12,
+//     _users_id_requester: userEmail,
+//     _groups_id_assign: 2, // Default to Software Team
+//     type: 1,
+//     actiontime: 30,
+//     global_validation: 1
+//   }
   
-  return fallback
-}
+//   return fallback
+// }

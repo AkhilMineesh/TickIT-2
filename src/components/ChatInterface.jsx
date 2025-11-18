@@ -58,7 +58,7 @@ export default function ChatInterface() {
         },
         body: JSON.stringify({ 
           message: input,
-          user_email: 'user@powergrid.com' // TODO: Replace with actual user auth
+          user_email: 8 // TODO: Replace with actual user auth
         })
       })
 

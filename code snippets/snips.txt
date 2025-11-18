@@ -1,0 +1,4 @@
+    - actiontime: Number (estimated minutes to resolve) (cannot be null, assume according to urgency and impact)
+    - global_validation: Number (1=waiting, 2=refused, 3=accepted) [approval status]
+
+    

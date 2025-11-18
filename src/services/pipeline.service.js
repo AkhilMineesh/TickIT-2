@@ -2,6 +2,7 @@ import { determineGLPIAction } from './llm-router.service'
 import { generateGLPIRequestBody } from './glpi-request-generator.service'
 import { handleGeneralQuery } from './self-service.service'
 import { glpi } from '@/lib/glpi'
+import { executeTicketAction } from './supabase.service'
 
 export async function processUserRequest(userMessage, source = 'chat', userEmail = null) {
   console.log('=== STARTING 3-PART PIPELINE ===')
@@ -37,30 +38,44 @@ export async function processUserRequest(userMessage, source = 'chat', userEmail
       
       // REAL GLPI API CALLS
       try {
+        let glpiResponse
+
         switch (action) {
           case 'create':
-            result = await glpi.createTicket(requestBody)
+            glpiResponse = await glpi.createTicket(requestBody)
             break
           case 'update':
             if (!requestBody.id) {
               throw new Error('Ticket ID required for update')
             }
             const { id, ...updateFields } = requestBody
-            result = await glpi.updateTicket(id, updateFields)
+            glpiResponse = await glpi.updateTicket(id, updateFields)
             break
           case 'list':
-            result = await glpi.searchTickets(requestBody)
+            glpiResponse = await glpi.searchTickets(requestBody)
             break
           default:
             throw new Error(`Unknown GLPI action: ${action}`)
         }
         
+        if (glpiResponse && action !== 'list') {
+          try {
+            const supabasePayload = {
+              ...requestBody,
+              ...(glpiResponse?.id ? { id: glpiResponse.id } : {})
+            }
+            await executeTicketAction(action, supabasePayload)
+          } catch (supabaseError) {
+            console.error('Supabase ticket sync failed:', supabaseError)
+          }
+        }
+
         result = {
           success: true,
           action: action,
           glpi_api_called: true,
-          data: result,
-          glpi_response: result
+          data: glpiResponse,
+          glpi_response: glpiResponse
         }
         
       } catch (glpiError) {
