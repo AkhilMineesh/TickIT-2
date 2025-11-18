@@ -1,15 +1,15 @@
 export default function TicketStats({ stats, loading }) {
   const statCards = [
     {
-      title: 'Open Tickets',
+      title: 'New',
       value: stats.open,
-      color: 'bg-yellow-500',
-      textColor: 'text-yellow-600',
-      borderColor: 'border-yellow-200',
-      bgColor: 'bg-yellow-50',
+      color: 'bg-green-500',
+      textColor: 'text-green-600',
+      borderColor: 'border-green-200',
+      bgColor: 'bg-green-50',
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
         </svg>
       ),
       description: 'Awaiting assignment',
@@ -31,12 +31,27 @@ export default function TicketStats({ stats, loading }) {
       trend: '+5 this week'
     },
     {
-      title: 'Resolved',
+      title: 'Pending',
+      value: stats.pending,
+      color: 'bg-amber-500',
+      textColor: 'text-amber-600',
+      borderColor: 'border-amber-200',
+      bgColor: 'bg-amber-50',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      ),
+      description: 'Awaiting information',
+      trend: '+1 this week'
+    },
+    {
+      title: 'Solved',
       value: stats.resolved,
-      color: 'bg-green-500',
-      textColor: 'text-green-600',
-      borderColor: 'border-green-200',
-      bgColor: 'bg-green-50',
+      color: 'bg-gray-500',
+      textColor: 'text-gray-600',
+      borderColor: 'border-gray-200',
+      bgColor: 'bg-gray-50',
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -48,10 +63,10 @@ export default function TicketStats({ stats, loading }) {
     {
       title: 'Closed',
       value: stats.closed,
-      color: 'bg-gray-500',
-      textColor: 'text-gray-600',
-      borderColor: 'border-gray-200',
-      bgColor: 'bg-gray-50',
+      color: 'bg-purple-500',
+      textColor: 'text-purple-600',
+      borderColor: 'border-purple-200',
+      bgColor: 'bg-purple-50',
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -72,7 +87,7 @@ export default function TicketStats({ stats, loading }) {
         return (
           <div
             key={index}
-            className={`bg-white/80 backdrop-blur-xl rounded-2xl border ${stat.borderColor} p-6 hover:shadow-lg transition-all duration-300 hover:translate-y-[-2px] group`}
+            className={`bg-white/80 backdrop-blur-xl rounded-2xl border ${stat.borderColor} p-6 hover:shadow-lg transition-all duration-300 hover:translate-y-[-2px] group flex-1 min-w-0`}
           >
             {/* Header with Icon and Title */}
             <div className="flex items-center justify-center gap-1 mb-4">
@@ -136,17 +151,24 @@ export default function TicketStats({ stats, loading }) {
               <div className="text-center">
                 <p className="text-xs text-gray-500">Avg. Time</p>
                 <p className="text-sm font-semibold text-gray-900">
-                  {index === 0 ? '2.3h' : index === 1 ? '4.1h' : index === 2 ? '6.2h' : '24h'}
+                  {index === 0 ? '2.3h' : 
+                   index === 1 ? '4.1h' : 
+                   index === 2 ? '8.5h' : 
+                   index === 3 ? '6.2h' : '24h'}
                 </p>
               </div>
               <div className="text-center">
                 <p className="text-xs text-gray-500">SLA</p>
                 <p className={`text-sm font-semibold ${
-                  index === 0 ? 'text-red-600' : 
-                  index === 1 ? 'text-yellow-600' : 
-                  'text-green-600'
+                  index === 0 ? 'text-green-600' : 
+                  index === 1 ? 'text-blue-600' : 
+                  index === 2 ? 'text-amber-600' :
+                  index === 3 ? 'text-gray-600' : 'text-purple-600'
                 }`}>
-                  {index === 0 ? '85%' : index === 1 ? '92%' : '98%'}
+                  {index === 0 ? '95%' : 
+                   index === 1 ? '92%' : 
+                   index === 2 ? '85%' :
+                   index === 3 ? '98%' : '100%'}
                 </p>
               </div>
               <div className="text-center">
@@ -164,8 +186,6 @@ export default function TicketStats({ stats, loading }) {
           </div>
         );
       })}
-
-      
     </div>
   );
 }
