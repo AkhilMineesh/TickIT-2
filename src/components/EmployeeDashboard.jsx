@@ -16,118 +16,8 @@ import { supabase } from "@/lib/supabaseClient";
  */
 
 /* -----------------------------
-   Mock tickets (unchanged content)
+   Mock tickets removed - using only dynamic data from Supabase
    ----------------------------- */
-const mockTickets = [
-  {
-    id: 1234,
-    name: "VPN Access Issue",
-    status: "Open",
-    urgency: 4,
-    priority: 5,
-    requester: "john.doe@powergrid.com",
-    assigned_team: "Network Team",
-    created_at: "2024-01-15 10:30:00",
-    content: "User cannot connect to VPN.",
-    category: "Network Access",
-  },
-  {
-    id: 5678,
-    name: "Email Delivery Delay",
-    status: "In Progress",
-    urgency: 3,
-    priority: 3,
-    requester: "susan.smith@powergrid.com",
-    assigned_team: "Messaging Team",
-    created_at: "2024-01-20 14:45:00",
-    content: "Emails are taking hours to deliver.",
-    category: "Email Services",
-  },
-  {
-    id: 9101,
-    name: "Printer Not Responding",
-    status: "Resolved",
-    urgency: 2,
-    priority: 2,
-    requester: "mark.jones@powergrid.com",
-    assigned_team: "Hardware Support",
-    created_at: "2024-01-25 09:15:00",
-    content: "Office printer not responding to requests.",
-    category: "Hardware",
-  },
-  {
-    id: 1121,
-    name: "Password Reset Request",
-    status: "Closed",
-    urgency: 1,
-    priority: 1,
-    requester: "alice.green@powergrid.com",
-    assigned_team: "IT Helpdesk",
-    created_at: "2024-01-28 08:00:00",
-    content: "User forgot password and needed reset.",
-    category: "Account Management",
-  },
-  {
-    id: 1314,
-    name: "Software Installation Request",
-    status: "In Progress",
-    urgency: 2,
-    priority: 3,
-    requester: "bob.miller@powergrid.com",
-    assigned_team: "IT Helpdesk",
-    created_at: "2024-02-01 11:20:00",
-    content: "Request to install new accounting software.",
-    category: "Software",
-  },
-  {
-    id: 1516,
-    name: "Network Latency Issue",
-    status: "In Progress",
-    urgency: 5,
-    priority: 5,
-    requester: "carol.wilson@powergrid.com",
-    assigned_team: "Network Team",
-    created_at: "2024-02-03 09:10:00",
-    content: "High latency on corporate VPN network.",
-    category: "Network Access",
-  },
-  {
-    id: 1718,
-    name: "Workstation Hardware Upgrade",
-    status: "Pending",
-    urgency: 3,
-    priority: 4,
-    requester: "david.lee@powergrid.com",
-    assigned_team: "Hardware Support",
-    created_at: "2024-02-05 15:30:00",
-    content: "Upgrade RAM and SSD on employee workstation.",
-    category: "Hardware",
-  },
-  {
-    id: 1920,
-    name: "Email Spam Filter Issue",
-    status: "Resolved",
-    urgency: 2,
-    priority: 2,
-    requester: "emily.clark@powergrid.com",
-    assigned_team: "Messaging Team",
-    created_at: "2024-02-07 13:45:00",
-    content: "Spam emails not being filtered properly.",
-    category: "Email Services",
-  },
-  {
-    id: 2122,
-    name: "Access Request for Shared Drive",
-    status: "Closed",
-    urgency: 1,
-    priority: 1,
-    requester: "frank.king@powergrid.com",
-    assigned_team: "IT Helpdesk",
-    created_at: "2024-02-10 10:05:00",
-    content: "User needs access to shared finance drive.",
-    category: "Account Management",
-  },
-];
 
 /* -----------------------------
    Helper utilities (keeps logic out of JSX)
@@ -143,13 +33,28 @@ const formatTime = (isoOrString) => {
 
 const statusToDotClass = (status) => {
   const normalizedStatus = status?.toLowerCase() || "";
-  return normalizedStatus.includes("open")
-    ? "bg-green-500"
-    : normalizedStatus.includes("progress")
-    ? "bg-blue-500"
-    : normalizedStatus.includes("resolved")
-    ? "bg-gray-500"
-    : "bg-purple-500";
+  // Map database status labels to UI colors
+  if (normalizedStatus.includes("new") || normalizedStatus.includes("open")) {
+    return "bg-green-500";
+  } else if (
+    normalizedStatus.includes("progress") ||
+    normalizedStatus.includes("processing") ||
+    normalizedStatus.includes("assigned") ||
+    normalizedStatus.includes("planned")
+  ) {
+    return "bg-blue-500";
+  } else if (
+    normalizedStatus.includes("solved") ||
+    normalizedStatus.includes("resolved")
+  ) {
+    return "bg-gray-500";
+  } else if (
+    normalizedStatus.includes("closed") ||
+    normalizedStatus.includes("pending")
+  ) {
+    return "bg-purple-500";
+  }
+  return "bg-gray-500"; // default
 };
 
 const urgencyBadgeClass = (urgency) =>
@@ -164,14 +69,17 @@ const urgencyBadgeClass = (urgency) =>
    ----------------------------- */
 export default function EmployeeDashboard() {
   const router = useRouter();
-  // Tickets state: default to mockTickets. In real app, replace with fetch & setTickets.
-  const [tickets, setTickets] = useState(mockTickets);
+  // Tickets state: default to empty array, will be populated from database
+  const [tickets, setTickets] = useState([]);
 
   // Loading state
   const [loading, setLoading] = useState(true);
 
+  // Error state
+  const [error, setError] = useState(null);
+
   // Search results shown in list - initialized from tickets
-  const [searchResults, setSearchResults] = useState(() => mockTickets);
+  const [searchResults, setSearchResults] = useState([]);
 
   // Selected ticket for overlay
   const [selectedTicket, setSelectedTicket] = useState(null);
@@ -187,12 +95,32 @@ export default function EmployeeDashboard() {
       (acc, t) => {
         acc.total++;
         // Support both schema and legacy status fields
+        // Map database status labels to UI status categories
         const status = t.status_label || t.status || "";
         const normalizedStatus = status.toLowerCase();
-        if (normalizedStatus.includes("open")) acc.open++;
-        else if (normalizedStatus.includes("progress")) acc.inProgress++;
-        else if (normalizedStatus.includes("resolved")) acc.resolved++;
-        else if (normalizedStatus.includes("closed")) acc.closed++;
+        if (
+          normalizedStatus.includes("new") ||
+          normalizedStatus.includes("open")
+        ) {
+          acc.open++;
+        } else if (
+          normalizedStatus.includes("progress") ||
+          normalizedStatus.includes("processing") ||
+          normalizedStatus.includes("assigned") ||
+          normalizedStatus.includes("planned")
+        ) {
+          acc.inProgress++;
+        } else if (
+          normalizedStatus.includes("solved") ||
+          normalizedStatus.includes("resolved")
+        ) {
+          acc.resolved++;
+        } else if (
+          normalizedStatus.includes("closed") ||
+          normalizedStatus.includes("pending")
+        ) {
+          acc.closed++;
+        }
         return acc;
       },
       { open: 0, inProgress: 0, resolved: 0, closed: 0, total: 0 }
@@ -208,14 +136,76 @@ export default function EmployeeDashboard() {
   }, [tickets]);
 
   /* -----------------------------
-     Simulate initial data load once (kept lightweight)
-     - sets searchResults and loading flag
+     Fetch tickets from Supabase database
+     - loads tickets on component mount
+     - handles loading and error states
      ----------------------------- */
   useEffect(() => {
-    // If in future you fetch from API, setLoading(true) before fetching
-    setSearchResults(tickets);
-    setLoading(false);
-  }, [tickets]);
+    const fetchTickets = async () => {
+      if (!supabase) {
+        console.error("Supabase client not configured");
+        setError(
+          "Database connection not configured. Please check your environment variables."
+        );
+        setTickets([]);
+        setSearchResults([]);
+        setLoading(false);
+        return;
+      }
+
+      try {
+        setLoading(true);
+        setError(null);
+
+        // Calculate date range based on timeRange filter
+        const now = new Date();
+        let startDate = new Date();
+        switch (timeRange) {
+          case "24h":
+            startDate.setHours(now.getHours() - 24);
+            break;
+          case "7days":
+            startDate.setDate(now.getDate() - 7);
+            break;
+          case "30days":
+            startDate.setDate(now.getDate() - 30);
+            break;
+          default:
+            startDate.setDate(now.getDate() - 7);
+        }
+
+        // Fetch tickets from Supabase
+        const { data, error: fetchError } = await supabase
+          .from("ticket_details")
+          .select("*")
+          .gte("created_at", startDate.toISOString())
+          .order("created_at", { ascending: false });
+
+        if (fetchError) {
+          throw fetchError;
+        }
+
+        // Set tickets and search results
+        const fetchedTickets = data || [];
+        setTickets(fetchedTickets);
+        setSearchResults(fetchedTickets);
+
+        if (fetchedTickets.length === 0) {
+          setError(null); // No error, just no data
+        }
+      } catch (err) {
+        console.error("Error fetching tickets:", err);
+        setError(`Failed to load tickets: ${err.message || "Unknown error"}`);
+        // Set empty arrays instead of mock data
+        setTickets([]);
+        setSearchResults([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTickets();
+  }, [timeRange]); // Re-fetch when time range changes
 
   /* -----------------------------
      Search handler (useCallback)
@@ -294,11 +284,6 @@ export default function EmployeeDashboard() {
   const handleCloseOverlay = useCallback(() => {
     setSelectedTicket(null);
   }, []);
-    setSearchResults(results);
-    setLoading(false);
-  };
-
-  const recentTickets = tickets.slice(0, 4); // Last 4 tickets
 
   const handleLogout = async () => {
     try {
@@ -357,6 +342,33 @@ export default function EmployeeDashboard() {
             </div>
           </div>
         </motion.div>
+
+        {/* Error Message */}
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800"
+          >
+            <strong>Error:</strong> {error}
+          </motion.div>
+        )}
+
+        {/* Empty State Message */}
+        {!loading && !error && tickets.length === 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-4 p-6 bg-blue-50 border border-blue-200 rounded-xl text-center"
+          >
+            <p className="text-blue-800 font-medium">
+              No tickets found for the selected time range ({timeRange}).
+            </p>
+            <p className="text-blue-600 text-sm mt-2">
+              Try selecting a different time range or create a new ticket.
+            </p>
+          </motion.div>
+        )}
 
         {/* Ticket Stats at the top */}
         <motion.div

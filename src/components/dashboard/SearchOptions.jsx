@@ -102,11 +102,16 @@ export default function SearchOptions({
                 <span
                   className={`inline-block mt-2 text-xs px-2 py-1 rounded-full font-medium
                     ${
-                      status === "Resolved"
+                      status.toLowerCase().includes("resolved") ||
+                      status.toLowerCase().includes("solved")
                         ? "text-green-700 bg-green-100"
-                        : status === "Open"
+                        : status.toLowerCase().includes("new") ||
+                          status.toLowerCase().includes("open")
                         ? "text-red-700 bg-red-100"
-                        : status === "In Progress"
+                        : status.toLowerCase().includes("progress") ||
+                          status.toLowerCase().includes("processing") ||
+                          status.toLowerCase().includes("assigned") ||
+                          status.toLowerCase().includes("planned")
                         ? "text-blue-700 bg-blue-100"
                         : "text-gray-700 bg-gray-100"
                     }`}
