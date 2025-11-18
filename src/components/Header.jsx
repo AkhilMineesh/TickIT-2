@@ -2,13 +2,15 @@
 
 import { useRouter, usePathname } from 'next/navigation'
 import { useState } from 'react'
+import { clearUser, getUser } from '@/lib/auth'
 
 
 export default function Header() {
   const router = useRouter()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState("")  
+  const [query, setQuery] = useState("")
+  const user = getUser()  
 
   // Example dataset (replace with API, tickets, or DB query)
   const data = ["Network Issue", "Password Reset", "VPN Access", "Email Error", "Printer Not Working"]
@@ -92,10 +94,10 @@ export default function Header() {
               
             <div className='flex flex-col'>
               <span className="bg-[linear-gradient(270deg,#1d4ed8,#10b981,#8b5cf6)] bg-[length:200%_200%] bg-clip-text text-transparent text-md w-full text-right animate-[gradientMove_2s_ease_infinite]">
-                William Jones
+                {user?.full_name || 'User'}
               </span>
               <span className='text-gray-400 text-sm'>
-                IT Customer Relations
+                {user?.role === 'admin' ? 'Administrator' : 'Employee'}
               </span>
             </div>
             {/* Inline keyframes for the moving gradient */}
@@ -126,7 +128,14 @@ export default function Header() {
               {open && (
                 <div className="absolute right-0 mb-2 w-25 bg-white border border-gray-200 rounded-xl shadow-lg align-center bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 border border-gray-100">
                   <button
-                    onClick={() => setOpen(!open)}
+                    onClick={() => {
+                      clearUser()
+                      if (typeof window !== 'undefined') {
+                        localStorage.clear()
+                      }
+                      setOpen(false)
+                      router.push('/login')
+                    }}
                     className="w-full px-2 py-2 text-red-700 rounded-xl hover:scale-105 active:scale-95 cursor-pointer transition-all duration-200"
                   >
                     Sign Out

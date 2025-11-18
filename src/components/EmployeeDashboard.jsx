@@ -185,6 +185,10 @@ export default function EmployeeDashboard() {
     } catch (error) {
       console.error("Logout error", error);
     } finally {
+      // Clear localStorage
+      if (typeof window !== 'undefined') {
+        localStorage.clear();
+      }
       router.push("/login");
     }
   };

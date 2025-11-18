@@ -1,6 +1,6 @@
 // pages/admin/dashboard.js
 "use client";
-
+import { LayoutDashboard, Tags, Users, ChartNoAxesCombined, BookCopy, Settings} from "lucide-react";
 import { useState, useEffect } from "react";
 import Head from "next/head";
 import { useRouter } from "next/navigation";
@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Line, Doughnut, Bar } from "react-chartjs-2";
 import profileIcon from "../../public/profile.png";
 import { supabase } from "@/lib/supabaseClient";
+import { clearUser, getUser } from '@/lib/auth'
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -43,6 +44,7 @@ export default function AdminDashboard() {
   const [filterCategory, setFilterCategory] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [timeRange, setTimeRange] = useState("7days");
+  const [loading, setLoading] = useState(true);
 
   // Mock data - in a real app, this would come from an API
   useEffect(() => {
@@ -101,26 +103,50 @@ export default function AdminDashboard() {
     setTickets(mockTickets);
   }, []);
 
-  // Filter tickets based on selected filters
-  const filteredTickets = tickets.filter((ticket) => {
-    const statusMatch =
-      filterStatus === "all" || ticket.status.toLowerCase() === filterStatus;
-    const categoryMatch =
-      filterCategory === "all" || ticket.category === filterCategory;
-    const searchMatch =
-      ticket.employeeName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      ticket.id.toLowerCase().includes(searchTerm.toLowerCase());
+  useEffect(() => {
+    async function loadTickets() {
+      setLoading(true);
+  
+      if (!supabase) {
+        console.error("Supabase client not initialized.");
+        return;
+      }
+  
+      const { data, error } = await supabase
+        .from("ticket_details")
+        .select("*")
+        .order("id", { ascending: true });
+  
+      if (error) console.error("Error fetching tickets:", error);
+      else setTickets(data || []);
+  
+      setLoading(false);
+    }
+  
+    loadTickets();
+  }, []);
 
-    return statusMatch && categoryMatch && searchMatch;
-  });
+  const user = getUser()  
+  // Filter tickets based on selected filters
+  // const filteredTickets = tickets.filter((ticket) => {
+  //   const statusMatch =
+  //     filterStatus === "all" || ticket.status.toLowerCase() === filterStatus;
+  //   const categoryMatch =
+  //     filterCategory === "all" || ticket.category === filterCategory;
+  //   const searchMatch =
+  //     ticket.employeeName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+  //     ticket.id.toLowerCase().includes(searchTerm.toLowerCase());
+
+  //   return statusMatch && categoryMatch && searchMatch;
+  // });
 
   // Stats data
   const stats = {
-    totalTickets: 124,
-    openTickets: 23,
-    resolvedTickets: 89,
-    pendingSLA: 12,
-    aiResolved: 45,
+    totalTickets: tickets.length,
+    openTickets: tickets.filter((ticket) => ticket.status === "Open").length,
+    resolvedTickets: tickets.filter((ticket) => ticket.status === "Resolved").length,
+    pendingSLA: tickets.filter((ticket) => ticket.status === "Pending SLA").length,
+    aiResolved: tickets.filter((ticket) => ticket.status === "AI Resolved").length,
   };
 
   // Chart data for Tickets Over Time (Line Chart)
@@ -304,20 +330,35 @@ export default function AdminDashboard() {
   const handleExportPDF = async () => {
     try {
       // Transform ticket data to match PDF route expectations
-      const transformedTickets = filteredTickets.map((ticket) => {
-        // Convert priority string to number
-        const priorityMap = { High: 5, Medium: 3, Low: 1 };
-        const priority = priorityMap[ticket.priority] || 3;
-
+      const transformedTickets = tickets.map((ticket) => {
+        // Convert GLPI priority label → number
+        const priorityMap = {
+          "Very High": 5,
+          "High": 4,
+          "Medium": 3,
+          "Low": 2,
+          "Very Low": 1
+        };
+  
+        const priority = priorityMap[ticket.priority_label] || 3;
+  
         return {
           id: ticket.id,
-          name: `${ticket.category} - ${ticket.employeeName}`,
-          title: `${ticket.category} - ${ticket.employeeName}`,
-          status: ticket.status,
+  
+          // GLPI already gives a full ticket name, so keep it clean
+          name: ticket.name,
+  
+          // many PDF generators require a "title" field → reuse name
+          title: ticket.name,
+  
+          status: ticket.status_label,
+  
           priority: priority,
-          requester: ticket.employeeName,
-          created_at: ticket.createdDate || ticket.date,
-          date: ticket.createdDate || ticket.date,
+  
+          requester: ticket._users_requester_label,
+  
+          created_at: ticket.date_creation,
+          date: ticket.date_creation
         };
       });
 
@@ -448,32 +489,32 @@ export default function AdminDashboard() {
             >
               <div>
                 <h1 className="text-2xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                  Admin Dashboard
+                  Welcome, {user?.full_name || 'User'}.
                 </h1>
-                <p className="text-gray-500 mt-1">
+                {/* <p className="text-gray-500 mt-1">
                   Comprehensive overview of ticket management system
-                </p>
+                </p> */}
               </div>
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => (window.location.href = "/tickets/glpi")}
-                  className="cursor-pointer px-4 py-2 bg-purple-500 text-white rounded-xl hover:bg-purple-600 transition-colors text-sm font-medium"
+                  className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md transition-shadow text-sm font-medium"
                 >
-                  GLPI Tickets
+                  GLPI Tickets ↑
                 </button>
 
                 <button
                   onClick={() => (window.location.href = "/tickets/email")}
-                  className="cursor-pointer px-4 py-2 bg-yellow-500 text-white rounded-xl hover:bg-yellow-600 transition-colors text-sm font-medium"
+                  className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md transition-shadow text-sm font-medium"
                 >
-                  Email Tickets
+                  Email Tickets ↑
                 </button>
 
                 <button
                   onClick={() => (window.location.href = "/tickets/solman")}
-                  className="cursor-pointer px-4 py-2 bg-green-500 text-white rounded-xl hover:bg-green-600 transition-colors text-sm font-medium"
+                  className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md transition-shadow text-sm font-medium"
                 >
-                  Solman
+                  Solman ↑
                 </button>
 
                 <select
@@ -659,8 +700,100 @@ export default function AdminDashboard() {
             </motion.div>
           </div>
         );
+        break;
 
-      // ... keep other cases (tickets, teams, reports, kb, settings) the same
+        case "tickets":
+          return (
+            <div className="overflow-hidden rounded-xl border border-gray-200 shadow-md bg-white/70 backdrop-blur">
+            <table className="min-w-full border-collapse">
+              <thead className="bg-gray-50 text-gray-700 text-sm">
+                <tr>
+                  {["ID", "Name", "Status", "Priority", "Category", "Requester"].map((h) => (
+                    <th
+                      key={h}
+                      className="py-3 px-4 font-semibold border-b border-gray-200 text-left"
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+
+              <tbody className="text-sm text-gray-800">
+                {tickets.map((t, idx) => (
+                  <tr
+                    key={t.id}
+                    className={`transition-all ${
+                      idx % 2 === 0 ? "bg-white/50" : "bg-white"
+                    } hover:bg-blue-50 cursor-pointer`}
+                  >
+                    {/* ID */}
+                    <td className="py-3 px-4 border-b border-gray-200 font-medium text-gray-900">
+                      #{t.id}
+                    </td>
+
+                    {/* Name */}
+                    <td className="py-3 px-4 border-b border-gray-200 max-w-[260px] truncate">
+                      {t.name}
+                    </td>
+
+                    {/* Status Label Badge */}
+                    <td className="py-3 px-2 border-b border-gray-200">
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-semibold
+                          ${
+                            {
+                              New: "bg-blue-100 text-blue-700",
+                              "Processing (assigned)": "bg-yellow-100 text-yellow-700",
+                              "Processing (planned)": "bg-yellow-100 text-yellow-700",
+                              Solved: "bg-green-100 text-green-700",
+                              Closed: "bg-gray-200 text-gray-700",
+                            }[t.status_label] || "bg-gray-100 text-gray-700"
+                          }
+                        `}
+                      >
+                        {t.status_label}
+                      </span>
+                    </td>
+
+                    {/* Priority Badge */}
+                    <td className="py-3 px-2 border-b border-gray-200">
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-semibold
+                          ${
+                            {
+                              "Very High": "bg-red-100 text-red-700",
+                              High: "bg-orange-100 text-orange-700",
+                              Medium: "bg-yellow-100 text-yellow-700",
+                              Low: "bg-green-100 text-green-700",
+                              "Very Low": "bg-gray-100 text-gray-600",
+                            }[t.priority_label] || "bg-gray-100 text-gray-700"
+                          }
+                        `}
+                      >
+                        {t.priority_label}
+                      </span>
+                    </td>
+
+                    {/* Category */}
+                    <td className="py-1 px-2 border-b border-gray-200">
+                      <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
+                        {t.itilcategory_label}
+                      </span>
+                    </td>
+
+                    {/* Requester */}
+                    <td className="py-3 px-2 border-b border-gray-200">
+                      {t._users_requester_label}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          );
+        break;
+        // ... keep other cases (tickets, teams, reports, kb, settings) the same
       default:
         return (
           <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6">
@@ -673,7 +806,7 @@ export default function AdminDashboard() {
     }
   };
 
-  // Enhanced Sidebar with modern styling
+  // Individual sidebar button with modern styling
   const SidebarButton = ({ tab, icon, label, isActive }) => (
     <motion.button
       whileHover={{ scale: 1.02 }}
@@ -696,6 +829,10 @@ export default function AdminDashboard() {
     } catch (error) {
       console.error("Logout error", error);
     } finally {
+      // Clear localStorage
+      if (typeof window !== 'undefined') {
+        localStorage.clear();
+      }
       router.push("/login");
     }
   };
@@ -734,7 +871,7 @@ export default function AdminDashboard() {
         </div>
       </header>
 
-      <div className="flex">
+      <div className="flex absolute">
         {/* Enhanced Sidebar */}
         <motion.div
           initial={{ x: -100, opacity: 0 }}
@@ -744,7 +881,7 @@ export default function AdminDashboard() {
           } md:block md:w-64 bg-white/80 backdrop-blur-xl h-screen sticky top-0 overflow-y-auto border-r border-gray-200/50`}
         >
           <div className="p-6">
-            {/* Logo */}
+            {/* Logo
             <motion.div
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
@@ -757,43 +894,44 @@ export default function AdminDashboard() {
                 <h1 className="font-bold text-gray-900">PowerGrid</h1>
                 <p className="text-xs text-gray-500">Admin Portal</p>
               </div>
-            </motion.div>
+            </motion.div> */}
+
 
             {/* Navigation */}
             <nav className="space-y-2">
               <SidebarButton
                 tab="dashboard"
-                icon="📊"
+                icon={<LayoutDashboard size = {20} />}
                 label="Dashboard"
                 isActive={activeTab === "dashboard"}
               />
               <SidebarButton
                 tab="tickets"
-                icon="🎫"
+                icon={<Tags size = {20} />}
                 label="Tickets"
                 isActive={activeTab === "tickets"}
               />
               <SidebarButton
                 tab="teams"
-                icon="👥"
+                icon={<Users size = {20} />}
                 label="Teams & Agents"
                 isActive={activeTab === "teams"}
               />
               <SidebarButton
                 tab="reports"
-                icon="📈"
+                icon={<ChartNoAxesCombined size = {20} />}
                 label="Reports & Analytics"
                 isActive={activeTab === "reports"}
               />
               <SidebarButton
                 tab="kb"
-                icon="📚"
+                icon={<BookCopy size = {20} />}
                 label="Knowledge Base"
                 isActive={activeTab === "kb"}
               />
               <SidebarButton
                 tab="settings"
-                icon="⚙️"
+                icon={<Settings size = {20} />}
                 label="Settings"
                 isActive={activeTab === "settings"}
               />
@@ -808,13 +946,13 @@ export default function AdminDashboard() {
             >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
-                  <span className="text-white font-semibold text-sm">A</span>
+                  <span className="text-white font-semibold text-sm">{user?.full_name?.charAt(0) || 'U'}</span>
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-900">
-                    Admin User
+                  {user?.full_name || 'User'}
                   </p>
-                  <p className="text-xs text-gray-500">Administrator</p>
+                  <p className="text-xs text-gray-500">{user?.role == 'admin' ? 'Administrator' : 'Employee'}</p>
                 </div>
               </div>
             </motion.div>

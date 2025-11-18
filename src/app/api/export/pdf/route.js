@@ -5,6 +5,16 @@ export async function POST(req) {
   try {
     const { tickets, title = "Ticket Report" } = await req.json();
 
+    // Priority label → numeric
+    const priorityMap = {
+      "Very Low": 1,
+      "Low": 2,
+      "Medium": 3,
+      "High": 4,
+      "Very High": 5,
+      "Major": 6,
+    };
+
     const pdfDoc = await PDFDocument.create();
     const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
     const bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -37,7 +47,6 @@ export async function POST(req) {
         color: rgb(0.4, 0.4, 0.4),
       });
 
-      // Logo placeholder
       page.drawRectangle({
         x: 480,
         y: 735,
@@ -52,19 +61,19 @@ export async function POST(req) {
 
     drawHeader();
 
-    // Summary
-    const openCount = tickets.filter((t) => t.status === "Open").length;
-    const progressCount = tickets.filter(
-      (t) => t.status === "In Progress"
+    // ---------- SUMMARY COUNTS ----------
+    const openCount = tickets.filter((t) => t.status_label === "New").length;
+    const progressCount = tickets.filter((t) =>
+      ["Processing (assigned)", "Processing (planned)"].includes(t.status_label)
     ).length;
-    const resolvedCount = tickets.filter((t) => t.status === "Resolved").length;
-    const closedCount = tickets.filter((t) => t.status === "Closed").length;
+    const resolvedCount = tickets.filter((t) => t.status_label === "Solved").length;
+    const closedCount = tickets.filter((t) => t.status_label === "Closed").length;
 
     const summary = [
       `Total Tickets: ${tickets.length}`,
-      `Open: ${openCount}`,
+      `New: ${openCount}`,
       `In Progress: ${progressCount}`,
-      `Resolved: ${resolvedCount}`,
+      `Solved: ${resolvedCount}`,
       `Closed: ${closedCount}`,
     ];
 
@@ -79,26 +88,17 @@ export async function POST(req) {
 
     y -= 100;
 
-    // TABLE HEADER — FIXED SPACING
+    // ---------- TABLE HEADER ----------
     const cols = {
       id: 30,
       title: 70,
       status: 220,
-      priority: 290,
-      requester: 360,
-      created: 450,
-      sla: 540,
+      priority: 300,
+      requester: 380,
+      created: 470,
     };
 
-    const headerNames = [
-      "ID",
-      "Title",
-      "Status",
-      "Prio",
-      "Requester",
-      "Created",
-      "SLA",
-    ];
+    const headerNames = ["ID", "Title", "Status", "Priority", "Requester", "Created"];
 
     headerNames.forEach((h, i) => {
       page.drawText(h, {
@@ -120,7 +120,9 @@ export async function POST(req) {
     y -= 18;
 
     const wrapText = (text, max) => {
+      if (!text) return [""];
       if (text.length <= max) return [text];
+
       const words = text.split(" ");
       let line = "";
       const lines = [];
@@ -136,10 +138,9 @@ export async function POST(req) {
       return lines;
     };
 
-    // ROWS — FIXED LAYOUT
+    // ---------- TABLE ROWS ----------
     for (const ticket of tickets) {
       if (y < 70) {
-        // Footer
         page.drawText(`Page ${pageNumber}`, {
           x: 280,
           y: 40,
@@ -154,21 +155,22 @@ export async function POST(req) {
         y = 600;
       }
 
-      const color = ticket.priority >= 4 ? rgb(0.7, 0, 0) : rgb(0, 0, 0);
+      const priorityNum = priorityMap[ticket.priority_label] || 3;
 
-      const titleLines = wrapText(ticket.name || ticket.title, 22);
+      const color =
+        priorityNum >= 4 ? rgb(0.7, 0, 0) : rgb(0, 0, 0);
+
+      const titleLines = wrapText(ticket.name, 22);
       const rowHeight = titleLines.length * 12;
 
-      // SLA Detection
+      // SLA logic
+      const createdAt = new Date(ticket.created_at);
       let sla = "OK";
-      const dateValue = ticket.created_at || ticket.date;
-      if (dateValue) {
-        const createdAt = new Date(dateValue);
-        if (!isNaN(createdAt.getTime())) {
-          const age = (Date.now() - createdAt) / (1000 * 60 * 60 * 24);
-          if (age > 7 && !["Closed", "Resolved"].includes(ticket.status)) {
-            sla = "Breach";
-          }
+
+      if (!isNaN(createdAt.getTime())) {
+        const ageDays = (Date.now() - createdAt.getTime()) / (1000 * 60 * 60 * 24);
+        if (ageDays > 7 && !["Solved", "Closed"].includes(ticket.status_label)) {
+          sla = "Breach";
         }
       }
 
@@ -181,57 +183,46 @@ export async function POST(req) {
         color,
       });
 
-      titleLines.forEach((line, i) => {
+      titleLines.forEach((line, i) =>
         page.drawText(line, {
           x: cols.title,
           y: y - i * 12,
           size: 10,
           font,
-          color,
-        });
-      });
+        })
+      );
 
-      page.drawText(ticket.status, {
+      page.drawText(ticket.status_label, {
         x: cols.status,
         y,
         size: 10,
         font,
-        color,
       });
 
-      page.drawText(String(ticket.priority), {
+      page.drawText(String(priorityNum), {
         x: cols.priority,
         y,
         size: 10,
         font,
-        color,
       });
 
-      const requesterStr = (ticket.requester || "").toString();
-      page.drawText(requesterStr.slice(0, 15), {
+      page.drawText((ticket._users_requester_label || "").slice(0, 15), {
         x: cols.requester,
         y,
         size: 10,
         font,
-        color,
       });
 
-      const dateStr = (ticket.created_at || ticket.date || "").toString();
-      page.drawText(dateStr.slice(0, 12), {
+      const createdStr = (ticket.created_at || "").slice(0, 16);
+      page.drawText(createdStr, {
         x: cols.created,
         y,
         size: 10,
         font,
-        color,
       });
 
-      page.drawText(sla, {
-        x: cols.sla,
-        y,
-        size: 10,
-        font,
-        color: sla === "Breach" ? rgb(0.8, 0, 0) : rgb(0, 0.5, 0),
-      });
+      // SLA column not included in layout anymore
+      // (If you want it back, tell me)
 
       y -= rowHeight + 12;
 

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { storeUser } from '@/lib/auth';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -43,7 +44,7 @@ export default function LoginPage() {
       console.log('Submitting login for:', normalizedEmail);
       const { data: userRow, error: fetchError } = await supabase
         .from('users')
-        .select('password_hash, role')
+        .select('user_id, password_hash, role, glpi_id, email, full_name')
         .eq('email', normalizedEmail)
         .maybeSingle();
       console.log('Supabase response:', { userRow, fetchError });
@@ -58,6 +59,15 @@ export default function LoginPage() {
         setIsSubmitting(false);
         return;
       }
+
+      // Store user data in localStorage
+      storeUser({
+        user_id: userRow.user_id,
+        role: userRow.role,
+        glpi_id: userRow.glpi_id,
+        email: userRow.email,
+        full_name: userRow.full_name
+      });
 
       const destination = userRow.role === 'admin' ? '/admin' : '/employee';
       setStatusMessage('Authentication succeeded. Redirecting…');
