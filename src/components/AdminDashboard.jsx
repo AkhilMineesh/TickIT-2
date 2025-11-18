@@ -325,43 +325,29 @@ export default function AdminDashboard() {
       </div>
     </motion.div>
   );
-
+  console.log(tickets);
   // PDF Export Handler
   const handleExportPDF = async () => {
     try {
-      // Transform ticket data to match PDF route expectations
-      const transformedTickets = tickets.map((ticket) => {
-        // Convert GLPI priority label → number
-        const priorityMap = {
-          "Very High": 5,
-          "High": 4,
-          "Medium": 3,
-          "Low": 2,
-          "Very Low": 1
-        };
+      const transformedTickets = tickets.map((ticket) => ({
+        id: ticket.id,
   
-        const priority = priorityMap[ticket.priority_label] || 3;
+        // Name (PDF uses ticket.name)
+        name: ticket.name,
   
-        return {
-          id: ticket.id,
+        // PDF uses status_label, not status
+        status_label: ticket.status_label,
   
-          // GLPI already gives a full ticket name, so keep it clean
-          name: ticket.name,
+        // priority_label must match GLPI field
+        priority_label: ticket.priority_label,
   
-          // many PDF generators require a "title" field → reuse name
-          title: ticket.name,
+        // requester label expected in PDF
+        _users_requester_label: ticket._users_requester_label,
   
-          status: ticket.status_label,
+        // created_at expected in PDF
+        created_at: ticket.created_at,
+      }));
   
-          priority: priority,
-  
-          requester: ticket._users_requester_label,
-  
-          created_at: ticket.date_creation,
-          date: ticket.date_creation
-        };
-      });
-
       const res = await fetch("/api/export/pdf", {
         method: "POST",
         headers: {
@@ -372,26 +358,26 @@ export default function AdminDashboard() {
           title: "TickIT Hub - Admin Ticket Report",
         }),
       });
-
+  
       if (!res.ok) {
         console.error("PDF export failed!");
         return;
       }
-
+  
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
-
+  
       const a = document.createElement("a");
       a.href = url;
       a.download = "admin-ticket-report.pdf";
       a.click();
-
-      // Clean up the object URL
+  
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.log("PDF error: ", err);
     }
   };
+  
 
   // Quick Actions Component
   const QuickActions = () => (
