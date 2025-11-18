@@ -211,68 +211,82 @@ export default function EmployeeDashboard() {
      Search handler (useCallback)
      - optimized and clearer than many if/else chains
      ----------------------------- */
-  const handleSearch = useCallback(
-    (searchType, query = "") => {
-      setLoading(true);
-
-      // If there's no tickets yet, quickly clear results
-      if (!tickets || tickets.length === 0) {
-        setSearchResults([]);
-        setLoading(false);
-        return;
-      }
-
-      const q = (query || "").trim().toLowerCase();
-
-      // Helper: field matchers (support both schema and legacy fields)
-      const matchers = {
-        title: (t) => t.name?.toLowerCase().includes(q),
-        category: (t) => {
-          const category = t.itilcategory_label || t.category || "";
-          return category.toLowerCase().includes(q);
-        },
-        requester: (t) => {
-          const requester = t._users_requester_label || t.requester || "";
-          return requester.toLowerCase().includes(q);
-        },
-      };
-
-      let results = tickets;
-
-      if (searchType === "all") {
-        results = tickets;
-      } else if (searchType === "status") {
-        // If user passed an empty query for status, show all
-        // Support both schema and legacy status fields
-        results = q
-          ? tickets.filter((t) => {
-              const status = t.status_label || t.status || "";
-              return status.toLowerCase() === q;
-            })
-          : tickets;
-      } else if (q !== "") {
-        const fn = matchers[searchType];
-        if (fn) {
-          results = tickets.filter(fn);
-        } else {
-          // fallback: search title & category & requester (both schema and legacy)
-          results = tickets.filter((t) => {
-            const category = t.itilcategory_label || t.category || "";
-            const requester = t._users_requester_label || t.requester || "";
-            return (
-              t.name?.toLowerCase().includes(q) ||
-              category.toLowerCase().includes(q) ||
-              requester.toLowerCase().includes(q)
-            );
-          });
+     const handleSearch = useCallback(
+      (searchType, query = "") => {
+        setLoading(true);
+    
+        if (!tickets || tickets.length === 0) {
+          setSearchResults([]);
+          setLoading(false);
+          return;
         }
-      }
-
-      setSearchResults(results);
-      setLoading(false);
-    },
-    [tickets]
-  );
+    
+        const q = (query || "").trim().toLowerCase();
+    
+        let results = tickets;
+    
+        if (searchType === "all") {
+          results = tickets;
+        } else if (searchType === "status") {
+          if (q === "") {
+            results = tickets;
+          } else {
+            results = tickets.filter((t) => {
+              const status = t.status_label || t.status || "";
+              const normalizedStatus = status.toLowerCase();
+              
+              // Handle multiple possible status values for each filter
+              if (q === "new" || q === "open") {
+                return normalizedStatus.includes("new") || normalizedStatus.includes("open");
+              } else if (q === "in progress") {
+                return normalizedStatus.includes("progress") || 
+                       normalizedStatus.includes("processing") || 
+                       normalizedStatus.includes("assigned") || 
+                       normalizedStatus.includes("planned");
+              } else if (q === "solved" || q === "resolved") {
+                return normalizedStatus.includes("solved") || normalizedStatus.includes("resolved");
+              } else if (q === "closed") {
+                return normalizedStatus.includes("closed");
+              } else {
+                return normalizedStatus === q;
+              }
+            });
+          }
+        } else if (q !== "") {
+          // Your existing search logic for title, category, requester
+          const matchers = {
+            title: (t) => t.name?.toLowerCase().includes(q),
+            category: (t) => {
+              const category = t.itilcategory_label || t.category || "";
+              return category.toLowerCase().includes(q);
+            },
+            requester: (t) => {
+              const requester = t._users_requester_label || t.requester || "";
+              return requester.toLowerCase().includes(q);
+            },
+          };
+    
+          const fn = matchers[searchType];
+          if (fn) {
+            results = tickets.filter(fn);
+          } else {
+            results = tickets.filter((t) => {
+              const category = t.itilcategory_label || t.category || "";
+              const requester = t._users_requester_label || t.requester || "";
+              return (
+                t.name?.toLowerCase().includes(q) ||
+                category.toLowerCase().includes(q) ||
+                requester.toLowerCase().includes(q)
+              );
+            });
+          }
+        }
+    
+        setSearchResults(results);
+        setLoading(false);
+      },
+      [tickets]
+    );
 
   /* -----------------------------
      Small handlers (wrapped in useCallback for stable refs)

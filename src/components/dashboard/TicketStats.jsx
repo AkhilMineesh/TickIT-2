@@ -31,21 +31,6 @@ export default function TicketStats({ stats, loading }) {
       trend: '+5 this week'
     },
     {
-      title: 'Pending',
-      value: stats.pending,
-      color: 'bg-amber-500',
-      textColor: 'text-amber-600',
-      borderColor: 'border-amber-200',
-      bgColor: 'bg-amber-50',
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-      description: 'Awaiting information',
-      trend: '+1 this week'
-    },
-    {
       title: 'Solved',
       value: stats.resolved,
       color: 'bg-gray-500',
