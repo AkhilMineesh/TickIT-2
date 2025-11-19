@@ -1,7 +1,7 @@
 // pages/admin/dashboard.js
 "use client";
 import { LayoutDashboard, Tags, Users, ChartNoAxesCombined, BookCopy, Settings} from "lucide-react";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Head from "next/head";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -9,7 +9,6 @@ import { Line, Doughnut, Bar } from "react-chartjs-2";
 import profileIcon from "../../public/profile.png";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from '@/lib/auth'
-import TicketStats from "./dashboard/TicketStats";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -50,47 +49,32 @@ export default function AdminDashboard() {
   useEffect(() => {
     async function loadTickets() {
       setLoading(true);
-
+  
       if (!supabase) {
+        console.error("Supabase client not initialized.");
         setLoading(false);
         return;
       }
-
-      const now = new Date();
-      let startDate = new Date();
-      switch (timeRange) {
-        case "24h":
-          startDate.setHours(now.getHours() - 24);
-          break;
-        case "7days":
-          startDate.setDate(now.getDate() - 7);
-          break;
-        case "30days":
-          startDate.setDate(now.getDate() - 30);
-          break;
-        default:
-          startDate.setDate(now.getDate() - 7);
-      }
-
+  
       const { data, error } = await supabase
         .from("ticket_details")
         .select(`
           *,
           users: _users_requester_id ( full_name )
         `)
-        .gte("created_at", startDate.toISOString())
-        .order("created_at", { ascending: false });
-
+        .order("id", { ascending: true });
+  
       if (error) {
-        setTickets([]);
+        console.error("Error fetching tickets:", error);
       } else {
+        console.log("Admin tickets loaded:", data?.length ?? 0);
         setTickets(data || []);
       }
 
       setLoading(false);
     }
     loadTickets();
-  }, [timeRange]);
+  }, []);
   const user = getUser()  
   const stats = useMemo(() => ({
     totalTickets: tickets.length,
@@ -102,64 +86,41 @@ export default function AdminDashboard() {
     ClosedTickets: tickets.filter((ticket) => ticket.status_label === "Closed").length,
   }), [tickets]);
 
-  const lineChartData = useMemo(() => {
-    const formatLabel = (d) => {
-      const dd = new Date(d);
-      if (timeRange === "24h") return dd.toLocaleTimeString([], { hour: "2-digit" });
-      return dd.toLocaleDateString([], { month: "short", day: "numeric" });
-    };
-
-    const now = new Date();
-    const labels = [];
-    const buckets = new Map();
-
-    const pushLabel = (date) => {
-      const key = formatLabel(date);
-      labels.push(key);
-      buckets.set(key, 0);
-    };
-
-    if (timeRange === "24h") {
-      for (let i = 23; i >= 0; i--) {
-        const d = new Date(now);
-        d.setHours(now.getHours() - i, 0, 0, 0);
-        pushLabel(d);
-      }
-    } else if (timeRange === "7days") {
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(now.getDate() - i);
-        pushLabel(d);
-      }
-    } else {
-      for (let i = 29; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(now.getDate() - i);
-        pushLabel(d);
-      }
-    }
-
-    tickets.forEach((t) => {
-      const key = formatLabel(t.created_at);
-      if (buckets.has(key)) buckets.set(key, (buckets.get(key) || 0) + 1);
-    });
-
-    const createdCounts = labels.map((l) => buckets.get(l) || 0);
-
-    return {
-      labels,
-      datasets: [
-        {
-          label: "Tickets Created",
-          data: createdCounts,
-          fill: false,
-          backgroundColor: "rgb(75, 192, 192)",
-          borderColor: "rgba(75, 192, 192, 0.8)",
-          tension: 0.1,
-        },
-      ],
-    };
-  }, [tickets, timeRange]);
+  // Chart data for Tickets Over Time (Line Chart)
+  const lineChartData = {
+    labels: [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ],
+    datasets: [
+      {
+        label: "Tickets Created",
+        data: [65, 59, 80, 81, 56, 55, 40, 50, 65, 59, 80, 81],
+        fill: false,
+        backgroundColor: "rgb(75, 192, 192)",
+        borderColor: "rgba(75, 192, 192, 0.8)",
+        tension: 0.1,
+      },
+      {
+        label: "Tickets Resolved",
+        data: [45, 49, 60, 71, 46, 45, 30, 40, 55, 49, 70, 71],
+        fill: false,
+        backgroundColor: "rgb(54, 162, 235)",
+        borderColor: "rgba(54, 162, 235, 0.8)",
+        tension: 0.1,
+      },
+    ],
+  };
 
   const lineChartOptions = {
     responsive: true,
@@ -189,76 +150,61 @@ export default function AdminDashboard() {
     },
   };
 
-  const doughnutChartData = useMemo(() => {
-    let open = 0;
-    let inProgress = 0;
-    let resolved = 0;
-    let closed = 0;
-    tickets.forEach((t) => {
-      const s = (t.status_label || "").toLowerCase();
-      if (s.includes("new") || s.includes("open")) open++;
-      else if (s.includes("processing") || s.includes("assigned") || s.includes("planned")) inProgress++;
-      else if (s.includes("solved") || s.includes("resolved")) resolved++;
-      else if (s.includes("closed")) closed++;
-    });
-    return {
-      labels: ["Open", "In Progress", "Resolved", "Closed"],
-      datasets: [
-        {
-          label: "Tickets by Status",
-          data: [open, inProgress, resolved, closed],
-          backgroundColor: [
-            "rgba(239, 68, 68, 0.8)",
-            "rgba(59, 130, 246, 0.8)",
-            "rgba(16, 185, 129, 0.8)",
-            "rgba(107, 114, 128, 0.8)",
-          ],
-          borderColor: [
-            "rgba(239, 68, 68, 1)",
-            "rgba(59, 130, 246, 1)",
-            "rgba(16, 185, 129, 1)",
-            "rgba(107, 114, 128, 1)",
-          ],
-          borderWidth: 1,
-        },
-      ],
-    };
-  }, [tickets]);
+  // Chart data for Tickets by Status (Doughnut Chart)
+  const doughnutChartData = {
+    labels: ["Open", "In Progress", "Resolved", "Closed"],
+    datasets: [
+      {
+        label: "Tickets by Status",
+        data: [18, 27, 27, 28],
+        backgroundColor: [
+          "rgba(239, 68, 68, 0.8)",
+          "rgba(59, 130, 246, 0.8)",
+          "rgba(16, 185, 129, 0.8)",
+          "rgba(107, 114, 128, 0.8)",
+        ],
+        borderColor: [
+          "rgba(239, 68, 68, 1)",
+          "rgba(59, 130, 246, 1)",
+          "rgba(16, 185, 129, 1)",
+          "rgba(107, 114, 128, 1)",
+        ],
+        borderWidth: 1,
+      },
+    ],
+  };
 
-  const barChartData = useMemo(() => {
-    const counts = new Map();
-    tickets.forEach((t) => {
-      const cat = t.itilcategory_label || "Unknown";
-      counts.set(cat, (counts.get(cat) || 0) + 1);
-    });
-    const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    const labels = sorted.map(([k]) => k);
-    const data = sorted.map(([, v]) => v);
-    return {
-      labels,
-      datasets: [
-        {
-          label: "Number of Tickets",
-          data,
-          backgroundColor: [
-            "rgba(239, 68, 68, 0.8)",
-            "rgba(245, 158, 11, 0.8)",
-            "rgba(16, 185, 129, 0.8)",
-            "rgba(59, 130, 246, 0.8)",
-            "rgba(139, 92, 246, 0.8)",
-          ],
-          borderColor: [
-            "rgba(239, 68, 68, 1)",
-            "rgba(245, 158, 11, 1)",
-            "rgba(16, 185, 129, 1)",
-            "rgba(59, 130, 246, 1)",
-            "rgba(139, 92, 246, 1)",
-          ],
-          borderWidth: 1,
-        },
-      ],
-    };
-  }, [tickets]);
+  // Chart data for Top Recurring Issues (Bar Chart)
+  const barChartData = {
+    labels: [
+      "VPN Access",
+      "Password Reset",
+      "Software Install",
+      "Hardware",
+      "Email Config",
+    ],
+    datasets: [
+      {
+        label: "Number of Tickets",
+        data: [24, 18, 15, 12, 8],
+        backgroundColor: [
+          "rgba(239, 68, 68, 0.8)",
+          "rgba(245, 158, 11, 0.8)",
+          "rgba(16, 185, 129, 0.8)",
+          "rgba(59, 130, 246, 0.8)",
+          "rgba(139, 92, 246, 0.8)",
+        ],
+        borderColor: [
+          "rgba(239, 68, 68, 1)",
+          "rgba(245, 158, 11, 1)",
+          "rgba(16, 185, 129, 1)",
+          "rgba(59, 130, 246, 1)",
+          "rgba(139, 92, 246, 1)",
+        ],
+        borderWidth: 1,
+      },
+    ],
+  };
 
   const barChartOptions = {
     responsive: true,
@@ -282,6 +228,58 @@ export default function AdminDashboard() {
     },
   };
 
+  // Enhanced Stats Cards with modern design
+  const StatCard = ({ title, value, icon, color, trend, details = [] }) => (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-3 pt-3 pb-6 hover:shadow-xl transition-all duration-300"
+    >
+      <div className="flex flex-col items-center justify-between">
+        {icon && (
+          <span className={`mb-2 inline-flex h-10 w-10 items-center justify-center rounded-xl ${color}`}>
+            {icon}
+          </span>
+        )}
+        <p
+          className={`text-md w-full text-center font-medium text-gray-600 font-${color}`}
+        >
+          {title}
+        </p>
+
+        <div>
+          <p className="text-2xl font-bold text-center w-full text-gray-900 mt-1">
+            {value}
+          </p>
+          {trend && (
+            <p
+              className={`text-xs mt-1 ${
+                trend.includes("+") ? "text-green-600" : "text-red-600"
+              }`}
+            >
+              {trend} from last week
+            </p>
+          )}
+          {details.length > 0 && (
+            <div className="mt-3 w-full space-y-2">
+              {details.map((detail) => (
+                <div
+                  key={detail.label}
+                  className="flex items-center justify-between text-sm text-gray-600"
+                >
+                  <span className="flex items-center gap-2">
+                    <span>{detail.icon}</span>
+                    <span>{detail.label}</span>
+                  </span>
+                  <span className={`font-semibold ${detail.color}`}>{detail.value}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </motion.div>
+  );
   const DashboardLoading = () => (
     <div className="space-y-6">
       <div className="h-14 rounded-2xl border border-white/30 bg-white/60 animate-pulse" />
@@ -367,26 +365,26 @@ export default function AdminDashboard() {
     <motion.div
       initial={{ opacity: 0, x: -20 }}
       animate={{ opacity: 1, x: 0 }}
-      className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6"
+      className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6"
     >
-      <h3 className="font-semibold text-gray-900 mb-3 sm:mb-4 text-sm sm:text-base">Quick Actions</h3>
-      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+      <h3 className="font-semibold text-gray-900 mb-4">Quick Actions</h3>
+      <div className="grid grid-cols-2 gap-3">
         <button
           onClick={() => (window.location.href = "/chat")}
-          className="p-2 sm:p-3 bg-blue-50 hover:bg-blue-100 rounded-lg sm:rounded-xl transition-colors text-blue-700 font-medium text-xs sm:text-sm cursor-pointer"
+          className="p-3 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors text-blue-700 font-medium text-sm cursor-pointer"
         >
           New Ticket
         </button>
         <button
           onClick={handleExportPDF}
-          className="p-2 sm:p-3 bg-green-50 hover:bg-green-100 rounded-lg sm:rounded-xl transition-colors text-green-700 font-medium text-xs sm:text-sm cursor-pointer"
+          className="p-3 bg-green-50 hover:bg-green-100 rounded-xl transition-colors text-green-700 font-medium text-sm cursor-pointer"
         >
           Generate Report
         </button>
-        <button className="p-2 sm:p-3 bg-purple-50 hover:bg-purple-100 rounded-lg sm:rounded-xl transition-colors text-purple-700 font-medium text-xs sm:text-sm">
+        <button className="p-3 bg-purple-50 hover:bg-purple-100 rounded-xl transition-colors text-purple-700 font-medium text-sm">
           AI Analysis
         </button>
-        <button className="p-2 sm:p-3 bg-orange-50 hover:bg-orange-100 rounded-lg sm:rounded-xl transition-colors text-orange-700 font-medium text-xs sm:text-sm">
+        <button className="p-3 bg-orange-50 hover:bg-orange-100 rounded-xl transition-colors text-orange-700 font-medium text-sm">
           Team Assign
         </button>
       </div>
@@ -399,10 +397,10 @@ export default function AdminDashboard() {
       initial={{ opacity: 0, x: -20 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay: 0.2 }}
-      className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6"
+      className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6"
     >
-      <h3 className="font-semibold text-gray-900 mb-3 sm:mb-4 text-sm sm:text-base">Recent Activity</h3>
-      <div className="space-y-2 sm:space-y-3">
+      <h3 className="font-semibold text-gray-900 mb-4">Recent Activity</h3>
+      <div className="space-y-3">
         {tickets.slice(0, 4).map((ticket, index) => (
           <div
             key={ticket.id}
@@ -410,38 +408,33 @@ export default function AdminDashboard() {
           >
             <div
               className={`w-2 h-2 rounded-full ${
-                ((ticket.status_label || ticket.status || "").toLowerCase().includes("new") ||
-                 (ticket.status_label || ticket.status || "").toLowerCase().includes("open"))
+                ticket.status === "Open"
                   ? "bg-red-500"
-                  : ((ticket.status_label || ticket.status || "").toLowerCase().includes("progress") ||
-                     (ticket.status_label || ticket.status || "").toLowerCase().includes("processing") ||
-                     (ticket.status_label || ticket.status || "").toLowerCase().includes("assigned") ||
-                     (ticket.status_label || ticket.status || "").toLowerCase().includes("planned"))
+                  : ticket.status === "In Progress"
                   ? "bg-blue-500"
-                  : ((ticket.status_label || ticket.status || "").toLowerCase().includes("solved") ||
-                     (ticket.status_label || ticket.status || "").toLowerCase().includes("resolved"))
+                  : ticket.status === "Resolved"
                   ? "bg-green-500"
                   : "bg-gray-500"
               }`}
             />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-gray-900 truncate">
-                {ticket.name}
+                {ticket.employeeName}
               </p>
               <p className="text-xs text-gray-500 truncate">
-                {ticket.itilcategory_label}
+                {ticket.category}
               </p>
             </div>
             <span
               className={`px-2 py-1 rounded-full text-xs font-medium ${
-                (ticket.priority_label || "") === "High"
+                ticket.priority === "High"
                   ? "bg-red-100 text-red-700"
-                  : (ticket.priority_label || "") === "Medium"
+                  : ticket.priority === "Medium"
                   ? "bg-yellow-100 text-yellow-700"
                   : "bg-green-100 text-green-700"
               }`}
             >
-              {ticket.priority_label}
+              {ticket.priority}
             </span>
           </div>
         ))}
@@ -457,48 +450,48 @@ export default function AdminDashboard() {
         if (loading && tickets.length === 0) {
           return <DashboardLoading />;
         }
-        
         return (
           <div className="space-y-6">
             {/* Header with Time Filter */}
             <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4"
+              className="flex items-center justify-between"
             >
               <div>
-                <h1 className="text-xl sm:text-2xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                <h1 className="text-2xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
                   Welcome, {user?.full_name || 'User'}.
                 </h1>
+                {/* <p className="text-gray-500 mt-1">
+                  Comprehensive overview of ticket management system
+                </p> */}
               </div>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
-                <div className="flex flex-wrap gap-2 sm:gap-3">
-                  <button
-                    onClick={() => (window.location.href = "/tickets/glpi")}
-                    className="cursor-pointer flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-white border text-black border-gray-200 rounded-lg sm:rounded-xl hover:shadow-md transition-shadow text-xs sm:text-sm font-medium whitespace-nowrap"
-                  >
-                    GLPI ↑
-                  </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => (window.location.href = "/tickets/glpi")}
+                  className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md transition-shadow text-sm font-medium"
+                >
+                  GLPI Tickets ↑
+                </button>
 
-                  <button
-                    onClick={() => (window.location.href = "/tickets/email")}
-                    className="cursor-pointer flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-white border text-black border-gray-200 rounded-lg sm:rounded-xl hover:shadow-md transition-shadow text-xs sm:text-sm font-medium whitespace-nowrap"
-                  >
-                    Email ↑
-                  </button>
+                <button
+                  onClick={() => (window.location.href = "/tickets/email")}
+                  className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md transition-shadow text-sm font-medium"
+                >
+                  Email Tickets ↑
+                </button>
 
-                  <button
-                    onClick={() => (window.location.href = "/tickets/solman")}
-                    className="cursor-pointer flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-white border text-black border-gray-200 rounded-lg sm:rounded-xl hover:shadow-md transition-shadow text-xs sm:text-sm font-medium whitespace-nowrap"
-                  >
-                    Solman ↑
-                  </button>
-                </div>
+                <button
+                  onClick={() => (window.location.href = "/tickets/solman")}
+                  className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md transition-shadow text-sm font-medium"
+                >
+                  Solman Tickets ↑
+                </button>
 
                 <select
                   value={timeRange}
                   onChange={(e) => setTimeRange(e.target.value)}
-                  className="w-full sm:w-auto border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg sm:rounded-xl px-3 sm:px-4 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="24h">Last 24 hours</option>
                   <option value="7days">Last 7 days</option>
@@ -514,24 +507,28 @@ export default function AdminDashboard() {
                 value={stats.totalTickets}
                 color="bg-indigo-500/10 text-indigo-600"
                 icon="📊"
+                trend="+12%"
               />
               <StatCard
                 title="New Tickets"
                 value={stats.NewTickets}
                 color="bg-sky-500/10 text-sky-600"
                 icon="🆕"
+                trend="+5%"
               />
               <StatCard
                 title="Pending Tickets"
                 value={stats.PendingTickets}
                 color="bg-amber-500/10 text-amber-600"
                 icon="⏳"
+                trend="+18%"
               />
               <StatCard
                 title="Assigned Tickets"
                 icon="🗂️"
                 color="bg-green-500/10 text-green-600"
                 value={stats.assignedTickets}
+                trend="+8%"
               />
 
               <StatCard
@@ -539,6 +536,7 @@ export default function AdminDashboard() {
                 icon="📅"
                 color="bg-blue-500/10 text-blue-600"
                 value={stats.plannedTickets}
+                trend="+4%"
               />
 
               <StatCard
@@ -546,57 +544,49 @@ export default function AdminDashboard() {
                 value={stats.ResolvedTickets}
                 color="bg-emerald-500/10 text-emerald-600"
                 icon="✅"
+                trend="-3%"
               />
               <StatCard
                 title="Closed Tickets"
                 value={stats.ClosedTickets}
                 color="bg-purple-500/10 text-purple-600"
                 icon="🔒"
+                trend="+25%"
               />
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Left Sidebar */}
-              <div className="space-y-4 sm:space-y-6 order-2 lg:order-1">
+              <div className="space-y-6">
                 <QuickActions />
                 <RecentActivity />
               </div>
 
               {/* Main Charts Area */}
-              <div className="lg:col-span-2 grid grid-cols-1 gap-4 sm:gap-6 order-1 lg:order-2">
+              <div className="lg:col-span-2 grid grid-cols-1 gap-6">
                 {/* Charts Section */}
                 <div className="grid grid-cols-1 gap-6">
-                  <div className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6">
-                    <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">
+                  <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">
                       Tickets Over Time
                     </h3>
-                    <div className="h-48 sm:h-64">
+                    <div className="h-64">
                       <Line
                         data={lineChartData}
                         options={{
                           ...lineChartOptions,
-                          scales: {
-                            ...lineChartOptions.scales,
-                            x: {
-                              ...lineChartOptions.scales.x,
-                              title: {
-                                ...lineChartOptions.scales.x.title,
-                                text: timeRange === "24h" ? "Hour" : "Date",
-                              },
-                            },
-                          },
                           maintainAspectRatio: false,
                         }}
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                    <div className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6">
-                      <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4">
                         Tickets by Status
                       </h3>
-                      <div className="h-48 sm:h-64">
+                      <div className="h-64">
                         <Doughnut
                           data={doughnutChartData}
                           options={{
@@ -612,11 +602,11 @@ export default function AdminDashboard() {
                       </div>
                     </div>
 
-                    <div className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6">
-                      <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">
+                    <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4">
                         Top Recurring Issues
                       </h3>
-                      <div className="h-48 sm:h-64">
+                      <div className="h-64">
                         <Bar
                           data={barChartData}
                           options={{
@@ -631,119 +621,114 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            
+            {/* AI Insights Section */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+              className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl border border-blue-200 p-6"
+            >
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                AI Insights & Recommendations
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <h4 className="font-medium text-gray-700 mb-3">
+                    Top Suggested KB Articles
+                  </h4>
+                  <div className="space-y-2">
+                    {[
+                      "How to reset your password",
+                      "VPN access troubleshooting",
+                      "Email setup guide",
+                    ].map((article, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center gap-3 p-3 bg-white rounded-xl border"
+                      >
+                        <div className="w-2 h-2 bg-green-500 rounded-full" />
+                        <span className="text-sm text-gray-700">{article}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <h4 className="font-medium text-gray-700 mb-3">
+                    Performance Metrics
+                  </h4>
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-gray-600">
+                        AI Resolution Rate
+                      </span>
+                      <span className="text-sm font-semibold text-green-600">
+                        36%
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-gray-600">
+                        Avg. Response Time
+                      </span>
+                      <span className="text-sm font-semibold text-blue-600">
+                        2.3h
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-gray-600">
+                        Customer Satisfaction
+                      </span>
+                      <span className="text-sm font-semibold text-purple-600">
+                        94%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
           </div>
         );
         break;
 
         case "tickets":
           return (
-            <>
-              {/* Desktop Table View */}
-              <div className="hidden md:block overflow-x-auto w-full rounded-xl border border-gray-200 shadow-md bg-white/70 backdrop-blur">
-                <table className="w-full border-collapse">
-                  <thead className="bg-gray-50 text-gray-700 text-sm">
-                    <tr>
-                      {["ID", "Name", "Status", "Priority", "Category", "Requester"].map((h) => (
-                        <th
-                          key={h}
-                          className="py-3 px-4 font-semibold border-b border-gray-200 text-left"
-                        >
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
+            <div className="overflow-x-auto w-full rounded-xl border border-gray-200 shadow-md bg-white/70 backdrop-blur">
+             <table className="w-full border-collapse">
 
-                  <tbody className="text-sm text-gray-800">
-                    {tickets.map((t, idx) => (
-                      <tr
-                        key={t.id}
-                        className={`transition-all ${
-                          idx % 2 === 0 ? "bg-white/50" : "bg-white"
-                        } hover:bg-blue-50 cursor-pointer`}
-                      >
-                        {/* ID */}
-                        <td className="py-3 px-4 border-b border-gray-200 font-medium text-gray-900">
-                          #{t.id}
-                        </td>
+              <thead className="bg-gray-50 text-gray-700 text-sm">
+                <tr>
+                  {["ID", "Name", "Status", "Priority", "Category", "Requester"].map((h) => (
+                    <th
+                      key={h}
+                      className="py-3 px-4 font-semibold border-b border-gray-200 text-left"
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
 
-                        {/* Name */}
-                        <td className="py-3 px-4 border-b border-gray-200 max-w-[260px] truncate">
-                          {t.name}
-                        </td>
-
-                        {/* Status Label Badge */}
-                        <td className="py-3 px-2 border-b border-gray-200">
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-semibold
-                              ${
-                                {
-                                  New: "bg-blue-100 text-blue-700",
-                                  "Processing (assigned)": "bg-yellow-100 text-yellow-700",
-                                  "Processing (planned)": "bg-yellow-100 text-yellow-700",
-                                  Solved: "bg-green-100 text-green-700",
-                                  Closed: "bg-gray-200 text-gray-700",
-                                }[t.status_label] || "bg-gray-100 text-gray-700"
-                              }
-                            `}
-                          >
-                            {t.status_label}
-                          </span>
-                        </td>
-
-                        {/* Priority Badge */}
-                        <td className="py-3 px-2 border-b border-gray-200">
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-semibold
-                              ${
-                                {
-                                  "Very High": "bg-red-100 text-red-700",
-                                  High: "bg-orange-100 text-orange-700",
-                                  Medium: "bg-yellow-100 text-yellow-700",
-                                  Low: "bg-green-100 text-green-700",
-                                  "Very Low": "bg-gray-100 text-gray-600",
-                                }[t.priority_label] || "bg-gray-100 text-gray-700"
-                              }
-                            `}
-                          >
-                            {t.priority_label}
-                          </span>
-                        </td>
-
-                        {/* Category */}
-                        <td className="py-1 px-2 border-b border-gray-200">
-                          <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
-                            {t.itilcategory_label}
-                          </span>
-                        </td>
-
-                        {/* Requester */}
-                        <td className="py-3 px-2 border-b border-gray-200">
-                          {t.users?.full_name}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile Card View */}
-              <div className="md:hidden space-y-3">
-                {tickets.map((t) => (
-                  <div
+              <tbody className="text-sm text-gray-800">
+                {tickets.map((t, idx) => (
+                  <tr
                     key={t.id}
-                    className="bg-white/70 backdrop-blur rounded-xl border border-gray-200 shadow-md p-4"
+                    className={`transition-all ${
+                      idx % 2 === 0 ? "bg-white/50" : "bg-white"
+                    } hover:bg-blue-50 cursor-pointer`}
                   >
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs text-gray-500 mb-1">#{t.id}</div>
-                        <div className="font-medium text-gray-900 text-sm mb-2 line-clamp-2">
-                          {t.name}
-                        </div>
-                      </div>
+                    {/* ID */}
+                    <td className="py-3 px-4 border-b border-gray-200 font-medium text-gray-900">
+                      #{t.id}
+                    </td>
+
+                    {/* Name */}
+                    <td className="py-3 px-4 border-b border-gray-200 max-w-[260px] truncate">
+                      {t.name}
+                    </td>
+
+                    {/* Status Label Badge */}
+                    <td className="py-3 px-2 border-b border-gray-200">
                       <span
-                        className={`px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap flex-shrink-0
+                        className={`px-3 py-1 rounded-full text-xs font-semibold
                           ${
                             {
                               New: "bg-blue-100 text-blue-700",
@@ -757,10 +742,12 @@ export default function AdminDashboard() {
                       >
                         {t.status_label}
                       </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
+                    </td>
+
+                    {/* Priority Badge */}
+                    <td className="py-3 px-2 border-b border-gray-200">
                       <span
-                        className={`px-2 py-1 rounded-full text-xs font-semibold
+                        className={`px-3 py-1 rounded-full text-xs font-semibold
                           ${
                             {
                               "Very High": "bg-red-100 text-red-700",
@@ -774,19 +761,24 @@ export default function AdminDashboard() {
                       >
                         {t.priority_label}
                       </span>
-                      <span className="px-2 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
+                    </td>
+
+                    {/* Category */}
+                    <td className="py-1 px-2 border-b border-gray-200">
+                      <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
                         {t.itilcategory_label}
                       </span>
-                      {t.users?.full_name && (
-                        <span className="px-2 py-1 rounded-full bg-gray-100 text-gray-700 text-xs">
-                          {t.users.full_name}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                    </td>
+
+                    {/* Requester */}
+                    <td className="py-3 px-2 border-b border-gray-200">
+                      {t.users?.full_name}
+                    </td>
+                  </tr>
                 ))}
-              </div>
-            </>
+              </tbody>
+            </table>
+          </div>
           );
         break;
         // ... keep other cases (tickets, teams, reports, kb, settings) the same
@@ -807,17 +799,14 @@ export default function AdminDashboard() {
     <motion.button
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
-      onClick={() => {
-        setActiveTab(tab);
-        setSidebarOpen(false);
-      }}
-      className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${
+      onClick={() => setActiveTab(tab)}
+      className={`w-full text-left flex items-center px-4 py-3 text-sm font-medium rounded-xl transition-all duration-300 cursor-pointer ${
         isActive
           ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
           : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
       }`}
     >
-      <span className="mr-2 sm:mr-3 text-base sm:text-lg">{icon}</span>
+      <span className="mr-3 text-lg">{icon}</span>
       {label}
     </motion.button>
   );
@@ -846,98 +835,58 @@ export default function AdminDashboard() {
         />
       </Head>
 
-      <header className="sticky top-0 z-30 flex flex-col gap-3 md:flex-row md:items-center md:justify-between bg-white/80 backdrop-blur border-b border-white/40 px-3 sm:px-4 md:px-6 py-3 sm:py-4 shadow-sm">
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-all duration-200 active:scale-95"
-            aria-label="Toggle menu"
-          >
-            {sidebarOpen ? (
-              <svg className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            ) : (
-              <svg className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            )}
-          </button>
-          <div className="p-1.5 sm:p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg sm:rounded-xl shadow-lg">
-            <span className="text-white font-bold text-base sm:text-lg">PG</span>
+      <header className="sticky top-0 z-30 flex flex-col gap-3 md:flex-row md:items-center md:justify-between bg-white/80 backdrop-blur border-b border-white/40 px-6 py-4 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl shadow-lg">
+            <span className="text-white font-bold text-lg">PG</span>
           </div>
           <div>
-            <p className="text-xs sm:text-lg font-semibold text-gray-900">PowerGrid Admin</p>
-            {/* <p className="text-xs text-gray-500 hidden sm:block">Orchestrating enterprise support</p> */}
+            <p className="text-sm font-semibold text-gray-900">PowerGrid Admin</p>
+            <p className="text-xs text-gray-500">Orchestrating enterprise support</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 sm:gap-4 text-sm text-gray-600">
-          <span className="hidden lg:inline-flex items-center gap-2">
+        <div className="flex items-center gap-4 text-sm text-gray-600">
+          <span className="hidden sm:inline-flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             All systems operational
           </span>
           <button
             onClick={handleLogout}
-            className="cursor-pointer px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-gray-900 text-white text-xs sm:text-sm font-semibold shadow-lg hover:bg-gray-800 transition-colors whitespace-nowrap"
+            className="cursor-pointer px-4 py-2 rounded-xl bg-gray-900 text-white text-sm font-semibold shadow-lg hover:bg-gray-800 transition-colors"
           >
             Logout
           </button>
         </div>
       </header>
 
-      <div className="flex relative">
-        {/* Backdrop Overlay - All Screen Sizes */}
-        <AnimatePresence>
-          {sidebarOpen && (
+      <div className="flex">
+        {/* Enhanced Sidebar */}
+        <motion.div
+          initial={{ x: -100, opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          className={`${
+            sidebarOpen ? "block" : "hidden"
+          } md:block md:w-64 bg-white/80 backdrop-blur-xl h-screen sticky top-0 overflow-y-auto border-r border-gray-200/50`}
+        >
+          <div className="p-6">
+            {/* Logo
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-0 bg-black/50 z-40"
-              onClick={() => setSidebarOpen(false)}
-            />
-          )}
-        </AnimatePresence>
-
-        {/* Enhanced Sidebar - Overlay on All Screens */}
-        <AnimatePresence>
-          {sidebarOpen && (
-            <motion.aside
-              initial={{ x: "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
-              transition={{ 
-                type: "spring", 
-                stiffness: 300, 
-                damping: 30
-              }}
-              className="fixed left-0 top-0 z-50 w-64 sm:w-72 md:w-80 lg:w-64 h-screen bg-white/95 backdrop-blur-xl shadow-2xl overflow-y-auto border-r border-gray-200/50"
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              className="flex items-center gap-3 mb-8"
             >
-              <div className="p-4 sm:p-6">
-                {/* Sidebar Header with Close Button */}
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center gap-2 sm:gap-3">
-                    <div className="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg">
-                      <span className="text-white font-bold text-sm">PG</span>
-                    </div>
-                    <div>
-                      <p className="text-xs sm:text-sm font-semibold text-gray-900">PowerGrid</p>
-                      <p className="text-xs text-gray-500">Admin Portal</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setSidebarOpen(false)}
-                    className="p-2 hover:bg-gray-100 rounded-lg transition-all duration-200 active:scale-95"
-                    aria-label="Close menu"
-                  >
-                    <svg className="w-5 h-5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </div>
+              <div className="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl shadow-lg">
+                <span className="text-white font-bold text-lg">PG</span>
+              </div>
+              <div>
+                <h1 className="font-bold text-gray-900">PowerGrid</h1>
+                <p className="text-xs text-gray-500">Admin Portal</p>
+              </div>
+            </motion.div> */}
+
+
             {/* Navigation */}
-            <nav className="space-y-1 sm:space-y-2">
+            <nav className="space-y-2">
               <SidebarButton
                 tab="dashboard"
                 icon={<LayoutDashboard size = {20} />}
@@ -976,32 +925,30 @@ export default function AdminDashboard() {
               />
             </nav>
 
-                {/* User Profile */}
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.5 }}
-                  className="mt-8 pt-8 border-t border-gray-200"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
-                      <span className="text-white font-semibold text-sm">{user?.full_name?.charAt(0) || 'U'}</span>
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-gray-900">
-                      {user?.full_name || 'User'}
-                      </p>
-                      <p className="text-xs text-gray-500">{user?.role == 'admin' ? 'Administrator' : 'Employee'}</p>
-                    </div>
-                  </div>
-                </motion.div>
+            {/* User Profile */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.5 }}
+              className="mt-8 pt-8 border-t border-gray-200"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
+                  <span className="text-white font-semibold text-sm">{user?.full_name?.charAt(0) || 'U'}</span>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-900">
+                  {user?.full_name || 'User'}
+                  </p>
+                  <p className="text-xs text-gray-500">{user?.role == 'admin' ? 'Administrator' : 'Employee'}</p>
+                </div>
               </div>
-            </motion.aside>
-          )}
-        </AnimatePresence>
+            </motion.div>
+          </div>
+        </motion.div>
 
         {/* Main content */}
-        <div className="flex-1 p-3 sm:p-4 md:p-6 w-full min-w-0">
+        <div className="flex-1 p-6">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
