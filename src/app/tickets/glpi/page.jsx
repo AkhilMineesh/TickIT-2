@@ -2,6 +2,7 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
+import EnhancedTicketDetail from "@/components/tickets/EnhancedTicketDetail";
 
 export default function GlpiTicketsPage() {
   const [loading, setLoading] = useState(false);
@@ -9,9 +10,36 @@ export default function GlpiTicketsPage() {
 
   // Example mock GLPI data
   const glpiTickets = [
-    { id: 9001, title: "Network Down", status: "Open", category: "Network", priority: 4, date: "2024-02-01", requester: "john.doe@pgc.com", description: "Complete network outage in Block-B." },
-    { id: 9002, title: "Email Sync Failure", status: "In Progress", category: "Messaging", priority: 3, date: "2024-02-03", requester: "susan@pgc.com", description: "Emails not syncing on Outlook mobile." },
-    { id: 9003, title: "Password Reset", status: "Resolved", category: "Accounts", priority: 1, date: "2024-02-05", requester: "mark@pgc.com", description: "User forgot password; reset required." },
+    {
+      id: 9001,
+      title: "Network Down",
+      status: "Open",
+      category: "Network",
+      priority: 4,
+      date: "2024-02-01",
+      requester: "john.doe@pgc.com",
+      description: "Complete network outage in Block-B.",
+    },
+    {
+      id: 9002,
+      title: "Email Sync Failure",
+      status: "In Progress",
+      category: "Messaging",
+      priority: 3,
+      date: "2024-02-03",
+      requester: "susan@pgc.com",
+      description: "Emails not syncing on Outlook mobile.",
+    },
+    {
+      id: 9003,
+      title: "Password Reset",
+      status: "Resolved",
+      category: "Accounts",
+      priority: 1,
+      date: "2024-02-05",
+      requester: "mark@pgc.com",
+      description: "User forgot password; reset required.",
+    },
   ];
 
   // Handle refresh click
@@ -25,7 +53,6 @@ export default function GlpiTicketsPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 p-8">
-      
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
@@ -41,7 +68,9 @@ export default function GlpiTicketsPage() {
             <h1 className="text-3xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
               GLPI Tickets
             </h1>
-            <p className="text-gray-500 mt-1">Tickets fetched from GLPI REST API</p>
+            <p className="text-gray-500 mt-1">
+              Tickets fetched from GLPI REST API
+            </p>
           </div>
         </div>
 
@@ -62,8 +91,12 @@ export default function GlpiTicketsPage() {
       >
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h2 className="text-xl font-semibold text-gray-900">GLPI Ticket List</h2>
-            <p className="text-gray-500 text-sm mt-1">Live tickets imported from GLPI</p>
+            <h2 className="text-xl font-semibold text-gray-900">
+              GLPI Ticket List
+            </h2>
+            <p className="text-gray-500 text-sm mt-1">
+              Live tickets imported from GLPI
+            </p>
           </div>
 
           {/* Refresh button */}
@@ -108,13 +141,15 @@ export default function GlpiTicketsPage() {
                   <td className="text-black px-6 py-4">{t.title}</td>
                   <td className="text-black px-6 py-4">{t.category}</td>
                   <td className="px-6 py-4">
-                    <span className={`px-2 py-1 rounded-full text-xs ${
-                      t.priority >= 4
-                        ? "bg-red-100 text-red-700"
-                        : t.priority === 3
-                        ? "bg-orange-100 text-orange-700"
-                        : "bg-green-100 text-green-700"
-                    }`}>
+                    <span
+                      className={`px-2 py-1 rounded-full text-xs ${
+                        t.priority >= 4
+                          ? "bg-red-100 text-red-700"
+                          : t.priority === 3
+                          ? "bg-orange-100 text-orange-700"
+                          : "bg-green-100 text-green-700"
+                      }`}
+                    >
                       {t.priority}
                     </span>
                   </td>
@@ -128,61 +163,16 @@ export default function GlpiTicketsPage() {
         </div>
       </motion.div>
 
-      {/* Ticket Popup Overlay */}
+      {/* Enhanced Ticket Detail Overlay */}
       <AnimatePresence>
         {selectedTicket && (
-          <motion.div
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center px-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <motion.div
-              initial={{ scale: 0.8, opacity: 0, y: 50 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-              transition={{ duration: 0.3, type: "spring" }}
-              className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-xl"
-            >
-              <h2 className="text-xl font-bold text-gray-900 mb-4">
-                Ticket #{selectedTicket.id}
-              </h2>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Title:</span> {selectedTicket.title}
-              </p>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Category:</span> {selectedTicket.category}
-              </p>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Requester:</span> {selectedTicket.requester}
-              </p>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Status:</span> {selectedTicket.status}
-              </p>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Created:</span> {selectedTicket.date}
-              </p>
-
-              <p className="text-gray-700 mb-4">
-                <span className="font-semibold">Description:</span> {selectedTicket.description}
-              </p>
-
-              <button
-                onClick={() => setSelectedTicket(null)}
-                className="mt-4 px-4 py-2 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition w-full"
-              >
-                Close
-              </button>
-            </motion.div>
-          </motion.div>
+          <EnhancedTicketDetail
+            ticket={selectedTicket}
+            onClose={() => setSelectedTicket(null)}
+            source="GLPI"
+          />
         )}
       </AnimatePresence>
-
     </div>
   );
 }

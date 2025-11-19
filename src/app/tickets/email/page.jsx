@@ -2,6 +2,7 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
+import EnhancedTicketDetail from "@/components/tickets/EnhancedTicketDetail";
 
 export default function EmailTicketsPage() {
   const [loading, setLoading] = useState(false);
@@ -9,35 +10,36 @@ export default function EmailTicketsPage() {
 
   // Example mock email-ingested tickets
   const emailTickets = [
-    { 
-      id: 7001, 
-      title: "Outlook Not Opening", 
-      status: "Open", 
-      category: "Email Client", 
-      priority: 4, 
-      date: "2024-02-07", 
+    {
+      id: 7001,
+      title: "Outlook Not Opening",
+      status: "Open",
+      category: "Email Client",
+      priority: 4,
+      date: "2024-02-07",
       requester: "amit@pgc.com",
-      description: "User reported via email that Outlook crashes when launched." 
+      description:
+        "User reported via email that Outlook crashes when launched.",
     },
-    { 
-      id: 7002, 
-      title: "Spam Mail Increase", 
-      status: "In Progress", 
-      category: "Spam Filter", 
-      priority: 3, 
-      date: "2024-02-04", 
+    {
+      id: 7002,
+      title: "Spam Mail Increase",
+      status: "In Progress",
+      category: "Spam Filter",
+      priority: 3,
+      date: "2024-02-04",
       requester: "priya@pgc.com",
-      description: "User complains spam emails are bypassing filters." 
+      description: "User complains spam emails are bypassing filters.",
     },
-    { 
-      id: 7003, 
-      title: "Email Signature Issue", 
-      status: "Resolved", 
-      category: "Formatting", 
-      priority: 1, 
-      date: "2024-02-02", 
+    {
+      id: 7003,
+      title: "Email Signature Issue",
+      status: "Resolved",
+      category: "Formatting",
+      priority: 1,
+      date: "2024-02-02",
       requester: "rahul@pgc.com",
-      description: "Signature not rendering properly for outgoing emails." 
+      description: "Signature not rendering properly for outgoing emails.",
     },
   ];
 
@@ -49,7 +51,6 @@ export default function EmailTicketsPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 p-8">
-      
       {/* Page Header */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
@@ -66,7 +67,9 @@ export default function EmailTicketsPage() {
             <h1 className="text-3xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
               Email Tickets
             </h1>
-            <p className="text-gray-500 mt-1">Tickets generated through email ingestion</p>
+            <p className="text-gray-500 mt-1">
+              Tickets generated through email ingestion
+            </p>
           </div>
         </div>
 
@@ -87,8 +90,12 @@ export default function EmailTicketsPage() {
       >
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h2 className="text-xl font-semibold text-gray-900">Email Ticket List</h2>
-            <p className="text-gray-500 text-sm mt-1">Tickets automatically created from email requests</p>
+            <h2 className="text-xl font-semibold text-gray-900">
+              Email Ticket List
+            </h2>
+            <p className="text-gray-500 text-sm mt-1">
+              Tickets automatically created from email requests
+            </p>
           </div>
 
           {/* Refresh button with loader */}
@@ -155,61 +162,16 @@ export default function EmailTicketsPage() {
         </div>
       </motion.div>
 
-      {/* POPUP OVERLAY */}
+      {/* Enhanced Ticket Detail Overlay */}
       <AnimatePresence>
         {selectedTicket && (
-          <motion.div
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center px-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <motion.div
-              initial={{ scale: 0.8, opacity: 0, y: 50 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-              transition={{ duration: 0.3, type: "spring" }}
-              className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-xl"
-            >
-              <h2 className="text-xl font-bold text-gray-900 mb-4">
-                Ticket #{selectedTicket.id}
-              </h2>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Title:</span> {selectedTicket.title}
-              </p>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Category:</span> {selectedTicket.category}
-              </p>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Requester:</span> {selectedTicket.requester}
-              </p>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Status:</span> {selectedTicket.status}
-              </p>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Created:</span> {selectedTicket.date}
-              </p>
-
-              <p className="text-gray-700 mb-4">
-                <span className="font-semibold">Description:</span> {selectedTicket.description}
-              </p>
-
-              <button
-                onClick={() => setSelectedTicket(null)}
-                className="mt-4 px-4 py-2 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition w-full"
-              >
-                Close
-              </button>
-            </motion.div>
-          </motion.div>
+          <EnhancedTicketDetail
+            ticket={selectedTicket}
+            onClose={() => setSelectedTicket(null)}
+            source="Email"
+          />
         )}
       </AnimatePresence>
-
     </div>
   );
 }
