@@ -326,49 +326,38 @@ export default function EmployeeDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
-      <div className="max-w-7xl mx-auto px-6 py-8">
+    <div className="w-full mx-auto min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
+      <div className="w-full mx-auto px-2 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8">
         {/* Header with Quick Actions */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="mb-8"
+          className="mb-4 sm:mb-6 md:mb-8"
         >
-          <div className="flex flex-row lg:flex-row sm:flex-col items-center justify-between">
-            <div className="flex items-center gap-4">
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ delay: 0.2, type: "spring" }}
-                className="p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl shadow-lg shadow-blue-500/20"
-              >
-                <div className="w-6 h-6 bg-white/90 rounded-md" />
-              </motion.div>
-              <div>
-                <h1 className="text-3xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                  TickIT Hub
+          <div className="flex flex-col w-full lg:flex-row items-start lg:items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row w-full lg:w-auto items-start sm:items-center justify-between gap-3 sm:gap-4">
+              <div className="flex flex-row gap-2 sm:gap-3 items-center"> 
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ delay: 0.2, type: "spring" }}
+                  className="p-2 sm:p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl sm:rounded-2xl shadow-lg shadow-blue-500/20"
+                >
+                  <div className="w-5 h-5 sm:w-6 sm:h-6 bg-white/90 rounded-md" />
+                </motion.div>
+                <h1 className="text-xl sm:text-2xl md:text-3xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                  Welcome, {user?.full_name || 'User'}.
                 </h1>
-                <p className="text-gray-500 mt-1">
-                  Support ticket management dashboard
-                </p>
+              </div> 
+              <div className="flex w-full sm:w-auto">
+                <button
+                  onClick={() => (window.location.href = "/chat")}
+                  className="cursor-pointer w-full sm:w-auto px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md active:scale-90 transition-all text-sm font-medium"
+                >
+                  + New Ticket
+                </button>
               </div>
-            </div>
-
-            {/* Quick Action Buttons */}
-            <div className="flex gap-3">
-              <button
-                onClick={() => (window.location.href = "/chat")}
-                className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md active:scale-90 transition-all text-sm font-medium"
-              >
-                + New Ticket
-              </button>
-              <button
-                onClick={handleLogout}
-                className="cursor-pointer px-4 py-2 bg-gray-900 text-white rounded-xl shadow-md hover:bg-gray-800 active:scale-90 transition-all text-sm font-semibold"
-              >
-                Logout
-              </button>
             </div>
           </div>
         </motion.div>
@@ -378,7 +367,7 @@ export default function EmployeeDashboard() {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800"
+            className="mb-4 p-3 sm:p-4 bg-red-50 border border-red-200 rounded-lg sm:rounded-xl text-xs sm:text-sm text-red-800"
           >
             <strong>Error:</strong> {error}
           </motion.div>
@@ -389,12 +378,12 @@ export default function EmployeeDashboard() {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-4 p-6 bg-blue-50 border border-blue-200 rounded-xl text-center"
+            className="mb-4 p-4 sm:p-6 bg-blue-50 border border-blue-200 rounded-lg sm:rounded-xl text-center"
           >
-            <p className="text-blue-800 font-medium">
+            <p className="text-blue-800 font-medium text-sm sm:text-base">
               No tickets found for the selected time range ({timeRange}).
             </p>
-            <p className="text-blue-600 text-sm mt-2">
+            <p className="text-blue-600 text-xs sm:text-sm mt-2">
               Try selecting a different time range or create a new ticket.
             </p>
           </motion.div>
@@ -405,27 +394,27 @@ export default function EmployeeDashboard() {
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="mb-8"
+          className="mb-4 sm:mb-6 md:mb-8"
         >
           <TicketStats stats={stats} loading={loading} />
         </motion.div>
 
-        <div className="grid grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
           {/* Left Column - Recent Activity */}
-          <div className="col-span-4">
+          <div className="lg:col-span-4 order-2 lg:order-1">
             <motion.div
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6 h-fit"
+              className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6 h-fit"
             >
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-semibold text-gray-900">Recent Activity</h3>
+                <h3 className="text-sm sm:text-base font-semibold text-gray-900">Recent Activity</h3>
                 <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
                   Last 24h
                 </span>
               </div>
-              <div className="space-y-4">
+              <div className="space-y-3 sm:space-y-4">
                 {recentTickets.map((ticket, index) => {
                   // Map database schema fields with fallback to legacy fields
                   const status = ticket.status_label || ticket.status || "Open";
@@ -439,29 +428,29 @@ export default function EmployeeDashboard() {
                       initial={{ opacity: 0, x: -10 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.3 + index * 0.1 }}
-                      className="flex items-center gap-3 p-3 hover:bg-gray-50/50 rounded-xl transition-all duration-200 group cursor-pointer"
+                      className="flex items-center gap-2 sm:gap-3 p-2 sm:p-3 hover:bg-gray-50/50 rounded-lg sm:rounded-xl transition-all duration-200 group cursor-pointer"
                       onClick={() => handleTicketClick(ticket)}
                     >
                       <div
-                        className={`w-3 h-3 rounded-full ${statusToDotClass(
+                        className={`w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full flex-shrink-0 ${statusToDotClass(
                           status
                         )}`}
                       />
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900 truncate group-hover:text-blue-600 transition-colors">
+                        <p className="text-xs sm:text-sm font-medium text-gray-900 truncate group-hover:text-blue-600 transition-colors">
                           {ticket.name}
                         </p>
                         <p className="text-xs text-gray-500 truncate">
-                          {assignedTeam} • {formatTime(ticket.created_at)}
+                          {assignedTeam || "Unassigned"} • {formatTime(ticket.created_at)}
                         </p>
                       </div>
                       {urgencyId && (
                         <span
-                          className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${urgencyBadgeClass(
+                          className={`px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 ${urgencyBadgeClass(
                             urgencyId
                           )}`}
                         >
-                          Urgency {urgencyId}
+                          U{urgencyId}
                         </span>
                       )}
                     </motion.div>
@@ -473,7 +462,7 @@ export default function EmployeeDashboard() {
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className="w-full mt-4 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl transition-all duration-200 text-sm font-medium"
+                className="w-full mt-3 sm:mt-4 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg sm:rounded-xl transition-all duration-200 text-xs sm:text-sm font-medium"
               >
                 View All Activity
               </motion.button>
@@ -481,27 +470,27 @@ export default function EmployeeDashboard() {
           </div>
 
           {/* Right Column - Main Search Interface */}
-          <div className="col-span-8">
+          <div className="lg:col-span-8 order-1 lg:order-2">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6 }}
-              className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6"
+              className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6"
             >
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <h2 className="text-xl font-semibold text-gray-900">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 gap-3 sm:gap-4">
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-lg sm:text-xl font-semibold text-gray-900">
                     Ticket Search & Management
                   </h2>
-                  <p className="text-gray-500 text-sm mt-1">
+                  <p className="text-gray-500 text-xs sm:text-sm mt-1">
                     Find and manage support tickets efficiently
                   </p>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex w-full sm:w-auto">
                   <select
                     value={timeRange}
                     onChange={(e) => setTimeRange(e.target.value)}
-                    className="cursor-pointer text-black text-sm bg-white/80 border border-gray-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="cursor-pointer text-black text-xs sm:text-sm bg-white/80 border border-gray-300 rounded-lg sm:rounded-xl px-3 py-2 w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
                     <option value="24h">Last 24 hours</option>
                     <option value="7days">Last 7 days</option>
