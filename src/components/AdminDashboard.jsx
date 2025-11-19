@@ -49,32 +49,47 @@ export default function AdminDashboard() {
   useEffect(() => {
     async function loadTickets() {
       setLoading(true);
-  
+
       if (!supabase) {
-        console.error("Supabase client not initialized.");
         setLoading(false);
         return;
       }
-  
+
+      const now = new Date();
+      let startDate = new Date();
+      switch (timeRange) {
+        case "24h":
+          startDate.setHours(now.getHours() - 24);
+          break;
+        case "7days":
+          startDate.setDate(now.getDate() - 7);
+          break;
+        case "30days":
+          startDate.setDate(now.getDate() - 30);
+          break;
+        default:
+          startDate.setDate(now.getDate() - 7);
+      }
+
       const { data, error } = await supabase
         .from("ticket_details")
         .select(`
           *,
           users: _users_requester_id ( full_name )
         `)
-        .order("id", { ascending: true });
-  
+        .gte("created_at", startDate.toISOString())
+        .order("created_at", { ascending: false });
+
       if (error) {
-        console.error("Error fetching tickets:", error);
+        setTickets([]);
       } else {
-        console.log("Admin tickets loaded:", data?.length ?? 0);
         setTickets(data || []);
       }
 
       setLoading(false);
     }
     loadTickets();
-  }, []);
+  }, [timeRange]);
   const user = getUser()  
   const stats = useMemo(() => ({
     totalTickets: tickets.length,
@@ -86,41 +101,64 @@ export default function AdminDashboard() {
     ClosedTickets: tickets.filter((ticket) => ticket.status_label === "Closed").length,
   }), [tickets]);
 
-  // Chart data for Tickets Over Time (Line Chart)
-  const lineChartData = {
-    labels: [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ],
-    datasets: [
-      {
-        label: "Tickets Created",
-        data: [65, 59, 80, 81, 56, 55, 40, 50, 65, 59, 80, 81],
-        fill: false,
-        backgroundColor: "rgb(75, 192, 192)",
-        borderColor: "rgba(75, 192, 192, 0.8)",
-        tension: 0.1,
-      },
-      {
-        label: "Tickets Resolved",
-        data: [45, 49, 60, 71, 46, 45, 30, 40, 55, 49, 70, 71],
-        fill: false,
-        backgroundColor: "rgb(54, 162, 235)",
-        borderColor: "rgba(54, 162, 235, 0.8)",
-        tension: 0.1,
-      },
-    ],
-  };
+  const lineChartData = useMemo(() => {
+    const formatLabel = (d) => {
+      const dd = new Date(d);
+      if (timeRange === "24h") return dd.toLocaleTimeString([], { hour: "2-digit" });
+      return dd.toLocaleDateString([], { month: "short", day: "numeric" });
+    };
+
+    const now = new Date();
+    const labels = [];
+    const buckets = new Map();
+
+    const pushLabel = (date) => {
+      const key = formatLabel(date);
+      labels.push(key);
+      buckets.set(key, 0);
+    };
+
+    if (timeRange === "24h") {
+      for (let i = 23; i >= 0; i--) {
+        const d = new Date(now);
+        d.setHours(now.getHours() - i, 0, 0, 0);
+        pushLabel(d);
+      }
+    } else if (timeRange === "7days") {
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        pushLabel(d);
+      }
+    } else {
+      for (let i = 29; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        pushLabel(d);
+      }
+    }
+
+    tickets.forEach((t) => {
+      const key = formatLabel(t.created_at);
+      if (buckets.has(key)) buckets.set(key, (buckets.get(key) || 0) + 1);
+    });
+
+    const createdCounts = labels.map((l) => buckets.get(l) || 0);
+
+    return {
+      labels,
+      datasets: [
+        {
+          label: "Tickets Created",
+          data: createdCounts,
+          fill: false,
+          backgroundColor: "rgb(75, 192, 192)",
+          borderColor: "rgba(75, 192, 192, 0.8)",
+          tension: 0.1,
+        },
+      ],
+    };
+  }, [tickets, timeRange]);
 
   const lineChartOptions = {
     responsive: true,
@@ -150,61 +188,76 @@ export default function AdminDashboard() {
     },
   };
 
-  // Chart data for Tickets by Status (Doughnut Chart)
-  const doughnutChartData = {
-    labels: ["Open", "In Progress", "Resolved", "Closed"],
-    datasets: [
-      {
-        label: "Tickets by Status",
-        data: [18, 27, 27, 28],
-        backgroundColor: [
-          "rgba(239, 68, 68, 0.8)",
-          "rgba(59, 130, 246, 0.8)",
-          "rgba(16, 185, 129, 0.8)",
-          "rgba(107, 114, 128, 0.8)",
-        ],
-        borderColor: [
-          "rgba(239, 68, 68, 1)",
-          "rgba(59, 130, 246, 1)",
-          "rgba(16, 185, 129, 1)",
-          "rgba(107, 114, 128, 1)",
-        ],
-        borderWidth: 1,
-      },
-    ],
-  };
+  const doughnutChartData = useMemo(() => {
+    let open = 0;
+    let inProgress = 0;
+    let resolved = 0;
+    let closed = 0;
+    tickets.forEach((t) => {
+      const s = (t.status_label || "").toLowerCase();
+      if (s.includes("new") || s.includes("open")) open++;
+      else if (s.includes("processing") || s.includes("assigned") || s.includes("planned")) inProgress++;
+      else if (s.includes("solved") || s.includes("resolved")) resolved++;
+      else if (s.includes("closed")) closed++;
+    });
+    return {
+      labels: ["Open", "In Progress", "Resolved", "Closed"],
+      datasets: [
+        {
+          label: "Tickets by Status",
+          data: [open, inProgress, resolved, closed],
+          backgroundColor: [
+            "rgba(239, 68, 68, 0.8)",
+            "rgba(59, 130, 246, 0.8)",
+            "rgba(16, 185, 129, 0.8)",
+            "rgba(107, 114, 128, 0.8)",
+          ],
+          borderColor: [
+            "rgba(239, 68, 68, 1)",
+            "rgba(59, 130, 246, 1)",
+            "rgba(16, 185, 129, 1)",
+            "rgba(107, 114, 128, 1)",
+          ],
+          borderWidth: 1,
+        },
+      ],
+    };
+  }, [tickets]);
 
-  // Chart data for Top Recurring Issues (Bar Chart)
-  const barChartData = {
-    labels: [
-      "VPN Access",
-      "Password Reset",
-      "Software Install",
-      "Hardware",
-      "Email Config",
-    ],
-    datasets: [
-      {
-        label: "Number of Tickets",
-        data: [24, 18, 15, 12, 8],
-        backgroundColor: [
-          "rgba(239, 68, 68, 0.8)",
-          "rgba(245, 158, 11, 0.8)",
-          "rgba(16, 185, 129, 0.8)",
-          "rgba(59, 130, 246, 0.8)",
-          "rgba(139, 92, 246, 0.8)",
-        ],
-        borderColor: [
-          "rgba(239, 68, 68, 1)",
-          "rgba(245, 158, 11, 1)",
-          "rgba(16, 185, 129, 1)",
-          "rgba(59, 130, 246, 1)",
-          "rgba(139, 92, 246, 1)",
-        ],
-        borderWidth: 1,
-      },
-    ],
-  };
+  const barChartData = useMemo(() => {
+    const counts = new Map();
+    tickets.forEach((t) => {
+      const cat = t.itilcategory_label || "Unknown";
+      counts.set(cat, (counts.get(cat) || 0) + 1);
+    });
+    const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const labels = sorted.map(([k]) => k);
+    const data = sorted.map(([, v]) => v);
+    return {
+      labels,
+      datasets: [
+        {
+          label: "Number of Tickets",
+          data,
+          backgroundColor: [
+            "rgba(239, 68, 68, 0.8)",
+            "rgba(245, 158, 11, 0.8)",
+            "rgba(16, 185, 129, 0.8)",
+            "rgba(59, 130, 246, 0.8)",
+            "rgba(139, 92, 246, 0.8)",
+          ],
+          borderColor: [
+            "rgba(239, 68, 68, 1)",
+            "rgba(245, 158, 11, 1)",
+            "rgba(16, 185, 129, 1)",
+            "rgba(59, 130, 246, 1)",
+            "rgba(139, 92, 246, 1)",
+          ],
+          borderWidth: 1,
+        },
+      ],
+    };
+  }, [tickets]);
 
   const barChartOptions = {
     responsive: true,
@@ -408,33 +461,38 @@ export default function AdminDashboard() {
           >
             <div
               className={`w-2 h-2 rounded-full ${
-                ticket.status === "Open"
+                ((ticket.status_label || ticket.status || "").toLowerCase().includes("new") ||
+                 (ticket.status_label || ticket.status || "").toLowerCase().includes("open"))
                   ? "bg-red-500"
-                  : ticket.status === "In Progress"
+                  : ((ticket.status_label || ticket.status || "").toLowerCase().includes("progress") ||
+                     (ticket.status_label || ticket.status || "").toLowerCase().includes("processing") ||
+                     (ticket.status_label || ticket.status || "").toLowerCase().includes("assigned") ||
+                     (ticket.status_label || ticket.status || "").toLowerCase().includes("planned"))
                   ? "bg-blue-500"
-                  : ticket.status === "Resolved"
+                  : ((ticket.status_label || ticket.status || "").toLowerCase().includes("solved") ||
+                     (ticket.status_label || ticket.status || "").toLowerCase().includes("resolved"))
                   ? "bg-green-500"
                   : "bg-gray-500"
               }`}
             />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-gray-900 truncate">
-                {ticket.employeeName}
+                {ticket.name}
               </p>
               <p className="text-xs text-gray-500 truncate">
-                {ticket.category}
+                {ticket.itilcategory_label}
               </p>
             </div>
             <span
               className={`px-2 py-1 rounded-full text-xs font-medium ${
-                ticket.priority === "High"
+                (ticket.priority_label || "") === "High"
                   ? "bg-red-100 text-red-700"
-                  : ticket.priority === "Medium"
+                  : (ticket.priority_label || "") === "Medium"
                   ? "bg-yellow-100 text-yellow-700"
                   : "bg-green-100 text-green-700"
               }`}
             >
-              {ticket.priority}
+              {ticket.priority_label}
             </span>
           </div>
         ))}
@@ -507,28 +565,24 @@ export default function AdminDashboard() {
                 value={stats.totalTickets}
                 color="bg-indigo-500/10 text-indigo-600"
                 icon="📊"
-                trend="+12%"
               />
               <StatCard
                 title="New Tickets"
                 value={stats.NewTickets}
                 color="bg-sky-500/10 text-sky-600"
                 icon="🆕"
-                trend="+5%"
               />
               <StatCard
                 title="Pending Tickets"
                 value={stats.PendingTickets}
                 color="bg-amber-500/10 text-amber-600"
                 icon="⏳"
-                trend="+18%"
               />
               <StatCard
                 title="Assigned Tickets"
                 icon="🗂️"
                 color="bg-green-500/10 text-green-600"
                 value={stats.assignedTickets}
-                trend="+8%"
               />
 
               <StatCard
@@ -536,7 +590,6 @@ export default function AdminDashboard() {
                 icon="📅"
                 color="bg-blue-500/10 text-blue-600"
                 value={stats.plannedTickets}
-                trend="+4%"
               />
 
               <StatCard
@@ -544,14 +597,12 @@ export default function AdminDashboard() {
                 value={stats.ResolvedTickets}
                 color="bg-emerald-500/10 text-emerald-600"
                 icon="✅"
-                trend="-3%"
               />
               <StatCard
                 title="Closed Tickets"
                 value={stats.ClosedTickets}
                 color="bg-purple-500/10 text-purple-600"
                 icon="🔒"
-                trend="+25%"
               />
             </div>
 
@@ -575,6 +626,16 @@ export default function AdminDashboard() {
                         data={lineChartData}
                         options={{
                           ...lineChartOptions,
+                          scales: {
+                            ...lineChartOptions.scales,
+                            x: {
+                              ...lineChartOptions.scales.x,
+                              title: {
+                                ...lineChartOptions.scales.x.title,
+                                text: timeRange === "24h" ? "Hour" : "Date",
+                              },
+                            },
+                          },
                           maintainAspectRatio: false,
                         }}
                       />
@@ -621,70 +682,7 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* AI Insights Section */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-              className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl border border-blue-200 p-6"
-            >
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                AI Insights & Recommendations
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <h4 className="font-medium text-gray-700 mb-3">
-                    Top Suggested KB Articles
-                  </h4>
-                  <div className="space-y-2">
-                    {[
-                      "How to reset your password",
-                      "VPN access troubleshooting",
-                      "Email setup guide",
-                    ].map((article, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center gap-3 p-3 bg-white rounded-xl border"
-                      >
-                        <div className="w-2 h-2 bg-green-500 rounded-full" />
-                        <span className="text-sm text-gray-700">{article}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <h4 className="font-medium text-gray-700 mb-3">
-                    Performance Metrics
-                  </h4>
-                  <div className="space-y-3">
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-600">
-                        AI Resolution Rate
-                      </span>
-                      <span className="text-sm font-semibold text-green-600">
-                        36%
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-600">
-                        Avg. Response Time
-                      </span>
-                      <span className="text-sm font-semibold text-blue-600">
-                        2.3h
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm text-gray-600">
-                        Customer Satisfaction
-                      </span>
-                      <span className="text-sm font-semibold text-purple-600">
-                        94%
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
+            
           </div>
         );
         break;

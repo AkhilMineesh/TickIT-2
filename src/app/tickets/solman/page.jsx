@@ -2,6 +2,7 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
+import EnhancedTicketDetail from "@/components/tickets/EnhancedTicketDetail";
 
 export default function SolmanTicketsPage() {
   const [loading, setLoading] = useState(false);
@@ -171,64 +172,14 @@ export default function SolmanTicketsPage() {
         </div>
       </motion.div>
 
-      {/* POPUP OVERLAY */}
+      {/* Enhanced Ticket Detail Overlay */}
       <AnimatePresence>
         {selectedTicket && (
-          <motion.div
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center px-4"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <motion.div
-              initial={{ scale: 0.8, opacity: 0, y: 50 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-              transition={{ duration: 0.3, type: "spring" }}
-              className="bg-white rounded-2xl p-6 w-full max-w-lg shadow-xl"
-            >
-              <h2 className="text-xl font-bold text-gray-900 mb-4">
-                Ticket #{selectedTicket.id}
-              </h2>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Title:</span>{" "}
-                {selectedTicket.title}
-              </p>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Category:</span>{" "}
-                {selectedTicket.category}
-              </p>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Requester:</span>{" "}
-                {selectedTicket.requester}
-              </p>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Status:</span>{" "}
-                {selectedTicket.status}
-              </p>
-
-              <p className="text-gray-700 mb-2">
-                <span className="font-semibold">Created:</span>{" "}
-                {selectedTicket.date}
-              </p>
-
-              <p className="text-gray-700 mb-4">
-                <span className="font-semibold">Description:</span>{" "}
-                {selectedTicket.description}
-              </p>
-
-              <button
-                onClick={() => setSelectedTicket(null)}
-                className="mt-4 px-4 py-2 bg-green-500 text-white rounded-xl hover:bg-green-600 transition w-full"
-              >
-                Close
-              </button>
-            </motion.div>
-          </motion.div>
+          <EnhancedTicketDetail
+            ticket={selectedTicket}
+            onClose={() => setSelectedTicket(null)}
+            source="Solman"
+          />
         )}
       </AnimatePresence>
     </div>
