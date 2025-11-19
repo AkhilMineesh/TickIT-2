@@ -182,7 +182,7 @@ export default function EnhancedTicketDetail({
                     <div className="flex-shrink-0 w-4 h-4 text-blue-600 mt-0.5">
                       ℹ️
                     </div>
-                    <div clas>
+                    <div>
                       <h4 className="font-semibold text-blue-900 text-xs mb-0.5">
                         Ticket Information
                       </h4>

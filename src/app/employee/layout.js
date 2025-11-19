@@ -16,7 +16,7 @@ export default function EmployeeLayout({ children }) {
         </div>
 
         {/* Scrollable content under header */}
-        <main className="flex-1 w-full pt-[72px] pb-6 px-4">
+        <main className="flex-1 w-full pt-[72px] pb-4 sm:pb-6 px-2 sm:px-4">
           {children}
         </main>
 

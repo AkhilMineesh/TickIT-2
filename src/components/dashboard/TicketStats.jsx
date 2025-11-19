@@ -79,21 +79,23 @@ export default function TicketStats({ stats, loading }) {
   const totalTickets = stats.total || statCards.reduce((sum, stat) => sum + stat.value, 0);
 
   return (
-    <div className="flex flex-row gap-6 mb-8">
+    <div className="pt-3 flex flex-row gap-3 sm:gap-4 md:gap-6 mb-8 overflow-x-auto pb-2 -mx-2 sm:-mx-4 px-2 sm:px-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
       {statCards.map((stat, index) => {
         const percentage = totalTickets > 0 ? (stat.value / totalTickets) * 100 : 0;
         
         return (
           <div
             key={index}
-            className={`md:scale-100 scale-80 bg-white/80 backdrop-blur-xl rounded-2xl border ${stat.borderColor} p-6 hover:shadow-lg transition-all duration-300 hover:translate-y-[-2px] group flex-1 min-w-0`}
+            className={`bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border ${stat.borderColor} p-3 sm:p-4 md:p-6 hover:shadow-lg transition-all duration-300 hover:translate-y-[-2px] group flex-1 min-w-[140px] sm:min-w-[160px] md:min-w-0 flex-shrink-0 sm:flex-shrink`}
           >
             {/* Header with Icon and Title */}
-            <div className="flex items-center justify-center gap-1 mb-4 transition-all duration-300">
-              <div className="flex flex-row items-center gap-2 md:scale-100 sm:scale-80 transition-all duration-300 ">
-                <div className={`flex flex-row text-sm font-semibold p-2 gap-3 rounded-xl ${stat.bgColor} ${stat.textColor} group-hover:scale-110 transition-all duration-300 `}>
-                  {stat.icon}
-                  {stat.title}
+            <div className="flex items-center justify-center gap-1 mb-3 sm:mb-4 transition-all duration-300">
+              <div className="flex flex-row items-center gap-1 sm:gap-2 transition-all duration-300">
+                <div className={`flex flex-row items-center text-xs sm:text-sm font-semibold p-1.5 sm:p-2 gap-1.5 sm:gap-2 md:gap-3 rounded-lg sm:rounded-xl ${stat.bgColor} ${stat.textColor} group-hover:scale-110 transition-all duration-300`}>
+                  <div className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 flex-shrink-0 flex items-center justify-center">
+                    {stat.icon}
+                  </div>
+                  <span className="whitespace-nowrap">{stat.title}</span>
                 </div>
               </div>
               
@@ -104,19 +106,21 @@ export default function TicketStats({ stats, loading }) {
             </div>
 
             {/* Main Value */}
-            <div className="flex flex-col items-end justify-between mb-4 md:flex-row sm:items-center">
-              <h3 className="text-3xl font-bold text-gray-900">
-                {loading ? (
-                  <div className="h-8 bg-gray-200 rounded animate-pulse w-12"></div>
-                ) : (
-                  stat.value != null ? stat.value : 0
-                )}
+            <div className="flex flex-col items-center sm:items-end justify-between mb-3 sm:mb-4 md:flex-row gap-2">
+              <div className="text-center sm:text-left">
+                <h3 className="text-2xl sm:text-3xl font-bold text-gray-900">
+                  {loading ? (
+                    <div className="h-6 sm:h-8 bg-gray-200 rounded animate-pulse w-10 sm:w-12"></div>
+                  ) : (
+                    stat.value != null ? stat.value : 0
+                  )}
+                </h3>
                 <p className="text-xs text-gray-500">tickets</p>
-              </h3>
+              </div>
               
               {/* Percentage */}
-              <div className="text-right">
-                <p className="text-2xl font-bold text-gray-700">
+              <div className="text-center sm:text-right">
+                <p className="text-2xl sm:text-3xl font-bold text-black">
                   {loading ? '...' : `${Math.round(percentage)}%`}
                 </p>
                 <p className="text-xs text-gray-500">of total</p>
@@ -140,7 +144,7 @@ export default function TicketStats({ stats, loading }) {
             </div> */}
 
             {/* Additional Metrics */}
-            <div className="hidden md:flex flex justify-between items-center mt-4 pt-4 border-t border-gray-100 ">
+            {/* <div className="hidden md:flex flex justify-between items-center mt-4 pt-4 border-t border-gray-100 ">
               <div className="text-center">
                 <p className="text-xs text-gray-500">Avg. Time</p>
                 <p className="text-sm font-semibold text-gray-900">
@@ -175,7 +179,7 @@ export default function TicketStats({ stats, loading }) {
                   {stat.trend.split(' ')[0]}
                 </div>
               </div>
-            </div>
+            </div> */}
           </div>
         );
       })}

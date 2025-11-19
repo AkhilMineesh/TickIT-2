@@ -93,14 +93,14 @@ export default function SearchOptions({
   return (
     <div>
       {/* Quick Filters */}
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="flex flex-wrap gap-2 mb-4 sm:mb-6">
         {["All", "New", "In Progress", "Solved", "Closed"].map((status) => (
           <button
             key={status}
             onClick={() => handleQuickFilter(status)}
-            className="px-4 py-2 rounded-lg text-sm font-medium border border-gray-300 
+            className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium border border-gray-300 
                        bg-white hover:bg-blue-50 text-gray-700 hover:text-blue-700 
-                       transition cursor-pointer"
+                       transition cursor-pointer whitespace-nowrap"
           >
             {status}
           </button>
@@ -108,11 +108,11 @@ export default function SearchOptions({
       </div>
 
       {/* Search Form */}
-      <form onSubmit={handleSubmit} className="flex items-center gap-3 mb-6">
+      <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 mb-4 sm:mb-6">
         <select
           value={searchType}
           onChange={(e) => setSearchType(e.target.value)}
-          className="border border-gray-300 rounded-lg px-2 py-2 bg-white text-black text-sm cursor-pointer"
+          className="border border-gray-300 rounded-lg px-2 sm:px-3 py-2 bg-white text-black text-xs sm:text-sm cursor-pointer"
         >
           <option value="title">Title</option>
           <option value="category">Category</option>
@@ -124,71 +124,108 @@ export default function SearchOptions({
           placeholder="Search..."
           value={query}
           onChange={handleInputChange}
-          className="flex-1 border border-gray-300 rounded-lg px-4 py-2 text-sm 
+          className="flex-1 border border-gray-300 rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm 
                      focus:ring-2 focus:ring-blue-500 focus:outline-none text-black"
         />
 
         <button
           type="submit"
-          className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium 
-                     hover:bg-blue-700 transition"
+          className="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs sm:text-sm font-medium 
+                     hover:bg-blue-700 transition whitespace-nowrap"
         >
           Search
         </button>
       </form>
 
-      {/* Results Table */}
+      {/* Results Table - Desktop / Card View - Mobile */}
       {loading ? (
-        <p className="text-gray-500">Loading...</p>
+        <p className="text-gray-500 text-sm">Loading...</p>
       ) : searchResults.length === 0 ? (
-        <p className="text-gray-500">No tickets found.</p>
+        <p className="text-gray-500 text-sm">No tickets found.</p>
       ) : (
-        <div className="border border-gray-200 rounded-lg overflow-hidden">
-          <table className="w-full bg-white ">
-            <thead className="bg-gray-50 border-b border-gray-200 text-center">
-              <tr>
-                <th className="text-left py-3 px-4 font-semibold text-gray-700 text-sm">
-                  Title
-                </th>
-                <th className="text-left py-3 px-4 font-semibold text-gray-700 text-sm">
-                  Category
-                </th>
-                <th className="text-left py-3 px-4 font-semibold text-gray-700 text-sm">
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {searchResults.map((ticket) => {
-                const status = ticket.status_label || ticket.status || "New";
-                const category = ticket.itilcategory_label || ticket.category || "";
-
-                return (
-                  <tr
-                    key={ticket.id}
-                    onClick={() => onTicketClick(ticket)}
-                    className="border-b border-gray-100 last:border-b-0 
-                               hover:bg-blue-50 cursor-pointer transition"
-                  >
-                    <td className="py-3 px-4">
-                      <div className="font-medium text-gray-900">{ticket.name}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="text-sm text-gray-600">{category}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`inline-block text-xs px-2 py-1 rounded-full font-medium ${getStatusBadgeClass(status)}`}
-                      >
-                        {formatStatusDisplay(status)}
-                      </span>
-                    </td>
+        <>
+          {/* Desktop Table View */}
+          <div className="hidden md:block border border-gray-200 rounded-lg overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full bg-white">
+                <thead className="bg-gray-50 border-b border-gray-200">
+                  <tr>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700 text-sm">
+                      Title
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700 text-sm">
+                      Category
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700 text-sm">
+                      Status
+                    </th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                </thead>
+                <tbody>
+                  {searchResults.map((ticket) => {
+                    const status = ticket.status_label || ticket.status || "New";
+                    const category = ticket.itilcategory_label || ticket.category || "";
+
+                    return (
+                      <tr
+                        key={ticket.id}
+                        onClick={() => onTicketClick(ticket)}
+                        className="border-b border-gray-100 last:border-b-0 
+                                   hover:bg-blue-50 cursor-pointer transition"
+                      >
+                        <td className="py-3 px-4">
+                          <div className="font-medium text-gray-900">{ticket.name}</div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="text-sm text-gray-600">{category}</div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`inline-block text-xs px-2 py-1 rounded-full font-medium ${getStatusBadgeClass(status)}`}
+                          >
+                            {formatStatusDisplay(status)}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Mobile Card View */}
+          <div className="md:hidden space-y-3">
+            {searchResults.map((ticket) => {
+              const status = ticket.status_label || ticket.status || "New";
+              const category = ticket.itilcategory_label || ticket.category || "";
+
+              return (
+                <div
+                  key={ticket.id}
+                  onClick={() => onTicketClick(ticket)}
+                  className="border border-gray-200 rounded-lg p-4 bg-white hover:bg-blue-50 cursor-pointer transition shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-gray-900 text-sm mb-1 line-clamp-2">
+                        {ticket.name}
+                      </div>
+                      <div className="text-xs text-gray-600 mb-2">
+                        {category || "No category"}
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-block text-xs px-2 py-1 rounded-full font-medium whitespace-nowrap flex-shrink-0 ${getStatusBadgeClass(status)}`}
+                    >
+                      {formatStatusDisplay(status)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );

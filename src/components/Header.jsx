@@ -22,7 +22,7 @@ export default function Header() {
 
   return (
     <header className="max-w-full fixed top-0 left-0 right-0 bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 shadow-sm z-1">
-      <div className="flex flex-row max-w-7xl px-2 sm:px-3">
+      <div className="flex flex-row px-2 sm:px-3">
         <div className="flex justify-between w-full items-center h-16">
           {/* Logo */}
           <div className="md:scale-100 flex items-center scale-75">
