@@ -32,7 +32,7 @@ export default function SolmanConsolePage() {
       subtitle: "IT Service Management",
       icon: User,
       color: "from-blue-500 to-blue-600",
-      onClick: () => router.push("/tickets/solman/console/requester")
+      onClick: () => router.push("/solman/console/requester")
     },
     {
       id: "dispatcher",
@@ -40,7 +40,7 @@ export default function SolmanConsolePage() {
       subtitle: "IT Service Management",
       icon: Users,
       color: "from-indigo-500 to-indigo-600",
-      onClick: () => router.push("/tickets/solman/console/dispatcher")
+      onClick: () => router.push("/solman/console/dispatcher")
     },
     {
       id: "professional",
@@ -48,7 +48,7 @@ export default function SolmanConsolePage() {
       subtitle: "IT Service Management",
       icon: Briefcase,
       color: "from-purple-500 to-purple-600",
-      onClick: () => router.push("/tickets/solman/console/professional")
+      onClick: () => router.push("/solman/console/professional")
     },
     {
       id: "call-center",
@@ -56,7 +56,7 @@ export default function SolmanConsolePage() {
       subtitle: "IT Service Management",
       icon: Phone,
       color: "from-green-500 to-green-600",
-      onClick: () => router.push("/tickets/solman/console/call-center")
+      onClick: () => router.push("/solman/console/call-center")
     },
     {
       id: "create-incident",
@@ -64,7 +64,7 @@ export default function SolmanConsolePage() {
       subtitle: "",
       icon: Plus,
       color: "from-orange-500 to-orange-600",
-      onClick: () => router.push("/tickets/solman/console/create-incident")
+      onClick: () => router.push("/solman/console/create-incident")
     },
     {
       id: "my-incidents",
@@ -73,7 +73,7 @@ export default function SolmanConsolePage() {
       icon: AlertCircle,
       color: "from-red-500 to-red-600",
       badge: myIncidentsCount > 0 ? myIncidentsCount : null,
-      onClick: () => router.push("/tickets/solman/console/my-incidents")
+      onClick: () => router.push("/solman/console/my-incidents")
     },
     {
       id: "resolve-dispatch",
@@ -81,7 +81,7 @@ export default function SolmanConsolePage() {
       subtitle: "IT Service Management",
       icon: FileText,
       color: "from-teal-500 to-teal-600",
-      onClick: () => router.push("/tickets/solman/console/resolve-dispatch")
+      onClick: () => router.push("/solman/console/resolve-dispatch")
     },
     {
       id: "incident-problem-dashboard",
@@ -89,7 +89,7 @@ export default function SolmanConsolePage() {
       subtitle: "",
       icon: BarChart3,
       color: "from-cyan-500 to-cyan-600",
-      onClick: () => router.push("/tickets/solman/console/dashboard")
+      onClick: () => router.push("/solman/console/dashboard")
     },
     {
       id: "incident-change-dashboard",
@@ -97,7 +97,7 @@ export default function SolmanConsolePage() {
       subtitle: "",
       icon: BarChart3,
       color: "from-blue-500 to-cyan-500",
-      onClick: () => router.push("/tickets/solman/console/change-dashboard")
+      onClick: () => router.push("/solman/console/change-dashboard")
     }
   ];
 

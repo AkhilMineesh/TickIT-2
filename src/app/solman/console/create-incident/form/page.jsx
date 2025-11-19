@@ -62,7 +62,7 @@ function CreateIncidentFormContent() {
       }
 
       // Success - redirect to incident detail or list
-      router.push(`/tickets/solman/console/my-incidents?created=${result.ticket.id}`);
+      router.push(`/solman/console/my-incidents?created=${result.ticket.id}`);
     } catch (err) {
       console.error("Error creating incident:", err);
       setError(err.message);
@@ -79,7 +79,7 @@ function CreateIncidentFormContent() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button
-                onClick={() => router.push("/tickets/solman/console/create-incident")}
+                onClick={() => router.push("/solman/console/create-incident")}
                 className="p-2 hover:bg-white/10 rounded-lg transition"
               >
                 <ChevronLeft className="w-5 h-5" />
@@ -91,7 +91,7 @@ function CreateIncidentFormContent() {
             </div>
             <div className="flex items-center gap-3">
               <button
-                onClick={() => router.push("/tickets/solman/console")}
+                onClick={() => router.push("/solman/console")}
                 className="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg transition text-sm font-medium"
               >
                 Cancel
@@ -262,7 +262,7 @@ function CreateIncidentFormContent() {
             <div className="flex justify-end gap-3 pt-6 border-t border-gray-200">
               <button
                 type="button"
-                onClick={() => router.push("/tickets/solman/console")}
+                onClick={() => router.push("/solman/console")}
                 className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition text-sm font-medium text-gray-700"
               >
                 Cancel

@@ -41,7 +41,7 @@ export default function CreateIncidentPage() {
   const handleTypeSelect = (type) => {
     setSelectedType(type);
     // Navigate to incident form with selected type
-    router.push(`/tickets/solman/console/create-incident/form?type=${type.code}`);
+    router.push(`/solman/console/create-incident/form?type=${type.code}`);
   };
 
   return (
@@ -52,7 +52,7 @@ export default function CreateIncidentPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button
-                onClick={() => router.push("/tickets/solman/console")}
+                onClick={() => router.push("/solman/console")}
                 className="p-2 hover:bg-white/10 rounded-lg transition"
               >
                 <ChevronLeft className="w-5 h-5" />
