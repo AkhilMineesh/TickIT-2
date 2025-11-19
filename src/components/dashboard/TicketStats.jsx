@@ -79,7 +79,7 @@ export default function TicketStats({ stats, loading }) {
   const totalTickets = stats.total || statCards.reduce((sum, stat) => sum + stat.value, 0);
 
   return (
-    <div className="flex flex-row gap-3 sm:gap-4 md:gap-6 mb-8 overflow-x-auto pb-2 -mx-2 sm:-mx-4 px-2 sm:px-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+    <div className="pt-3 flex flex-row gap-3 sm:gap-4 md:gap-6 mb-8 overflow-x-auto pb-2 -mx-2 sm:-mx-4 px-2 sm:px-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
       {statCards.map((stat, index) => {
         const percentage = totalTickets > 0 ? (stat.value / totalTickets) * 100 : 0;
         
@@ -120,7 +120,7 @@ export default function TicketStats({ stats, loading }) {
               
               {/* Percentage */}
               <div className="text-center sm:text-right">
-                <p className="text-xl sm:text-2xl font-bold text-gray-700">
+                <p className="text-2xl sm:text-3xl font-bold text-black">
                   {loading ? '...' : `${Math.round(percentage)}%`}
                 </p>
                 <p className="text-xs text-gray-500">of total</p>
@@ -144,7 +144,7 @@ export default function TicketStats({ stats, loading }) {
             </div> */}
 
             {/* Additional Metrics */}
-            <div className="hidden md:flex flex justify-between items-center mt-4 pt-4 border-t border-gray-100 ">
+            {/* <div className="hidden md:flex flex justify-between items-center mt-4 pt-4 border-t border-gray-100 ">
               <div className="text-center">
                 <p className="text-xs text-gray-500">Avg. Time</p>
                 <p className="text-sm font-semibold text-gray-900">
@@ -179,7 +179,7 @@ export default function TicketStats({ stats, loading }) {
                   {stat.trend.split(' ')[0]}
                 </div>
               </div>
-            </div>
+            </div> */}
           </div>
         );
       })}

@@ -274,86 +274,61 @@ If the inquiry relates to IT support that requires a ticket, clearly explain whe
 // ------------------------------
 const formatEnhancedResponse = (pipeline, userMessage, optimizedPrompt) => {
   if (!pipeline) {
-    return `## 💡 Assistant Response
+    return `## Assistant Response
 
-I understand you're looking for help with: **"${userMessage}"**
+We are processing your request: **"${userMessage}"**.
 
-### 🔍 What I'm Doing:
-- Analyzing your request for the best solution
-- Checking relevant systems and databases
-- Preparing the most appropriate response
-
-### ⏳ Next Steps:
-Please hold while I gather the most accurate information for you...
-
-*Is there anything specific you'd like me to focus on?*`;
+Please wait while we gather accurate information.`;
   }
 
   // Enhanced Ticket Creation Response
   if (pipeline.ticket) {
     const ticket = pipeline.ticket;
-    const priorityIcons = ["🟢", "🔵", "🟡", "🔴", "🚨"];
     const priorityText = ["Low", "Medium", "High", "Critical", "Emergency"];
 
-    return `## 🎫 Ticket Created Successfully
+    return `## Ticket Created
 
-### 📋 Ticket Details
+### Details
 **Ticket ID:** #${ticket.id || "Pending"}  
 **Title:** ${ticket.name || userMessage}  
-**Status:** 🆕 **New** - Ready for assignment  
-**Priority:** ${priorityIcons[ticket.priority - 1] || "🔵"} **${
-      priorityText[ticket.priority - 1] || "Medium"
-    }**  
+**Status:** New  
+**Priority:** ${priorityText[ticket.priority - 1] || "Medium"}  
 **Category:** ${ticket.category || "IT Support"}  
 **Created:** ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}
 
-### 📊 Service Level Agreement
-- **Initial Response:** Within 2 business hours
-- **Target Resolution:** ${getTargetResolution(ticket.priority)}
-- **Support Channel:** ${
-      ticket.category === "Network"
-        ? "24/7 Network Team"
-        : "Business Hours (9 AM - 6 PM)"
-    }
+### Service Level Agreement
+- Initial Response: Within 2 business hours
+- Target Resolution: ${getTargetResolution(ticket.priority)}
+- Support Channel: ${ticket.category === "Network" ? "24/7 Network Team" : "Business Hours (9 AM - 6 PM)"}
 
-### 🚀 Immediate Next Steps
-1. **Confirmation Email** will arrive within 5 minutes
-2. **Support Assignment** within the next hour
-3. **First Update** expected within 2 hours
-
-### 📞 Urgent Support
-If this is blocking critical work, call: **1-800-IT-SUPPORT**
-
-*You can check status anytime by asking me "status of ticket #${ticket.id}"*`;
+### Next Steps
+1. Confirmation email within 5 minutes
+2. Support assignment within the next hour
+3. First update expected within 2 hours`;
   }
 
   // Enhanced Ticket Status Response
   if (pipeline.ticketStatus) {
     const status = pipeline.ticketStatus;
-    return `## 📊 Ticket #${status.id} - Detailed Status
+    return `## Ticket #${status.id} - Status
 
-### 📈 Current Status
+### Current
 **Title:** ${status.name}  
 **Status:** ${getStatusBadge(status.status)}  
 **Priority:** ${getPriorityBadge(status.priority)}  
-**Assignee:** 👨‍💻 ${status.assignee || "Awaiting Assignment"}  
-**Last Updated:** 🕒 ${status.lastUpdate || "Just now"}  
-**Created:** 📅 ${status.createdDate || "Recently"}
+**Assignee:** ${status.assignee || "Awaiting Assignment"}  
+**Last Updated:** ${status.lastUpdate || "Just now"}  
+**Created:** ${status.createdDate || "Recently"}
 
-### 🔄 Progress Timeline
+### Progress
 ${getProgressTimeline(status.status)}
 
-### 🎯 Recommended Actions
+### Recommended Actions
 ${getStatusRecommendations(status.status)}
 
-### 📞 Need Immediate Help?
-- **Email:** ${
-      status.assignee
-        ? status.assignee.toLowerCase().replace(" ", ".") + "@company.com"
-        : "support@company.com"
-    }
-- **Teams:** Click to message assignee
-- **Phone:** Ext. 4357 (HELP)`;
+### Contacts
+- Email: ${status.assignee ? status.assignee.toLowerCase().replace(" ", ".") + "@company.com" : "support@company.com"}
+- Phone: Ext. 4357 (HELP)`;
   }
 
   // Multiple Tickets Response
@@ -363,9 +338,9 @@ ${getStatusRecommendations(status.status)}
       (t) => t.status !== "closed" && t.status !== "solved"
     );
 
-    return `## 📂 Your Support Portfolio
+    return `## Your Tickets
 
-### 📊 Overview
+### Overview
 **Total Tickets:** ${tickets.length}  
 **Active Tickets:** ${openTickets.length}  
 **Requiring Attention:** ${openTickets.filter((t) => t.priority >= 4).length}
@@ -373,24 +348,24 @@ ${getStatusRecommendations(status.status)}
 ${
   openTickets.length > 0
     ? `
-### 🔴 Active Tickets (${openTickets.length})
+### Active Tickets (${openTickets.length})
 ${openTickets
   .map(
     (ticket, index) => `
 #### ${index + 1}. #${ticket.id} - ${ticket.name}
-- **Status:** ${getStatusBadge(ticket.status)}
-- **Priority:** ${getPriorityBadge(ticket.priority)}
-- **Last Update:** ${ticket.lastUpdate}
-- **Age:** ${getTicketAge(ticket.createdDate)}
-- **Action:** \`Check status #${ticket.id}\`
+- Status: ${getStatusBadge(ticket.status)}
+- Priority: ${getPriorityBadge(ticket.priority)}
+- Last Update: ${ticket.lastUpdate}
+- Age: ${getTicketAge(ticket.createdDate)}
+- Action: \`Check status #${ticket.id}\`
 `
   )
   .join("\n")}
 `
-    : "### ✅ No Active Tickets - Great job!"
+    : "### No Active Tickets"
 }
 
-### 💡 Quick Actions
+### Quick Actions
 - Check specific ticket: \`status #123\`
 - Create new ticket: \`I need help with...\`
 - Urgent support: \`Call 1-800-IT-SUPPORT\``;
@@ -403,21 +378,20 @@ ${openTickets
   }
 
   // Default AI Response with Context
-  return `## 💡 Assistant Response
+  return `## Assistant Response
 
-### ✅ Request Processed
-I've successfully handled your request regarding: **"${userMessage}"**
+Request processed for: **"${userMessage}"**
 
-### 🎯 What I've Accomplished:
+### Completed
 ${getAccomplishmentsBasedOnIntent(optimizedPrompt.intent)}
 
-### 📋 Next Steps:
+### Next Steps
 ${getNextStepsBasedOnContext(optimizedPrompt.context)}
 
-### 🚀 Proactive Suggestions:
+### Suggestions
 ${getProactiveSuggestions(optimizedPrompt.intent)}
 
-*Need clarification or additional help? Just ask!*`;
+Need more help? Reply with details.`;
 };
 
 // ------------------------------
@@ -425,24 +399,24 @@ ${getProactiveSuggestions(optimizedPrompt.intent)}
 // ------------------------------
 const getStatusBadge = (status) => {
   const statusMap = {
-    new: "🆕 **New** - Awaiting assignment",
-    pending: "🟡 **Pending** - Waiting for information",
-    "in progress": "🔵 **In Progress** - Being actively worked",
-    solved: "✅ **Solved** - Resolution provided",
-    closed: "🔒 **Closed** - Completed",
+    new: "New",
+    pending: "Pending",
+    "in progress": "In Progress",
+    solved: "Solved",
+    closed: "Closed",
   };
-  return statusMap[status?.toLowerCase()] || `📋 ${status}`;
+  return statusMap[status?.toLowerCase()] || String(status || "");
 };
 
 const getPriorityBadge = (priority) => {
   const priorityMap = {
-    1: "🟢 **Low** - Normal request",
-    2: "🔵 **Medium** - Standard priority",
-    3: "🟡 **High** - Important issue",
-    4: "🔴 **Critical** - Business impact",
-    5: "🚨 **Emergency** - System down",
+    1: "Low",
+    2: "Medium",
+    3: "High",
+    4: "Critical",
+    5: "Emergency",
   };
-  return priorityMap[priority] || "🔵 **Medium**";
+  return priorityMap[priority] || "Medium";
 };
 
 const getTargetResolution = (priority) => {
@@ -458,34 +432,28 @@ const getTargetResolution = (priority) => {
 
 const getProgressTimeline = (status) => {
   const timelines = {
-    new: "- 📋 **Ticket logged** - Just now\n- ⏳ **Next:** Assignment within 1 hour",
+    new: "- Ticket logged\n- Next: Assignment within 1 hour",
     pending:
-      "- ✅ **Assigned to team** - Completed\n- 📧 **Waiting for:** Your response/feedback\n- ⏳ **Next:** Update upon your reply",
+      "- Assigned to team\n- Waiting for your response\n- Next: Update upon your reply",
     "in progress":
-      "- ✅ **Technical analysis** - Completed\n- 🔧 **Current:** Implementing solution\n- ⏳ **Next:** Resolution expected within 24h",
+      "- Technical analysis completed\n- Implementing solution\n- Next: Resolution expected within 24h",
     solved:
-      "- ✅ **Solution implemented** - Completed\n- 📝 **Pending:** Your confirmation\n- ⏳ **Next:** Auto-close in 48 hours",
+      "- Solution implemented\n- Pending your confirmation\n- Next: Auto-close in 48 hours",
   };
-  return (
-    timelines[status?.toLowerCase()] ||
-    "- 📊 Analysis in progress\n- ⏳ Next update expected soon"
-  );
+  return timelines[status?.toLowerCase()] || "- Analysis in progress\n- Next update expected soon";
 };
 
 const getStatusRecommendations = (status) => {
   const recommendations = {
-    new: "- 📞 **Call support** if urgent (Ext. 4357)\n- 📧 **Monitor email** for assignment notice\n- ⏰ **Expected** first contact within 2h",
+    new: "- Call support if urgent (Ext. 4357)\n- Monitor email for assignment notice\n- First contact expected within 2h",
     pending:
-      "- ✉️ **Check your email** for our questions\n- 💬 **Reply promptly** to avoid delays\n- 📱 **Teams message** if unclear",
+      "- Check your email for our questions\n- Reply promptly to avoid delays\n- Message if unclear",
     "in progress":
-      "- 🎯 **No action needed** from your side\n- 📊 **Next update** within 24 hours\n- 🚨 **Contact us** if situation worsens",
+      "- No action needed\n- Next update within 24 hours\n- Contact us if situation worsens",
     solved:
-      "- ✅ **Test the solution** thoroughly\n- 💬 **Reply to ticket** with results\n- 🗓️ **Ticket closes** automatically in 48h",
+      "- Test the solution\n- Reply to ticket with results\n- Ticket closes automatically in 48h",
   };
-  return (
-    recommendations[status?.toLowerCase()] ||
-    "- 📞 Keep communication open\n- 📊 Monitor for updates\n- 🚨 Escalate if urgent"
-  );
+  return recommendations[status?.toLowerCase()] || "- Keep communication open\n- Monitor for updates\n- Escalate if urgent";
 };
 
 const getTicketAge = (createdDate) => {
@@ -496,15 +464,15 @@ const getTicketAge = (createdDate) => {
 const getAccomplishmentsBasedOnIntent = (intent) => {
   const accomplishments = {
     create_ticket:
-      "- ✅ Analyzed issue severity and impact\n- 🎯 Categorized and prioritized appropriately\n- 📋 Prepared all necessary ticket details\n- 📧 Initiated support workflow",
+      "- Analyzed issue severity and impact\n- Categorized and prioritized appropriately\n- Prepared ticket details\n- Initiated support workflow",
     check_status:
-      "- 🔍 Retrieved latest ticket information\n- 📊 Analyzed current progress and blockers\n- 🎯 Identified next expected milestones\n- 📝 Prepared status summary",
+      "- Retrieved latest ticket information\n- Analyzed current progress and blockers\n- Identified next milestones\n- Prepared status summary",
     network_support:
-      "- 🌐 Checked network status and outages\n- 🔧 Prepared troubleshooting procedures\n- 📋 Ready to escalate if needed\n- 💡 Provided workaround options",
+      "- Checked network status and outages\n- Prepared troubleshooting procedures\n- Ready to escalate if needed\n- Provided workaround options",
     account_support:
-      "- 🔒 Verified security protocols\n- 📋 Prepared account recovery process\n- ⏱️ Estimated resolution timeline\n- 🔄 Alternative access options",
+      "- Verified security protocols\n- Prepared account recovery process\n- Estimated resolution timeline\n- Provided alternative access options",
     general_inquiry:
-      "- 🔍 Researched relevant information\n- 📊 Compiled comprehensive response\n- 💡 Prepared actionable recommendations\n- 🎯 Focused on your specific needs",
+      "- Researched relevant information\n- Compiled comprehensive response\n- Prepared actionable recommendations\n- Focused on your specific needs",
   };
   return (
     accomplishments[intent] ||
@@ -534,20 +502,17 @@ const getNextStepsBasedOnContext = (context) => {
 const getProactiveSuggestions = (intent) => {
   const suggestions = {
     create_ticket:
-      "- 📊 **Monitor** ticket # for future reference\n- ⏰ **Set reminder** to check status in 4 hours\n- 📱 **Save** support number: 1-800-IT-SUPPORT\n- 🔄 **Similar issues:** Document for future",
+      "- Monitor ticket # for future reference\n- Set reminder to check status in 4 hours\n- Save support number: 1-800-IT-SUPPORT\n- Document similar issues",
     check_status:
-      "- 📅 **Schedule** follow-up for tomorrow\n- 📞 **Contact** assignee if urgent clarification needed\n- 📋 **Update** your team on progress\n- 🎯 **Prepare** any needed information",
+      "- Schedule follow-up for tomorrow\n- Contact assignee if urgent clarification needed\n- Update your team on progress\n- Prepare any needed information",
     network_support:
-      "- 🌐 **Bookmark** network status page\n- 📱 **Save** mobile hotspot as backup\n- 💻 **Test** alternative connections\n- 🚨 **Know** emergency contact procedures",
+      "- Bookmark network status page\n- Save mobile hotspot as backup\n- Test alternative connections\n- Know emergency contact procedures",
     account_support:
-      "- 🔐 **Update** password manager\n- 📱 **Setup** 2FA if not already\n- 📧 **Save** security team contact\n- 📋 **Review** account access logs",
+      "- Update password manager\n- Set up 2FA if not already\n- Save security team contact\n- Review account access logs",
     general_inquiry:
-      "- 📚 **Bookmark** this information\n- 💡 **Consider** related training\n- 🔄 **Apply** learnings immediately\n- 📞 **Reach out** for clarification",
+      "- Bookmark this information\n- Consider related training\n- Apply learnings immediately\n- Reach out for clarification",
   };
-  return (
-    suggestions[intent] ||
-    "- 📝 **Document** this interaction\n- 💡 **Apply** insights gained\n- 🔄 **Follow up** if needed\n- 📚 **Learn** more about this topic"
-  );
+  return suggestions[intent] || "- Document this interaction\n- Apply insights gained\n- Follow up if needed\n- Learn more about this topic";
 };
 
 // ------------------------------
@@ -1057,30 +1022,7 @@ I'm currently unable to reach our support systems. This is usually temporary.
           } backdrop-blur-xl flex items-center justify-between shadow-sm z-30`}
         >
           <div className="flex items-center gap-3">
-            <div className="relative">
-              <div className="w-12 h-12 bg-gradient-to-br from-blue-600 to-purple-700 rounded-2xl flex items-center justify-center shadow-lg">
-                <span className="text-white font-bold text-lg">T</span>
-              </div>
-              <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-green-500 border-2 border-white rounded-full" />
-            </div>
-            <div>
-              <div
-                className={`text-lg font-bold ${
-                  isDark
-                    ? "text-white"
-                    : "bg-gradient-to-r from-gray-900 to-gray-700 bg-clip-text text-transparent"
-                }`}
-              >
-                TickIT Assistant
-              </div>
-              <div
-                className={`text-xs flex items-center gap-1 ${
-                  isDark ? "text-gray-400" : "text-gray-500"
-                }`}
-              >
-                <span>AI-Powered • Instant Support • 24/7 Help</span>
-              </div>
-            </div>
+            <div className={`text-lg font-bold ${isDark ? "text-white" : "text-gray-900"}`}>Chat</div>
           </div>
 
           <div className="flex items-center gap-3">
@@ -1238,12 +1180,6 @@ I'm currently unable to reach our support systems. This is usually temporary.
                   transition={{ duration: 0.7 }}
                   className="text-center mt-8 md:mt-16"
                 >
-                  <div className="relative inline-block mb-6">
-                    <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-purple-600 rounded-3xl flex items-center justify-center shadow-2xl mb-4 mx-auto">
-                      <span className="text-2xl">🤖</span>
-                    </div>
-                  </div>
-
                   <h1
                     className={`text-4xl md:text-5xl font-black mb-4 ${
                       isDark
@@ -1251,26 +1187,15 @@ I'm currently unable to reach our support systems. This is usually temporary.
                         : "bg-gradient-to-r from-gray-900 via-blue-700 to-purple-600 bg-clip-text text-transparent"
                     }`}
                   >
-                    Intelligent Support
+                    Chat
                   </h1>
                   <p
                     className={`text-lg max-w-xl mx-auto mb-8 leading-relaxed ${
                       isDark ? "text-gray-300" : "text-gray-600"
                     }`}
                   >
-                    Get AI-optimized help with IT issues, ticket management, and
-                    instant support solutions.
+                    Start a conversation.
                   </p>
-
-                  <div
-                    className={`text-xs flex items-center justify-center gap-4 flex-wrap ${
-                      isDark ? "text-gray-500" : "text-gray-400"
-                    }`}
-                  >
-                    <span>🎯 AI-Optimized Prompts</span>
-                    <span>⚡ Instant Processing</span>
-                    <span>🔒 Enterprise Secure</span>
-                  </div>
                 </motion.div>
               )}
 
@@ -1302,7 +1227,7 @@ I'm currently unable to reach our support systems. This is usually temporary.
                                 : "bg-gradient-to-br from-blue-100 to-blue-200 border-blue-200"
                             }`}
                           >
-                            🤖
+                            
                           </div>
                         )}
 
@@ -1365,7 +1290,7 @@ I'm currently unable to reach our support systems. This is usually temporary.
                                 : "bg-gradient-to-br from-gray-800 to-gray-900 border-gray-700"
                             }`}
                           >
-                            👤
+                            
                           </div>
                         )}
                       </motion.div>
@@ -1388,7 +1313,7 @@ I'm currently unable to reach our support systems. This is usually temporary.
                           : "bg-gradient-to-br from-blue-100 to-blue-200 border-blue-200"
                       }`}
                     >
-                      🤖
+                      
                     </div>
 
                     <motion.div
@@ -1400,51 +1325,11 @@ I'm currently unable to reach our support systems. This is usually temporary.
                           : "bg-white border-gray-200/80"
                       } border px-6 py-4 rounded-3xl rounded-bl-xl shadow-sm`}
                     >
-                      <div
-                        className={`flex items-center gap-2 ${
-                          isDark ? "text-gray-300" : "text-gray-600"
-                        }`}
-                      >
-                        <motion.span
-                          animate={{ scale: [1, 1.2, 1] }}
-                          transition={{
-                            repeat: Infinity,
-                            duration: 1,
-                            delay: 0,
-                          }}
-                          className={`w-2 h-2 rounded-full ${
-                            isDark ? "bg-gray-500" : "bg-gray-400"
-                          }`}
-                        />
-                        <motion.span
-                          animate={{ scale: [1, 1.2, 1] }}
-                          transition={{
-                            repeat: Infinity,
-                            duration: 1,
-                            delay: 0.2,
-                          }}
-                          className={`w-2 h-2 rounded-full ${
-                            isDark ? "bg-gray-500" : "bg-gray-400"
-                          }`}
-                        />
-                        <motion.span
-                          animate={{ scale: [1, 1.2, 1] }}
-                          transition={{
-                            repeat: Infinity,
-                            duration: 1,
-                            delay: 0.4,
-                          }}
-                          className={`w-2 h-2 rounded-full ${
-                            isDark ? "bg-gray-500" : "bg-gray-400"
-                          }`}
-                        />
-                        <span
-                          className={`text-sm font-medium ml-2 ${
-                            isDark ? "text-gray-400" : "text-gray-500"
-                          }`}
-                        >
-                          Processing with AI...
-                        </span>
+                      <div className={`flex items-center gap-2 ${isDark ? "text-gray-300" : "text-gray-600"}`}>
+                        <span className={`w-2 h-2 rounded-full ${isDark ? "bg-gray-500" : "bg-gray-400"}`} />
+                        <span className={`w-2 h-2 rounded-full ${isDark ? "bg-gray-500" : "bg-gray-400"}`} />
+                        <span className={`w-2 h-2 rounded-full ${isDark ? "bg-gray-500" : "bg-gray-400"}`} />
+                        <span className={`text-sm font-medium ml-2 ${isDark ? "text-gray-400" : "text-gray-500"}`}>Typing...</span>
                       </div>
                     </motion.div>
                   </motion.div>
@@ -1477,7 +1362,7 @@ I'm currently unable to reach our support systems. This is usually temporary.
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Describe your issue... (AI-optimized responses) ↵ Enter to send"
+                  placeholder="Type a message and press Enter to send"
                   rows={1}
                   className={`flex-1 min-h-[50px] max-h-[150px] resize-none px-4 py-3 bg-transparent border-0 focus:outline-none focus:ring-0 text-base leading-relaxed ${
                     isDark
@@ -1542,15 +1427,7 @@ I'm currently unable to reach our support systems. This is usually temporary.
                 </div>
               </motion.div>
 
-              <div
-                className={`text-xs text-center mt-3 flex items-center justify-center gap-4 flex-wrap ${
-                  isDark ? "text-gray-500" : "text-gray-500"
-                }`}
-              >
-                <span>🎯 AI-Optimized Processing</span>
-                <span>⚡ Context-Aware Responses</span>
-                <span>🔒 Enterprise Security</span>
-              </div>
+              
             </div>
           </div>
         </div>

@@ -82,14 +82,47 @@ export default function EmployeeDashboard() {
   // Selected ticket for overlay
   const [selectedTicket, setSelectedTicket] = useState(null);
 
-  // Time range filter
-  const [timeRange, setTimeRange] = useState("7days"); // '24h', '7days', '30days'
+  // Time range filter for stats cards
+  const [statsTimeRange, setStatsTimeRange] = useState("7days"); // '24h', '7days', '30days'
+  
+  // Time range filter for search section (only filters displayed results)
+  const [searchTimeRange, setSearchTimeRange] = useState("7days"); // '24h', '7days', '30days'
+
+  /* -----------------------------
+     Helper function to filter tickets by time range
+     ----------------------------- */
+  const filterTicketsByTimeRange = useCallback((ticketList, range) => {
+    if (!ticketList || ticketList.length === 0) return [];
+    
+    const now = new Date();
+    let startDate = new Date();
+    switch (range) {
+      case "24h":
+        startDate.setHours(now.getHours() - 24);
+        break;
+      case "7days":
+        startDate.setDate(now.getDate() - 7);
+        break;
+      case "30days":
+        startDate.setDate(now.getDate() - 30);
+        break;
+      default:
+        startDate.setDate(now.getDate() - 7);
+    }
+    
+    return ticketList.filter((ticket) => {
+      const ticketDate = new Date(ticket.created_at);
+      return ticketDate >= startDate;
+    });
+  }, []);
 
   /* -----------------------------
      Derived stats (memoized to avoid recompute on every render)
+     - filtered by statsTimeRange
      ----------------------------- */
   const stats = useMemo(() => {
-    return tickets.reduce(
+    const filteredTickets = filterTicketsByTimeRange(tickets, statsTimeRange);
+    return filteredTickets.reduce(
       (acc, t) => {
         acc.total++;
         // Support both schema and legacy status fields
@@ -126,15 +159,17 @@ export default function EmployeeDashboard() {
       },
       { open: 0, inProgress: 0, pending: 0, resolved: 0, closed: 0, total: 0 }
     );
-  }, [tickets]);
+  }, [tickets, statsTimeRange, filterTicketsByTimeRange]);
 
   /* -----------------------------
      recentTickets derived (memoized)
      - preserves original "last 4" behavior (slice 0..4)
+     - filtered by statsTimeRange to show recent tickets matching stats view
      ----------------------------- */
   const recentTickets = useMemo(() => {
-    return tickets.slice(0, 4);
-  }, [tickets]);
+    const filteredTickets = filterTicketsByTimeRange(tickets, statsTimeRange);
+    return filteredTickets.slice(0, 4);
+  }, [tickets, statsTimeRange, filterTicketsByTimeRange]);
 
   /* -----------------------------
      Fetch tickets from Supabase database
@@ -158,22 +193,11 @@ export default function EmployeeDashboard() {
         setLoading(true);
         setError(null);
 
-        // Calculate date range based on timeRange filter
+        // Fetch tickets from Supabase - fetch last 30 days by default
+        // Client-side filtering will be applied based on statsTimeRange and searchTimeRange
         const now = new Date();
-        let startDate = new Date();
-        switch (timeRange) {
-          case "24h":
-            startDate.setHours(now.getHours() - 24);
-            break;
-          case "7days":
-            startDate.setDate(now.getDate() - 7);
-            break;
-          case "30days":
-            startDate.setDate(now.getDate() - 30);
-            break;
-          default:
-            startDate.setDate(now.getDate() - 7);
-        }
+        const startDate = new Date();
+        startDate.setDate(now.getDate() - 30); // Default to 30 days to have enough data for filtering
 
         // Fetch tickets from Supabase
         const { data, error: fetchError } = await supabase
@@ -198,10 +222,12 @@ export default function EmployeeDashboard() {
           throw fetchError;
         }
 
-        // Set tickets and search results
+        // Set tickets and search results (filtered by searchTimeRange)
         const fetchedTickets = data || [];
         setTickets(fetchedTickets);
-        setSearchResults(fetchedTickets);
+        // Initialize search results with time filter applied
+        const filteredForSearch = filterTicketsByTimeRange(fetchedTickets, searchTimeRange);
+        setSearchResults(filteredForSearch);
 
         if (fetchedTickets.length === 0) {
           setError(null); // No error, just no data
@@ -218,7 +244,17 @@ export default function EmployeeDashboard() {
     };
 
     fetchTickets();
-  }, [timeRange]); // Re-fetch when time range changes
+  }, []); // Fetch once on mount - filtering is done client-side
+
+  /* -----------------------------
+     Update search results when searchTimeRange changes
+     ----------------------------- */
+  useEffect(() => {
+    if (tickets.length > 0) {
+      const filtered = filterTicketsByTimeRange(tickets, searchTimeRange);
+      setSearchResults(filtered);
+    }
+  }, [searchTimeRange, tickets, filterTicketsByTimeRange]);
 
   /* -----------------------------
      Search handler (useCallback)
@@ -234,17 +270,18 @@ export default function EmployeeDashboard() {
           return;
         }
     
+        // First filter by searchTimeRange
+        let results = filterTicketsByTimeRange(tickets, searchTimeRange);
+    
         const q = (query || "").trim().toLowerCase();
     
-        let results = tickets;
-    
         if (searchType === "all") {
-          results = tickets;
+          // Results already filtered by searchTimeRange, no additional filtering needed
         } else if (searchType === "status") {
           if (q === "") {
-            results = tickets;
+            // Results already filtered by searchTimeRange
           } else {
-            results = tickets.filter((t) => {
+            results = results.filter((t) => {
               const status = t.status_label || t.status || "";
               const normalizedStatus = status.toLowerCase();
               
@@ -281,9 +318,9 @@ export default function EmployeeDashboard() {
     
           const fn = matchers[searchType];
           if (fn) {
-            results = tickets.filter(fn);
+            results = results.filter(fn);
           } else {
-            results = tickets.filter((t) => {
+            results = results.filter((t) => {
               const category = t.itilcategory_label || t.category || "";
               const requester = t._users_requester_label || t.requester || "";
               return (
@@ -298,7 +335,7 @@ export default function EmployeeDashboard() {
         setSearchResults(results);
         setLoading(false);
       },
-      [tickets]
+      [tickets, searchTimeRange, filterTicketsByTimeRange]
     );
   /* -----------------------------
      Small handlers (wrapped in useCallback for stable refs)
@@ -336,7 +373,7 @@ export default function EmployeeDashboard() {
           className="mb-4 sm:mb-6 md:mb-8"
         >
           <div className="flex flex-col w-full lg:flex-row items-start lg:items-center justify-between gap-4">
-            <div className="flex flex-col sm:flex-row w-full lg:w-auto items-start sm:items-center justify-between gap-3 sm:gap-4">
+            <div className="flex flex-col w-full sm:flex-row lg:w-full items-start sm:items-center justify-between gap-3 sm:gap-4">
               <div className="flex flex-row gap-2 sm:gap-3 items-center"> 
                 <motion.div
                   initial={{ scale: 0 }}
@@ -350,7 +387,19 @@ export default function EmployeeDashboard() {
                   Welcome, {user?.full_name || 'User'}.
                 </h1>
               </div> 
-              <div className="flex w-full sm:w-auto">
+              <div className="flex w-full sm:w-auto items-center gap-2 sm:gap-3">
+                <h2 className="text-sm sm:text-base font-medium text-black">
+                  Total Tickets: <span className="font-bold">{stats.total}</span>
+                </h2>
+                <select
+                  value={statsTimeRange}
+                  onChange={(e) => setStatsTimeRange(e.target.value)}
+                  className="cursor-pointer text-black text-xs sm:text-sm bg-white/80 border border-gray-300 rounded-lg sm:rounded-xl px-3 py-2 w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="24h">Last 24 hours</option>
+                  <option value="7days">Last 7 days</option>
+                  <option value="30days">Last 30 days</option>
+                </select>
                 <button
                   onClick={() => (window.location.href = "/chat")}
                   className="cursor-pointer w-full sm:w-auto px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md active:scale-90 transition-all text-sm font-medium"
@@ -381,7 +430,7 @@ export default function EmployeeDashboard() {
             className="mb-4 p-4 sm:p-6 bg-blue-50 border border-blue-200 rounded-lg sm:rounded-xl text-center"
           >
             <p className="text-blue-800 font-medium text-sm sm:text-base">
-              No tickets found for the selected time range ({timeRange}).
+              No tickets found.
             </p>
             <p className="text-blue-600 text-xs sm:text-sm mt-2">
               Try selecting a different time range or create a new ticket.
@@ -488,8 +537,8 @@ export default function EmployeeDashboard() {
                 </div>
                 <div className="flex w-full sm:w-auto">
                   <select
-                    value={timeRange}
-                    onChange={(e) => setTimeRange(e.target.value)}
+                    value={searchTimeRange}
+                    onChange={(e) => setSearchTimeRange(e.target.value)}
                     className="cursor-pointer text-black text-xs sm:text-sm bg-white/80 border border-gray-300 rounded-lg sm:rounded-xl px-3 py-2 w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
                     <option value="24h">Last 24 hours</option>
