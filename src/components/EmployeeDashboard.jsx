@@ -349,7 +349,7 @@ export default function EmployeeDashboard() {
                 <h1 className="text-3xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
                   TickIT Hub
                 </h1>
-                <p className="text-gray-500 mt-1">
+                <p className="text-gray-500 mt-2 mb-3 leading-relaxed">
                   Support ticket management dashboard
                 </p>
               </div>
@@ -493,7 +493,7 @@ export default function EmployeeDashboard() {
                   <h2 className="text-xl font-semibold text-gray-900">
                     Ticket Search & Management
                   </h2>
-                  <p className="text-gray-500 text-sm mt-1">
+                  <p className="text-gray-500 text-sm mt-2 mb-4 leading-relaxed">
                     Find and manage support tickets efficiently
                   </p>
                 </div>
