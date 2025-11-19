@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
-import { getUser, isAuthenticated, requireRole } from '@/lib/auth';
+import { useEffect, useState } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import { getUser, isAuthenticated, requireRole } from "@/lib/auth";
 
 export default function RouteGuard({ children, allowedRoles = [] }) {
   const router = useRouter();
@@ -13,11 +13,11 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
   useEffect(() => {
     const checkAuth = () => {
       // Allow access to login page without authentication
-      if (pathname === '/login') {
+      if (pathname === "/login") {
         // If already logged in, redirect based on role
         if (isAuthenticated()) {
           const user = getUser();
-          const destination = user?.role === 'admin' ? '/admin' : '/employee';
+          const destination = user?.role === "admin" ? "/admin" : "/employee";
           router.push(destination);
           return;
         }
@@ -28,7 +28,7 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
 
       // Check if user is authenticated
       if (!isAuthenticated()) {
-        router.push('/login');
+        router.push("/login");
         return;
       }
 
@@ -37,7 +37,7 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
         const user = getUser();
         if (!requireRole(allowedRoles)) {
           // Redirect to appropriate dashboard based on role
-          const destination = user?.role === 'admin' ? '/admin' : '/employee';
+          const destination = user?.role === "admin" ? "/admin" : "/employee";
           router.push(destination);
           return;
         }
@@ -67,4 +67,3 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
 
   return <>{children}</>;
 }
-

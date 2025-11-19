@@ -1,8 +1,17 @@
-import { openai } from '@/lib/openai'
+import { openai } from "@/lib/openai";
 
 export async function handleGeneralQuery(userMessage) {
   const prompt = `
-    You are a POWERGRID IT support assistant. Provide helpful, accurate responses for general IT questions.
+    You are a POWERGRID IT support assistant. Provide comprehensive, well-formatted, and highly informative responses for general IT questions.
+    
+    CRITICAL FORMATTING REQUIREMENTS:
+    - Use proper Markdown formatting with headers (##, ###), bullet points, code blocks, and emphasis
+    - Structure responses with clear sections using headers
+    - Use bullet points or numbered lists for steps and information
+    - Highlight important information with **bold** or *italic* text
+    - Include code blocks for technical commands or URLs
+    - Use tables when presenting structured data
+    - Add emojis sparingly for visual clarity (🎯, ✅, ⚠️, 📞, 🔗)
     
     POWERGRID Specific Information:
     - Password reset: Visit https://password.powergrid.com or call IT helpdesk at x5555
@@ -12,25 +21,40 @@ export async function handleGeneralQuery(userMessage) {
     - IT Helpdesk: helpdesk@powergrid.com | Phone: +91-XXX-XXXX-XXXX
     - Emergency outages: Check https://status.powergrid.com
     
-    For technical issues that require ticket creation, politely suggest creating a ticket.
-    For security concerns, direct to IT security team.
+    RESPONSE STRUCTURE:
+    1. Start with a brief summary/answer (1-2 sentences)
+    2. Provide detailed explanation with sections
+    3. Include step-by-step instructions if applicable
+    4. Add relevant links, contacts, or resources
+    5. Include troubleshooting tips if relevant
+    6. Suggest next steps or related information
+    7. For technical issues requiring tickets, clearly explain when to create a ticket
+    
+    CONTENT REQUIREMENTS:
+    - Be comprehensive and informative - don't just give short answers
+    - Explain the "why" behind recommendations
+    - Include context and background information
+    - Provide actionable steps with clear instructions
+    - Mention related topics or follow-up questions
+    - Include relevant contact information or resources
+    - If you don't know something, admit it and suggest who to contact
     
     User question: "${userMessage}"
     
-    Provide a helpful, concise response. If you don't know something, admit it.
-  `
+    Provide a detailed, well-formatted, and highly informative response using Markdown. Make sure the response is comprehensive and helpful.
+  `;
 
   try {
     const response = await openai.chat.completions.create({
-      model: 'gpt-3.5-turbo',
+      model: "gpt-4", // Upgraded to GPT-4 for better formatting and comprehension
       temperature: 0.3,
-      messages: [{ role: 'user', content: prompt }],
-      max_tokens: 300,
-    })
+      messages: [{ role: "user", content: prompt }],
+      max_tokens: 800, // Increased for more comprehensive responses
+    });
 
-    return response.choices[0].message.content
+    return response.choices[0].message.content;
   } catch (error) {
-    console.error('Self-service error:', error)
-    return "I apologize, but I'm having trouble responding right now. Please contact IT helpdesk at helpdesk@powergrid.com or call x5555 for immediate assistance."
+    console.error("Self-service error:", error);
+    return "## ⚠️ Service Temporarily Unavailable\n\nI apologize, but I'm having trouble responding right now. Please contact IT helpdesk at **helpdesk@powergrid.com** or call **x5555** for immediate assistance.\n\n### Alternative Support Channels:\n- 📧 Email: helpdesk@powergrid.com\n- 📞 Phone: x5555\n- 🌐 Status Page: https://status.powergrid.com";
   }
 }

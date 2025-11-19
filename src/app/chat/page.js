@@ -1,10 +1,10 @@
-import ChatInterface from '../../components/ChatInterface'
-import Header from '@/components/Header';
+import ChatInterface from "../../components/ChatInterface";
+import Header from "@/components/Header";
 export default function ChatPage() {
-    console.log("ChatPage")
+  console.log("ChatPage");
   return (
-    <div>
+    <div className="h-full w-full">
       <ChatInterface />
     </div>
-  )
+  );
 }

@@ -1,39 +1,39 @@
-'use client';
+"use client";
 
-import { motion } from 'framer-motion';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { supabase } from '@/lib/supabaseClient';
-import { storeUser } from '@/lib/auth';
+import { motion } from "framer-motion";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { supabase } from "@/lib/supabaseClient";
+import { storeUser } from "@/lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
   const [formData, setFormData] = useState({
-    email: '',
-    password: '',
+    email: "",
+    password: "",
     rememberMe: true,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [statusMessage, setStatusMessage] = useState('');
-  const [authError, setAuthError] = useState('');
+  const [statusMessage, setStatusMessage] = useState("");
+  const [authError, setAuthError] = useState("");
 
   const handleChange = (event) => {
     const { name, value, type, checked } = event.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : value,
+      [name]: type === "checkbox" ? checked : value,
     }));
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setIsSubmitting(true);
-    setStatusMessage('');
-    setAuthError('');
+    setStatusMessage("");
+    setAuthError("");
 
     if (!supabase) {
-      setAuthError('Supabase client not configured.');
+      setAuthError("Supabase client not configured.");
       setIsSubmitting(false);
       return;
     }
@@ -41,21 +41,21 @@ export default function LoginPage() {
     const normalizedEmail = formData.email.trim().toLowerCase();
 
     try {
-      console.log('Submitting login for:', normalizedEmail);
+      console.log("Submitting login for:", normalizedEmail);
       const { data: userRow, error: fetchError } = await supabase
-        .from('users')
-        .select('user_id, password_hash, role, glpi_id, email, full_name')
-        .eq('email', normalizedEmail)
+        .from("users")
+        .select("user_id, password_hash, role, glpi_id, email, full_name")
+        .eq("email", normalizedEmail)
         .maybeSingle();
-      console.log('Supabase response:', { userRow, fetchError });
+      console.log("Supabase response:", { userRow, fetchError });
 
       if (fetchError) {
-        setAuthError('Unable to verify credentials right now.');
+        setAuthError("Unable to verify credentials right now.");
         setIsSubmitting(false);
         return;
       }
       if (!userRow || userRow.password_hash !== formData.password) {
-        setAuthError('Invalid email or password.');
+        setAuthError("Invalid email or password.");
         setIsSubmitting(false);
         return;
       }
@@ -66,25 +66,25 @@ export default function LoginPage() {
         role: userRow.role,
         glpi_id: userRow.glpi_id,
         email: userRow.email,
-        full_name: userRow.full_name
+        full_name: userRow.full_name,
       });
 
-      const destination = userRow.role === 'admin' ? '/admin' : '/employee';
-      setStatusMessage('Authentication succeeded. Redirecting…');
+      const destination = userRow.role === "admin" ? "/admin" : "/employee";
+      setStatusMessage("Authentication succeeded. Redirecting…");
       await new Promise((resolve) => setTimeout(resolve, 400));
       router.push(destination);
     } catch (err) {
       console.error(err);
-      setAuthError('Unable to authenticate right now. Please try again later.');
+      setAuthError("Unable to authenticate right now. Please try again later.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const stats = [
-    { label: 'Avg. Response', value: '2m 11s' },
-    { label: 'Org Tickets', value: '12,480+' },
-    { label: 'Automation', value: '63%' },
+    { label: "Avg. Response", value: "2m 11s" },
+    { label: "Org Tickets", value: "12,480+" },
+    { label: "Automation", value: "63%" },
   ];
 
   return (
@@ -112,7 +112,8 @@ export default function LoginPage() {
                 Sign in to orchestrate every ticket, workflow, and conversation.
               </h1>
               <p className="mt-4 text-lg text-blue-100/80">
-                Unified visibility across AI copilots, human agents, and enterprise knowledge—built for scale, speed, and security.
+                Unified visibility across AI copilots, human agents, and
+                enterprise knowledge—built for scale, speed, and security.
               </p>
 
               <div className="mt-10 grid grid-cols-3 gap-4">
@@ -121,8 +122,12 @@ export default function LoginPage() {
                     key={stat.label}
                     className="rounded-2xl border border-white/10 bg-white/5 p-4 text-center backdrop-blur"
                   >
-                    <div className="text-2xl font-semibold text-white">{stat.value}</div>
-                    <div className="text-xs uppercase tracking-wide text-blue-100/70">{stat.label}</div>
+                    <div className="text-2xl font-semibold text-white">
+                      {stat.value}
+                    </div>
+                    <div className="text-xs uppercase tracking-wide text-blue-100/70">
+                      {stat.label}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -173,8 +178,11 @@ export default function LoginPage() {
               </div>
 
               <div className="mt-12 text-sm text-blue-100/60">
-                Need an account?{' '}
-                <Link href="/" className="font-semibold text-white underline-offset-4 hover:underline">
+                Need an account?{" "}
+                <Link
+                  href="/"
+                  className="font-semibold text-white underline-offset-4 hover:underline"
+                >
                   Talk with our team
                 </Link>
               </div>
@@ -189,9 +197,15 @@ export default function LoginPage() {
           >
             <div className="mb-8 flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-blue-600">PowerGrid Control</p>
-                <h2 className="mt-1 text-3xl font-semibold text-gray-900">Sign in</h2>
-                <p className="text-sm text-gray-500">Authenticate using your enterprise credentials.</p>
+                <p className="text-sm font-medium text-blue-600">
+                  PowerGrid Control
+                </p>
+                <h2 className="mt-1 text-3xl font-semibold text-gray-900">
+                  Sign in
+                </h2>
+                <p className="text-sm text-gray-500">
+                  Authenticate using your enterprise credentials.
+                </p>
               </div>
               <div className="rounded-2xl border border-gray-100 bg-gradient-to-br from-blue-50 to-indigo-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-blue-600">
                 Secure
@@ -200,7 +214,10 @@ export default function LoginPage() {
 
             <form className="space-y-6" onSubmit={handleSubmit}>
               <div className="space-y-2">
-                <label htmlFor="email" className="text-sm font-medium text-gray-700">
+                <label
+                  htmlFor="email"
+                  className="text-sm font-medium text-gray-700"
+                >
                   Work Email
                 </label>
                 <input
@@ -216,7 +233,10 @@ export default function LoginPage() {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="password" className="text-sm font-medium text-gray-700">
+                <label
+                  htmlFor="password"
+                  className="text-sm font-medium text-gray-700"
+                >
                   Password
                 </label>
                 <input
@@ -230,7 +250,10 @@ export default function LoginPage() {
                   className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-gray-900 shadow-inner focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                 />
                 <div className="text-right text-sm">
-                  <button type="button" className="text-blue-600 hover:text-blue-700">
+                  <button
+                    type="button"
+                    className="text-blue-600 hover:text-blue-700"
+                  >
                     Forgot password?
                   </button>
                 </div>
@@ -259,7 +282,7 @@ export default function LoginPage() {
                 disabled={isSubmitting}
                 className="flex w-full items-center justify-center rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-600 px-6 py-3 text-base font-semibold text-white shadow-lg shadow-blue-500/25 transition-all disabled:opacity-70"
               >
-                {isSubmitting ? 'Securing session…' : 'Access dashboard'}
+                {isSubmitting ? "Securing session…" : "Access dashboard"}
               </motion.button>
 
               {authError && (
@@ -287,11 +310,15 @@ export default function LoginPage() {
                     />
                   </svg>
                 </div>
-                Federated logins, device posture checks, and audit-ready history.
+                Federated logins, device posture checks, and audit-ready
+                history.
               </div>
               <div className="flex justify-between text-xs text-gray-400">
                 <span>Version 3.28 • Status: All systems operational</span>
-                <Link href="/chat" className="font-medium text-blue-600 hover:text-blue-700">
+                <Link
+                  href="/chat"
+                  className="font-medium text-blue-600 hover:text-blue-700"
+                >
                   Need support?
                 </Link>
               </div>
