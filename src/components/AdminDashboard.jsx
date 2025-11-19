@@ -58,7 +58,10 @@ export default function AdminDashboard() {
   
       const { data, error } = await supabase
         .from("ticket_details")
-        .select("*")
+        .select(`
+          *,
+          users: _users_requester_id ( full_name )
+        `)
         .order("id", { ascending: true });
   
       if (error) {
@@ -356,6 +359,7 @@ export default function AdminDashboard() {
   };
   
 
+
   // Quick Actions Component
   const QuickActions = () => (
     <motion.div
@@ -438,6 +442,7 @@ export default function AdminDashboard() {
     </motion.div>
   );
 
+  console.log(tickets);
   // Render different content based on active tab
   const renderContent = () => {
     switch (activeTab) {
@@ -686,8 +691,9 @@ export default function AdminDashboard() {
 
         case "tickets":
           return (
-            <div className="overflow-hidden rounded-xl border border-gray-200 shadow-md bg-white/70 backdrop-blur">
-            <table className="min-w-full border-collapse">
+            <div className="overflow-x-auto w-full rounded-xl border border-gray-200 shadow-md bg-white/70 backdrop-blur">
+             <table className="w-full border-collapse">
+
               <thead className="bg-gray-50 text-gray-700 text-sm">
                 <tr>
                   {["ID", "Name", "Status", "Priority", "Category", "Requester"].map((h) => (
@@ -766,7 +772,7 @@ export default function AdminDashboard() {
 
                     {/* Requester */}
                     <td className="py-3 px-2 border-b border-gray-200">
-                      {t._users_requester_label}
+                      {t.users?.full_name}
                     </td>
                   </tr>
                 ))}
@@ -853,7 +859,7 @@ export default function AdminDashboard() {
         </div>
       </header>
 
-      <div className="flex absolute">
+      <div className="flex">
         {/* Enhanced Sidebar */}
         <motion.div
           initial={{ x: -100, opacity: 0 }}

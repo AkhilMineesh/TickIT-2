@@ -21,11 +21,11 @@ export default function Header() {
   )
 
   return (
-    <header className="fixed top-0 left-0 right-0 bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 shadow-sm z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
+    <header className="max-w-full fixed top-0 left-0 right-0 bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 shadow-sm z-1">
+      <div className="flex flex-row max-w-7xl px-2 sm:px-3">
+        <div className="flex justify-between w-full items-center h-16">
           {/* Logo */}
-          <div className="flex items-center">
+          <div className="md:scale-100 flex items-center scale-75">
             <div className="w-10 h-10 bg-gradient-to-r from-blue-600 to-blue-700 rounded-lg flex items-center justify-center">
               <span className="text-white font-bold text-lg">PG</span>
             </div>
@@ -35,44 +35,11 @@ export default function Header() {
             </div>
           </div>
 
-          {/* Search Box */}
-          {/* <div className="relative">
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)} // live search on type
-              placeholder="Search issues..."
-              className="px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
-            /> */}
-
-            {/* Quick search results dropdown
-            {query && (
-              <div className="absolute top-12 left-0 w-60 bg-white border border-gray-200 rounded-lg shadow-md z-50">
-                {filtered.length > 0 ? (
-                  filtered.map((item, index) => (
-                    <div
-                      key={index}
-                      className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
-                      onClick={() => {
-                        alert(`Selected: ${item}`) // replace with navigation
-                        setQuery("")
-                      }}
-                    >
-                      {item}
-                    </div>
-                  ))
-                ) : (
-                  <div className="px-3 py-2 text-gray-500 text-sm">No results</div>
-                )}
-              </div>
-            )} */}
-          {/* </div> */}
-
-          {/* Navigation */}
-          <nav className="flex items-center space-x-4">
+          <div className='flex flex-row items-center gap-2 right-0'>
+            {/* Home Button */}
             <button
               onClick={() => router.push('/employee')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer    ${
+              className={`px-4 py-2 rounded-lg md:text-sm text-xs font-medium transition-all duration-200 cursor-pointer    ${
                 pathname === '/'
                   ? 'bg-blue-100 text-blue-700 border border-blue-200'
                   : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
@@ -80,70 +47,57 @@ export default function Header() {
             >
               Home
             </button>
+          
+            {/* User name and role */}
+            <div className='flex flex-col md:text-sm text-xs'>
+                <span className="bg-[linear-gradient(270deg,#1d4ed8,#10b981,#8b5cf6)] bg-[length:200%_200%] bg-clip-text text-transparent text-md w-full text-right animate-[gradientMove_2s_ease_infinite]">
+                  {user?.full_name || 'User'}
+                </span>
+                <span className='text-gray-400'>
+                  {user?.role === 'admin' ? 'Administrator' : 'Employee'}
+                </span>
+              </div>
+              {/* Inline keyframes for the moving gradient */}
+              <style jsx>{`
+                @keyframes gradientMove {
+                  0% { background-position: 0% 50%; }
+                  50% { background-position: 100% 50%; }
+                  100% { background-position: 0% 50%; }
+                }
+              `}</style>
 
-            {/* <button
-              onClick={() => router.push('/chat')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer ${
-                pathname === '/chat'
-                  ? 'bg-blue-100 text-blue-700 border border-blue-200'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              Raise a Ticket
-            </button> */}
-              
-            <div className='flex flex-col'>
-              <span className="bg-[linear-gradient(270deg,#1d4ed8,#10b981,#8b5cf6)] bg-[length:200%_200%] bg-clip-text text-transparent text-md w-full text-right animate-[gradientMove_2s_ease_infinite]">
-                {user?.full_name || 'User'}
-              </span>
-              <span className='text-gray-400 text-sm'>
-                {user?.role === 'admin' ? 'Administrator' : 'Employee'}
-              </span>
+              {/* User Icon & SignOut Dropdown */}
+              <div className="">
+                <button
+                  onClick={() => setOpen(!open)}
+                  className="rounded-full aspect-square w-12 h-12 border border-gray-200 hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer"
+                >
+                  <img
+                    src="/profile.png"
+                    alt="Profile"
+                    className="w-12 h-12 object-cover rounded-full"
+                  />
+                </button>
+
+                {open && (
+                  <div className="absolute right-0 mb-2 w-25 bg-white border border-gray-200 rounded-xl shadow-lg align-center bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 border border-gray-100">
+                    <button
+                      onClick={() => {
+                        clearUser()
+                        if (typeof window !== 'undefined') {
+                          localStorage.clear()
+                        }
+                        setOpen(false)
+                        router.push('/login')
+                      }}
+                      className="w-full px-2 py-2 text-red-700 rounded-xl hover:scale-105 active:scale-95 cursor-pointer transition-all duration-200"
+                    >
+                      Sign Out
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
-            {/* Inline keyframes for the moving gradient */}
-            <style jsx>{`
-              @keyframes gradientMove {
-                0% { background-position: 0% 50%; }
-                50% { background-position: 100% 50%; }
-                100% { background-position: 0% 50%; }
-              }
-            `}</style>
-
-
-            
-
-            {/* Profile Dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setOpen(!open)}
-                className="rounded-full aspect-square w-10 h-10 border border-gray-200 hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer"
-              >
-                <img
-                  src="/profile.png"
-                  alt="Profile"
-                  className="w-10 h-10 object-cover rounded-full"
-                />
-              </button>
-
-              {open && (
-                <div className="absolute right-0 mb-2 w-25 bg-white border border-gray-200 rounded-xl shadow-lg align-center bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 border border-gray-100">
-                  <button
-                    onClick={() => {
-                      clearUser()
-                      if (typeof window !== 'undefined') {
-                        localStorage.clear()
-                      }
-                      setOpen(false)
-                      router.push('/login')
-                    }}
-                    className="w-full px-2 py-2 text-red-700 rounded-xl hover:scale-105 active:scale-95 cursor-pointer transition-all duration-200"
-                  >
-                    Sign Out
-                  </button>
-                </div>
-              )}
-            </div>
-          </nav>
         </div>
       </div>
     </header>

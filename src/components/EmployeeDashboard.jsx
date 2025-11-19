@@ -7,6 +7,7 @@ import TicketStats from "./dashboard/TicketStats";
 import SearchOptions from "./dashboard/SearchOptions";
 import TicketOverlay from "./dashboard/TicketOverlay";
 import { supabase } from "@/lib/supabaseClient";
+import { clearUser, getUser } from '@/lib/auth'
 
 /**
  * NOTE:
@@ -15,10 +16,7 @@ import { supabase } from "@/lib/supabaseClient";
  *   reduced recomputation, clearer variable names.
  */
 
-/* -----------------------------
-   Mock tickets removed - using only dynamic data from Supabase
-   ----------------------------- */
-
+const user = getUser() 
 /* -----------------------------
    Helper utilities (keeps logic out of JSX)
    ----------------------------- */
@@ -104,8 +102,8 @@ export default function EmployeeDashboard() {
         ) {
           acc.open++;
         } else if (
-          normalizedStatus.includes("progress") ||
-          normalizedStatus.includes("processing") ||
+          normalizedStatus.includes("in-progress") ||
+          normalizedStatus.includes("process") ||
           normalizedStatus.includes("assigned") ||
           normalizedStatus.includes("planned")
         ) {
@@ -116,14 +114,17 @@ export default function EmployeeDashboard() {
         ) {
           acc.resolved++;
         } else if (
-          normalizedStatus.includes("closed") ||
-          normalizedStatus.includes("pending")
+          normalizedStatus.includes("closed")
         ) {
           acc.closed++;
         }
+        else if (normalizedStatus.includes("pending"))
+        {
+          acc.pending++;
+        }
         return acc;
       },
-      { open: 0, inProgress: 0, resolved: 0, closed: 0, total: 0 }
+      { open: 0, inProgress: 0, pending: 0, resolved: 0, closed: 0, total: 0 }
     );
   }, [tickets]);
 
@@ -177,9 +178,21 @@ export default function EmployeeDashboard() {
         // Fetch tickets from Supabase
         const { data, error: fetchError } = await supabase
           .from("ticket_details")
-          .select("*")
+          .select(`
+            *,
+            users:users!ticket_details_requester_fkey (
+              user_id,
+              username,
+              email,
+              full_name,
+              glpi_id
+            )
+          `)
+          .eq("_users_requester_id", user.glpi_id)
           .gte("created_at", startDate.toISOString())
           .order("created_at", { ascending: false });
+
+
 
         if (fetchError) {
           throw fetchError;
@@ -287,7 +300,6 @@ export default function EmployeeDashboard() {
       },
       [tickets]
     );
-
   /* -----------------------------
      Small handlers (wrapped in useCallback for stable refs)
      ----------------------------- */
@@ -323,7 +335,7 @@ export default function EmployeeDashboard() {
           transition={{ duration: 0.6 }}
           className="mb-8"
         >
-          <div className="flex items-start justify-between">
+          <div className="flex flex-row lg:flex-row sm:flex-col items-center justify-between">
             <div className="flex items-center gap-4">
               <motion.div
                 initial={{ scale: 0 }}
@@ -347,13 +359,13 @@ export default function EmployeeDashboard() {
             <div className="flex gap-3">
               <button
                 onClick={() => (window.location.href = "/chat")}
-                className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md transition-shadow text-sm font-medium"
+                className="cursor-pointer px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md active:scale-90 transition-all text-sm font-medium"
               >
                 + New Ticket
               </button>
               <button
                 onClick={handleLogout}
-                className="cursor-pointer px-4 py-2 bg-gray-900 text-white rounded-xl shadow-md hover:bg-gray-800 transition-colors text-sm font-semibold"
+                className="cursor-pointer px-4 py-2 bg-gray-900 text-white rounded-xl shadow-md hover:bg-gray-800 active:scale-90 transition-all text-sm font-semibold"
               >
                 Logout
               </button>

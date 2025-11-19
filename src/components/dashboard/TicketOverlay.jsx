@@ -1,15 +1,15 @@
 import ReactMarkdown from "react-markdown";
 
 const statusConfig = {
-  Open: "bg-green-100 text-green-700 border border-green-200",
-  "In Progress": "bg-blue-100 text-blue-700 border border-blue-200",
-  Pending: "bg-amber-100 text-amber-700 border border-amber-200",
-  Resolved: "bg-gray-100 text-gray-700 border border-gray-200",
-  Closed: "bg-purple-100 text-purple-700 border border-purple-200",
-  New: "bg-green-100 text-green-700 border border-green-200",
-  "Processing (assigned)": "bg-blue-100 text-blue-700 border border-blue-200",
-  "Processing (planned)": "bg-blue-100 text-blue-700 border border-blue-200",
-  Solved: "bg-gray-100 text-gray-700 border border-gray-200",
+  // Open: "bg-blue-100 text-blue-700 border border-blue-200",
+  "In Progress": "bg-amber-100 text-amber-700 border border-amber-200",
+  Pending: "bg-violet-100 text-violet-700 border border-violet-200",
+  // Resolved: "bg-gray-100 text-gray-700 border border-gray-200",
+  Closed: "bg-gray-100 text-gray-700 border border-purple-200",
+  New: "bg-blue-100 text-blue-700 border border-blue-200",
+  // "Processing (assigned)": "bg-blue-100 text-blue-700 border border-blue-200",
+  // "Processing (planned)": "bg-blue-100 text-blue-700 border border-blue-200",
+  Solved: "bg-green-100 text-green-700 border border-green-200",
 };
 
 const priorityConfig = {
@@ -95,22 +95,25 @@ export default function TicketOverlay({ ticket, onClose }) {
     priority_id,
     priority_label,
     itilcategory_label,
-    _users_requester_label,
     _groups_assign_label,
     type_label,
     created_at,
-    updated_at
+    updated_at,
+    users // joined from FK relationship
   } = ticket;
 
   const status = status_label || "Open";
   const category = itilcategory_label || "";
   const assignedTeam = _groups_assign_label || "";
-  const requesterEmail = _users_requester_label || "";
-  
-  const requesterName = extractNameFromEmail(requesterEmail);
+
+  // Pull requester details from joined users table
+  const requesterName = users?.full_name || "Unknown User";
+  const requesterEmail = users?.email || "unknown@example.com";
+
   const requesterInitial = getRequesterInitial(requesterName);
   const statusBadge = getStatusBadgeClass(status);
   const priorityBadge = priorityConfig[priority_id] || priorityConfig[3];
+
 
   const timeline = [
     {
@@ -158,14 +161,14 @@ export default function TicketOverlay({ ticket, onClose }) {
                 <span className="font-medium">{category}</span>
                 <span className="text-gray-300">•</span>
                 <span>{assignedTeam}</span>
-                <span className="text-gray-300">•</span>
-                <span className="text-gray-500">{requesterEmail}</span>
+                {/* <span className="text-gray-300">•</span>
+                <span className="text-gray-500">{requesterEmail}</span> */}
               </div>
             </div>
 
             <button
               onClick={onClose}
-              className="flex-shrink-0 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 hover:text-gray-700 transition-all duration-200"
+              className="cursor-pointer active:scale-90 flex-shrink-0 w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 hover:text-gray-700 transition-all duration-200"
             >
               ✕
             </button>
@@ -177,7 +180,7 @@ export default function TicketOverlay({ ticket, onClose }) {
           <div className="border-r border-gray-200 p-6 overflow-y-auto bg-gray-50/30">
             <div className="space-y-6">
               {/* Requester Card */}
-              <InfoCard>
+              {/* <InfoCard>
                 <div className="flex items-center gap-4">
                   <div className="w-14 h-14 rounded-full bg-gradient-to-br from-blue-100 to-blue-50 border border-blue-200 flex items-center justify-center text-lg font-bold text-blue-700">
                     {requesterInitial}
@@ -189,6 +192,20 @@ export default function TicketOverlay({ ticket, onClose }) {
                     <p className="text-sm text-gray-500 truncate">{requesterEmail}</p>
                     <p className="text-xs text-gray-400 mt-1">Requester</p>
                   </div>
+                </div>
+              </InfoCard> */}
+
+              {/* Description Card */}
+              <InfoCard>
+                <h3 className="font-semibold text-gray-900 text-sm mb-3">
+                  Description
+                </h3>
+                <div className="prose prose-sm max-w-none text-gray-700 bg-gray-50 rounded-lg p-3 border border-gray-100">
+                  <ReactMarkdown>
+                    {content?.trim() || (
+                      <span className="text-gray-400 italic">No description provided</span>
+                    )}
+                  </ReactMarkdown>
                 </div>
               </InfoCard>
 
@@ -234,24 +251,12 @@ export default function TicketOverlay({ ticket, onClose }) {
                 </div>
               </InfoCard>
 
-              {/* Description Card */}
-              <InfoCard>
-                <h3 className="font-semibold text-gray-900 text-sm mb-3">
-                  Description
-                </h3>
-                <div className="prose prose-sm max-w-none text-gray-700 bg-gray-50 rounded-lg p-3 border border-gray-100">
-                  <ReactMarkdown>
-                    {content?.trim() || (
-                      <span className="text-gray-400 italic">No description provided</span>
-                    )}
-                  </ReactMarkdown>
-                </div>
-              </InfoCard>
+              
             </div>
           </div>
 
           {/* Right Column - Enhanced Timeline */}
-          <div className="p-6 overflow-y-auto bg-white">
+          <div className="p-6 overflow-y-auto bg-white z-2">
             <div className="max-w-2xl mx-auto">
               <div className="mb-6">
                 <h2 className="text-lg font-bold text-gray-900 mb-2">Activity Timeline</h2>
