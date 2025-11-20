@@ -47,6 +47,14 @@ export default function AdminDashboard() {
   const [timeRange, setTimeRange] = useState("7days");
   const [loading, setLoading] = useState(false);
 
+  const user = getUser();
+  
+  // Use stable values for dependency array to prevent infinite loops
+  // users.group_id is a smallint that matches ticket_details._groups_assign_id (also smallint)
+  const userGroupId = user?.group_id ? Number(user.group_id) : null;
+  const userRole = user?.role;
+  const userId = user?.user_id;
+  
   useEffect(() => {
     async function loadTickets() {
       setLoading(true);
@@ -56,6 +64,14 @@ export default function AdminDashboard() {
         return;
       }
 
+      // Only load tickets if user is authenticated
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+
+      // If user is admin and has a group, filter tickets by that group
+      // Super admins without a group will see all tickets
       const now = new Date();
       let startDate = new Date();
       switch (timeRange) {
@@ -72,14 +88,21 @@ export default function AdminDashboard() {
           startDate.setDate(now.getDate() - 7);
       }
 
-      const { data, error } = await supabase
+      let query = supabase
         .from("ticket_details")
         .select(`
           *,
           users: _users_requester_id ( full_name )
         `)
-        .gte("created_at", startDate.toISOString())
-        .order("created_at", { ascending: false });
+        .gte("created_at", startDate.toISOString());
+
+      // Filter by admin's group_id (smallint) matching ticket_details._groups_assign_id (smallint)
+      // Only filter for admin users, super admins see all tickets
+      if (userGroupId && userRole === "admin") {
+        query = query.eq("_groups_assign_id", userGroupId);
+      }
+
+      const { data, error } = await query.order("created_at", { ascending: false });
 
       if (error) {
         setTickets([]);
@@ -90,8 +113,7 @@ export default function AdminDashboard() {
       setLoading(false);
     }
     loadTickets();
-  }, [timeRange]);
-  const user = getUser()  
+  }, [timeRange, userGroupId, userRole, userId]);  
   const stats = useMemo(() => {
     const total = tickets.length;
     const newTickets = tickets.filter((ticket) => ticket.status_label === "New").length;
@@ -623,6 +645,8 @@ export default function AdminDashboard() {
                 
 
                 <select
+                  id="timeRange"
+                  name="timeRange"
                   value={timeRange}
                   onChange={(e) => setTimeRange(e.target.value)}
                   className="w-full sm:w-auto border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg sm:rounded-xl px-3 sm:px-4 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"

@@ -5,13 +5,9 @@ const USER_STORAGE_KEY = 'tickit_user';
 export function storeUser(userData) {
   if (typeof window === 'undefined') return;
   
-  const userInfo = {
-    user_id: userData.user_id,
-    role: userData.role,
-    glpi_id: userData.glpi_id,
-    email: userData.email,
-    full_name: userData.full_name
-  };
+  // Store all user data (password_hash should already be excluded before calling this)
+  // Remove password_hash if it somehow exists
+  const { password_hash, ...userInfo } = userData;
   
   localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userInfo));
 }
@@ -42,9 +38,20 @@ export function isAuthenticated() {
   return getUser() !== null;
 }
 
+// Normalize role for comparison (handles "super admin" vs "super_admin")
+function normalizeRole(role) {
+  if (!role) return null;
+  return role.toLowerCase().replace(/\s+/g, '_');
+}
+
 export function requireRole(allowedRoles) {
   const user = getUser();
   if (!user) return false;
-  return allowedRoles.includes(user.role);
+  
+  // Normalize both user role and allowed roles for comparison
+  const userRoleNormalized = normalizeRole(user.role);
+  const allowedRolesNormalized = allowedRoles.map(r => normalizeRole(r));
+  
+  return allowedRolesNormalized.includes(userRoleNormalized);
 }
 
