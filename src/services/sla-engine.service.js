@@ -1,0 +1,884 @@
+import "dotenv/config";
+import { createClient } from "@supabase/supabase-js";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+const SLA_DEFINITIONS_TABLE = "sla_definitions";
+const SLA_TRACKING_TABLE = "sla_tracking";
+const SLA_ALERTS_TABLE = "sla_alerts";
+const TICKET_TABLE = "ticket_details";
+
+/**
+ * SLA Engine Service
+ *
+ * Features:
+ * - Tracks time for tickets
+ * - Checks deadlines
+ * - Sends alerts
+ * - Stores SLA results
+ */
+class SLAEngineService {
+  constructor() {
+    this.checkInterval = null;
+  }
+
+  /**
+   * Calculate business hours between two timestamps
+   */
+  calculateBusinessHours(
+    startTime,
+    endTime,
+    businessHoursStart = 9,
+    businessHoursEnd = 17,
+    businessDays = [1, 2, 3, 4, 5]
+  ) {
+    if (!startTime || !endTime) return 0;
+
+    const start = new Date(startTime);
+    const end = new Date(endTime);
+
+    // If end is before start, return 0
+    if (end <= start) return 0;
+
+    let businessMinutes = 0;
+    let current = new Date(start);
+
+    while (current < end) {
+      const dayOfWeek = current.getDay(); // 0 = Sunday, 1 = Monday, etc.
+      const dayNumber = dayOfWeek === 0 ? 7 : dayOfWeek; // Convert to 1-7 (Mon-Sun)
+      const hour = current.getHours();
+
+      // Check if current time is within business hours
+      if (
+        businessDays.includes(dayNumber) &&
+        hour >= businessHoursStart &&
+        hour < businessHoursEnd
+      ) {
+        // Count this minute if it's before the end time
+        businessMinutes++;
+      }
+
+      // Move to next minute
+      current.setMinutes(current.getMinutes() + 1);
+    }
+
+    return businessMinutes;
+  }
+
+  /**
+   * Calculate deadline from start time and duration (in minutes)
+   */
+  calculateDeadline(
+    startTime,
+    durationMinutes,
+    businessHoursStart = 9,
+    businessHoursEnd = 17,
+    businessDays = [1, 2, 3, 4, 5]
+  ) {
+    if (!startTime || !durationMinutes) return null;
+
+    const start = new Date(startTime);
+    let remainingMinutes = durationMinutes;
+    let current = new Date(start);
+
+    // If we start outside business hours, jump to next business day start
+    const startDayOfWeek = current.getDay();
+    const startDayNumber = startDayOfWeek === 0 ? 7 : startDayOfWeek;
+    const startHour = current.getHours();
+
+    if (
+      !businessDays.includes(startDayNumber) ||
+      startHour < businessHoursStart ||
+      startHour >= businessHoursEnd
+    ) {
+      // Find next business day
+      let found = false;
+      for (let i = 0; i < 7; i++) {
+        const testDate = new Date(current);
+        testDate.setDate(testDate.getDate() + i);
+        const testDayOfWeek = testDate.getDay();
+        const testDayNumber = testDayOfWeek === 0 ? 7 : testDayOfWeek;
+        if (businessDays.includes(testDayNumber)) {
+          // If it's today but before business hours, use today
+          if (i === 0 && startHour < businessHoursStart) {
+            current.setHours(businessHoursStart);
+            current.setMinutes(0);
+            current.setSeconds(0);
+            current.setMilliseconds(0);
+            found = true;
+            break;
+          }
+          // Otherwise, use next business day
+          if (i > 0 || startHour >= businessHoursEnd) {
+            current.setDate(current.getDate() + (i === 0 ? 1 : i));
+            current.setHours(businessHoursStart);
+            current.setMinutes(0);
+            current.setSeconds(0);
+            current.setMilliseconds(0);
+            found = true;
+            break;
+          }
+        }
+      }
+      if (!found) {
+        // Fallback: add 1 day and set to business hours start
+        current.setDate(current.getDate() + 1);
+        current.setHours(businessHoursStart);
+        current.setMinutes(0);
+        current.setSeconds(0);
+        current.setMilliseconds(0);
+      }
+    }
+
+    // Now count down the remaining minutes
+    while (remainingMinutes > 0) {
+      const dayOfWeek = current.getDay();
+      const dayNumber = dayOfWeek === 0 ? 7 : dayOfWeek;
+      const hour = current.getHours();
+
+      // If it's a business day and within business hours, count down
+      if (
+        businessDays.includes(dayNumber) &&
+        hour >= businessHoursStart &&
+        hour < businessHoursEnd
+      ) {
+        remainingMinutes--;
+      }
+
+      // Move to next minute
+      current.setMinutes(current.getMinutes() + 1);
+
+      // If we've moved past business hours or to a non-business day, jump to next business day start
+      const newDayOfWeek = current.getDay();
+      const newDayNumber = newDayOfWeek === 0 ? 7 : newDayOfWeek;
+      const newHour = current.getHours();
+
+      if (newHour >= businessHoursEnd || !businessDays.includes(newDayNumber)) {
+        // Find next business day
+        let found = false;
+        for (let i = 1; i < 7; i++) {
+          const testDate = new Date(current);
+          testDate.setDate(testDate.getDate() + i);
+          const testDayOfWeek = testDate.getDay();
+          const testDayNumber = testDayOfWeek === 0 ? 7 : testDayOfWeek;
+          if (businessDays.includes(testDayNumber)) {
+            current.setDate(current.getDate() + i);
+            current.setHours(businessHoursStart);
+            current.setMinutes(0);
+            current.setSeconds(0);
+            current.setMilliseconds(0);
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          // Fallback: add 1 day and set to business hours start
+          current.setDate(current.getDate() + 1);
+          current.setHours(businessHoursStart);
+          current.setMinutes(0);
+          current.setSeconds(0);
+          current.setMilliseconds(0);
+        }
+      }
+
+      // Safety check to prevent infinite loops
+      const elapsedMs = current.getTime() - start.getTime();
+      const maxElapsedMs = durationMinutes * 10 * 60 * 1000; // Allow up to 10x duration
+      if (elapsedMs > maxElapsedMs) {
+        console.warn(
+          `calculateDeadline: Safety break triggered. Elapsed: ${elapsedMs}ms, Max: ${maxElapsedMs}ms`
+        );
+        break;
+      }
+    }
+
+    return current;
+  }
+
+  /**
+   * Find the appropriate SLA definition for a ticket
+   */
+  async findSlaDefinition(ticket) {
+    const { data, error } = await supabase
+      .from(SLA_DEFINITIONS_TABLE)
+      .select("*")
+      .eq("is_active", true)
+      .order("priority_max", { ascending: false }); // Check more specific SLAs first
+
+    if (error) {
+      console.error("Error fetching SLA definitions:", error);
+      return null;
+    }
+
+    if (!data || data.length === 0) {
+      console.warn("No active SLA definitions found");
+      return null;
+    }
+
+    // Find matching SLA based on ticket properties
+    for (const sla of data) {
+      const priority = ticket.priority_id || ticket.priority || 3;
+      const urgency = ticket.urgency_id || ticket.urgency || 3;
+      const impact = ticket.impact_id || ticket.impact || 3;
+      const categoryId = ticket.itilcategory_id || ticket.itilcategory_id;
+      const typeId = ticket.type_id || ticket.type;
+
+      // Check priority range
+      if (priority < sla.priority_min || priority > sla.priority_max) continue;
+
+      // Check urgency range
+      if (urgency < sla.urgency_min || urgency > sla.urgency_max) continue;
+
+      // Check impact range
+      if (impact < sla.impact_min || impact > sla.impact_max) continue;
+
+      // Check category if specified
+      if (sla.category_ids && sla.category_ids.length > 0) {
+        if (!categoryId || !sla.category_ids.includes(categoryId)) continue;
+      }
+
+      // Check type if specified
+      if (sla.type_ids && sla.type_ids.length > 0) {
+        if (!typeId || !sla.type_ids.includes(typeId)) continue;
+      }
+
+      return sla;
+    }
+
+    // Return default SLA if no match found
+    return data[0];
+  }
+
+  /**
+   * Initialize SLA tracking for a ticket
+   */
+  async initializeSlaTracking(ticketId, ticket) {
+    try {
+      // Check if tracking already exists
+      const { data: existing } = await supabase
+        .from(SLA_TRACKING_TABLE)
+        .select("*")
+        .eq("ticket_id", ticketId)
+        .single();
+
+      if (existing) {
+        console.log(`SLA tracking already exists for ticket ${ticketId}`);
+        return existing;
+      }
+
+      // Find appropriate SLA definition
+      const slaDefinition = await this.findSlaDefinition(ticket);
+      if (!slaDefinition) {
+        console.warn(`No SLA definition found for ticket ${ticketId}`);
+        return null;
+      }
+
+      const now = new Date();
+      const responseDeadline = this.calculateDeadline(
+        now,
+        slaDefinition.response_time,
+        slaDefinition.business_hours_start,
+        slaDefinition.business_hours_end,
+        slaDefinition.business_days
+      );
+      const resolutionDeadline = this.calculateDeadline(
+        now,
+        slaDefinition.resolution_time,
+        slaDefinition.business_hours_start,
+        slaDefinition.business_hours_end,
+        slaDefinition.business_days
+      );
+
+      // Calculate initial time remaining (handles outside business hours case)
+      const businessHoursStart = slaDefinition.business_hours_start || 9;
+      const businessHoursEnd = slaDefinition.business_hours_end || 17;
+      const businessDays = slaDefinition.business_days || [1, 2, 3, 4, 5];
+      const currentDay = now.getDay();
+      const currentDayNumber = currentDay === 0 ? 7 : currentDay;
+      const currentHour = now.getHours();
+      const isInBusinessHours =
+        businessDays.includes(currentDayNumber) &&
+        currentHour >= businessHoursStart &&
+        currentHour < businessHoursEnd;
+
+      // If outside business hours and deadline is far away, show SLA time
+      let initialResponseRemaining = slaDefinition.response_time;
+      let initialResolutionRemaining = slaDefinition.resolution_time;
+
+      if (responseDeadline && !isInBusinessHours) {
+        const businessHoursUntilDeadline = this.calculateBusinessHours(
+          now,
+          responseDeadline,
+          businessHoursStart,
+          businessHoursEnd,
+          businessDays
+        );
+        if (businessHoursUntilDeadline > slaDefinition.response_time * 2) {
+          initialResponseRemaining = slaDefinition.response_time;
+        } else {
+          initialResponseRemaining = Math.max(0, businessHoursUntilDeadline);
+        }
+      }
+
+      if (resolutionDeadline && !isInBusinessHours) {
+        const businessHoursUntilDeadline = this.calculateBusinessHours(
+          now,
+          resolutionDeadline,
+          businessHoursStart,
+          businessHoursEnd,
+          businessDays
+        );
+        if (businessHoursUntilDeadline > slaDefinition.resolution_time * 2) {
+          initialResolutionRemaining = slaDefinition.resolution_time;
+        } else {
+          initialResolutionRemaining = Math.max(0, businessHoursUntilDeadline);
+        }
+      }
+
+      // Create SLA tracking record
+      const { data, error } = await supabase
+        .from(SLA_TRACKING_TABLE)
+        .insert({
+          ticket_id: ticketId,
+          sla_definition_id: slaDefinition.id,
+          started_at: now.toISOString(),
+          response_deadline: responseDeadline?.toISOString(),
+          resolution_deadline: resolutionDeadline?.toISOString(),
+          time_remaining_response: initialResponseRemaining,
+          time_remaining_resolution: initialResolutionRemaining,
+        })
+        .select()
+        .single();
+
+      if (error) {
+        console.error(
+          `Error initializing SLA tracking for ticket ${ticketId}:`,
+          error
+        );
+        return null;
+      }
+
+      console.log(`✅ SLA tracking initialized for ticket ${ticketId}`);
+      return data;
+    } catch (error) {
+      console.error(`Error in initializeSlaTracking:`, error);
+      return null;
+    }
+  }
+
+  /**
+   * Update SLA tracking for a ticket
+   */
+  async updateSlaTracking(ticketId, ticket) {
+    try {
+      // Get current tracking
+      const { data: tracking, error: fetchError } = await supabase
+        .from(SLA_TRACKING_TABLE)
+        .select("*, sla_definitions(*)")
+        .eq("ticket_id", ticketId)
+        .single();
+
+      if (fetchError || !tracking) {
+        // Initialize if doesn't exist
+        return await this.initializeSlaTracking(ticketId, ticket);
+      }
+
+      // Find current SLA definition (may have changed)
+      const currentSlaDefinition = await this.findSlaDefinition(ticket);
+      const existingSlaDef = tracking.sla_definitions || {};
+
+      // Check if SLA definition changed (ID or times)
+      const slaDefinitionChanged =
+        currentSlaDefinition &&
+        (currentSlaDefinition.id !== existingSlaDef.id ||
+          currentSlaDefinition.response_time !== existingSlaDef.response_time ||
+          currentSlaDefinition.resolution_time !==
+            existingSlaDef.resolution_time);
+
+      const now = new Date();
+      const startedAt = new Date(tracking.started_at);
+
+      let responseDeadline = tracking.response_deadline
+        ? new Date(tracking.response_deadline)
+        : null;
+      let resolutionDeadline = tracking.resolution_deadline
+        ? new Date(tracking.resolution_deadline)
+        : null;
+
+      // Recalculate deadlines if SLA definition changed
+      // Recalculate response deadline if not yet responded (no responded_at timestamp)
+      // Recalculate resolution deadline if not yet resolved (no resolved_at timestamp)
+      if (slaDefinitionChanged && currentSlaDefinition) {
+        console.log(
+          `SLA definition changed for ticket ${ticketId}, recalculating deadlines`
+        );
+
+        // Recalculate response deadline if ticket hasn't been responded to yet
+        if (!tracking.responded_at) {
+          responseDeadline = this.calculateDeadline(
+            startedAt,
+            currentSlaDefinition.response_time,
+            currentSlaDefinition.business_hours_start || 9,
+            currentSlaDefinition.business_hours_end || 17,
+            currentSlaDefinition.business_days || [1, 2, 3, 4, 5]
+          );
+        }
+
+        // Recalculate resolution deadline if ticket hasn't been resolved yet
+        if (!tracking.resolved_at) {
+          resolutionDeadline = this.calculateDeadline(
+            startedAt,
+            currentSlaDefinition.resolution_time,
+            currentSlaDefinition.business_hours_start || 9,
+            currentSlaDefinition.business_hours_end || 17,
+            currentSlaDefinition.business_days || [1, 2, 3, 4, 5]
+          );
+        }
+
+        // Update SLA definition and deadlines
+        await supabase
+          .from(SLA_TRACKING_TABLE)
+          .update({
+            sla_definition_id: currentSlaDefinition.id,
+            response_deadline: responseDeadline?.toISOString(),
+            resolution_deadline: resolutionDeadline?.toISOString(),
+          })
+          .eq("ticket_id", ticketId);
+      }
+
+      // Use current SLA definition for calculations
+      const slaDef = currentSlaDefinition || existingSlaDef;
+
+      // Calculate elapsed time
+      const totalElapsed = Math.floor((now - startedAt) / (1000 * 60)); // minutes
+      const businessElapsed = this.calculateBusinessHours(
+        startedAt,
+        now,
+        slaDef.business_hours_start || 9,
+        slaDef.business_hours_end || 17,
+        slaDef.business_days || [1, 2, 3, 4, 5]
+      );
+
+      // Check if ticket has been responded to
+      let respondedAt = tracking.responded_at
+        ? new Date(tracking.responded_at)
+        : null;
+      let responseStatus = tracking.response_status;
+
+      // Check if ticket has been resolved
+      const status = ticket.status_id || ticket.status;
+      let resolvedAt = tracking.resolved_at
+        ? new Date(tracking.resolved_at)
+        : null;
+      let resolutionStatus = tracking.resolution_status;
+
+      // Update response status
+      if (!respondedAt && status >= 2) {
+        // Status 2+ means it's been assigned/processed (responded)
+        respondedAt = now;
+        responseStatus =
+          responseDeadline && now <= responseDeadline ? "met" : "breached";
+      } else if (!respondedAt && responseDeadline && now > responseDeadline) {
+        responseStatus = "breached";
+      } else if (respondedAt && responseStatus === "pending") {
+        responseStatus =
+          responseDeadline && respondedAt <= responseDeadline
+            ? "met"
+            : "breached";
+      }
+
+      // Update resolution status
+      if (!resolvedAt && (status === 5 || status === 6)) {
+        // Status 5 = Solved, 6 = Closed
+        resolvedAt = now;
+        resolutionStatus =
+          resolutionDeadline && now <= resolutionDeadline ? "met" : "breached";
+      } else if (
+        !resolvedAt &&
+        resolutionDeadline &&
+        now > resolutionDeadline
+      ) {
+        resolutionStatus = "breached";
+      } else if (resolvedAt && resolutionStatus === "pending") {
+        resolutionStatus =
+          resolutionDeadline && resolvedAt <= resolutionDeadline
+            ? "met"
+            : "breached";
+      }
+
+      // Calculate remaining time
+      // The issue: When ticket is created outside business hours, deadline is pushed to next business day
+      // But we should show the SLA time remaining, not the total time until next business day
+      const businessHoursStart = slaDef.business_hours_start || 9;
+      const businessHoursEnd = slaDef.business_hours_end || 17;
+      const businessDays = slaDef.business_days || [1, 2, 3, 4, 5];
+
+      // Check if we're currently in business hours
+      const currentDay = now.getDay();
+      const currentDayNumber = currentDay === 0 ? 7 : currentDay;
+      const currentHour = now.getHours();
+      const isInBusinessHours =
+        businessDays.includes(currentDayNumber) &&
+        currentHour >= businessHoursStart &&
+        currentHour < businessHoursEnd;
+
+      let timeRemainingResponse = null;
+      let timeRemainingResolution = null;
+
+      if (responseDeadline) {
+        // Calculate business hours between now and deadline
+        const businessHoursRemaining = this.calculateBusinessHours(
+          now,
+          responseDeadline,
+          businessHoursStart,
+          businessHoursEnd,
+          businessDays
+        );
+
+        // Always use the calculated business hours remaining
+        // This will correctly handle cases where ticket was created outside business hours
+        timeRemainingResponse = Math.max(0, businessHoursRemaining);
+      }
+
+      if (resolutionDeadline) {
+        // Calculate business hours between now and deadline
+        const businessHoursRemaining = this.calculateBusinessHours(
+          now,
+          resolutionDeadline,
+          businessHoursStart,
+          businessHoursEnd,
+          businessDays
+        );
+
+        // Always use the calculated business hours remaining
+        timeRemainingResolution = Math.max(0, businessHoursRemaining);
+      }
+
+      // Update tracking record
+      const { data, error } = await supabase
+        .from(SLA_TRACKING_TABLE)
+        .update({
+          time_elapsed: totalElapsed,
+          business_time_elapsed: businessElapsed,
+          time_remaining_response: timeRemainingResponse,
+          time_remaining_resolution: timeRemainingResolution,
+          response_status: responseStatus,
+          resolution_status: resolutionStatus,
+          responded_at: respondedAt?.toISOString(),
+          resolved_at: resolvedAt?.toISOString(),
+          last_checked_at: now.toISOString(),
+        })
+        .eq("ticket_id", ticketId)
+        .select("*, sla_definitions(*)")
+        .single();
+
+      if (error) {
+        console.error(
+          `Error updating SLA tracking for ticket ${ticketId}:`,
+          error
+        );
+        return null;
+      }
+
+      return data;
+    } catch (error) {
+      console.error(`Error in updateSlaTracking:`, error);
+      return null;
+    }
+  }
+
+  /**
+   * Check and send alerts for SLA deadlines
+   */
+  async checkAndSendAlerts(ticketId, tracking) {
+    try {
+      if (!tracking) return;
+
+      const now = new Date();
+      const slaDef = tracking.sla_definitions || {};
+      const responseDeadline = tracking.response_deadline
+        ? new Date(tracking.response_deadline)
+        : null;
+      const resolutionDeadline = tracking.resolution_deadline
+        ? new Date(tracking.resolution_deadline)
+        : null;
+
+      // Check response deadline alerts
+      if (responseDeadline) {
+        const responseTimeRemaining = tracking.time_remaining_response || 0;
+        const responseTotal = slaDef.response_time || 0;
+        const responsePercentRemaining =
+          responseTotal > 0 ? (responseTimeRemaining / responseTotal) * 100 : 0;
+
+        // Check for breach first (regardless of status - we want to alert when breach happens)
+        if (now > responseDeadline && !tracking.responded_at) {
+          await this.sendAlert(
+            ticketId,
+            tracking.id,
+            "breached",
+            "response",
+            `Response SLA breached! Deadline was ${responseDeadline.toLocaleString()}`
+          );
+        }
+        // Check for warning/critical thresholds only if status is pending
+        else if (tracking.response_status === "pending") {
+          // Check for warning threshold
+          if (
+            responsePercentRemaining <= slaDef.warning_threshold &&
+            responsePercentRemaining > slaDef.critical_threshold
+          ) {
+            await this.sendAlert(
+              ticketId,
+              tracking.id,
+              "warning",
+              "response",
+              `Response SLA warning: ${Math.round(
+                responseTimeRemaining
+              )} minutes remaining`
+            );
+          }
+
+          // Check for critical threshold
+          if (
+            responsePercentRemaining <= slaDef.critical_threshold &&
+            responsePercentRemaining > 0
+          ) {
+            await this.sendAlert(
+              ticketId,
+              tracking.id,
+              "critical",
+              "response",
+              `Response SLA critical: ${Math.round(
+                responseTimeRemaining
+              )} minutes remaining`
+            );
+          }
+        }
+      }
+
+      // Check resolution deadline alerts
+      if (resolutionDeadline) {
+        const resolutionTimeRemaining = tracking.time_remaining_resolution || 0;
+        const resolutionTotal = slaDef.resolution_time || 0;
+        const resolutionPercentRemaining =
+          resolutionTotal > 0
+            ? (resolutionTimeRemaining / resolutionTotal) * 100
+            : 0;
+
+        // Check for breach first (regardless of status - we want to alert when breach happens)
+        if (now > resolutionDeadline && !tracking.resolved_at) {
+          await this.sendAlert(
+            ticketId,
+            tracking.id,
+            "breached",
+            "resolution",
+            `Resolution SLA breached! Deadline was ${resolutionDeadline.toLocaleString()}`
+          );
+        }
+        // Check for warning/critical thresholds only if status is pending
+        else if (tracking.resolution_status === "pending") {
+          // Check for warning threshold
+          if (
+            resolutionPercentRemaining <= slaDef.warning_threshold &&
+            resolutionPercentRemaining > slaDef.critical_threshold
+          ) {
+            await this.sendAlert(
+              ticketId,
+              tracking.id,
+              "warning",
+              "resolution",
+              `Resolution SLA warning: ${Math.round(
+                resolutionTimeRemaining
+              )} minutes remaining`
+            );
+          }
+
+          // Check for critical threshold
+          if (
+            resolutionPercentRemaining <= slaDef.critical_threshold &&
+            resolutionPercentRemaining > 0
+          ) {
+            await this.sendAlert(
+              ticketId,
+              tracking.id,
+              "critical",
+              "resolution",
+              `Resolution SLA critical: ${Math.round(
+                resolutionTimeRemaining
+              )} minutes remaining`
+            );
+          }
+        }
+      }
+    } catch (error) {
+      console.error(`Error in checkAndSendAlerts:`, error);
+    }
+  }
+
+  /**
+   * Send an alert
+   */
+  async sendAlert(ticketId, trackingId, alertType, category, message) {
+    try {
+      // Check if similar alert was sent recently (within last hour)
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+      const { data: recentAlerts } = await supabase
+        .from(SLA_ALERTS_TABLE)
+        .select("id")
+        .eq("ticket_id", ticketId)
+        .eq("alert_type", alertType)
+        .eq("alert_category", category)
+        .gte("sent_at", oneHourAgo.toISOString())
+        .limit(1);
+
+      if (recentAlerts && recentAlerts.length > 0) {
+        // Don't send duplicate alerts
+        return;
+      }
+
+      // Create alert record
+      const { data, error } = await supabase
+        .from(SLA_ALERTS_TABLE)
+        .insert({
+          sla_tracking_id: trackingId,
+          ticket_id: ticketId,
+          alert_type: alertType,
+          alert_category: category,
+          message: message,
+          is_read: false, // Mark as unread by default
+          metadata: {
+            timestamp: new Date().toISOString(),
+          },
+        })
+        .select()
+        .single();
+
+      if (error) {
+        console.error(`Error creating alert for ticket ${ticketId}:`, error);
+        return;
+      }
+
+      console.log(`🚨 SLA Alert sent for ticket ${ticketId}: ${message}`);
+
+      // TODO: Integrate with email/notification service
+      // await this.sendEmailAlert(ticketId, alertType, category, message);
+      // await this.sendSlackAlert(ticketId, alertType, category, message);
+
+      return data;
+    } catch (error) {
+      console.error(`Error in sendAlert:`, error);
+    }
+  }
+
+  /**
+   * Process SLA for a single ticket
+   */
+  async processTicketSla(ticketId) {
+    try {
+      // Get ticket data
+      const { data: ticket, error: ticketError } = await supabase
+        .from(TICKET_TABLE)
+        .select("*")
+        .eq("id", ticketId)
+        .single();
+
+      if (ticketError || !ticket) {
+        console.error(`Ticket ${ticketId} not found`);
+        return null;
+      }
+
+      // Update SLA tracking
+      const tracking = await this.updateSlaTracking(ticketId, ticket);
+
+      // Check and send alerts
+      if (tracking) {
+        await this.checkAndSendAlerts(ticketId, tracking);
+      }
+
+      return tracking;
+    } catch (error) {
+      console.error(`Error processing SLA for ticket ${ticketId}:`, error);
+      return null;
+    }
+  }
+
+  /**
+   * Process SLA for all active tickets
+   */
+  async processAllTicketsSla() {
+    try {
+      // Get all active tickets (not closed)
+      const { data: tickets, error } = await supabase
+        .from(TICKET_TABLE)
+        .select("id")
+        .not("status_id", "eq", 6) // Not closed
+        .not("status_id", "eq", 5); // Not solved (or include solved if you want)
+
+      if (error) {
+        console.error("Error fetching tickets:", error);
+        return;
+      }
+
+      console.log(`Processing SLA for ${tickets.length} tickets...`);
+
+      for (const ticket of tickets) {
+        await this.processTicketSla(ticket.id);
+        // Small delay to avoid overwhelming the database
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+
+      console.log("✅ SLA processing completed");
+    } catch (error) {
+      console.error("Error in processAllTicketsSla:", error);
+    }
+  }
+
+  /**
+   * Get SLA status for a ticket
+   */
+  async getSlaStatus(ticketId) {
+    try {
+      const { data, error } = await supabase
+        .from(SLA_TRACKING_TABLE)
+        .select("*, sla_definitions(*)")
+        .eq("ticket_id", ticketId)
+        .single();
+
+      if (error) {
+        return null;
+      }
+
+      return data;
+    } catch (error) {
+      console.error(`Error getting SLA status for ticket ${ticketId}:`, error);
+      return null;
+    }
+  }
+
+  /**
+   * Get all alerts for a ticket
+   */
+  async getTicketAlerts(ticketId) {
+    try {
+      const { data, error } = await supabase
+        .from(SLA_ALERTS_TABLE)
+        .select("*")
+        .eq("ticket_id", ticketId)
+        .order("sent_at", { ascending: false });
+
+      if (error) {
+        return [];
+      }
+
+      return data || [];
+    } catch (error) {
+      console.error(`Error getting alerts for ticket ${ticketId}:`, error);
+      return [];
+    }
+  }
+}
+
+export const slaEngine = new SLAEngineService();
