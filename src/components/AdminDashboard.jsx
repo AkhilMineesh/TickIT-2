@@ -544,27 +544,6 @@ export default function AdminDashboard() {
     const resolvedTickets = ticketList.filter((ticket) => ticket.status_label === "Solved").length;
     const closedTickets = ticketList.filter((ticket) => ticket.status_label === "Closed").length;
     const activeTickets = newTickets + pendingTickets + assignedTickets + plannedTickets;
-    const total = tickets.length;
-    const newTickets = tickets.filter(
-      (ticket) => ticket.status_label === "New"
-    ).length;
-    const pendingTickets = tickets.filter(
-      (ticket) => ticket.status_label === "Pending"
-    ).length;
-    const assignedTickets = tickets.filter(
-      (ticket) => ticket.status_label === "Processing (assigned)"
-    ).length;
-    const plannedTickets = tickets.filter(
-      (ticket) => ticket.status_label === "Processing (planned)"
-    ).length;
-    const resolvedTickets = tickets.filter(
-      (ticket) => ticket.status_label === "Solved"
-    ).length;
-    const closedTickets = tickets.filter(
-      (ticket) => ticket.status_label === "Closed"
-    ).length;
-    const activeTickets =
-      newTickets + pendingTickets + assignedTickets + plannedTickets;
     const completedTickets = resolvedTickets + closedTickets;
 
     // Calculate average age of tickets (time since creation)
