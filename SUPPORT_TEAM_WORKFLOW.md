@@ -111,3 +111,4 @@ Body: {
 - You can only claim tickets that aren't already assigned
 - You can only update status for tickets you've claimed
 - SLA tracking happens automatically when you claim or update status
+

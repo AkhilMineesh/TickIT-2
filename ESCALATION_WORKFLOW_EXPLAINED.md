@@ -320,3 +320,4 @@ A: Yes, team heads have a special view showing:
 - All tickets in team queue
 - All tickets assigned to team members
 - All escalated tickets
+

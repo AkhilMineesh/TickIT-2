@@ -2,11 +2,15 @@
   "name": "tickit",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "sync:glpi": "node src/scripts/sync-glpi-tickets.js",
+    "sync:glpi:test": "node src/scripts/test-glpi-polling.js",
+    "migrate:sync-config": "node src/scripts/run-migration.js"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.0.1",
