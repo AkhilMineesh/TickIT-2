@@ -476,9 +476,13 @@ class SLAEngineService {
       let resolutionStatus = tracking.resolution_status;
 
       // Update response status
-      if (!respondedAt && status >= 2) {
-        // Status 2+ means it's been assigned/processed (responded)
-        respondedAt = now;
+      // Check if ticket has been claimed/assigned (response is met when someone claims it)
+      const isAssigned =
+        ticket._users_id_assign && ticket._users_id_assign !== null;
+
+      if (!respondedAt && (isAssigned || status >= 2)) {
+        // Ticket is claimed/assigned OR status is Processing+ (responded)
+        respondedAt = isAssigned && !respondedAt ? now : respondedAt || now;
         responseStatus =
           responseDeadline && now <= responseDeadline ? "met" : "breached";
       } else if (!respondedAt && responseDeadline && now > responseDeadline) {
