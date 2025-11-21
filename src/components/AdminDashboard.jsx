@@ -1,6 +1,28 @@
 // pages/admin/dashboard.js
 "use client";
-import { LayoutDashboard, Tags, Users, ChartNoAxesCombined, BookCopy, Settings} from "lucide-react";
+import { 
+  LayoutDashboard, 
+  Tags, 
+  Users, 
+  ChartNoAxesCombined, 
+  BookCopy, 
+  Settings,
+  Ticket,
+  Activity,
+  TrendingUp,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  FileText,
+  Calendar,
+  Zap,
+  BarChart3,
+  ArrowUpRight,
+  ArrowDownRight,
+  CircleDot,
+  Timer,
+  Target
+} from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import Head from "next/head";
 import { useRouter } from "next/navigation";
@@ -40,23 +62,38 @@ export default function AdminDashboard() {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("dashboard");
-  const [tickets, setTickets] = useState([]);
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterCategory, setFilterCategory] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
-  const [timeRange, setTimeRange] = useState("7days");
+  const [timeRange, setTimeRange] = useState("7days"); // For stats cards
+  const [chartTimeRange, setChartTimeRange] = useState("30days"); // Separate filter for charts
   const [loading, setLoading] = useState(false);
-
+  const [allTickets, setAllTickets] = useState([]); // Store all loaded tickets (30 days)
+  
+  // Use ref to track last loaded user to prevent infinite loops
+  const lastLoadedUserRef = useRef(null);
+  
   const user = getUser();
   
-  // Use stable values for dependency array to prevent infinite loops
-  // users.group_id is a smallint that matches ticket_details._groups_assign_id (also smallint)
-  const userGroupId = user?.group_id ? Number(user.group_id) : null;
-  const userRole = user?.role;
-  const userId = user?.user_id;
+  // Create a stable user key for comparison
+  const userKey = useMemo(() => {
+    if (!user) return null;
+    return `${user.user_id}-${user.group_id}-${user.role}`;
+  }, [user?.user_id, user?.group_id, user?.role]);
   
+  // Memoize user values to prevent unnecessary re-renders
+  const userGroupId = useMemo(() => user?.group_id ? Number(user.group_id) : null, [user?.group_id]);
+  const userRole = useMemo(() => user?.role, [user?.role]);
+  const userId = useMemo(() => user?.user_id, [user?.user_id]);
+  
+  // Load all tickets once (30 days) and filter client-side
   useEffect(() => {
     async function loadTickets() {
+      // Skip if we've already loaded for this user
+      if (lastLoadedUserRef.current === userKey) {
+        return;
+      }
+
       setLoading(true);
 
       if (!supabase) {
@@ -65,28 +102,15 @@ export default function AdminDashboard() {
       }
 
       // Only load tickets if user is authenticated
-      if (!user) {
+      if (!user || !userKey) {
         setLoading(false);
         return;
       }
 
-      // If user is admin and has a group, filter tickets by that group
-      // Super admins without a group will see all tickets
+      // Always load 30 days of tickets for flexibility
       const now = new Date();
-      let startDate = new Date();
-      switch (timeRange) {
-        case "24h":
-          startDate.setHours(now.getHours() - 24);
-          break;
-        case "7days":
-          startDate.setDate(now.getDate() - 7);
-          break;
-        case "30days":
-          startDate.setDate(now.getDate() - 30);
-          break;
-        default:
-          startDate.setDate(now.getDate() - 7);
-      }
+      const startDate = new Date();
+      startDate.setDate(now.getDate() - 30);
 
       let query = supabase
         .from("ticket_details")
@@ -105,15 +129,75 @@ export default function AdminDashboard() {
       const { data, error } = await query.order("created_at", { ascending: false });
 
       if (error) {
-        setTickets([]);
+        setAllTickets([]);
       } else {
-        setTickets(data || []);
+        setAllTickets(data || []);
       }
 
+      // Mark as loaded for this user
+      lastLoadedUserRef.current = userKey;
       setLoading(false);
     }
+    
     loadTickets();
-  }, [timeRange, userGroupId, userRole, userId]);  
+  }, [userKey, userGroupId, userRole]); // Only reload when user key or essential user values change
+
+  // Filter tickets client-side based on timeRange for stats
+  const filteredTickets = useMemo(() => {
+    if (!allTickets.length) return [];
+    
+    const now = new Date();
+    let startDate = new Date();
+    
+    switch (timeRange) {
+      case "24h":
+        startDate.setHours(now.getHours() - 24);
+        break;
+      case "7days":
+        startDate.setDate(now.getDate() - 7);
+        break;
+      case "30days":
+        startDate.setDate(now.getDate() - 30);
+        break;
+      default:
+        startDate.setDate(now.getDate() - 7);
+    }
+    
+    return allTickets.filter(ticket => {
+      const ticketDate = new Date(ticket.created_at);
+      return ticketDate >= startDate;
+    });
+  }, [allTickets, timeRange]);
+
+  // Filter tickets client-side based on chartTimeRange for charts
+  const chartTickets = useMemo(() => {
+    if (!allTickets.length) return [];
+    
+    const now = new Date();
+    let startDate = new Date();
+    
+    switch (chartTimeRange) {
+      case "24h":
+        startDate.setHours(now.getHours() - 24);
+        break;
+      case "7days":
+        startDate.setDate(now.getDate() - 7);
+        break;
+      case "30days":
+        startDate.setDate(now.getDate() - 30);
+        break;
+      default:
+        startDate.setDate(now.getDate() - 30);
+    }
+    
+    return allTickets.filter(ticket => {
+      const ticketDate = new Date(ticket.created_at);
+      return ticketDate >= startDate;
+    });
+  }, [allTickets, chartTimeRange]);
+
+  // Use filteredTickets for stats calculations
+  const tickets = filteredTickets;  
   const stats = useMemo(() => {
     const total = tickets.length;
     const newTickets = tickets.filter((ticket) => ticket.status_label === "New").length;
@@ -124,6 +208,48 @@ export default function AdminDashboard() {
     const closedTickets = tickets.filter((ticket) => ticket.status_label === "Closed").length;
     const activeTickets = newTickets + pendingTickets + assignedTickets + plannedTickets;
     const completedTickets = resolvedTickets + closedTickets;
+    
+    // Calculate average age of tickets (time since creation)
+    const now = new Date();
+    const ticketAges = tickets.map(ticket => {
+      const created = new Date(ticket.created_at);
+      return (now - created) / (1000 * 60 * 60); // hours
+    });
+    const avgTicketAge = ticketAges.length > 0 
+      ? (ticketAges.reduce((a, b) => a + b, 0) / ticketAges.length).toFixed(1)
+      : 0;
+    
+    // Calculate average age for resolved tickets
+    const resolvedAges = tickets
+      .filter(ticket => ticket.status_label === "Solved" || ticket.status_label === "Closed")
+      .map(ticket => {
+        const created = new Date(ticket.created_at);
+        const updated = new Date(ticket.updated_at);
+        return (updated - created) / (1000 * 60 * 60); // hours
+      });
+    const avgResolutionTime = resolvedAges.length > 0
+      ? (resolvedAges.reduce((a, b) => a + b, 0) / resolvedAges.length).toFixed(1)
+      : 0;
+    
+    // Calculate high priority tickets
+    const highPriorityTickets = tickets.filter(ticket => 
+      ticket.priority_label === "Very High" || ticket.priority_label === "High"
+    ).length;
+    
+    // Calculate tickets created today
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const ticketsToday = tickets.filter(ticket => {
+      const created = new Date(ticket.created_at);
+      created.setHours(0, 0, 0, 0);
+      return created.getTime() === today.getTime();
+    }).length;
+    
+    // Calculate tickets by priority
+    const veryHighPriority = tickets.filter(t => t.priority_label === "Very High").length;
+    const highPriority = tickets.filter(t => t.priority_label === "High").length;
+    const mediumPriority = tickets.filter(t => t.priority_label === "Medium").length;
+    const lowPriority = tickets.filter(t => t.priority_label === "Low" || t.priority_label === "Very Low").length;
     
     return {
       totalTickets: total,
@@ -136,15 +262,21 @@ export default function AdminDashboard() {
       activeTickets: activeTickets,
       completedTickets: completedTickets,
       resolutionRate: total > 0 ? ((completedTickets / total) * 100).toFixed(1) : 0,
-      averageResponseTime: "2.4h", // Placeholder - would calculate from created_at vs first_response
-      avgResolutionTime: "18.5h", // Placeholder - would calculate from created_at vs solved_at
+      avgTicketAge: avgTicketAge,
+      avgResolutionTime: avgResolutionTime,
+      highPriorityTickets: highPriorityTickets,
+      ticketsToday: ticketsToday,
+      veryHighPriority,
+      highPriority,
+      mediumPriority,
+      lowPriority,
     };
   }, [tickets]);
 
   const lineChartData = useMemo(() => {
     const formatLabel = (d) => {
       const dd = new Date(d);
-      if (timeRange === "24h") return dd.toLocaleTimeString([], { hour: "2-digit" });
+      if (chartTimeRange === "24h") return dd.toLocaleTimeString([], { hour: "2-digit" });
       return dd.toLocaleDateString([], { month: "short", day: "numeric" });
     };
 
@@ -158,13 +290,13 @@ export default function AdminDashboard() {
       buckets.set(key, 0);
     };
 
-    if (timeRange === "24h") {
+    if (chartTimeRange === "24h") {
       for (let i = 23; i >= 0; i--) {
         const d = new Date(now);
         d.setHours(now.getHours() - i, 0, 0, 0);
         pushLabel(d);
       }
-    } else if (timeRange === "7days") {
+    } else if (chartTimeRange === "7days") {
       for (let i = 6; i >= 0; i--) {
         const d = new Date(now);
         d.setDate(now.getDate() - i);
@@ -178,7 +310,7 @@ export default function AdminDashboard() {
       }
     }
 
-    tickets.forEach((t) => {
+    chartTickets.forEach((t) => {
       const key = formatLabel(t.created_at);
       if (buckets.has(key)) buckets.set(key, (buckets.get(key) || 0) + 1);
     });
@@ -198,7 +330,7 @@ export default function AdminDashboard() {
         },
       ],
     };
-  }, [tickets, timeRange]);
+  }, [chartTickets, chartTimeRange]);
 
   const lineChartOptions = {
     responsive: true,
@@ -233,7 +365,7 @@ export default function AdminDashboard() {
     let inProgress = 0;
     let resolved = 0;
     let closed = 0;
-    tickets.forEach((t) => {
+    chartTickets.forEach((t) => {
       const s = (t.status_label || "").toLowerCase();
       if (s.includes("new") || s.includes("open")) open++;
       else if (s.includes("processing") || s.includes("assigned") || s.includes("planned")) inProgress++;
@@ -262,11 +394,11 @@ export default function AdminDashboard() {
         },
       ],
     };
-  }, [tickets]);
+  }, [chartTickets]);
 
   const barChartData = useMemo(() => {
     const counts = new Map();
-    tickets.forEach((t) => {
+    chartTickets.forEach((t) => {
       const cat = t.itilcategory_label || "Unknown";
       counts.set(cat, (counts.get(cat) || 0) + 1);
     });
@@ -297,7 +429,7 @@ export default function AdminDashboard() {
         },
       ],
     };
-  }, [tickets]);
+  }, [chartTickets]);
 
   const barChartOptions = {
     responsive: true,
@@ -419,21 +551,23 @@ export default function AdminDashboard() {
   
 
 
-  // Enhanced Informative StatCard Component
+  // Enhanced Informative StatCard Component with Lucide Icons
+  // OPTIMIZED: Reduced padding, icon sizes, and spacing for better density
   const StatCard = ({ 
     title, 
     value, 
     color, 
-    icon, 
+    icon: IconComponent, 
     total, 
     subtitle, 
     trend, 
     trendValue,
     metadata,
     priority = "normal",
-    badge
+    badge,
+    showProgress = true
   }) => {
-    const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+    const percentage = total > 0 && typeof value === 'number' ? ((value / total) * 100).toFixed(1) : 0;
     const isHighlight = priority === "highlight";
     const isLarge = priority === "large";
     
@@ -447,6 +581,7 @@ export default function AdminDashboard() {
       if (color.includes('emerald')) return 'bg-emerald-500';
       if (color.includes('purple')) return 'bg-purple-500';
       if (color.includes('red')) return 'bg-red-500';
+      if (color.includes('rose')) return 'bg-rose-500';
       return 'bg-gray-500';
     };
     
@@ -455,62 +590,61 @@ export default function AdminDashboard() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         whileHover={{ y: -2, scale: 1.01 }}
-        className={`bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border ${
+        className={`bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border ${
           isHighlight ? 'border-indigo-300 shadow-xl ring-2 ring-indigo-100' : 
           isLarge ? 'border-blue-200 shadow-lg' : 
-          'border-white/20 shadow-lg'
-        } p-4 sm:p-5 hover:shadow-xl transition-all duration-300 relative overflow-hidden`}
+          'border-gray-200/60 shadow-md'
+        } p-3 sm:p-4 hover:shadow-xl transition-all duration-300 relative overflow-hidden group`}
       >
         {/* Decorative gradient overlay for highlight */}
         {isHighlight && (
-          <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-indigo-100/20 to-transparent rounded-bl-full pointer-events-none" />
+          <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-indigo-100/20 to-transparent rounded-bl-full pointer-events-none" />
         )}
         
         <div className="relative">
-          {/* Header with icon and badge */}
-          <div className="flex items-start justify-between mb-3">
-            <div className={`p-2.5 sm:p-3 rounded-xl ${color} ${isHighlight ? 'ring-2 ring-indigo-200' : ''} transition-transform hover:scale-110`}>
-              <span className="text-xl sm:text-2xl block">{icon}</span>
+          {/* Header with icon and badge - OPTIMIZED: Reduced icon size and padding */}
+          <div className="flex items-start justify-between mb-2">
+            <div className={`p-2 sm:p-2.5 rounded-lg ${color} ${isHighlight ? 'ring-2 ring-indigo-200' : ''} transition-transform group-hover:scale-110 group-hover:rotate-3`}>
+              {IconComponent && <IconComponent className="w-4 h-4 sm:w-5 sm:h-5" />}
             </div>
-            <div className="flex flex-col items-end gap-1">
+            <div className="flex flex-col items-end gap-0.5">
               {badge && (
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">
+                <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-700">
                   {badge}
                 </span>
               )}
               {trend && (
-                <div className={`flex items-center gap-1 text-xs font-semibold ${
+                <div className={`flex items-center gap-0.5 text-xs font-semibold ${
                   trend === 'up' ? 'text-green-600' : 
                   trend === 'down' ? 'text-red-600' : 
                   'text-gray-500'
                 }`}>
-                  {trend === 'up' && <span>↑</span>}
-                  {trend === 'down' && <span>↓</span>}
+                  {trend === 'up' ? <ArrowUpRight className="w-3 h-3" /> : trend === 'down' ? <ArrowDownRight className="w-3 h-3" /> : null}
                   {trendValue && <span>{trendValue}</span>}
                 </div>
               )}
             </div>
           </div>
           
-          {/* Main value */}
-          <div className="mb-2">
-            <p className={`${isHighlight ? 'text-3xl sm:text-4xl' : isLarge ? 'text-2xl sm:text-3xl' : 'text-2xl sm:text-3xl'} font-bold text-gray-900`}>
+          {/* Main value - OPTIMIZED: Reduced font sizes and margins */}
+          <div className="mb-1.5">
+            <p className={`${isHighlight ? 'text-2xl sm:text-3xl' : isLarge ? 'text-xl sm:text-2xl' : 'text-xl sm:text-2xl'} font-bold text-gray-900 leading-tight`}>
               {typeof value === 'number' ? value.toLocaleString() : value}
             </p>
-            <p className="text-xs sm:text-sm text-gray-600 font-medium mt-0.5">{title}</p>
+            <p className="text-xs text-gray-600 font-medium mt-0.5 leading-tight">{title}</p>
             {subtitle && (
-              <p className="text-xs text-gray-500 mt-1">{subtitle}</p>
+              <p className="text-xs text-gray-500 mt-0.5 leading-tight">{subtitle}</p>
             )}
           </div>
           
-          {/* Progress bar and percentage */}
-          {total > 0 && typeof value === 'number' && (
-            <div className="mt-3 space-y-1.5">
+          {/* Progress bar and percentage - OPTIMIZED: Reduced spacing */}
+          {showProgress && total > 0 && typeof value === 'number' && (
+            <div className="mt-2 space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-gray-500 font-medium">Of total</span>
                 <span className="text-gray-700 font-semibold">{percentage}%</span>
               </div>
-              <div className="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden">
+              <div className="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
                 <motion.div 
                   initial={{ width: 0 }}
                   animate={{ width: `${Math.min(percentage, 100)}%` }}
@@ -521,10 +655,10 @@ export default function AdminDashboard() {
             </div>
           )}
           
-          {/* Metadata/Additional info */}
+          {/* Metadata/Additional info - OPTIMIZED: Reduced spacing */}
           {metadata && (
-            <div className="mt-3 pt-3 border-t border-gray-200">
-              <p className="text-xs text-gray-500">{metadata}</p>
+            <div className="mt-2 pt-2 border-t border-gray-200">
+              <p className="text-xs text-gray-500 leading-tight">{metadata}</p>
             </div>
           )}
         </div>
@@ -532,47 +666,47 @@ export default function AdminDashboard() {
     );
   };
 
-  // Quick Actions Component
+  // Quick Actions Component - OPTIMIZED: Reduced padding and spacing
   const QuickActions = () => (
     <motion.div
       initial={{ opacity: 0, x: -20 }}
       animate={{ opacity: 1, x: 0 }}
-      className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6"
+      className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4"
     >
-      <h3 className="font-semibold text-gray-900 mb-3 sm:mb-4 text-sm sm:text-base">Quick Actions</h3>
-      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+      <h3 className="font-semibold text-gray-900 mb-2 text-xs sm:text-sm">Quick Actions</h3>
+      <div className="grid grid-cols-2 gap-2">
         <button
           onClick={() => (window.location.href = "/chat")}
-          className="p-2 sm:p-3 bg-blue-50 hover:bg-blue-100 rounded-lg sm:rounded-xl transition-colors text-blue-700 font-medium text-xs sm:text-sm cursor-pointer"
+          className="p-2 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors text-blue-700 font-medium text-xs cursor-pointer"
         >
           New Ticket
         </button>
         <button
           onClick={handleExportPDF}
-          className="p-2 sm:p-3 bg-green-50 hover:bg-green-100 rounded-lg sm:rounded-xl transition-colors text-green-700 font-medium text-xs sm:text-sm cursor-pointer"
+          className="p-2 bg-green-50 hover:bg-green-100 rounded-lg transition-colors text-green-700 font-medium text-xs cursor-pointer"
         >
           Generate Report
         </button>
-        <button className="p-2 sm:p-3 bg-purple-50 hover:bg-purple-100 rounded-lg sm:rounded-xl transition-colors text-purple-700 font-medium text-xs sm:text-sm">
+        <button className="p-2 bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors text-purple-700 font-medium text-xs">
           AI Analysis
         </button>
-        <button className="p-2 sm:p-3 bg-orange-50 hover:bg-orange-100 rounded-lg sm:rounded-xl transition-colors text-orange-700 font-medium text-xs sm:text-sm">
+        <button className="p-2 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors text-orange-700 font-medium text-xs">
           Team Assign
         </button>
       </div>
     </motion.div>
   );
 
-  // Recent Activity Component
+  // Recent Activity Component - OPTIMIZED: Reduced padding and spacing
   const RecentActivity = () => (
     <motion.div
       initial={{ opacity: 0, x: -20 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay: 0.2 }}
-      className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6"
+      className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4"
     >
-      <h3 className="font-semibold text-gray-900 mb-3 sm:mb-4 text-sm sm:text-base">Recent Activity</h3>
-      <div className="space-y-2 sm:space-y-3">
+      <h3 className="font-semibold text-gray-900 mb-2 text-xs sm:text-sm">Recent Activity</h3>
+      <div className="space-y-1.5 sm:space-y-2">
         {tickets.slice(0, 4).map((ticket, index) => (
           <div
             key={ticket.id}
@@ -629,27 +763,25 @@ export default function AdminDashboard() {
         }
         
         return (
-          <div className="space-y-6">
-            {/* Header with Time Filter */}
+          <div className="space-y-4">
+            {/* Header with Time Filter - OPTIMIZED: Reduced vertical spacing */}
             <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4"
+              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3"
             >
               <div>
-                <h1 className="text-xl sm:text-2xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
                   Welcome, {user?.full_name || 'User'}.
                 </h1>
               </div>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
-                
-
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
                 <select
                   id="timeRange"
                   name="timeRange"
                   value={timeRange}
                   onChange={(e) => setTimeRange(e.target.value)}
-                  className="w-full sm:w-auto border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg sm:rounded-xl px-3 sm:px-4 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full sm:w-auto border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="24h">Last 24 hours</option>
                   <option value="7days">Last 7 days</option>
@@ -658,38 +790,35 @@ export default function AdminDashboard() {
               </div>
             </motion.div>
 
-            {/* Enhanced Stats Overview */}
-            <div className="space-y-6">
-              {/* Primary Metrics Row */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Enhanced Stats Overview - OPTIMIZED: Reduced spacing between sections */}
+            <div className="space-y-4">
+              {/* Primary Metrics Row - OPTIMIZED: Improved grid with 5 columns on xl screens, reduced gap */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
                 <StatCard
                   title="Total Tickets"
                   value={stats.totalTickets}
                   color="bg-indigo-500/10 text-indigo-600"
-                  icon="📊"
+                  icon={Ticket}
                   total={stats.totalTickets}
                   subtitle={`${timeRange === "24h" ? "Last 24 hours" : timeRange === "7days" ? "Last 7 days" : "Last 30 days"}`}
                   priority="highlight"
-                  trend="up"
-                  trendValue="+12%"
-                  badge="All Time"
+                  metadata={stats.ticketsToday > 0 ? `${stats.ticketsToday} created today` : "No tickets today"}
                 />
                 <StatCard
                   title="Active Tickets"
                   value={stats.activeTickets}
                   color="bg-amber-500/10 text-amber-600"
-                  icon="⚡"
+                  icon={Activity}
                   total={stats.totalTickets}
                   subtitle="Requiring attention"
-                  trend="down"
-                  trendValue="-5%"
                   metadata={`${stats.NewTickets} new, ${stats.PendingTickets} pending`}
+                  badge={stats.highPriorityTickets > 0 ? `${stats.highPriorityTickets} high priority` : undefined}
                 />
                 <StatCard
                   title="In Progress"
                   value={stats.assignedTickets + stats.plannedTickets}
                   color="bg-blue-500/10 text-blue-600"
-                  icon="🔄"
+                  icon={Zap}
                   total={stats.totalTickets}
                   subtitle="Being worked on"
                   metadata={`${stats.assignedTickets} assigned, ${stats.plannedTickets} planned`}
@@ -698,96 +827,176 @@ export default function AdminDashboard() {
                   title="Resolution Rate"
                   value={`${stats.resolutionRate}%`}
                   color="bg-emerald-500/10 text-emerald-600"
-                  icon="✅"
+                  icon={Target}
                   subtitle={`${stats.completedTickets} completed`}
-                  trend="up"
-                  trendValue="+3.2%"
-                  metadata={`Avg: ${stats.avgResolutionTime}`}
+                  metadata={stats.avgResolutionTime > 0 ? `Avg resolution: ${parseFloat(stats.avgResolutionTime).toFixed(1)}h` : "No resolved tickets"}
+                  showProgress={false}
                 />
               </div>
 
-              {/* Detailed Status Breakdown */}
+              {/* Detailed Status Breakdown - OPTIMIZED: Reduced header margin and grid gap */}
               <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-4 px-1 flex items-center gap-2">
-                  <span className="w-1 h-4 bg-indigo-500 rounded-full"></span>
-                  Status Breakdown
-                </h3>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-xs sm:text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                    <BarChart3 className="w-3.5 h-3.5 text-indigo-600" />
+                    Status Breakdown
+                  </h3>
+                  {stats.avgTicketAge > 0 && (
+                    <div className="flex items-center gap-1 text-xs text-gray-500">
+                      <Timer className="w-3 h-3" />
+                      <span>Avg age: {parseFloat(stats.avgTicketAge).toFixed(1)}h</span>
+                    </div>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                   <StatCard
                     title="New Tickets"
                     value={stats.NewTickets}
                     color="bg-sky-500/10 text-sky-600"
-                    icon="🆕"
+                    icon={AlertCircle}
                     total={stats.totalTickets}
                     subtitle="Awaiting assignment"
-                    metadata="Priority: High"
-                    badge="Urgent"
+                    metadata={stats.veryHighPriority > 0 || stats.highPriority > 0 ? `${stats.veryHighPriority + stats.highPriority} high priority` : "All normal priority"}
+                    badge={stats.NewTickets > 0 ? "Urgent" : undefined}
                   />
                   <StatCard
                     title="Pending"
                     value={stats.PendingTickets}
                     color="bg-amber-500/10 text-amber-600"
-                    icon="⏳"
+                    icon={Clock}
                     total={stats.totalTickets}
                     subtitle="Awaiting response"
-                    metadata="Avg wait: 4.2h"
+                    metadata={stats.avgTicketAge > 0 ? `Avg wait: ${parseFloat(stats.avgTicketAge).toFixed(1)}h` : "No pending tickets"}
                   />
                   <StatCard
                     title="Assigned"
-                    icon="🗂️"
+                    icon={Users}
                     color="bg-green-500/10 text-green-600"
                     value={stats.assignedTickets}
                     total={stats.totalTickets}
                     subtitle="In active work"
-                    metadata="Avg: 2.4h response"
+                    metadata={stats.assignedTickets > 0 ? "Team members working" : "No assigned tickets"}
                   />
                   <StatCard
                     title="Planned"
-                    icon="📅"
+                    icon={Calendar}
                     color="bg-blue-500/10 text-blue-600"
                     value={stats.plannedTickets}
                     total={stats.totalTickets}
                     subtitle="Scheduled"
-                    metadata="SLA: On track"
+                    metadata={stats.plannedTickets > 0 ? "Scheduled for future" : "No planned tickets"}
                   />
                   <StatCard
                     title="Resolved"
                     value={stats.ResolvedTickets}
                     color="bg-emerald-500/10 text-emerald-600"
-                    icon="✅"
+                    icon={CheckCircle2}
                     total={stats.totalTickets}
                     subtitle="Successfully solved"
-                    metadata={`${stats.completedTickets > 0 ? ((stats.ResolvedTickets / stats.completedTickets) * 100).toFixed(0) : 0}% of completed`}
+                    metadata={stats.completedTickets > 0 ? `${((stats.ResolvedTickets / stats.completedTickets) * 100).toFixed(0)}% of completed` : "No resolved tickets"}
                   />
                   <StatCard
                     title="Closed"
                     value={stats.ClosedTickets}
                     color="bg-purple-500/10 text-purple-600"
-                    icon="🔒"
+                    icon={FileText}
                     total={stats.totalTickets}
                     subtitle="Finalized"
-                    metadata="No further action"
+                    metadata={stats.ClosedTickets > 0 ? "No further action" : "No closed tickets"}
+                  />
+                </div>
+              </div>
+
+              {/* Priority Breakdown - OPTIMIZED: Reduced spacing and improved grid */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-xs sm:text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                    <TrendingUp className="w-3.5 h-3.5 text-indigo-600" />
+                    Priority Breakdown
+                  </h3>
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <StatCard
+                    title="Very High"
+                    value={stats.veryHighPriority}
+                    color="bg-rose-500/10 text-rose-600"
+                    icon={AlertCircle}
+                    total={stats.totalTickets}
+                    subtitle="Critical issues"
+                    metadata={stats.veryHighPriority > 0 ? "Immediate attention" : "No critical tickets"}
+                    showProgress={true}
+                  />
+                  <StatCard
+                    title="High"
+                    value={stats.highPriority}
+                    color="bg-orange-500/10 text-orange-600"
+                    icon={CircleDot}
+                    total={stats.totalTickets}
+                    subtitle="Important issues"
+                    metadata={stats.highPriority > 0 ? "Needs attention" : "No high priority"}
+                    showProgress={true}
+                  />
+                  <StatCard
+                    title="Medium"
+                    value={stats.mediumPriority}
+                    color="bg-amber-500/10 text-amber-600"
+                    icon={CircleDot}
+                    total={stats.totalTickets}
+                    subtitle="Standard priority"
+                    metadata={stats.mediumPriority > 0 ? "Normal workflow" : "No medium priority"}
+                    showProgress={true}
+                  />
+                  <StatCard
+                    title="Low"
+                    value={stats.lowPriority}
+                    color="bg-emerald-500/10 text-emerald-600"
+                    icon={CircleDot}
+                    total={stats.totalTickets}
+                    subtitle="Low priority"
+                    metadata={stats.lowPriority > 0 ? "Can be deferred" : "No low priority"}
+                    showProgress={true}
                   />
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+            {/* Charts Section - OPTIMIZED: Reduced gaps and spacing */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
               {/* Left Sidebar */}
-              <div className="space-y-4 sm:space-y-6 order-2 lg:order-1">
+              <div className="space-y-3 sm:space-y-4 order-2 lg:order-1">
                 <QuickActions />
                 <RecentActivity />
               </div>
 
-              {/* Main Charts Area */}
-              <div className="lg:col-span-2 grid grid-cols-1 gap-4 sm:gap-6 order-1 lg:order-2">
-                {/* Charts Section */}
-                <div className="grid grid-cols-1 gap-6">
-                  <div className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6">
-                    <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">
+              {/* Main Charts Area - OPTIMIZED: Reduced padding and gaps */}
+              <div className="lg:col-span-2 grid grid-cols-1 gap-3 sm:gap-4 order-1 lg:order-2">
+                {/* Charts Section with separate time filter */}
+                <div className="grid grid-cols-1 gap-3 sm:gap-4">
+                  {/* Chart Time Range Filter */}
+                  <div className="flex items-center justify-end">
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="chartTimeRange" className="text-xs text-gray-600 font-medium">
+                        Chart Period:
+                      </label>
+                      <select
+                        id="chartTimeRange"
+                        name="chartTimeRange"
+                        value={chartTimeRange}
+                        onChange={(e) => setChartTimeRange(e.target.value)}
+                        className="border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="24h">Last 24 hours</option>
+                        <option value="7days">Last 7 days</option>
+                        <option value="30days">Last 30 days</option>
+                      </select>
+                    </div>
+                  </div>
+                  
+                  <div className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4">
+                    <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
                       Tickets Over Time
                     </h3>
-                    <div className="h-48 sm:h-64">
+                    <div className="h-40 sm:h-52">
                       <Line
                         data={lineChartData}
                         options={{
@@ -798,7 +1007,7 @@ export default function AdminDashboard() {
                               ...lineChartOptions.scales.x,
                               title: {
                                 ...lineChartOptions.scales.x.title,
-                                text: timeRange === "24h" ? "Hour" : "Date",
+                                text: chartTimeRange === "24h" ? "Hour" : "Date",
                               },
                             },
                           },
@@ -808,12 +1017,12 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                    <div className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6">
-                      <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+                    <div className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
                         Tickets by Status
                       </h3>
-                      <div className="h-48 sm:h-64">
+                      <div className="h-40 sm:h-52">
                         <Doughnut
                           data={doughnutChartData}
                           options={{
@@ -829,11 +1038,11 @@ export default function AdminDashboard() {
                       </div>
                     </div>
 
-                    <div className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6">
-                      <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">
+                    <div className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4">
+                      <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
                         Top Recurring Issues
                       </h3>
-                      <div className="h-48 sm:h-64">
+                      <div className="h-40 sm:h-52">
                         <Bar
                           data={barChartData}
                           options={{
@@ -1241,8 +1450,8 @@ export default function AdminDashboard() {
           )}
         </AnimatePresence>
 
-        {/* Main content */}
-        <div className="flex-1 p-3 sm:p-4 md:p-6 w-full min-w-0">
+        {/* Main content - OPTIMIZED: Reduced padding for better density */}
+        <div className="flex-1 p-3 sm:p-4 md:p-5 w-full min-w-0">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
