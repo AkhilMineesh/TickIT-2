@@ -17,7 +17,13 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
         // If already logged in, redirect based on role
         if (isAuthenticated()) {
           const user = getUser();
-          const destination = user?.role === "admin" ? "/admin" : "/employee";
+          const userRole = user?.role?.toLowerCase() || "";
+          let destination = "/employee";
+          if (userRole === "super admin" || userRole === "super_admin") {
+            destination = "/super_admin";
+          } else if (userRole === "admin") {
+            destination = "/admin";
+          }
           router.push(destination);
           return;
         }
@@ -37,7 +43,13 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
         const user = getUser();
         if (!requireRole(allowedRoles)) {
           // Redirect to appropriate dashboard based on role
-          const destination = user?.role === "admin" ? "/admin" : "/employee";
+          const userRole = user?.role?.toLowerCase() || "";
+          let destination = "/employee";
+          if (userRole === "super admin" || userRole === "super_admin") {
+            destination = "/super_admin";
+          } else if (userRole === "admin") {
+            destination = "/admin";
+          }
           router.push(destination);
           return;
         }

@@ -44,7 +44,7 @@ export default function LoginPage() {
       console.log("Submitting login for:", normalizedEmail);
       const { data: userRow, error: fetchError } = await supabase
         .from("users")
-        .select("user_id, password_hash, role, glpi_id, email, full_name")
+        .select("*")
         .eq("email", normalizedEmail)
         .maybeSingle();
       console.log("Supabase response:", { userRow, fetchError });
@@ -60,16 +60,13 @@ export default function LoginPage() {
         return;
       }
 
-      // Store user data in localStorage
-      storeUser({
-        user_id: userRow.user_id,
-        role: userRow.role,
-        glpi_id: userRow.glpi_id,
-        email: userRow.email,
-        full_name: userRow.full_name,
-      });
+      // Remove password_hash before storing
+      const { password_hash, ...userDataWithoutPassword } = userRow;
 
-      const destination = userRow.role === "admin" ? "/admin" : "/employee";
+      // Store full user data in localStorage (except password)
+      storeUser(userDataWithoutPassword);
+
+      const destination = userRow.role === "super admin" ? "/super_admin" : userRow.role === "admin" ? "/admin" : "/employee";
       setStatusMessage("Authentication succeeded. Redirecting…");
       await new Promise((resolve) => setTimeout(resolve, 400));
       router.push(destination);
