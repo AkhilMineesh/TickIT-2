@@ -141,22 +141,51 @@ class GLPIPollingService {
     // - _groups_id_assign / _groups_assign_id (assigned group)
     // - itilcategories_id / itilcategory_id (category)
     
-    // Decode HTML entities in content and name (GLPI returns HTML-encoded content)
+    // Decode HTML entities and strip HTML tags from content and name
     const rawContent = ticket.content || ticket.description || "";
     const rawName = ticket.name || ticket.title || "";
     const decodedContent = this.decodeHtmlEntities(rawContent);
     const decodedName = this.decodeHtmlEntities(rawName);
+    const cleanContent = this.stripHtmlTags(decodedContent);
+    const cleanName = this.stripHtmlTags(decodedName);
+    
+    // Group assignments (GLPI uses various field name formats)
+    // Check multiple possible field names GLPI might use
+    const groupsAssignId = 
+      ticket._groups_id_assign || 
+      ticket._groups_assign_id || 
+      ticket.groups_id_assign || 
+      ticket.groups_assign_id ||
+      ticket._groups_id_tech_assign ||
+      ticket.groups_id_tech_assign ||
+      null;
+    
+    // Log group assignment for debugging
+    if (groupsAssignId && groupsAssignId !== 0) {
+      console.log(`📋 Ticket ${ticket.id} group assignment found:`, {
+        group_id: groupsAssignId,
+        available_fields: Object.keys(ticket).filter(k => k.toLowerCase().includes('group')),
+      });
+    } else {
+      // Log all ticket fields to help debug group assignment
+      console.log(`🔍 Ticket ${ticket.id} - No group assignment found. Available fields:`, {
+        all_fields: Object.keys(ticket),
+        group_related_fields: Object.keys(ticket).filter(k => k.toLowerCase().includes('group')),
+        sample_values: Object.entries(ticket).slice(0, 10).map(([k, v]) => ({ [k]: typeof v === 'object' ? 'object' : v })),
+      });
+    }
     
     const normalized = {
       id: ticket.id,
-      name: decodedName,
-      content: decodedContent,
+      name: cleanName,
+      content: cleanContent,
       
       // Status fields
       status_id: ticket.status || ticket.status_id,
       
-      // Request type
-      requesttypes_id: ticket.requesttypes_id || ticket.requesttype_id,
+      // Request type - Always set to GLPI (8) for tickets polled from GLPI
+      // GLPI Website = 8 (see REQUESTTYPE_LABELS in supabase.service.js)
+      requesttypes_id: 8,
       
       // Priority/Urgency/Impact
       urgency_id: ticket.urgency || ticket.urgency_id,
@@ -174,7 +203,7 @@ class GLPIPollingService {
         ticket.users_id_requester,
       
       // Group assignments (use 0 as default if not set, as database requires NOT NULL)
-      _groups_assign_id: ticket._groups_id_assign || ticket._groups_assign_id || 0,
+      _groups_assign_id: groupsAssignId || 0,
       
       // Type
       type_id: ticket.type || ticket.type_id,
@@ -249,6 +278,34 @@ class GLPIPollingService {
     });
 
     return decoded;
+  }
+
+  /**
+   * Strip HTML tags from text, keeping only the text content
+   * Converts HTML like "<p>This is a test</p>" to "This is a test"
+   */
+  stripHtmlTags(text) {
+    if (!text || typeof text !== "string") {
+      return text || "";
+    }
+
+    // Remove HTML tags using regex
+    // This regex matches < followed by any characters until >
+    let stripped = text.replace(/<[^>]*>/g, "");
+
+    // Decode common HTML entities that might remain
+    stripped = stripped
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'");
+
+    // Clean up extra whitespace
+    stripped = stripped.replace(/\s+/g, " ").trim();
+
+    return stripped;
   }
 
   /**
@@ -434,6 +491,41 @@ class GLPIPollingService {
   }
 
   /**
+   * Fetch group assignment for a ticket from GLPI
+   * GLPI stores group assignments in a separate relationship table
+   */
+  async fetchTicketGroupAssignment(ticketId) {
+    try {
+      // Fetch group assignments from GLPI Group_Ticket endpoint
+      const groupResponse = await glpi.request(`/Ticket/${ticketId}/Group_Ticket`);
+      
+      if (!groupResponse) {
+        return null;
+      }
+
+      // GLPI can return array or object
+      const groups = Array.isArray(groupResponse) ? groupResponse : (groupResponse.data || [groupResponse]);
+      
+      // Find the assigned group (type = 2 means assigned, type = 1 means observer)
+      const assignedGroup = groups.find(g => g.type === 2 || g.groups_id);
+      
+      if (assignedGroup) {
+        const groupId = assignedGroup.groups_id || assignedGroup.id;
+        console.log(`📋 Found group assignment for ticket ${ticketId}:`, {
+          group_id: groupId,
+          type: assignedGroup.type,
+        });
+        return groupId;
+      }
+      
+      return null;
+    } catch (error) {
+      console.warn(`⚠️ Failed to fetch group assignment for ticket ${ticketId}:`, error.message);
+      return null;
+    }
+  }
+
+  /**
    * Sync a single ticket from GLPI to Supabase
    * Uses upsert to insert or update based on ticket ID
    */
@@ -443,6 +535,16 @@ class GLPIPollingService {
       
       if (!normalized.id) {
         throw new Error("Ticket ID is required for sync");
+      }
+
+      // If group assignment is 0 or missing, try to fetch it from GLPI Group_Ticket endpoint
+      if (!normalized._groups_assign_id || normalized._groups_assign_id === 0) {
+        console.log(`🔍 Group assignment missing for ticket ${normalized.id}, fetching from GLPI...`);
+        const groupId = await this.fetchTicketGroupAssignment(normalized.id);
+        if (groupId) {
+          normalized._groups_assign_id = groupId;
+          console.log(`✅ Updated group assignment for ticket ${normalized.id}: ${groupId}`);
+        }
       }
 
       // Ensure all required fields have values (especially labels)
@@ -473,8 +575,8 @@ class GLPIPollingService {
         priority_label: normalized.priority_label || labels.priority_label || "Unknown",
         itilcategory_label: normalized.itilcategory_label || labels.itilcategory_label || "Uncategorized",
         _users_requester_label: normalized._users_requester_label || normalized._users_requester_id || "",
-        _groups_assign_id: normalized._groups_assign_id ?? null, // Allow null if not set
-        _groups_assign_label: normalized._groups_assign_label || labels._groups_id_assign_label || "Unassigned",
+        _groups_assign_id: normalized._groups_assign_id ?? 0, // Default to 0 if not set
+        _groups_assign_label: normalized._groups_assign_label || labels._groups_id_assign_label || (normalized._groups_assign_id && normalized._groups_assign_id !== 0 ? `Group ${normalized._groups_assign_id}` : "Unassigned"),
         type_label: normalized.type_label || labels.type_label || "Unknown",
       };
 
@@ -579,12 +681,28 @@ class GLPIPollingService {
         return results;
       }
 
-      // Sync each ticket
-      console.log(`🔄 Syncing ${allTickets.length} tickets to Supabase...`);
+      // Filter tickets: Only sync tickets with GLPI Website (8) as request source
+      // Skip tickets created via Email (2), Chat (7), or other sources
+      const glpiTickets = allTickets.filter(ticket => {
+        const requestType = ticket.requesttypes_id || ticket.requesttype_id;
+        // Only sync tickets from GLPI Website (8) or tickets without a request type (will be set to 8)
+        // Skip tickets explicitly from other sources (Email=2, Chat=7, etc.)
+        if (requestType && requestType !== 8) {
+          console.log(`⏭️ Skipping ticket ${ticket.id || ticket['2']}: request source is ${requestType} (not GLPI Website)`);
+          results.skipped.push({
+            ticket_id: ticket.id || ticket['2'],
+            reason: `Request source is ${requestType}, not GLPI Website (8)`,
+          });
+          return false;
+        }
+        return true;
+      });
+
+      console.log(`🔄 Syncing ${glpiTickets.length} GLPI Website tickets to Supabase (${allTickets.length - glpiTickets.length} skipped)...`);
       let syncedCount = 0;
       let failedCount = 0;
 
-      for (const glpiTicket of allTickets) {
+      for (const glpiTicket of glpiTickets) {
         try {
           const result = await this.syncSingleTicket(glpiTicket);
           
