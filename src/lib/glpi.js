@@ -4,6 +4,15 @@ class GLPIAPI {
     this.appToken = process.env.GLPI_APP_TOKEN
     this.userToken = process.env.GLPI_USER_TOKEN
     this.sessionToken = null
+    
+    // Validate environment variables are set
+    if (!this.baseURL || !this.appToken || !this.userToken) {
+      console.warn("⚠️ GLPI environment variables not fully configured:");
+      console.warn(`   GLPI_BASE_URL: ${this.baseURL ? '✅' : '❌ Missing'}`);
+      console.warn(`   GLPI_APP_TOKEN: ${this.appToken ? '✅' : '❌ Missing'}`);
+      console.warn(`   GLPI_USER_TOKEN: ${this.userToken ? '✅' : '❌ Missing'}`);
+      console.warn("   Make sure .env.local is loaded before importing this module");
+    }
   }
 
   async initSession() {
@@ -37,8 +46,24 @@ class GLPIAPI {
       const data = await response.json()
       console.log('GLPI Session Data:', data)
 
-      this.sessionToken = data.session_token
+      // Handle different response formats
+      // GLPI can return: { session_token: '...' } or just the token string
+      if (typeof data === 'string') {
+        this.sessionToken = data
+      } else if (data.session_token) {
+        this.sessionToken = data.session_token
+      } else if (Array.isArray(data) && data[0]?.session_token) {
+        this.sessionToken = data[0].session_token
+      } else {
+        throw new Error(`Failed to extract session token from GLPI response: ${JSON.stringify(data)}`)
+      }
+      
+      if (!this.sessionToken || typeof this.sessionToken !== 'string') {
+        throw new Error(`Invalid session token format: ${JSON.stringify(this.sessionToken)}`)
+      }
+      
       console.log('✅ GLPI Session initialized successfully')
+      console.log('   Session Token:', this.sessionToken.substring(0, 10) + '...')
       return this.sessionToken
 
     } catch (error) {
@@ -62,6 +87,11 @@ class GLPIAPI {
       'Session-Token': this.sessionToken,
       ...options.headers
     }
+    
+    // Debug: Log token being used (first 10 chars only)
+    if (this.sessionToken) {
+      console.log(`   Using Session Token: ${this.sessionToken.substring(0, 10)}...`)
+    }
 
     const config = {
       headers,
@@ -83,7 +113,24 @@ class GLPIAPI {
         throw new Error(`GLPI API error: ${response.status} - ${errorText}`)
       }
 
-      const data = await response.json()
+      // Handle empty responses
+      const contentType = response.headers.get('content-type') || ''
+      const text = await response.text()
+      
+      if (!text || text.trim().length === 0) {
+        console.warn('⚠️ GLPI API returned empty response')
+        return null
+      }
+
+      // Try to parse JSON
+      let data
+      try {
+        data = JSON.parse(text)
+      } catch (parseError) {
+        console.error('❌ Failed to parse GLPI response as JSON:', text.substring(0, 200))
+        throw new Error(`Invalid JSON response from GLPI: ${parseError.message}`)
+      }
+      
       console.log('GLPI API Success:', data)
       return data
 
@@ -167,4 +214,24 @@ class GLPIAPI {
   }
 }
 
-export const glpi = new GLPIAPI()
+// Lazy initialization - only create instance when first accessed
+let glpiInstance = null;
+
+function getGlpiInstance() {
+  if (!glpiInstance) {
+    glpiInstance = new GLPIAPI();
+  }
+  return glpiInstance;
+}
+
+export const glpi = new Proxy({}, {
+  get(target, prop) {
+    const instance = getGlpiInstance();
+    const value = instance[prop];
+    // Bind methods to the instance to preserve 'this' context
+    if (typeof value === 'function') {
+      return value.bind(instance);
+    }
+    return value;
+  }
+});
