@@ -69,9 +69,13 @@ export default function AdminDashboard() {
   const [chartTimeRange, setChartTimeRange] = useState("30days"); // Separate filter for charts
   const [loading, setLoading] = useState(false);
   const [allTickets, setAllTickets] = useState([]); // Store all loaded tickets (30 days)
+  const [teamMembers, setTeamMembers] = useState([]); // Store team members
+  const [groupInfo, setGroupInfo] = useState(null); // Store group information
+  const [loadingTeam, setLoadingTeam] = useState(false); // Loading state for team data
   
   // Use ref to track last loaded user to prevent infinite loops
   const lastLoadedUserRef = useRef(null);
+  const lastLoadedTeamRef = useRef(null); // Track last loaded team data
   
   const user = getUser();
   
@@ -141,6 +145,64 @@ export default function AdminDashboard() {
     
     loadTickets();
   }, [userKey, userGroupId, userRole]); // Only reload when user key or essential user values change
+
+  // Load team members and group info
+  useEffect(() => {
+    async function loadTeamData() {
+      // Skip if we've already loaded for this user group
+      const teamKey = `${userGroupId}-${userId}`;
+      if (lastLoadedTeamRef.current === teamKey) {
+        return;
+      }
+
+      if (!supabase || !userGroupId || !userId) {
+        return;
+      }
+
+      setLoadingTeam(true);
+
+      try {
+        // Fetch group information
+        const { data: groupData, error: groupError } = await supabase
+          .from("groups")
+          .select("*")
+          .eq("group_id", userGroupId)
+          .maybeSingle();
+
+        if (groupError) {
+          console.error("Error fetching group:", groupError);
+        } else {
+          setGroupInfo(groupData);
+        }
+
+        // Fetch all users with the same group_id (excluding the logged-in admin)
+        const { data: usersData, error: usersError } = await supabase
+          .from("users")
+          .select("user_id, username, email, full_name, role, glpi_id, created_at")
+          .eq("group_id", userGroupId)
+          .neq("user_id", userId) // Exclude the logged-in admin
+          .order("full_name", { ascending: true });
+
+        if (usersError) {
+          console.error("Error fetching team members:", usersError);
+          setTeamMembers([]);
+        } else {
+          setTeamMembers(usersData || []);
+        }
+
+        // Mark as loaded for this team
+        lastLoadedTeamRef.current = teamKey;
+      } catch (error) {
+        console.error("Error loading team data:", error);
+      } finally {
+        setLoadingTeam(false);
+      }
+    }
+
+    if (userGroupId && userId) {
+      loadTeamData();
+    }
+  }, [userGroupId, userId]); // Removed 'user' from dependencies to prevent infinite loop
 
   // Filter tickets client-side based on timeRange for stats
   const filteredTickets = useMemo(() => {
@@ -1239,7 +1301,213 @@ export default function AdminDashboard() {
             </>
           );
         break;
-        // ... keep other cases (tickets, teams, reports, kb, settings) the same
+
+      case "teams":
+        return (
+          <div className="space-y-4">
+            {/* Header */}
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3"
+            >
+              <div>
+                <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                  Teams & Agents
+                </h1>
+                {groupInfo && (
+                  <p className="text-xs sm:text-sm text-gray-600 mt-1">
+                    Group: <span className="font-semibold text-gray-900">{groupInfo.group_label}</span>
+                  </p>
+                )}
+              </div>
+            </motion.div>
+
+            {/* Admin Details Card */}
+            {user && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-gradient-to-br from-indigo-50 to-blue-50/50 backdrop-blur-xl rounded-lg sm:rounded-xl border border-indigo-200/60 shadow-md p-4 sm:p-5"
+              >
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-full flex items-center justify-center shadow-lg">
+                    <span className="text-white font-bold text-lg">
+                      {user.full_name?.charAt(0) || 'A'}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-gray-900">
+                      {user.full_name || 'Admin User'}
+                    </h3>
+                    <p className="text-xs text-gray-600">Administrator</p>
+                  </div>
+                  <div className="ml-auto">
+                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">
+                      You
+                    </span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-indigo-200/60">
+                  <div>
+                    <p className="text-xs text-gray-600 mb-1">Email</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-900 truncate">{user.email || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-600 mb-1">Username</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-900 truncate">{user.username || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-600 mb-1">GLPI ID</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-900">{user.glpi_id || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-600 mb-1">Role</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-900 capitalize">{user.role || 'N/A'}</p>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Team Members Table */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md overflow-hidden"
+            >
+              <div className="p-4 sm:p-5 border-b border-gray-200">
+                <h2 className="text-sm sm:text-base font-semibold text-gray-900">
+                  Team Members
+                  {teamMembers.length > 0 && (
+                    <span className="ml-2 text-xs text-gray-500 font-normal">
+                      ({teamMembers.length} {teamMembers.length === 1 ? 'member' : 'members'})
+                    </span>
+                  )}
+                </h2>
+              </div>
+
+              {loadingTeam ? (
+                <div className="p-8 text-center">
+                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                  <p className="text-sm text-gray-500 mt-2">Loading team members...</p>
+                </div>
+              ) : teamMembers.length === 0 ? (
+                <div className="p-8 text-center">
+                  <Users className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                  <p className="text-sm text-gray-500">No other team members found.</p>
+                </div>
+              ) : (
+                <>
+                  {/* Desktop Table View */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                            Name
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                            Email
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                            Username
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                            Role
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                            GLPI ID
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {teamMembers.map((member, idx) => (
+                          <tr
+                            key={member.user_id}
+                            className={`hover:bg-gray-50 transition-colors ${
+                              idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'
+                            }`}
+                          >
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
+                                  <span className="text-white font-semibold text-xs">
+                                    {member.full_name?.charAt(0) || 'U'}
+                                  </span>
+                                </div>
+                                <span className="text-sm font-medium text-gray-900">
+                                  {member.full_name || 'N/A'}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="text-sm text-gray-700">{member.email || 'N/A'}</span>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="text-sm text-gray-700">{member.username || 'N/A'}</span>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 capitalize">
+                                {member.role || 'N/A'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="text-sm text-gray-700">{member.glpi_id || 'N/A'}</span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile Card View */}
+                  <div className="md:hidden divide-y divide-gray-200">
+                    {teamMembers.map((member) => (
+                      <div
+                        key={member.user_id}
+                        className="p-4 hover:bg-gray-50 transition-colors"
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center flex-shrink-0">
+                            <span className="text-white font-semibold text-sm">
+                              {member.full_name?.charAt(0) || 'U'}
+                            </span>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h3 className="text-sm font-semibold text-gray-900 mb-1">
+                              {member.full_name || 'N/A'}
+                            </h3>
+                            <div className="space-y-1">
+                              <p className="text-xs text-gray-600">
+                                <span className="font-medium">Email:</span> {member.email || 'N/A'}
+                              </p>
+                              <p className="text-xs text-gray-600">
+                                <span className="font-medium">Username:</span> {member.username || 'N/A'}
+                              </p>
+                              <div className="flex items-center gap-2 mt-2">
+                                <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 capitalize">
+                                  {member.role || 'N/A'}
+                                </span>
+                                {member.glpi_id && (
+                                  <span className="text-xs text-gray-500">
+                                    GLPI: {member.glpi_id}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </div>
+        );
+        break;
+
       default:
         return (
           <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6">
