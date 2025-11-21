@@ -810,12 +810,12 @@ class SLAEngineService {
    */
   async processAllTicketsSla() {
     try {
-      // Get all active tickets (not closed)
+      // Get all tickets (including closed/solved to keep SLA tracking up to date)
+      // This ensures all tickets with SLA tracking are processed
       const { data: tickets, error } = await supabase
         .from(TICKET_TABLE)
         .select("id")
-        .not("status_id", "eq", 6) // Not closed
-        .not("status_id", "eq", 5); // Not solved (or include solved if you want)
+        .order("updated_at", { ascending: false });
 
       if (error) {
         console.error("Error fetching tickets:", error);
@@ -824,13 +824,31 @@ class SLAEngineService {
 
       console.log(`Processing SLA for ${tickets.length} tickets...`);
 
+      let processedCount = 0;
+      let skippedCount = 0;
+
       for (const ticket of tickets) {
-        await this.processTicketSla(ticket.id);
-        // Small delay to avoid overwhelming the database
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        try {
+          const result = await this.processTicketSla(ticket.id);
+          if (result) {
+            processedCount++;
+          } else {
+            skippedCount++;
+          }
+          // Small delay to avoid overwhelming the database
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        } catch (ticketError) {
+          console.error(
+            `Error processing ticket ${ticket.id}:`,
+            ticketError.message
+          );
+          skippedCount++;
+        }
       }
 
-      console.log("✅ SLA processing completed");
+      console.log(
+        `✅ SLA processing completed: ${processedCount} processed, ${skippedCount} skipped`
+      );
     } catch (error) {
       console.error("Error in processAllTicketsSla:", error);
     }
