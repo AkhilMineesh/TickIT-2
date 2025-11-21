@@ -1,4 +1,5 @@
 import ReactMarkdown from "react-markdown";
+import SlaStatusCard from "../sla/SlaStatusCard";
 
 const statusConfig = {
   // Open: "bg-blue-100 text-blue-700 border border-blue-200",
@@ -334,6 +335,9 @@ export default function TicketOverlay({ ticket, onClose }) {
                   <InfoRow label="Impact" value={impact_label} />
                 </div>
               </InfoCard>
+
+              {/* SLA Status Card */}
+              <SlaStatusCard ticketId={id} />
 
               {/* Timeline Card */}
             </div>

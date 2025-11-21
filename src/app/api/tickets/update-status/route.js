@@ -1,0 +1,109 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { slaEngine } from "@/services/sla-engine.service";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+/**
+ * POST /api/tickets/update-status
+ * Update ticket status (for support team members)
+ *
+ * Body:
+ * - ticket_id: Ticket ID to update
+ * - status_id: New status ID (2=Processing, 4=Pending, 5=Solved, 6=Closed)
+ * - user_id: User ID of the support team member (must be assigned to ticket)
+ */
+export async function POST(request) {
+  try {
+    const body = await request.json();
+    const { ticket_id, status_id, user_id } = body;
+
+    if (!ticket_id || !status_id || !user_id) {
+      return NextResponse.json(
+        { error: "ticket_id, status_id, and user_id are required" },
+        { status: 400 }
+      );
+    }
+
+    // Get ticket to verify assignment
+    const { data: ticket, error: ticketError } = await supabase
+      .from("ticket_details")
+      .select("*")
+      .eq("id", ticket_id)
+      .single();
+
+    if (ticketError || !ticket) {
+      return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
+    }
+
+    // Verify user is assigned to this ticket
+    if (ticket._users_id_assign !== user_id) {
+      return NextResponse.json(
+        { error: "You are not assigned to this ticket" },
+        { status: 403 }
+      );
+    }
+
+    // Map status_id to status_label
+    const statusLabels = {
+      1: "New",
+      2: "Processing (assigned)",
+      3: "Processing (planned)",
+      4: "Pending",
+      5: "Solved",
+      6: "Closed",
+    };
+
+    const status_label = statusLabels[status_id] || "Unknown";
+
+    // Update ticket status
+    const { data: updatedTicket, error: updateError } = await supabase
+      .from("ticket_details")
+      .update({
+        status_id: status_id,
+        status_label: status_label,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", ticket_id)
+      .select()
+      .single();
+
+    if (updateError) {
+      console.error("Error updating ticket status:", updateError);
+      return NextResponse.json(
+        {
+          error: "Failed to update ticket status",
+          details: updateError.message,
+        },
+        { status: 500 }
+      );
+    }
+
+    // Update SLA tracking - this will mark resolution as met if status is Solved/Closed
+    try {
+      await slaEngine.processTicketSla(ticket_id);
+      console.log(
+        `✅ SLA updated for ticket ${ticket_id} with status ${status_id}`
+      );
+    } catch (slaError) {
+      console.error("SLA update error (non-critical):", slaError);
+      // Don't fail the update if SLA update fails
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Ticket status updated successfully",
+      ticket: updatedTicket,
+    });
+  } catch (error) {
+    console.error("Error updating ticket status:", error);
+    return NextResponse.json(
+      { error: error.message || "Failed to update ticket status" },
+      { status: 500 }
+    );
+  }
+}
+
