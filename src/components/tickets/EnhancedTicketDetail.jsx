@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import ReactMarkdown from "react-markdown";
+import SlaStatusCard from "../sla/SlaStatusCard";
 
 const getStatusBadgeClass = (status) => {
   const normalized = (status || "").toLowerCase();
@@ -88,6 +89,7 @@ export default function EnhancedTicketDetail({
   const sourceColors = {
     GLPI: "from-gray-100 to-gray-200",
     Email: "from-gray-100 to-gray-200",
+    Chat: "from-gray-100 to-gray-200",
     Solman: "from-gray-100 to-gray-200",
   };
 
@@ -270,6 +272,9 @@ export default function EnhancedTicketDetail({
                     </div>
                   </div>
                 </div>
+
+                {/* SLA Status Card */}
+                <SlaStatusCard ticketId={id} />
               </div>
             </div>
 

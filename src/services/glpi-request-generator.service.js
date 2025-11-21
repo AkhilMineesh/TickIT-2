@@ -162,7 +162,42 @@ async function generateCreateRequestWithAI(
     // Extract JSON from the response
     const jsonMatch = content.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
-      let parsed = JSON.parse(jsonMatch[0]);
+      // Sanitize JSON string to remove control characters that break parsing
+      let jsonString = jsonMatch[0];
+      // Remove only problematic control characters (keep newlines, tabs, carriage returns as they can be valid in JSON strings)
+      // Remove: null, bell, backspace, form feed, vertical tab, and other control chars
+      jsonString = jsonString.replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]/g, "");
+
+      // Try to parse, with better error handling
+      let parsed;
+      try {
+        parsed = JSON.parse(jsonString);
+      } catch (parseError) {
+        // If parsing fails, try to fix common issues more carefully
+        // Only escape newlines/tabs that are NOT already escaped and are inside string values
+        // This is a more conservative approach
+        try {
+          // Remove any remaining problematic characters
+          jsonString = jsonString
+            .replace(/\r\n/g, "\\n") // Windows line endings
+            .replace(/\r/g, "\\n") // Mac line endings
+            .replace(/\n/g, "\\n"); // Unix line endings (but only if not already escaped)
+
+          parsed = JSON.parse(jsonString);
+        } catch (secondError) {
+          console.error(
+            "JSON parsing failed after sanitization:",
+            secondError.message
+          );
+          console.error(
+            "Problematic JSON (first 500 chars):",
+            jsonString.substring(0, 500)
+          );
+          throw new Error(
+            `Could not parse AI response as JSON: ${secondError.message}`
+          );
+        }
+      }
 
       // Validate and enhance the ticket data
       parsed = validateAndCompleteTicket(
@@ -280,44 +315,50 @@ function detectGroupFromCategory(categoryId) {
   return groupMapping[categoryId] || 2; // Default to Software Team
 }
 
-// // ADDED MISSING FUNCTION
-// function getFallbackCreateRequest(userMessage, userEmail = 'user@powergrid.com', requestSource = null) {
-//   // Map request source string to requesttypes_id
-//   const requestTypeMap = {
-//     email: 2,
-//     chat: 7,
-//     glpi: 8
-//   }
+// Fallback function when AI generation fails
+function getFallbackCreateRequest(
+  userMessage,
+  userEmail = "user@powergrid.com",
+  requestSource = null
+) {
+  // Map request source string to requesttypes_id
+  const requestTypeMap = {
+    email: 2,
+    chat: 7,
+    glpi: 8,
+  };
 
-//   const normalizedSource = requestSource ? requestSource.toLowerCase() : null
-//   const requestTypeId = normalizedSource ? requestTypeMap[normalizedSource] : null
+  const normalizedSource = requestSource ? requestSource.toLowerCase() : null;
+  const requestTypeId = normalizedSource
+    ? requestTypeMap[normalizedSource]
+    : null;
 
-//   // Determine submission text based on source
-//   let submissionText = 'Submitted via AI Chat Interface'
-//   if (normalizedSource === 'email') {
-//     submissionText = 'Submitted via Email'
-//   } else if (normalizedSource === 'chat') {
-//     submissionText = 'Submitted via AI Chat Interface'
-//   } else if (normalizedSource === 'glpi') {
-//     submissionText = 'Submitted via GLPI Website'
-//   }
+  // Determine submission text based on source
+  let submissionText = "Submitted via AI Chat Interface";
+  if (normalizedSource === "email") {
+    submissionText = "Submitted via Email";
+  } else if (normalizedSource === "chat") {
+    submissionText = "Submitted via AI Chat Interface";
+  } else if (normalizedSource === "glpi") {
+    submissionText = "Submitted via GLPI Website";
+  }
 
-//   // Enhanced fallback with all required fields
-//   const fallback = {
-//     name: `Ticket: ${userMessage.substring(0, 80)}`,
-//     content: `User request: ${userMessage}\n\n${submissionText}`,
-//     status: 1,
-//     requesttypes_id: requestTypeId || 1,
-//     urgency: 3,
-//     impact: 3,
-//     priority: 3,
-//     itilcategories_id: 12,
-//     _users_id_requester: userEmail,
-//     _groups_id_assign: 2, // Default to Software Team
-//     type: 1,
-//     actiontime: 30,
-//     global_validation: 1
-//   }
+  // Enhanced fallback with all required fields
+  const fallback = {
+    name: `Support Request: ${userMessage.substring(0, 70)}`,
+    content: `Original request: "${userMessage}"\n\n${submissionText}`,
+    status: 1,
+    requesttypes_id: requestTypeId || 7, // Default to Chat
+    urgency: 3,
+    impact: 3,
+    priority: calculatePriority(3, 3), // Medium urgency + medium impact = medium priority
+    itilcategories_id: 12, // General IT
+    _users_id_requester: userEmail,
+    _groups_id_assign: detectGroupFromCategory(12), // General IT → Software Team
+    type: 1,
+    actiontime: 30,
+    global_validation: 1,
+  };
 
-//   return fallback
-// }
+  return fallback;
+}
