@@ -152,15 +152,14 @@ export default function AdminDashboard() {
           *,
           users: _users_requester_id ( full_name )
         `
-        )
-        .gte("created_at", startDate.toISOString());
-
+        );
+      
       // Filter by admin's group_id (smallint) matching ticket_details._groups_assign_id (smallint)
       // Only filter for admin users, super admins see all tickets
       if (shouldFilterByGroup) {
         // When filtering by group, fetch ALL tickets for that group (no date restriction)
         ticketDetailsQuery = ticketDetailsQuery.eq("_groups_assign_id", userGroupId);
-        console.log("AdminDashboard: Filtering ticket_details by group_id:", userGroupId, "(all time)");
+        console.log("AdminDashboard: Filtering ticket_details by group_id:", userGroupId, "(all time, no date filter)");
       } else {
         // For super admins, limit to last 30 days
         ticketDetailsQuery = ticketDetailsQuery.gte("created_at", startDate.toISOString());
@@ -176,7 +175,7 @@ export default function AdminDashboard() {
       if (shouldFilterByGroup) {
         // When filtering by group, fetch ALL tickets for that group (no date restriction)
         solmanTicketsQuery = solmanTicketsQuery.eq("group_assigned_id", userGroupId);
-        console.log("AdminDashboard: Filtering solman_tickets by group_assigned_id:", userGroupId, "(all time)");
+        console.log("AdminDashboard: Filtering solman_tickets by group_assigned_id:", userGroupId, "(all time, no date filter)");
       } else {
         // For super admins, limit to last 30 days
         solmanTicketsQuery = solmanTicketsQuery.gte("created_at", startDate.toISOString());
@@ -188,7 +187,8 @@ export default function AdminDashboard() {
         ticketDetailsQuery.order("created_at", { ascending: false }),
         solmanTicketsQuery.order("created_at", { ascending: false })
       ]);
-
+      console.log("Ticket details result:", ticketDetailsResult);
+      console.log("Solman tickets result:", solmanTicketsResult);
       // Handle ticket_details results
       if (ticketDetailsResult.error) {
         console.error("AdminDashboard: Error fetching ticket_details:", ticketDetailsResult.error);
@@ -385,7 +385,7 @@ export default function AdminDashboard() {
       loadTeamData();
     }
   }, [userGroupId, userId]); // Removed 'user' from dependencies to prevent infinite loop
-
+  console.log("All tickets:", allTickets);
   // Filter tickets client-side based on timeRange for stats
   const filteredTickets = useMemo(() => {
     if (!allTickets.length) return [];
