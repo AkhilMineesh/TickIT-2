@@ -10,6 +10,8 @@ import {
   AlertCircle,
   User,
   Search,
+  LayoutDashboard,
+  ArrowRight,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
@@ -17,12 +19,10 @@ import { clearUser, getUser } from "@/lib/auth";
 export default function SupportDashboard() {
   const router = useRouter();
   const [user, setUser] = useState(null);
-  const [tickets, setTickets] = useState([]);
   const [myTickets, setMyTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterSource, setFilterSource] = useState("all"); // all, chat, email, glpi
-  const [activeTab, setActiveTab] = useState("available"); // available, my-tickets
   const [mounted, setMounted] = useState(false);
 
   // Handle client-side only operations
@@ -37,7 +37,7 @@ export default function SupportDashboard() {
     }
   }, [router]);
 
-  // Fetch available tickets (unclaimed, especially from chat)
+  // Fetch my assigned tickets
   useEffect(() => {
     if (!mounted || !user) {
       return;
@@ -47,10 +47,11 @@ export default function SupportDashboard() {
       try {
         setLoading(true);
 
-        // Get available tickets (unclaimed, status = New)
-        // Prioritize chat tickets (requesttypes_id = 7)
-        // Note: If _users_id_assign column doesn't exist, filter by status only
-        const availableQuery = supabase
+        // Get my assigned tickets (all active statuses)
+        // Use user_id as primary (tickets are assigned to user_id, not glpi_id)
+        const userId = user.user_id;
+
+        const myTicketsQuery = supabase
           .from("ticket_details")
           .select(
             `
@@ -58,74 +59,19 @@ export default function SupportDashboard() {
             users: _users_requester_id ( full_name, email )
           `
           )
-          .eq("status_id", 1) // New status
-          .is("_users_id_assign", null) // Not assigned
-          .order("requesttypes_id", { ascending: false }) // Chat tickets first (7 > 2 > 8)
+          .eq("_users_id_assign", userId) // Use user_id (primary identifier)
+          .in("status_id", [2, 3, 4, 5]) // Processing, Planned, Pending, Solved (exclude Closed)
           .order("created_at", { ascending: false });
 
-        const { data: availableTickets, error: availableError } =
-          await availableQuery;
+        const { data: myAssignedTickets, error: ticketsError } =
+          await myTicketsQuery;
 
-        if (availableError) {
-          // If error is about missing column, filter client-side
-          if (
-            availableError.code === "42703" ||
-            availableError.message?.includes("column") ||
-            availableError.message?.includes("_users_id_assign")
-          ) {
-            console.warn(
-              "_users_id_assign column not found. Please run migration 004_add_user_assignment_to_tickets.sql"
-            );
-            // Get all new tickets and filter client-side
-            const { data: allNewTickets } = await supabase
-              .from("ticket_details")
-              .select(
-                `
-                *,
-                users: _users_requester_id ( full_name, email )
-              `
-              )
-              .eq("status_id", 1)
-              .order("requesttypes_id", { ascending: false })
-              .order("created_at", { ascending: false });
-
-            // Filter client-side (all tickets are unassigned if column doesn't exist)
-            setTickets(
-              (allNewTickets || []).filter((t) => !t._users_id_assign)
-            );
-          } else {
-            console.error(
-              "Error fetching available tickets:",
-              availableError.message || availableError.code
-            );
-            setTickets([]);
-          }
-        } else {
-          setTickets(availableTickets || []);
-        }
-
-        // Get my claimed tickets
-        const claimedQuery = supabase
-          .from("ticket_details")
-          .select(
-            `
-            *,
-            users: _users_requester_id ( full_name, email )
-          `
-          )
-          .eq("_users_id_assign", user.glpi_id || user.user_id)
-          .in("status_id", [2, 3, 4]) // Processing, Planned, Pending
-          .order("created_at", { ascending: false });
-
-        const { data: claimedTickets, error: claimedError } =
-          await claimedQuery;
-
-        if (claimedError) {
+        if (ticketsError) {
           // If error is about missing column, return empty array
           if (
-            claimedError.code === "42703" ||
-            claimedError.message?.includes("column") ||
-            claimedError.message?.includes("_users_id_assign")
+            ticketsError.code === "42703" ||
+            ticketsError.message?.includes("column") ||
+            ticketsError.message?.includes("_users_id_assign")
           ) {
             console.warn(
               "_users_id_assign column not found. No assigned tickets available."
@@ -134,12 +80,12 @@ export default function SupportDashboard() {
           } else {
             console.error(
               "Error fetching my tickets:",
-              claimedError.message || claimedError.code
+              ticketsError.message || ticketsError.code
             );
             setMyTickets([]);
           }
         } else {
-          setMyTickets(claimedTickets || []);
+          setMyTickets(myAssignedTickets || []);
         }
       } catch (error) {
         console.error("Error:", error);
@@ -153,12 +99,11 @@ export default function SupportDashboard() {
     // Auto-refresh every 30 seconds
     const interval = setInterval(fetchTickets, 30000);
     return () => clearInterval(interval);
-  }, [mounted, user, router]);
+  }, [mounted, user, filterSource, searchTerm]);
 
   // Filter tickets
   const filteredTickets = useMemo(() => {
-    const ticketsToFilter = activeTab === "available" ? tickets : myTickets;
-    let filtered = ticketsToFilter;
+    let filtered = myTickets;
 
     // Filter by source
     if (filterSource !== "all") {
@@ -186,33 +131,7 @@ export default function SupportDashboard() {
     }
 
     return filtered;
-  }, [tickets, myTickets, activeTab, filterSource, searchTerm]);
-
-  // Claim ticket
-  const handleClaimTicket = async (ticketId) => {
-    try {
-      const response = await fetch("/api/tickets/claim", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ticket_id: ticketId,
-          user_id: user.glpi_id || user.user_id,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        // Refresh tickets
-        window.location.reload();
-      } else {
-        alert(data.error || "Failed to claim ticket");
-      }
-    } catch (error) {
-      console.error("Error claiming ticket:", error);
-      alert("Failed to claim ticket");
-    }
-  };
+  }, [myTickets, filterSource, searchTerm]);
 
   // Update ticket status
   const handleUpdateStatus = async (ticketId, newStatusId) => {
@@ -258,36 +177,37 @@ export default function SupportDashboard() {
       <div className="w-full mx-auto px-4 py-6">
         {/* Header */}
         <div className="mb-6">
-          <h1 className="text-3xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-2">
-            Support Team Dashboard
-          </h1>
-          <p className="text-gray-600">
-            Welcome, {user.full_name || "Support Team Member"}
-          </p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-3xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-2">
+                Support Team Dashboard
+              </h1>
+              <p className="text-gray-600">
+                Welcome, {user.full_name || "Support Team Member"}
+              </p>
+            </div>
+            {/* Navigation to Admin Dashboard (for team heads) */}
+            {user?.is_team_head && (
+              <button
+                onClick={() => router.push("/admin")}
+                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm shadow-md"
+              >
+                <LayoutDashboard className="w-4 h-4" />
+                Team Overview
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-2 mb-4 border-b border-gray-200">
-          <button
-            onClick={() => setActiveTab("available")}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === "available"
-                ? "border-b-2 border-blue-500 text-blue-600"
-                : "text-gray-600 hover:text-gray-900"
-            }`}
-          >
-            Available Tickets ({tickets.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("my-tickets")}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === "my-tickets"
-                ? "border-b-2 border-blue-500 text-blue-600"
-                : "text-gray-600 hover:text-gray-900"
-            }`}
-          >
+        {/* My Tickets Header */}
+        <div className="mb-4">
+          <h2 className="text-xl font-semibold text-gray-800">
             My Tickets ({myTickets.length})
-          </button>
+          </h2>
+          <p className="text-sm text-gray-600 mt-1">
+            Tickets assigned to you by the system
+          </p>
         </div>
 
         {/* Filters */}
@@ -383,35 +303,22 @@ export default function SupportDashboard() {
                   </div>
 
                   <div className="flex flex-col gap-2">
-                    {activeTab === "available" ? (
-                      <button
-                        onClick={() => handleClaimTicket(ticket.id)}
-                        className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors font-medium text-sm"
-                      >
-                        Claim Ticket
-                      </button>
-                    ) : (
-                      <div className="flex flex-col gap-2">
-                        <select
-                          onChange={(e) =>
-                            handleUpdateStatus(
-                              ticket.id,
-                              parseInt(e.target.value)
-                            )
-                          }
-                          value={ticket.status_id}
-                          className="px-3 py-2 border border-gray-200 rounded-lg text-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        >
-                          <option value={2}>Processing</option>
-                          <option value={4}>Pending</option>
-                          <option value={5}>Solved</option>
-                          <option value={6}>Closed</option>
-                        </select>
-                        <p className="text-xs text-gray-500 text-center">
-                          Update Status
-                        </p>
-                      </div>
-                    )}
+                    <select
+                      onChange={(e) =>
+                        handleUpdateStatus(ticket.id, parseInt(e.target.value))
+                      }
+                      value={ticket.status_id}
+                      className="px-3 py-2 border border-gray-200 rounded-lg text-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value={2}>Processing</option>
+                      <option value={3}>Planned</option>
+                      <option value={4}>Pending</option>
+                      <option value={5}>Solved</option>
+                      <option value={6}>Closed</option>
+                    </select>
+                    <p className="text-xs text-gray-500 text-center">
+                      Update Status
+                    </p>
                   </div>
                 </div>
               </motion.div>

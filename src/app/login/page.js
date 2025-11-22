@@ -66,7 +66,21 @@ export default function LoginPage() {
       // Store full user data in localStorage (except password)
       storeUser(userDataWithoutPassword);
 
-      const destination = userRow.role === "super admin" ? "/super_admin" : userRow.role === "admin" ? "/admin" : "/employee";
+      // Determine destination based on role and team assignment
+      let destination = "/employee"; // default
+
+      if (userRow.role === "super admin") {
+        destination = "/super_admin";
+      } else if (userRow.role === "admin") {
+        // If admin has team_id, they're a team head - send to support dashboard
+        // Otherwise, they're a regular admin - send to admin dashboard
+        if (userRow.team_id) {
+          destination = "/support";
+        } else {
+          destination = "/admin";
+        }
+      }
+
       setStatusMessage("Authentication succeeded. Redirecting…");
       await new Promise((resolve) => setTimeout(resolve, 400));
       router.push(destination);

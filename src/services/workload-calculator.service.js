@@ -1,0 +1,228 @@
+import "dotenv/config";
+import { createClient } from "@supabase/supabase-js";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+const TICKET_TABLE = "ticket_details";
+const USER_TABLE = "users";
+
+/**
+ * Workload Calculator Service
+ *
+ * Calculates workload for team members based on:
+ * - Active tickets (Processing, Planned, Pending)
+ * - Ticket priority (high priority = more workload)
+ * - Availability status
+ *
+ * Used by AI assignment to find least-busy team member
+ */
+class WorkloadCalculatorService {
+  /**
+   * Calculate workload score for a specific user
+   * @param {string} userId - User ID (VARCHAR)
+   * @returns {Promise<number>} - Workload score (higher = more busy)
+   */
+  async calculateMemberWorkload(userId) {
+    if (!userId) {
+      throw new Error("User ID is required");
+    }
+
+    try {
+      // Get all active tickets assigned to this user
+      // Active statuses: 2=Processing, 3=Planned, 4=Pending
+      const { data: activeTickets, error } = await supabase
+        .from(TICKET_TABLE)
+        .select("id, priority_id, status_id")
+        .eq("_users_id_assign", userId)
+        .in("status_id", [2, 3, 4]); // Processing, Planned, Pending
+
+      if (error) {
+        console.error("Error fetching tickets for workload:", error);
+        throw error;
+      }
+
+      if (!activeTickets || activeTickets.length === 0) {
+        return 0; // No active tickets = no workload
+      }
+
+      // Calculate workload score
+      // Formula: base tickets + priority weight
+      let workload = 0;
+
+      activeTickets.forEach((ticket) => {
+        const baseWeight = 1; // Base weight per ticket
+        const priorityWeight = this.getPriorityWeight(ticket.priority_id || 3); // Default to medium
+        workload += baseWeight * priorityWeight;
+      });
+
+      return workload;
+    } catch (error) {
+      console.error(`Error calculating workload for user ${userId}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get priority weight multiplier
+   * Higher priority = more workload weight
+   * @param {number} priorityId - Priority ID (1-6)
+   * @returns {number} - Weight multiplier
+   */
+  getPriorityWeight(priorityId) {
+    const weights = {
+      1: 0.5, // Very low
+      2: 0.75, // Low
+      3: 1.0, // Medium (default)
+      4: 1.5, // High
+      5: 2.0, // Very high
+      6: 3.0, // Major
+    };
+
+    return weights[priorityId] || 1.0;
+  }
+
+  /**
+   * Get all active team members for a team
+   * @param {number} teamId - Team ID (1=Network, 2=Software, 3=Hardware)
+   * @returns {Promise<Array>} - Array of team members with their data
+   */
+  async getTeamMembers(teamId) {
+    if (!teamId) {
+      throw new Error("Team ID is required");
+    }
+
+    try {
+      const { data: members, error } = await supabase
+        .from(USER_TABLE)
+        .select(
+          "user_id, full_name, email, team_id, is_available, is_team_head, glpi_user_id"
+        )
+        .eq("team_id", teamId)
+        .eq("is_available", true) // Only available members
+        .order("is_team_head", { ascending: false }); // Team heads first
+
+      if (error) {
+        console.error("Error fetching team members:", error);
+        throw error;
+      }
+
+      return members || [];
+    } catch (error) {
+      console.error(`Error getting team members for team ${teamId}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get the least busy team member for a team
+   * @param {number} teamId - Team ID
+   * @returns {Promise<Object|null>} - Member object with lowest workload, or null if no members
+   */
+  async getLeastBusyMember(teamId) {
+    try {
+      // Get all available team members
+      const members = await this.getTeamMembers(teamId);
+
+      if (!members || members.length === 0) {
+        console.warn(`No available members found for team ${teamId}`);
+        return null;
+      }
+
+      // Calculate workload for each member
+      const membersWithWorkload = await Promise.all(
+        members.map(async (member) => {
+          const userId = member.glpi_user_id || member.user_id;
+          const workload = await this.calculateMemberWorkload(userId);
+          return {
+            ...member,
+            workload,
+            userId, // Use this for assignment
+          };
+        })
+      );
+
+      // Sort by workload (ascending) - least busy first
+      membersWithWorkload.sort((a, b) => {
+        // If workloads are equal, prefer non-team-heads (distribute work)
+        if (a.workload === b.workload) {
+          return a.is_team_head ? 1 : -1;
+        }
+        return a.workload - b.workload;
+      });
+
+      const leastBusy = membersWithWorkload[0];
+      console.log(
+        `✅ Least busy member for team ${teamId}: ${leastBusy.full_name} (workload: ${leastBusy.workload})`
+      );
+
+      return leastBusy;
+    } catch (error) {
+      console.error(
+        `Error getting least busy member for team ${teamId}:`,
+        error
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Get workload statistics for a team
+   * @param {number} teamId - Team ID
+   * @returns {Promise<Object>} - Team workload stats
+   */
+  async getTeamWorkloadStats(teamId) {
+    try {
+      const members = await this.getTeamMembers(teamId);
+
+      if (!members || members.length === 0) {
+        return {
+          totalMembers: 0,
+          availableMembers: 0,
+          totalWorkload: 0,
+          averageWorkload: 0,
+          members: [],
+        };
+      }
+
+      const membersWithWorkload = await Promise.all(
+        members.map(async (member) => {
+          const userId = member.glpi_user_id || member.user_id;
+          const workload = await this.calculateMemberWorkload(userId);
+          return {
+            ...member,
+            workload,
+          };
+        })
+      );
+
+      const totalWorkload = membersWithWorkload.reduce(
+        (sum, member) => sum + member.workload,
+        0
+      );
+      const averageWorkload =
+        membersWithWorkload.length > 0
+          ? totalWorkload / membersWithWorkload.length
+          : 0;
+
+      return {
+        totalMembers: members.length,
+        availableMembers: members.filter((m) => m.is_available).length,
+        totalWorkload,
+        averageWorkload: Math.round(averageWorkload * 100) / 100,
+        members: membersWithWorkload,
+      };
+    } catch (error) {
+      console.error(
+        `Error getting team workload stats for team ${teamId}:`,
+        error
+      );
+      throw error;
+    }
+  }
+}
+
+// Export singleton instance
+export const workloadCalculator = new WorkloadCalculatorService();

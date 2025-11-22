@@ -22,7 +22,12 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
           if (userRole === "super admin" || userRole === "super_admin") {
             destination = "/super_admin";
           } else if (userRole === "admin") {
-            destination = "/admin";
+            // If admin has team_id, they're a team head - send to support dashboard
+            if (user?.team_id) {
+              destination = "/support";
+            } else {
+              destination = "/admin";
+            }
           }
           router.push(destination);
           return;
@@ -48,7 +53,12 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
           if (userRole === "super admin" || userRole === "super_admin") {
             destination = "/super_admin";
           } else if (userRole === "admin") {
-            destination = "/admin";
+            // If admin has team_id, they're a team head - send to support dashboard
+            if (user?.team_id) {
+              destination = "/support";
+            } else {
+              destination = "/admin";
+            }
           }
           router.push(destination);
           return;

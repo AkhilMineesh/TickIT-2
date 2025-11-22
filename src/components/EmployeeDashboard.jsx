@@ -7,7 +7,7 @@ import TicketStats from "./dashboard/TicketStats";
 import SearchOptions from "./dashboard/SearchOptions";
 import TicketOverlay from "./dashboard/TicketOverlay";
 import { supabase } from "@/lib/supabaseClient";
-import { clearUser, getUser } from '@/lib/auth'
+import { clearUser, getUser } from "@/lib/auth";
 
 /**
  * NOTE:
@@ -16,7 +16,7 @@ import { clearUser, getUser } from '@/lib/auth'
  *   reduced recomputation, clearer variable names.
  */
 
-const user = getUser() 
+const user = getUser();
 /* -----------------------------
    Helper utilities (keeps logic out of JSX)
    ----------------------------- */
@@ -84,7 +84,7 @@ export default function EmployeeDashboard() {
 
   // Time range filter for stats cards
   const [statsTimeRange, setStatsTimeRange] = useState("7days"); // '24h', '7days', '30days'
-  
+
   // Time range filter for search section (only filters displayed results)
   const [searchTimeRange, setSearchTimeRange] = useState("7days"); // '24h', '7days', '30days'
 
@@ -93,7 +93,7 @@ export default function EmployeeDashboard() {
      ----------------------------- */
   const filterTicketsByTimeRange = useCallback((ticketList, range) => {
     if (!ticketList || ticketList.length === 0) return [];
-    
+
     const now = new Date();
     let startDate = new Date();
     switch (range) {
@@ -109,7 +109,7 @@ export default function EmployeeDashboard() {
       default:
         startDate.setDate(now.getDate() - 7);
     }
-    
+
     return ticketList.filter((ticket) => {
       const ticketDate = new Date(ticket.created_at);
       return ticketDate >= startDate;
@@ -146,13 +146,9 @@ export default function EmployeeDashboard() {
           normalizedStatus.includes("resolved")
         ) {
           acc.resolved++;
-        } else if (
-          normalizedStatus.includes("closed")
-        ) {
+        } else if (normalizedStatus.includes("closed")) {
           acc.closed++;
-        }
-        else if (normalizedStatus.includes("pending"))
-        {
+        } else if (normalizedStatus.includes("pending")) {
           acc.pending++;
         }
         return acc;
@@ -193,32 +189,45 @@ export default function EmployeeDashboard() {
         setLoading(true);
         setError(null);
 
+        // Get user inside the function to ensure it's current
+        const currentUser = getUser();
+
+        if (!currentUser || !currentUser.glpi_id) {
+          console.warn("User or glpi_id not available, skipping ticket fetch");
+          setTickets([]);
+          setSearchResults([]);
+          setError(null);
+          setLoading(false);
+          return;
+        }
+
         // Fetch tickets from Supabase - fetch last 30 days by default
         // Client-side filtering will be applied based on statsTimeRange and searchTimeRange
         const now = new Date();
         const startDate = new Date();
         startDate.setDate(now.getDate() - 30); // Default to 30 days to have enough data for filtering
 
-        // Fetch tickets from Supabase
+        // Fetch tickets from Supabase - use simpler join syntax like other components
         const { data, error: fetchError } = await supabase
           .from("ticket_details")
-          .select(`
+          .select(
+            `
             *,
-            users:users!ticket_details_requester_fkey (
+            users: _users_requester_id (
               user_id,
               username,
               email,
               full_name,
               glpi_id
             )
-          `)
-          .eq("_users_requester_id", user.glpi_id)
+          `
+          )
+          .eq("_users_requester_id", currentUser.glpi_id)
           .gte("created_at", startDate.toISOString())
           .order("created_at", { ascending: false });
 
-
-
         if (fetchError) {
+          console.error("Supabase error:", fetchError);
           throw fetchError;
         }
 
@@ -226,7 +235,10 @@ export default function EmployeeDashboard() {
         const fetchedTickets = data || [];
         setTickets(fetchedTickets);
         // Initialize search results with time filter applied
-        const filteredForSearch = filterTicketsByTimeRange(fetchedTickets, searchTimeRange);
+        const filteredForSearch = filterTicketsByTimeRange(
+          fetchedTickets,
+          searchTimeRange
+        );
         setSearchResults(filteredForSearch);
 
         if (fetchedTickets.length === 0) {
@@ -234,7 +246,14 @@ export default function EmployeeDashboard() {
         }
       } catch (err) {
         console.error("Error fetching tickets:", err);
-        setError(`Failed to load tickets: ${err.message || "Unknown error"}`);
+        // Better error message extraction
+        const errorMessage =
+          err?.message ||
+          err?.error_description ||
+          err?.code ||
+          JSON.stringify(err) ||
+          "Unknown error";
+        setError(`Failed to load tickets: ${errorMessage}`);
         // Set empty arrays instead of mock data
         setTickets([]);
         setSearchResults([]);
@@ -260,83 +279,91 @@ export default function EmployeeDashboard() {
      Search handler (useCallback)
      - optimized and clearer than many if/else chains
      ----------------------------- */
-     const handleSearch = useCallback(
-      (searchType, query = "") => {
-        setLoading(true);
-    
-        if (!tickets || tickets.length === 0) {
-          setSearchResults([]);
-          setLoading(false);
-          return;
-        }
-    
-        // First filter by searchTimeRange
-        let results = filterTicketsByTimeRange(tickets, searchTimeRange);
-    
-        const q = (query || "").trim().toLowerCase();
-    
-        if (searchType === "all") {
-          // Results already filtered by searchTimeRange, no additional filtering needed
-        } else if (searchType === "status") {
-          if (q === "") {
-            // Results already filtered by searchTimeRange
-          } else {
-            results = results.filter((t) => {
-              const status = t.status_label || t.status || "";
-              const normalizedStatus = status.toLowerCase();
-              
-              // Handle multiple possible status values for each filter
-              if (q === "new" || q === "open") {
-                return normalizedStatus.includes("new") || normalizedStatus.includes("open");
-              } else if (q === "in progress") {
-                return normalizedStatus.includes("progress") || 
-                       normalizedStatus.includes("processing") || 
-                       normalizedStatus.includes("assigned") || 
-                       normalizedStatus.includes("planned");
-              } else if (q === "solved" || q === "resolved") {
-                return normalizedStatus.includes("solved") || normalizedStatus.includes("resolved");
-              } else if (q === "closed") {
-                return normalizedStatus.includes("closed");
-              } else {
-                return normalizedStatus === q;
-              }
-            });
-          }
-        } else if (q !== "") {
-          // Your existing search logic for title, category, requester
-          const matchers = {
-            title: (t) => t.name?.toLowerCase().includes(q),
-            category: (t) => {
-              const category = t.itilcategory_label || t.category || "";
-              return category.toLowerCase().includes(q);
-            },
-            requester: (t) => {
-              const requester = t._users_requester_label || t.requester || "";
-              return requester.toLowerCase().includes(q);
-            },
-          };
-    
-          const fn = matchers[searchType];
-          if (fn) {
-            results = results.filter(fn);
-          } else {
-            results = results.filter((t) => {
-              const category = t.itilcategory_label || t.category || "";
-              const requester = t._users_requester_label || t.requester || "";
-              return (
-                t.name?.toLowerCase().includes(q) ||
-                category.toLowerCase().includes(q) ||
-                requester.toLowerCase().includes(q)
-              );
-            });
-          }
-        }
-    
-        setSearchResults(results);
+  const handleSearch = useCallback(
+    (searchType, query = "") => {
+      setLoading(true);
+
+      if (!tickets || tickets.length === 0) {
+        setSearchResults([]);
         setLoading(false);
-      },
-      [tickets, searchTimeRange, filterTicketsByTimeRange]
-    );
+        return;
+      }
+
+      // First filter by searchTimeRange
+      let results = filterTicketsByTimeRange(tickets, searchTimeRange);
+
+      const q = (query || "").trim().toLowerCase();
+
+      if (searchType === "all") {
+        // Results already filtered by searchTimeRange, no additional filtering needed
+      } else if (searchType === "status") {
+        if (q === "") {
+          // Results already filtered by searchTimeRange
+        } else {
+          results = results.filter((t) => {
+            const status = t.status_label || t.status || "";
+            const normalizedStatus = status.toLowerCase();
+
+            // Handle multiple possible status values for each filter
+            if (q === "new" || q === "open") {
+              return (
+                normalizedStatus.includes("new") ||
+                normalizedStatus.includes("open")
+              );
+            } else if (q === "in progress") {
+              return (
+                normalizedStatus.includes("progress") ||
+                normalizedStatus.includes("processing") ||
+                normalizedStatus.includes("assigned") ||
+                normalizedStatus.includes("planned")
+              );
+            } else if (q === "solved" || q === "resolved") {
+              return (
+                normalizedStatus.includes("solved") ||
+                normalizedStatus.includes("resolved")
+              );
+            } else if (q === "closed") {
+              return normalizedStatus.includes("closed");
+            } else {
+              return normalizedStatus === q;
+            }
+          });
+        }
+      } else if (q !== "") {
+        // Your existing search logic for title, category, requester
+        const matchers = {
+          title: (t) => t.name?.toLowerCase().includes(q),
+          category: (t) => {
+            const category = t.itilcategory_label || t.category || "";
+            return category.toLowerCase().includes(q);
+          },
+          requester: (t) => {
+            const requester = t._users_requester_label || t.requester || "";
+            return requester.toLowerCase().includes(q);
+          },
+        };
+
+        const fn = matchers[searchType];
+        if (fn) {
+          results = results.filter(fn);
+        } else {
+          results = results.filter((t) => {
+            const category = t.itilcategory_label || t.category || "";
+            const requester = t._users_requester_label || t.requester || "";
+            return (
+              t.name?.toLowerCase().includes(q) ||
+              category.toLowerCase().includes(q) ||
+              requester.toLowerCase().includes(q)
+            );
+          });
+        }
+      }
+
+      setSearchResults(results);
+      setLoading(false);
+    },
+    [tickets, searchTimeRange, filterTicketsByTimeRange]
+  );
   /* -----------------------------
      Small handlers (wrapped in useCallback for stable refs)
      ----------------------------- */
@@ -355,7 +382,7 @@ export default function EmployeeDashboard() {
       console.error("Logout error", error);
     } finally {
       // Clear localStorage
-      if (typeof window !== 'undefined') {
+      if (typeof window !== "undefined") {
         localStorage.clear();
       }
       router.push("/login");
@@ -374,7 +401,7 @@ export default function EmployeeDashboard() {
         >
           <div className="flex flex-col w-full lg:flex-row items-start lg:items-center justify-between gap-4">
             <div className="flex flex-col w-full sm:flex-row lg:w-full items-start sm:items-center justify-between gap-3 sm:gap-4">
-              <div className="flex flex-row gap-2 sm:gap-3 items-center"> 
+              <div className="flex flex-row gap-2 sm:gap-3 items-center">
                 <motion.div
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
@@ -384,12 +411,13 @@ export default function EmployeeDashboard() {
                   <div className="w-5 h-5 sm:w-6 sm:h-6 bg-white/90 rounded-md" />
                 </motion.div>
                 <h1 className="text-xl sm:text-2xl md:text-3xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                  Welcome, {user?.full_name || 'User'}.
+                  Welcome, {user?.full_name || "User"}.
                 </h1>
-              </div> 
+              </div>
               <div className="flex w-full sm:w-auto items-center gap-2 sm:gap-3">
                 <h2 className="text-sm sm:text-base font-medium text-black">
-                  Total Tickets: <span className="font-bold">{stats.total}</span>
+                  Total Tickets:{" "}
+                  <span className="font-bold">{stats.total}</span>
                 </h2>
                 <select
                   value={statsTimeRange}
@@ -458,7 +486,9 @@ export default function EmployeeDashboard() {
               className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6 h-fit"
             >
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm sm:text-base font-semibold text-gray-900">Recent Activity</h3>
+                <h3 className="text-sm sm:text-base font-semibold text-gray-900">
+                  Recent Activity
+                </h3>
                 <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
                   Last 24h
                 </span>
@@ -490,7 +520,8 @@ export default function EmployeeDashboard() {
                           {ticket.name}
                         </p>
                         <p className="text-xs text-gray-500 truncate">
-                          {assignedTeam || "Unassigned"} • {formatTime(ticket.created_at)}
+                          {assignedTeam || "Unassigned"} •{" "}
+                          {formatTime(ticket.created_at)}
                         </p>
                       </div>
                       {urgencyId && (

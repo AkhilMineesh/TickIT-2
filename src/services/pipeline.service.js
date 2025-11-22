@@ -4,6 +4,7 @@ import { handleGeneralQuery } from "./self-service.service";
 import { glpi } from "@/lib/glpi";
 import { executeTicketAction } from "./supabase.service";
 import { slaEngine } from "./sla-engine.service";
+import { ticketAssignment } from "./ticket-assignment.service";
 
 export async function processUserRequest(
   userMessage,
@@ -91,6 +92,39 @@ export async function processUserRequest(
                 console.error(
                   "SLA initialization failed (non-critical):",
                   slaError
+                );
+              }
+
+              // Assign ticket to team member (if team is assigned)
+              if (
+                requestBody._groups_id_assign ||
+                requestBody._groups_assign_id
+              ) {
+                try {
+                  const teamId =
+                    requestBody._groups_id_assign ||
+                    requestBody._groups_assign_id;
+                  console.log(
+                    `👤 Assigning ticket ${glpiResponse.id} to team ${teamId} member...`
+                  );
+                  const assignmentResult =
+                    await ticketAssignment.assignTicketToMember(
+                      glpiResponse.id,
+                      teamId
+                    );
+                  console.log(
+                    `✅ Ticket assigned to user ${assignmentResult.assignedTo}`
+                  );
+                } catch (assignmentError) {
+                  console.error(
+                    "Ticket assignment failed (non-critical):",
+                    assignmentError
+                  );
+                  // Don't fail ticket creation if assignment fails
+                }
+              } else {
+                console.log(
+                  `⚠️ Ticket ${glpiResponse.id} has no team assignment - skipping auto-assignment`
                 );
               }
             }
