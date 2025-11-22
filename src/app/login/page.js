@@ -69,11 +69,21 @@ export default function LoginPage() {
       // Determine destination based on role and team assignment
       let destination = "/employee"; // default
 
+      // Check if user_id has team prefix (e.g., admin_software, admin_network)
+      const userIdLower = (userRow.user_id || "").toLowerCase();
+      const hasTeamPrefix = userIdLower.includes('_network') || 
+                           userIdLower.includes('_software') || 
+                           userIdLower.includes('_hardware');
+
       if (userRow.role === "super admin") {
         destination = "/super_admin";
       } else if (userRow.role === "admin") {
-        // Admins always go to admin dashboard (not support dashboard)
+        // All admins (team-specific or regular) should go to admin dashboard
+        // Team-specific admins can view, assign, and resolve tickets for their team
         destination = "/admin";
+      } else if (userRow.role === "support employee" && (userRow.team_id || hasTeamPrefix)) {
+        // Support employees go to support dashboard
+        destination = "/support";
       }
 
       setStatusMessage("Authentication succeeded. Redirecting…");

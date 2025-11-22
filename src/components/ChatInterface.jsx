@@ -270,6 +270,40 @@ If the inquiry relates to IT support that requires a ticket, clearly explain whe
 };
 
 // ------------------------------
+// KNOWLEDGE BASE RESPONSE FORMATTER
+// ------------------------------
+const formatKnowledgeBaseResponse = (articles, query) => {
+  if (!articles || articles.length === 0) {
+    return "## 📚 Knowledge Base\n\nNo relevant articles found.";
+  }
+
+  let response = `## 📚 Knowledge Base Articles\n\n`;
+  response += `I found **${articles.length}** article(s) that might help with: *"${query}"*\n\n`;
+
+  articles.forEach((article, index) => {
+    const relevancePercent = Math.round((article.relevance_score || 0) * 100);
+    response += `### ${index + 1}. ${article.title}\n\n`;
+    
+    if (article.summary) {
+      response += `${article.summary}\n\n`;
+    }
+    
+    response += `**Category:** ${article.category || "General"}`;
+    if (relevancePercent > 0) {
+      response += ` | **Relevance:** ${relevancePercent}%`;
+    }
+    response += `\n\n`;
+  });
+
+  response += `---\n\n`;
+  response += `**Did any of these articles help resolve your issue?**\n\n`;
+  response += `- ✅ **Yes, my issue is resolved**\n`;
+  response += `- ❌ **No, I still need help** → I'll help you create a ticket\n`;
+
+  return response;
+};
+
+// ------------------------------
 // ENHANCED RESPONSE FORMATTER
 // ------------------------------
 const formatEnhancedResponse = (pipeline, userMessage, optimizedPrompt) => {
@@ -795,9 +829,22 @@ export default function ChatInterface() {
 
       // Use enhanced response formatter with optimized prompt info
       let formatted;
+      let kbArticles = null;
+      
       try {
-        // Check if this is a general query response (from self-service)
+        // Check if this is a knowledge base response
         if (
+          data.pipeline?.result?.action === "knowledge_base" &&
+          data.pipeline?.result?.kb_articles
+        ) {
+          kbArticles = data.pipeline.result.kb_articles;
+          formatted = formatKnowledgeBaseResponse(
+            data.pipeline.result.kb_articles,
+            data.pipeline.result.kb_query || trimmed
+          );
+        }
+        // Check if this is a general query response (from self-service)
+        else if (
           data.pipeline?.result?.action === "general" &&
           data.pipeline?.result?.message
         ) {
@@ -825,14 +872,19 @@ export default function ChatInterface() {
       const typingDelay = Math.min(baseDelay + formatted.length * 8, 3000);
       await new Promise((r) => setTimeout(r, typingDelay));
 
-      setMessages((m) => [
-        ...m,
-        {
-          id: Date.now(),
-          role: "assistant",
-          content: formatted,
-        },
-      ]);
+      const assistantMessage = {
+        id: Date.now(),
+        role: "assistant",
+        content: formatted,
+      };
+      
+      // Add KB articles metadata if available
+      if (kbArticles && kbArticles.length > 0) {
+        assistantMessage.kb_articles = kbArticles;
+        assistantMessage.kb_query = trimmed;
+      }
+      
+      setMessages((m) => [...m, assistantMessage]);
     } catch (err) {
       const errMsg = `## 🔌 System Connection Issue
 
@@ -863,6 +915,39 @@ I'm currently unable to reach our support systems. This is usually temporary.
       setIsLoading(false);
       setAssistantTyping(false);
     }
+  };
+
+  const handleKBHelpful = async (articles, query) => {
+    try {
+      // Record helpful feedback for all shown articles
+      for (const article of articles) {
+        await fetch(`/api/knowledge-base/articles/${article.id}/feedback`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            was_helpful: true,
+            query: query,
+          }),
+        }).catch(err => console.error("Failed to record KB feedback:", err));
+      }
+
+      // Add confirmation message
+      const confirmation = {
+        id: Date.now(),
+        role: "assistant",
+        content: "## ✅ Great!\n\nI'm glad the articles helped resolve your issue. If you need any further assistance, feel free to ask!",
+      };
+      setMessages((m) => [...m, confirmation]);
+    } catch (error) {
+      console.error("Error recording KB feedback:", error);
+    }
+  };
+
+  const handleKBNotHelpful = (query) => {
+    // Prompt user to create a ticket
+    const ticketPrompt = `I still need help with: ${query}`;
+    setInput(ticketPrompt);
+    // Optionally auto-send or let user edit first
   };
 
   const handleKeyDown = (e) => {
@@ -1247,6 +1332,26 @@ I'm currently unable to reach our support systems. This is usually temporary.
                               {msg.content}
                             </MarkdownRenderer>
                           </div>
+
+                          {/* KB Article Action Buttons */}
+                          {!isUser && msg.kb_articles && msg.kb_articles.length > 0 && (
+                            <div className="mt-4 space-y-2 pt-4 border-t border-gray-300/20">
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  onClick={() => handleKBHelpful(msg.kb_articles, msg.kb_query)}
+                                  className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg text-sm font-medium transition-colors"
+                                >
+                                  ✅ Yes, this helped
+                                </button>
+                                <button
+                                  onClick={() => handleKBNotHelpful(msg.kb_query)}
+                                  className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors"
+                                >
+                                  ❌ No, I still need help
+                                </button>
+                              </div>
+                            </div>
+                          )}
 
                           <div
                             className={`text-xs mt-3 flex items-center gap-2 ${
