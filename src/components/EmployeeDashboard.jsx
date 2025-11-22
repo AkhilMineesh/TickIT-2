@@ -84,7 +84,7 @@ export default function EmployeeDashboard() {
 
   // Time range filter for stats cards
   const [statsTimeRange, setStatsTimeRange] = useState("all"); // '24h', '7days', '30days', 'all'
-  
+
   // Time range filter for search section (only filters displayed results)
   const [searchTimeRange, setSearchTimeRange] = useState("all"); // '24h', '7days', '30days', 'all'
 
@@ -93,12 +93,12 @@ export default function EmployeeDashboard() {
      ----------------------------- */
   const filterTicketsByTimeRange = useCallback((ticketList, range) => {
     if (!ticketList || ticketList.length === 0) return [];
-    
+
     // If range is "all", return all tickets without date filtering
     if (range === "all") {
       return ticketList;
     }
-    
+
     const now = new Date();
     let startDate = new Date();
     switch (range) {
@@ -178,6 +178,9 @@ export default function EmployeeDashboard() {
      - handles loading and error states
      ----------------------------- */
   useEffect(() => {
+    // Get user outside fetchTickets so it's available for cleanup
+    const currentUser = getUser();
+
     const fetchTickets = async () => {
       if (!supabase) {
         console.error("Supabase client not configured");
@@ -194,14 +197,56 @@ export default function EmployeeDashboard() {
         setLoading(true);
         setError(null);
 
-        // Get user inside the function to ensure it's current
-        const currentUser = getUser();
-
-        if (!currentUser || !currentUser.glpi_id) {
-          console.warn("User or glpi_id not available, skipping ticket fetch");
+        if (!currentUser) {
+          console.warn("User not available, skipping ticket fetch");
           setTickets([]);
           setSearchResults([]);
           setError(null);
+          setLoading(false);
+          return;
+        }
+
+        // If glpi_id is not in localStorage, fetch it from the database
+        let glpiId = currentUser.glpi_id;
+        if (!glpiId && currentUser.email) {
+          console.log(
+            "EmployeeDashboard: glpi_id not found in localStorage, fetching from database..."
+          );
+          const { data: userData, error: userError } = await supabase
+            .from("users")
+            .select("glpi_id, user_id, email")
+            .eq("email", currentUser.email)
+            .maybeSingle();
+
+          if (userError) {
+            console.error("Error fetching user glpi_id:", userError);
+          } else if (userData?.glpi_id) {
+            glpiId = userData.glpi_id;
+            console.log(`EmployeeDashboard: Found glpi_id: ${glpiId}`);
+            // Update localStorage with glpi_id
+            const updatedUser = { ...currentUser, glpi_id: glpiId };
+            if (typeof window !== "undefined") {
+              localStorage.setItem("tickit_user", JSON.stringify(updatedUser));
+            }
+          } else {
+            console.warn(
+              "EmployeeDashboard: User found but no glpi_id in database"
+            );
+            setTickets([]);
+            setSearchResults([]);
+            setError("User profile incomplete. Please contact administrator.");
+            setLoading(false);
+            return;
+          }
+        }
+
+        if (!glpiId) {
+          console.warn(
+            "EmployeeDashboard: glpi_id not available, cannot fetch tickets"
+          );
+          setTickets([]);
+          setSearchResults([]);
+          setError("User profile incomplete. Please contact administrator.");
           setLoading(false);
           return;
         }
@@ -213,32 +258,58 @@ export default function EmployeeDashboard() {
         startDate.setDate(now.getDate() - 30); // Default to 30 days to have enough data for filtering
 
         // Fetch tickets from Supabase - use simpler join syntax like other components
+        // Employee Dashboard shows tickets where user is the requester (tickets they created)
         const { data, error: fetchError } = await supabase
           .from("ticket_details")
           .select(
             `
             *,
-            users: _users_requester_id (
+            requester: _users_requester_id (
               user_id,
               username,
               email,
               full_name,
               glpi_id
             )
-          `)
-          .eq("_users_requester_id", user.glpi_id)
+          `
+          )
+          .eq("_users_requester_id", glpiId)
           // .gte("created_at", startDate.toISOString())
-          
+
           .order("created_at", { ascending: false });
 
         if (fetchError) {
           console.error("Supabase error:", fetchError);
           throw fetchError;
         }
-        console.log("EmployeeDashboard: Loading ticket_details for employee (all time)");
+        console.log(
+          "EmployeeDashboard: Loading ticket_details for employee (all time)"
+        );
+        console.log(`EmployeeDashboard: Current user glpi_id: ${glpiId}`);
+        console.log(`EmployeeDashboard: Found ${data?.length || 0} tickets`);
+
         // Set tickets and search results (filtered by searchTimeRange)
         const fetchedTickets = data || [];
         setTickets(fetchedTickets);
+
+        // Log ticket assignments for debugging
+        if (fetchedTickets.length > 0) {
+          console.log("EmployeeDashboard: Ticket assignments:");
+          fetchedTickets.forEach((t) => {
+            console.log(`  Ticket #${t.id}: ${t.name}`);
+            console.log(`    Requester ID: ${t._users_requester_id}`);
+            console.log(
+              `    Assigned to: ${t._users_id_assign || "Unassigned"}`
+            );
+            console.log(`    Status: ${t.status_label || t.status_id}`);
+            console.log(`    Updated: ${t.updated_at}`);
+          });
+        } else {
+          console.warn(
+            "EmployeeDashboard: No tickets found! Check if _users_requester_id matches glpi_id"
+          );
+          console.warn(`  Looking for requester_id = ${glpiId}`);
+        }
         // Initialize search results with time filter applied
         const filteredForSearch = filterTicketsByTimeRange(
           fetchedTickets,
@@ -267,8 +338,118 @@ export default function EmployeeDashboard() {
       }
     };
 
-    fetchTickets();
-  }, []); // Fetch once on mount - filtering is done client-side
+    if (!currentUser) {
+      console.warn(
+        "User not available, skipping ticket fetch and subscriptions"
+      );
+      setTickets([]);
+      setSearchResults([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+
+    // Variables to store cleanup functions
+    let interval = null;
+    let ticketSubscription = null;
+
+    // Fetch glpi_id if not available, then set up subscriptions
+    (async () => {
+      let glpiId = currentUser.glpi_id;
+
+      if (!glpiId && currentUser.email) {
+        console.log("EmployeeDashboard: Fetching glpi_id from database...");
+        const { data: userData, error: userError } = await supabase
+          .from("users")
+          .select("glpi_id")
+          .eq("email", currentUser.email)
+          .maybeSingle();
+
+        if (userError) {
+          console.error("Error fetching user glpi_id:", userError);
+          return;
+        }
+
+        if (userData?.glpi_id) {
+          glpiId = userData.glpi_id;
+          console.log(`EmployeeDashboard: Found glpi_id: ${glpiId}`);
+          // Update localStorage
+          const updatedUser = { ...currentUser, glpi_id: glpiId };
+          if (typeof window !== "undefined") {
+            localStorage.setItem("tickit_user", JSON.stringify(updatedUser));
+          }
+        } else {
+          console.warn(
+            "EmployeeDashboard: User found but no glpi_id in database"
+          );
+          return;
+        }
+      }
+
+      if (!glpiId) {
+        console.warn(
+          "EmployeeDashboard: glpi_id not available, cannot set up subscriptions"
+        );
+        return;
+      }
+
+      // Now fetch tickets and set up subscriptions
+      fetchTickets();
+
+      // Auto-refresh every 30 seconds to catch reassignments and status updates
+      interval = setInterval(fetchTickets, 30000);
+
+      // Real-time subscription for ticket updates (reassignments, status changes)
+      // Listen for ANY update to tickets where this user is the requester
+      // This will trigger when _users_id_assign, status_id, updated_at, or any other field changes
+      ticketSubscription = supabase
+        .channel(`employee-ticket-updates-${glpiId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*", // Listen to ALL events (INSERT, UPDATE, DELETE)
+            schema: "public",
+            table: "ticket_details",
+            filter: `_users_requester_id=eq.${glpiId}`,
+          },
+          (payload) => {
+            console.log(
+              "EmployeeDashboard: Real-time ticket update detected:",
+              {
+                event: payload.eventType,
+                ticketId: payload.new?.id || payload.old?.id,
+                oldAssignee: payload.old?._users_id_assign,
+                newAssignee: payload.new?._users_id_assign,
+                oldStatus: payload.old?.status_id,
+                newStatus: payload.new?.status_id,
+              }
+            );
+
+            // Force immediate refresh when any change is detected
+            console.log(
+              "EmployeeDashboard: Refreshing tickets due to real-time update..."
+            );
+            fetchTickets();
+          }
+        )
+        .subscribe();
+
+      console.log(
+        "EmployeeDashboard: Real-time subscription active for requester:",
+        glpiId
+      );
+    })();
+
+    // Cleanup function
+    return () => {
+      if (interval) {
+        clearInterval(interval);
+      }
+      if (ticketSubscription) {
+        ticketSubscription.unsubscribe();
+      }
+    };
+  }, []); // Fetch once on mount, then auto-refresh and real-time updates
 
   /* -----------------------------
      Update search results when searchTimeRange changes

@@ -624,7 +624,8 @@ class SLAEngineService {
             tracking.id,
             "breached",
             "response",
-            `Response SLA breached! Deadline was ${responseDeadline.toLocaleString()}`
+            `Response SLA breached! Deadline was ${responseDeadline.toLocaleString()}`,
+            responseDeadline // Pass the actual breach time (deadline)
           );
         }
         // Check for warning/critical thresholds only if status is pending
@@ -679,7 +680,8 @@ class SLAEngineService {
             tracking.id,
             "breached",
             "resolution",
-            `Resolution SLA breached! Deadline was ${resolutionDeadline.toLocaleString()}`
+            `Resolution SLA breached! Deadline was ${resolutionDeadline.toLocaleString()}`,
+            resolutionDeadline // Pass the actual breach time (deadline)
           );
         }
         // Check for warning/critical thresholds only if status is pending
@@ -724,8 +726,21 @@ class SLAEngineService {
 
   /**
    * Send an alert
+   * @param {number} ticketId - Ticket ID
+   * @param {number} trackingId - SLA tracking ID
+   * @param {string} alertType - Type: warning, critical, breached
+   * @param {string} category - Category: response, resolution
+   * @param {string} message - Alert message
+   * @param {Date|null} breachTime - For breach alerts, the actual time the breach occurred (deadline). For other alerts, use null.
    */
-  async sendAlert(ticketId, trackingId, alertType, category, message) {
+  async sendAlert(
+    ticketId,
+    trackingId,
+    alertType,
+    category,
+    message,
+    breachTime = null
+  ) {
     try {
       // Check if similar alert was sent recently (within last hour)
       const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
@@ -743,6 +758,16 @@ class SLAEngineService {
         return;
       }
 
+      // For breach alerts, store the actual breach time (deadline) in metadata
+      // For other alerts, store current timestamp
+      const breachTimestamp = breachTime
+        ? new Date(breachTime).toISOString()
+        : null;
+      const metadata = {
+        timestamp: new Date().toISOString(), // When alert was created
+        ...(breachTimestamp && { breached_at: breachTimestamp }), // When breach actually occurred
+      };
+
       // Create alert record
       const { data, error } = await supabase
         .from(SLA_ALERTS_TABLE)
@@ -753,9 +778,7 @@ class SLAEngineService {
           alert_category: category,
           message: message,
           is_read: false, // Mark as unread by default
-          metadata: {
-            timestamp: new Date().toISOString(),
-          },
+          metadata: metadata,
         })
         .select()
         .single();

@@ -1,11 +1,10 @@
 // pages/admin/dashboard.js
 "use client";
-import { 
-  LayoutDashboard, 
-  Tags, 
-  Users, 
-  ChartNoAxesCombined, 
-  BookCopy, 
+import {
+  LayoutDashboard,
+  Tags,
+  Users,
+  ChartNoAxesCombined,
   Settings,
   Ticket,
   Activity,
@@ -21,7 +20,7 @@ import {
   ArrowDownRight,
   CircleDot,
   Timer,
-  Target
+  Target,
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import Head from "next/head";
@@ -30,7 +29,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Line, Doughnut, Bar } from "react-chartjs-2";
 import profileIcon from "../../public/profile.png";
 import { supabase } from "@/lib/supabaseClient";
-import { clearUser, getUser } from '@/lib/auth'
+import { clearUser, getUser } from "@/lib/auth";
 import TicketStats from "./dashboard/TicketStats";
 import {
   Chart as ChartJS,
@@ -69,25 +68,28 @@ export default function SuperAdminDashboard() {
   const [chartTimeRange, setChartTimeRange] = useState("all"); // Separate filter for charts
   const [loading, setLoading] = useState(false);
   const [allTickets, setAllTickets] = useState([]); // Store all loaded tickets (30 days)
-  
+
   // Use ref to track last loaded user to prevent infinite loops
   const lastLoadedUserRef = useRef(null);
   const filteredTicketsRef = useRef(null);
   const filteredTicketsKeyRef = useRef(null);
-  
+
   const user = getUser();
-  
+
   // Create a stable user key for comparison
   const userKey = useMemo(() => {
     if (!user) return null;
-    return `${user.user_id}-${user.group_id || 'null'}-${user.role}`;
+    return `${user.user_id}-${user.group_id || "null"}-${user.role}`;
   }, [user?.user_id, user?.group_id, user?.role]);
-  
+
   // Memoize user values to prevent unnecessary re-renders
-  const userGroupId = useMemo(() => user?.group_id ? Number(user.group_id) : null, [user?.group_id]);
+  const userGroupId = useMemo(
+    () => (user?.group_id ? Number(user.group_id) : null),
+    [user?.group_id]
+  );
   const userRole = useMemo(() => user?.role, [user?.role]);
   const userId = useMemo(() => user?.user_id, [user?.user_id]);
-  
+
   // Load all tickets once (30 days) and filter client-side
   // Fetches from both ticket_details and solman_tickets tables
   useEffect(() => {
@@ -113,126 +115,142 @@ export default function SuperAdminDashboard() {
       // For super admins, fetch last 30 days to avoid loading too much data
       const now = new Date();
       const startDate = new Date();
-      
 
       // Fetch tickets from ticket_details table
-      let ticketDetailsQuery = supabase
-        .from("ticket_details")
-        .select(
-          `
+      let ticketDetailsQuery = supabase.from("ticket_details").select(
+        `
           *
         `
-        )
-        
+      );
 
       // Super admins see all tickets (no group filter)
-      
-      console.log("SuperAdminDashboard: Loading ticket_details for super admin (all time)");
-      // Fetch tickets from solman_tickets table
-      let solmanTicketsQuery = supabase
-        .from("solman_tickets")
-        .select("*")
-        
 
-      console.log("SuperAdminDashboard: Loading solman_tickets for super admin (last 30 days)");
+      console.log(
+        "SuperAdminDashboard: Loading ticket_details for super admin (all time)"
+      );
+      // Fetch tickets from solman_tickets table
+      let solmanTicketsQuery = supabase.from("solman_tickets").select("*");
+
+      console.log(
+        "SuperAdminDashboard: Loading solman_tickets for super admin (last 30 days)"
+      );
 
       // Execute both queries in parallel
       const [ticketDetailsResult, solmanTicketsResult] = await Promise.all([
         ticketDetailsQuery.order("created_at", { ascending: false }),
-        solmanTicketsQuery.order("created_at", { ascending: false })
+        solmanTicketsQuery.order("created_at", { ascending: false }),
       ]);
       console.log("Ticket details result:", ticketDetailsResult);
       console.log("Solman tickets result:", solmanTicketsResult);
 
       // Handle ticket_details results
       if (ticketDetailsResult.error) {
-        console.error("SuperAdminDashboard: Error fetching ticket_details:", ticketDetailsResult.error);
+        console.error(
+          "SuperAdminDashboard: Error fetching ticket_details:",
+          ticketDetailsResult.error
+        );
       } else {
-        console.log("SuperAdminDashboard: Loaded ticket_details:", ticketDetailsResult.data?.length || 0, "tickets");
+        console.log(
+          "SuperAdminDashboard: Loaded ticket_details:",
+          ticketDetailsResult.data?.length || 0,
+          "tickets"
+        );
       }
 
       // Handle solman_tickets results
       if (solmanTicketsResult.error) {
-        console.error("SuperAdminDashboard: Error fetching solman_tickets:", solmanTicketsResult.error);
+        console.error(
+          "SuperAdminDashboard: Error fetching solman_tickets:",
+          solmanTicketsResult.error
+        );
       } else {
-        console.log("SuperAdminDashboard: Loaded solman_tickets:", solmanTicketsResult.data?.length || 0, "tickets");
+        console.log(
+          "SuperAdminDashboard: Loaded solman_tickets:",
+          solmanTicketsResult.data?.length || 0,
+          "tickets"
+        );
       }
 
       // Normalize solman_tickets to match ticket_details structure
       const normalizeSolmanTicket = (solmanTicket) => {
         // Map priority text to priority_id and priority_label
         const priorityMap = {
-          'Critical': { id: 6, label: 'Major' },
-          'High': { id: 5, label: 'Very High' },
-          'Medium': { id: 3, label: 'Medium' },
-          'Low': { id: 2, label: 'Low' },
-          'Very Low': { id: 1, label: 'Very Low' }
+          Critical: { id: 6, label: "Major" },
+          High: { id: 5, label: "Very High" },
+          Medium: { id: 3, label: "Medium" },
+          Low: { id: 2, label: "Low" },
+          "Very Low": { id: 1, label: "Very Low" },
         };
-        
+
         // Map status text to status_id and status_label
         const statusMap = {
-          'New': { id: 1, label: 'New' },
-          'In Progress': { id: 2, label: 'Processing (assigned)' },
-          'Assigned': { id: 2, label: 'Processing (assigned)' },
-          'Pending': { id: 4, label: 'Pending' },
-          'Resolved': { id: 5, label: 'Solved' },
-          'Closed': { id: 6, label: 'Closed' },
-          'Solved': { id: 5, label: 'Solved' }
+          New: { id: 1, label: "New" },
+          "In Progress": { id: 2, label: "Processing (assigned)" },
+          Assigned: { id: 2, label: "Processing (assigned)" },
+          Pending: { id: 4, label: "Pending" },
+          Resolved: { id: 5, label: "Solved" },
+          Closed: { id: 6, label: "Closed" },
+          Solved: { id: 5, label: "Solved" },
         };
-        
-        const priority = priorityMap[solmanTicket.priority] || priorityMap['Medium'];
-        const status = statusMap[solmanTicket.status] || statusMap['New'];
-        
+
+        const priority =
+          priorityMap[solmanTicket.priority] || priorityMap["Medium"];
+        const status = statusMap[solmanTicket.status] || statusMap["New"];
+
         // Map solman_tickets fields to ticket_details structure
         return {
           // Core fields (mapped from solman_tickets)
           id: solmanTicket.id,
           name: solmanTicket.title || `Solman Ticket #${solmanTicket.id}`,
-          content: solmanTicket.description || '',
-          
+          content: solmanTicket.description || "",
+
           // Status fields (normalized)
           status_id: status.id,
           status_label: status.label,
-          
+
           // Priority fields (normalized)
           priority_id: priority.id,
           priority_label: priority.label,
-          
+
           // Request type (default for solman tickets)
           requesttypes_id: 8, // GLPI Website
-          requesttypes_label: 'GLPI Website',
-          
+          requesttypes_label: "GLPI Website",
+
           // Urgency and Impact (default to Medium)
           urgency_id: 3,
-          urgency_label: 'Medium',
+          urgency_label: "Medium",
           impact_id: 3,
-          impact_label: 'Medium',
-          
+          impact_label: "Medium",
+
           // Category fields
           itilcategory_id: null,
-          itilcategory_label: solmanTicket.category || solmanTicket.incident_type || 'General',
-          
+          itilcategory_label:
+            solmanTicket.category || solmanTicket.incident_type || "General",
+
           // User/Requester fields
           _users_requester_id: null, // solman doesn't have glpi_id reference
-          _users_requester_label: solmanTicket.requester_name || solmanTicket.requester_email || 'Unknown',
-          
+          _users_requester_label:
+            solmanTicket.requester_name ||
+            solmanTicket.requester_email ||
+            "Unknown",
+
           // Group assignment (mapped from group_assigned_id)
           _groups_assign_id: solmanTicket.group_assigned_id || null,
           _groups_assign_label: null, // Will need to be joined if needed
-          
+
           // Type (default to Incident)
           type_id: 1,
-          type_label: 'Incident',
-          
+          type_label: "Incident",
+
           // Timestamps
           created_at: solmanTicket.created_at,
           updated_at: solmanTicket.updated_at,
-          
+
           // Assigned user
           _users_id_assign: null, // solman uses assigned_to (text), not user_id
-          
+
           // Keep original solman fields for reference
-          _source: 'solman_tickets',
+          _source: "solman_tickets",
           _original: {
             title: solmanTicket.title,
             description: solmanTicket.description,
@@ -242,18 +260,20 @@ export default function SuperAdminDashboard() {
             component: solmanTicket.component,
             resolution: solmanTicket.resolution,
             resolution_notes: solmanTicket.resolution_notes,
-            comments: solmanTicket.comments
-          }
+            comments: solmanTicket.comments,
+          },
         };
       };
 
       // Normalize solman tickets
-      const normalizedSolmanTickets = (solmanTicketsResult.data || []).map(normalizeSolmanTicket);
+      const normalizedSolmanTickets = (solmanTicketsResult.data || []).map(
+        normalizeSolmanTicket
+      );
 
       // Merge both ticket sources
       const allTicketsData = [
         ...(ticketDetailsResult.data || []),
-        ...normalizedSolmanTickets
+        ...normalizedSolmanTickets,
       ];
 
       // Sort merged tickets by created_at (most recent first)
@@ -263,15 +283,23 @@ export default function SuperAdminDashboard() {
         return dateB - dateA;
       });
 
-      console.log("SuperAdminDashboard: Total merged tickets:", allTicketsData.length);
-      console.log("SuperAdminDashboard: ticket_details:", ticketDetailsResult.data?.length || 0, "solman_tickets:", normalizedSolmanTickets.length);
+      console.log(
+        "SuperAdminDashboard: Total merged tickets:",
+        allTicketsData.length
+      );
+      console.log(
+        "SuperAdminDashboard: ticket_details:",
+        ticketDetailsResult.data?.length || 0,
+        "solman_tickets:",
+        normalizedSolmanTickets.length
+      );
       setAllTickets(allTicketsData);
-      
+
       // Mark as loaded for this user
       lastLoadedUserRef.current = userKey;
       setLoading(false);
     }
-    
+
     loadTickets();
   }, [userKey, userGroupId, userRole]); // Only reload when user key or essential user values change
 
@@ -280,28 +308,28 @@ export default function SuperAdminDashboard() {
   const filteredTickets = useMemo(() => {
     // Create a key based on dependencies
     const key = `${allTickets.length}-${timeRange}`;
-    
+
     // If dependencies haven't changed, return cached result
     if (filteredTicketsKeyRef.current === key && filteredTicketsRef.current) {
       return filteredTicketsRef.current;
     }
-    
+
     if (!allTickets.length) {
       filteredTicketsRef.current = [];
       filteredTicketsKeyRef.current = key;
       return [];
     }
-    
+
     // If timeRange is "all", return all tickets without date filtering
     if (timeRange === "all") {
       filteredTicketsRef.current = allTickets;
       filteredTicketsKeyRef.current = key;
       return allTickets;
     }
-    
+
     const now = new Date();
     let startDate = new Date();
-    
+
     switch (timeRange) {
       case "24h":
         startDate.setHours(now.getHours() - 24);
@@ -315,12 +343,12 @@ export default function SuperAdminDashboard() {
       default:
         startDate.setDate(now.getDate() - 7);
     }
-    
-    const filtered = allTickets.filter(ticket => {
+
+    const filtered = allTickets.filter((ticket) => {
       const ticketDate = new Date(ticket.created_at);
       return ticketDate >= startDate;
     });
-    
+
     filteredTicketsRef.current = filtered;
     filteredTicketsKeyRef.current = key;
     return filtered;
@@ -329,15 +357,15 @@ export default function SuperAdminDashboard() {
   // Filter tickets client-side based on chartTimeRange for charts
   const chartTickets = useMemo(() => {
     if (!allTickets.length) return [];
-    
+
     // If chartTimeRange is "all", return all tickets without date filtering
     if (chartTimeRange === "all") {
       return allTickets;
     }
-    
+
     const now = new Date();
     let startDate = new Date();
-    
+
     switch (chartTimeRange) {
       case "24h":
         startDate.setHours(now.getHours() - 24);
@@ -351,8 +379,8 @@ export default function SuperAdminDashboard() {
       default:
         startDate.setDate(now.getDate() - 30);
     }
-    
-    return allTickets.filter(ticket => {
+
+    return allTickets.filter((ticket) => {
       const ticketDate = new Date(ticket.created_at);
       return ticketDate >= startDate;
     });
@@ -385,20 +413,33 @@ export default function SuperAdminDashboard() {
         lowPriority: 0,
       };
     }
-    
+
     const total = ticketList.length;
-    const newTickets = ticketList.filter((ticket) => ticket.status_label === "New").length;
-    const pendingTickets = ticketList.filter((ticket) => ticket.status_label === "Pending").length;
-    const assignedTickets = ticketList.filter((ticket) => ticket.status_label === "Processing (assigned)").length;
-    const plannedTickets = ticketList.filter((ticket) => ticket.status_label === "Processing (planned)").length;
-    const resolvedTickets = ticketList.filter((ticket) => ticket.status_label === "Solved").length;
-    const closedTickets = ticketList.filter((ticket) => ticket.status_label === "Closed").length;
-    const activeTickets = newTickets + pendingTickets + assignedTickets + plannedTickets;
+    const newTickets = ticketList.filter(
+      (ticket) => ticket.status_label === "New"
+    ).length;
+    const pendingTickets = ticketList.filter(
+      (ticket) => ticket.status_label === "Pending"
+    ).length;
+    const assignedTickets = ticketList.filter(
+      (ticket) => ticket.status_label === "Processing (assigned)"
+    ).length;
+    const plannedTickets = ticketList.filter(
+      (ticket) => ticket.status_label === "Processing (planned)"
+    ).length;
+    const resolvedTickets = ticketList.filter(
+      (ticket) => ticket.status_label === "Solved"
+    ).length;
+    const closedTickets = ticketList.filter(
+      (ticket) => ticket.status_label === "Closed"
+    ).length;
+    const activeTickets =
+      newTickets + pendingTickets + assignedTickets + plannedTickets;
     const completedTickets = resolvedTickets + closedTickets;
 
     // Calculate average age of tickets (time since creation)
     const now = new Date();
-    const ticketAges = ticketList.map(ticket => {
+    const ticketAges = ticketList.map((ticket) => {
       const created = new Date(ticket.created_at);
       return (now - created) / (1000 * 60 * 60); // hours
     });
@@ -409,36 +450,52 @@ export default function SuperAdminDashboard() {
 
     // Calculate average age for resolved tickets
     const resolvedAges = ticketList
-      .filter(ticket => ticket.status_label === "Solved" || ticket.status_label === "Closed")
-      .map(ticket => {
+      .filter(
+        (ticket) =>
+          ticket.status_label === "Solved" || ticket.status_label === "Closed"
+      )
+      .map((ticket) => {
         const created = new Date(ticket.created_at);
         const updated = new Date(ticket.updated_at);
         return (updated - created) / (1000 * 60 * 60); // hours
       });
-    const avgResolutionTime = resolvedAges.length > 0
-      ? (resolvedAges.reduce((a, b) => a + b, 0) / resolvedAges.length).toFixed(1)
-      : 0;
+    const avgResolutionTime =
+      resolvedAges.length > 0
+        ? (
+            resolvedAges.reduce((a, b) => a + b, 0) / resolvedAges.length
+          ).toFixed(1)
+        : 0;
 
     // Calculate high priority tickets
-    const highPriorityTickets = ticketList.filter(ticket => 
-      ticket.priority_label === "Very High" || ticket.priority_label === "High"
+    const highPriorityTickets = ticketList.filter(
+      (ticket) =>
+        ticket.priority_label === "Very High" ||
+        ticket.priority_label === "High"
     ).length;
 
     // Calculate tickets created today
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const ticketsToday = ticketList.filter(ticket => {
+    const ticketsToday = ticketList.filter((ticket) => {
       const created = new Date(ticket.created_at);
       created.setHours(0, 0, 0, 0);
       return created.getTime() === today.getTime();
     }).length;
 
     // Calculate tickets by priority
-    const veryHighPriority = ticketList.filter(t => t.priority_label === "Very High").length;
-    const highPriority = ticketList.filter(t => t.priority_label === "High").length;
-    const mediumPriority = ticketList.filter(t => t.priority_label === "Medium").length;
-    const lowPriority = ticketList.filter(t => t.priority_label === "Low" || t.priority_label === "Very Low").length;
-    
+    const veryHighPriority = ticketList.filter(
+      (t) => t.priority_label === "Very High"
+    ).length;
+    const highPriority = ticketList.filter(
+      (t) => t.priority_label === "High"
+    ).length;
+    const mediumPriority = ticketList.filter(
+      (t) => t.priority_label === "Medium"
+    ).length;
+    const lowPriority = ticketList.filter(
+      (t) => t.priority_label === "Low" || t.priority_label === "Very Low"
+    ).length;
+
     return {
       totalTickets: total,
       NewTickets: newTickets,
@@ -477,7 +534,10 @@ export default function SuperAdminDashboard() {
         return d.toISOString();
       } else if (chartTimeRange === "all") {
         // Use year-month as key for monthly aggregation
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+          2,
+          "0"
+        )}`;
       }
       return d.toISOString();
     };
@@ -605,14 +665,14 @@ export default function SuperAdminDashboard() {
       "Solved",
       "Closed",
     ];
-    
+
     const statusCounts = {
-      "New": 0,
+      New: 0,
       "Processing (assigned)": 0,
       "Processing (planned)": 0,
-      "Pending": 0,
-      "Solved": 0,
-      "Closed": 0,
+      Pending: 0,
+      Solved: 0,
+      Closed: 0,
     };
 
     chartTickets.forEach((ticket) => {
@@ -629,12 +689,18 @@ export default function SuperAdminDashboard() {
     const labels = [];
     const data = [];
     const colors = {
-      "New": ["rgba(59, 130, 246, 0.8)", "rgba(59, 130, 246, 1)"],
-      "Processing (assigned)": ["rgba(245, 158, 11, 0.8)", "rgba(245, 158, 11, 1)"],
-      "Processing (planned)": ["rgba(139, 92, 246, 0.8)", "rgba(139, 92, 246, 1)"],
-      "Pending": ["rgba(239, 68, 68, 0.8)", "rgba(239, 68, 68, 1)"],
-      "Solved": ["rgba(16, 185, 129, 0.8)", "rgba(16, 185, 129, 1)"],
-      "Closed": ["rgba(107, 114, 128, 0.8)", "rgba(107, 114, 128, 1)"],
+      New: ["rgba(59, 130, 246, 0.8)", "rgba(59, 130, 246, 1)"],
+      "Processing (assigned)": [
+        "rgba(245, 158, 11, 0.8)",
+        "rgba(245, 158, 11, 1)",
+      ],
+      "Processing (planned)": [
+        "rgba(139, 92, 246, 0.8)",
+        "rgba(139, 92, 246, 1)",
+      ],
+      Pending: ["rgba(239, 68, 68, 0.8)", "rgba(239, 68, 68, 1)"],
+      Solved: ["rgba(16, 185, 129, 0.8)", "rgba(16, 185, 129, 1)"],
+      Closed: ["rgba(107, 114, 128, 0.8)", "rgba(107, 114, 128, 1)"],
     };
 
     statusOrder.forEach((status) => {
@@ -648,8 +714,12 @@ export default function SuperAdminDashboard() {
         {
           label: "Tickets by Status",
           data,
-          backgroundColor: labels.map(status => colors[status]?.[0] || "rgba(156, 163, 175, 0.8)"),
-          borderColor: labels.map(status => colors[status]?.[1] || "rgba(156, 163, 175, 1)"),
+          backgroundColor: labels.map(
+            (status) => colors[status]?.[0] || "rgba(156, 163, 175, 0.8)"
+          ),
+          borderColor: labels.map(
+            (status) => colors[status]?.[1] || "rgba(156, 163, 175, 1)"
+          ),
           borderWidth: 1,
         },
       ],
@@ -662,7 +732,9 @@ export default function SuperAdminDashboard() {
       const cat = t.itilcategory_label || "Unknown";
       counts.set(cat, (counts.get(cat) || 0) + 1);
     });
-    const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const sorted = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
     const labels = sorted.map(([k]) => k);
     const data = sorted.map(([, v]) => v);
     return {
@@ -691,20 +763,20 @@ export default function SuperAdminDashboard() {
       },
       tooltip: {
         callbacks: {
-          label: function(context) {
+          label: function (context) {
             return `${context.dataset.label}: ${Math.round(context.parsed.y)}`;
-          }
-        }
-      }
+          },
+        },
+      },
     },
     scales: {
       y: {
         beginAtZero: true,
         ticks: {
           stepSize: 1,
-          callback: function(value) {
+          callback: function (value) {
             return Math.round(value);
-          }
+          },
         },
         title: {
           display: true,
@@ -725,7 +797,7 @@ export default function SuperAdminDashboard() {
             <div
               key={`primary-stat-${idx}`}
               className={`h-32 rounded-xl border border-white/30 bg-white/50 animate-pulse ${
-                idx === 0 ? 'ring-2 ring-indigo-100' : ''
+                idx === 0 ? "ring-2 ring-indigo-100" : ""
               }`}
             />
           ))}
@@ -775,23 +847,23 @@ export default function SuperAdminDashboard() {
     try {
       const transformedTickets = tickets.map((ticket) => ({
         id: ticket.id,
-  
+
         // Name (PDF uses ticket.name)
         name: ticket.name,
-  
+
         // PDF uses status_label, not status
         status_label: ticket.status_label,
-  
+
         // priority_label must match GLPI field
         priority_label: ticket.priority_label,
-  
+
         // requester label expected in PDF
         _users_requester_label: ticket._users_requester_label,
-  
+
         // created_at expected in PDF
         created_at: ticket.created_at,
       }));
-  
+
       const res = await fetch("/api/export/pdf", {
         method: "POST",
         headers: {
@@ -802,83 +874,92 @@ export default function SuperAdminDashboard() {
           title: "TickIT Hub - Admin Ticket Report",
         }),
       });
-  
+
       if (!res.ok) {
         console.error("PDF export failed!");
         return;
       }
-  
+
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
-  
+
       const a = document.createElement("a");
       a.href = url;
       a.download = "admin-ticket-report.pdf";
       a.click();
-  
+
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.log("PDF error: ", err);
     }
   };
-  
-
 
   // Enhanced Informative StatCard Component with Lucide Icons
   // OPTIMIZED: Reduced padding, icon sizes, and spacing for better density
-  const StatCard = ({ 
-    title, 
-    value, 
-    color, 
-    icon: IconComponent, 
-    total, 
-    subtitle, 
-    trend, 
+  const StatCard = ({
+    title,
+    value,
+    color,
+    icon: IconComponent,
+    total,
+    subtitle,
+    trend,
     trendValue,
     metadata,
     priority = "normal",
     badge,
-    showProgress = true
+    showProgress = true,
   }) => {
-    const percentage = total > 0 && typeof value === 'number' ? ((value / total) * 100).toFixed(1) : 0;
+    const percentage =
+      total > 0 && typeof value === "number"
+        ? ((value / total) * 100).toFixed(1)
+        : 0;
     const isHighlight = priority === "highlight";
     const isLarge = priority === "large";
-    
+
     // Extract base color for progress bar
     const getProgressColor = () => {
-      if (color.includes('indigo')) return 'bg-indigo-500';
-      if (color.includes('sky')) return 'bg-sky-500';
-      if (color.includes('amber')) return 'bg-amber-500';
-      if (color.includes('green')) return 'bg-green-500';
-      if (color.includes('blue')) return 'bg-blue-500';
-      if (color.includes('emerald')) return 'bg-emerald-500';
-      if (color.includes('purple')) return 'bg-purple-500';
-      if (color.includes('red')) return 'bg-red-500';
-      if (color.includes('rose')) return 'bg-rose-500';
-      return 'bg-gray-500';
+      if (color.includes("indigo")) return "bg-indigo-500";
+      if (color.includes("sky")) return "bg-sky-500";
+      if (color.includes("amber")) return "bg-amber-500";
+      if (color.includes("green")) return "bg-green-500";
+      if (color.includes("blue")) return "bg-blue-500";
+      if (color.includes("emerald")) return "bg-emerald-500";
+      if (color.includes("purple")) return "bg-purple-500";
+      if (color.includes("red")) return "bg-red-500";
+      if (color.includes("rose")) return "bg-rose-500";
+      return "bg-gray-500";
     };
-    
+
     return (
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         whileHover={{ y: -2, scale: 1.01 }}
         className={`bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border ${
-          isHighlight ? 'border-indigo-300 shadow-xl ring-2 ring-indigo-100' : 
-          isLarge ? 'border-blue-200 shadow-lg' : 
-          'border-gray-200/60 shadow-md'
+          isHighlight
+            ? "border-indigo-300 shadow-xl ring-2 ring-indigo-100"
+            : isLarge
+            ? "border-blue-200 shadow-lg"
+            : "border-gray-200/60 shadow-md"
         } p-3 sm:p-4 hover:shadow-xl transition-all duration-300 relative overflow-hidden group`}
       >
         {/* Decorative gradient overlay for highlight */}
         {isHighlight && (
           <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-indigo-100/20 to-transparent rounded-bl-full pointer-events-none" />
         )}
-        
+
         <div className="relative">
           {/* Header with icon and badge - OPTIMIZED: Reduced icon size and padding */}
           <div className="flex items-start justify-between mb-2">
-            <div className={`p-2 sm:p-2.5 rounded-lg ${color} ${isHighlight ? 'ring-2 ring-indigo-200' : ''} transition-transform group-hover:scale-110 group-hover:rotate-3`}>
-              {IconComponent && <IconComponent className="w-4 h-4 sm:w-5 sm:h-5" />}
+            <div
+              className={`p-2 sm:p-2.5 rounded-lg ${color} ${
+                isHighlight ? "ring-2 ring-indigo-200" : ""
+              } transition-transform group-hover:scale-110 group-hover:rotate-3`}
+            >
+              {IconComponent && (
+                <IconComponent className="w-4 h-4 sm:w-5 sm:h-5" />
+              )}
             </div>
             <div className="flex flex-col items-end gap-0.5">
               {badge && (
@@ -887,38 +968,60 @@ export default function SuperAdminDashboard() {
                 </span>
               )}
               {trend && (
-                <div className={`flex items-center gap-0.5 text-xs font-semibold ${
-                  trend === 'up' ? 'text-green-600' : 
-                  trend === 'down' ? 'text-red-600' : 
-                  'text-gray-500'
-                }`}>
-                  {trend === 'up' ? <ArrowUpRight className="w-3 h-3" /> : trend === 'down' ? <ArrowDownRight className="w-3 h-3" /> : null}
+                <div
+                  className={`flex items-center gap-0.5 text-xs font-semibold ${
+                    trend === "up"
+                      ? "text-green-600"
+                      : trend === "down"
+                      ? "text-red-600"
+                      : "text-gray-500"
+                  }`}
+                >
+                  {trend === "up" ? (
+                    <ArrowUpRight className="w-3 h-3" />
+                  ) : trend === "down" ? (
+                    <ArrowDownRight className="w-3 h-3" />
+                  ) : null}
                   {trendValue && <span>{trendValue}</span>}
                 </div>
               )}
             </div>
           </div>
-          
+
           {/* Main value - OPTIMIZED: Reduced font sizes and margins */}
           <div className="mb-1.5">
-            <p className={`${isHighlight ? 'text-2xl sm:text-3xl' : isLarge ? 'text-xl sm:text-2xl' : 'text-xl sm:text-2xl'} font-bold text-gray-900 leading-tight`}>
-              {typeof value === 'number' ? value.toLocaleString() : value}
+            <p
+              className={`${
+                isHighlight
+                  ? "text-2xl sm:text-3xl"
+                  : isLarge
+                  ? "text-xl sm:text-2xl"
+                  : "text-xl sm:text-2xl"
+              } font-bold text-gray-900 leading-tight`}
+            >
+              {typeof value === "number" ? value.toLocaleString() : value}
             </p>
-            <p className="text-xs text-gray-600 font-medium mt-0.5 leading-tight">{title}</p>
+            <p className="text-xs text-gray-600 font-medium mt-0.5 leading-tight">
+              {title}
+            </p>
             {subtitle && (
-              <p className="text-xs text-gray-500 mt-0.5 leading-tight">{subtitle}</p>
+              <p className="text-xs text-gray-500 mt-0.5 leading-tight">
+                {subtitle}
+              </p>
             )}
           </div>
-          
+
           {/* Progress bar and percentage - OPTIMIZED: Reduced spacing */}
-          {showProgress && total > 0 && typeof value === 'number' && (
+          {showProgress && total > 0 && typeof value === "number" && (
             <div className="mt-2 space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-gray-500 font-medium">Of total</span>
-                <span className="text-gray-700 font-semibold">{percentage}%</span>
+                <span className="text-gray-700 font-semibold">
+                  {percentage}%
+                </span>
               </div>
               <div className="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                <motion.div 
+                <motion.div
                   initial={{ width: 0 }}
                   animate={{ width: `${Math.min(percentage, 100)}%` }}
                   transition={{ duration: 0.8, ease: "easeOut" }}
@@ -927,7 +1030,7 @@ export default function SuperAdminDashboard() {
               </div>
             </div>
           )}
-          
+
           {/* Metadata/Additional info - OPTIMIZED: Reduced spacing */}
           {metadata && (
             <div className="mt-2 pt-2 border-t border-gray-200">
@@ -946,7 +1049,9 @@ export default function SuperAdminDashboard() {
       animate={{ opacity: 1, x: 0 }}
       className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4"
     >
-      <h3 className="font-semibold text-gray-900 mb-2 text-xs sm:text-sm">Quick Actions</h3>
+      <h3 className="font-semibold text-gray-900 mb-2 text-xs sm:text-sm">
+        Quick Actions
+      </h3>
       <div className="grid grid-cols-2 gap-2">
         <button
           onClick={() => (window.location.href = "/chat")}
@@ -978,7 +1083,9 @@ export default function SuperAdminDashboard() {
       transition={{ delay: 0.2 }}
       className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4"
     >
-      <h3 className="font-semibold text-gray-900 mb-2 text-xs sm:text-sm">Recent Activity</h3>
+      <h3 className="font-semibold text-gray-900 mb-2 text-xs sm:text-sm">
+        Recent Activity
+      </h3>
       <div className="space-y-1.5 sm:space-y-2">
         {tickets.slice(0, 4).map((ticket, index) => (
           <div
@@ -987,16 +1094,32 @@ export default function SuperAdminDashboard() {
           >
             <div
               className={`w-2 h-2 rounded-full ${
-                ((ticket.status_label || ticket.status || "").toLowerCase().includes("new") ||
-                 (ticket.status_label || ticket.status || "").toLowerCase().includes("open"))
+                (ticket.status_label || ticket.status || "")
+                  .toLowerCase()
+                  .includes("new") ||
+                (ticket.status_label || ticket.status || "")
+                  .toLowerCase()
+                  .includes("open")
                   ? "bg-red-500"
-                  : ((ticket.status_label || ticket.status || "").toLowerCase().includes("progress") ||
-                     (ticket.status_label || ticket.status || "").toLowerCase().includes("processing") ||
-                     (ticket.status_label || ticket.status || "").toLowerCase().includes("assigned") ||
-                     (ticket.status_label || ticket.status || "").toLowerCase().includes("planned"))
+                  : (ticket.status_label || ticket.status || "")
+                      .toLowerCase()
+                      .includes("progress") ||
+                    (ticket.status_label || ticket.status || "")
+                      .toLowerCase()
+                      .includes("processing") ||
+                    (ticket.status_label || ticket.status || "")
+                      .toLowerCase()
+                      .includes("assigned") ||
+                    (ticket.status_label || ticket.status || "")
+                      .toLowerCase()
+                      .includes("planned")
                   ? "bg-blue-500"
-                  : ((ticket.status_label || ticket.status || "").toLowerCase().includes("solved") ||
-                     (ticket.status_label || ticket.status || "").toLowerCase().includes("resolved"))
+                  : (ticket.status_label || ticket.status || "")
+                      .toLowerCase()
+                      .includes("solved") ||
+                    (ticket.status_label || ticket.status || "")
+                      .toLowerCase()
+                      .includes("resolved")
                   ? "bg-green-500"
                   : "bg-gray-500"
               }`}
@@ -1034,7 +1157,7 @@ export default function SuperAdminDashboard() {
         if (loading && tickets.length === 0) {
           return <DashboardLoading />;
         }
-        
+
         return (
           <div className="space-y-4">
             {/* Header with Time Filter - OPTIMIZED: Reduced vertical spacing */}
@@ -1045,7 +1168,7 @@ export default function SuperAdminDashboard() {
             >
               <div>
                 <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                  Welcome, {user?.full_name || 'User'}.
+                  Welcome, {user?.full_name || "User"}.
                 </h1>
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
@@ -1084,7 +1207,11 @@ export default function SuperAdminDashboard() {
                       : "All time"
                   }`}
                   priority="highlight"
-                  metadata={stats.ticketsToday > 0 ? `${stats.ticketsToday} created today` : "No tickets today"}
+                  metadata={
+                    stats.ticketsToday > 0
+                      ? `${stats.ticketsToday} created today`
+                      : "No tickets today"
+                  }
                 />
                 <StatCard
                   title="Active Tickets"
@@ -1094,7 +1221,11 @@ export default function SuperAdminDashboard() {
                   total={stats.totalTickets}
                   subtitle="Requiring attention"
                   metadata={`${stats.NewTickets} new, ${stats.PendingTickets} pending`}
-                  badge={stats.highPriorityTickets > 0 ? `${stats.highPriorityTickets} high priority` : undefined}
+                  badge={
+                    stats.highPriorityTickets > 0
+                      ? `${stats.highPriorityTickets} high priority`
+                      : undefined
+                  }
                 />
                 <StatCard
                   title="In Progress"
@@ -1111,7 +1242,13 @@ export default function SuperAdminDashboard() {
                   color="bg-emerald-500/10 text-emerald-600"
                   icon={Target}
                   subtitle={`${stats.completedTickets} completed`}
-                  metadata={stats.avgResolutionTime > 0 ? `Avg resolution: ${parseFloat(stats.avgResolutionTime).toFixed(1)}h` : "No resolved tickets"}
+                  metadata={
+                    stats.avgResolutionTime > 0
+                      ? `Avg resolution: ${parseFloat(
+                          stats.avgResolutionTime
+                        ).toFixed(1)}h`
+                      : "No resolved tickets"
+                  }
                   showProgress={false}
                 />
               </div>
@@ -1126,7 +1263,9 @@ export default function SuperAdminDashboard() {
                   {stats.avgTicketAge > 0 && (
                     <div className="flex items-center gap-1 text-xs text-gray-500">
                       <Timer className="w-3 h-3" />
-                      <span>Avg age: {parseFloat(stats.avgTicketAge).toFixed(1)}h</span>
+                      <span>
+                        Avg age: {parseFloat(stats.avgTicketAge).toFixed(1)}h
+                      </span>
                     </div>
                   )}
                 </div>
@@ -1138,7 +1277,13 @@ export default function SuperAdminDashboard() {
                     icon={AlertCircle}
                     total={stats.totalTickets}
                     subtitle="Awaiting assignment"
-                    metadata={stats.veryHighPriority > 0 || stats.highPriority > 0 ? `${stats.veryHighPriority + stats.highPriority} high priority` : "All normal priority"}
+                    metadata={
+                      stats.veryHighPriority > 0 || stats.highPriority > 0
+                        ? `${
+                            stats.veryHighPriority + stats.highPriority
+                          } high priority`
+                        : "All normal priority"
+                    }
                     badge={stats.NewTickets > 0 ? "Urgent" : undefined}
                   />
                   <StatCard
@@ -1148,7 +1293,13 @@ export default function SuperAdminDashboard() {
                     icon={Clock}
                     total={stats.totalTickets}
                     subtitle="Awaiting response"
-                    metadata={stats.avgTicketAge > 0 ? `Avg wait: ${parseFloat(stats.avgTicketAge).toFixed(1)}h` : "No pending tickets"}
+                    metadata={
+                      stats.avgTicketAge > 0
+                        ? `Avg wait: ${parseFloat(stats.avgTicketAge).toFixed(
+                            1
+                          )}h`
+                        : "No pending tickets"
+                    }
                   />
                   <StatCard
                     title="Assigned"
@@ -1157,7 +1308,11 @@ export default function SuperAdminDashboard() {
                     value={stats.assignedTickets}
                     total={stats.totalTickets}
                     subtitle="In active work"
-                    metadata={stats.assignedTickets > 0 ? "Team members working" : "No assigned tickets"}
+                    metadata={
+                      stats.assignedTickets > 0
+                        ? "Team members working"
+                        : "No assigned tickets"
+                    }
                   />
                   <StatCard
                     title="Planned"
@@ -1166,7 +1321,11 @@ export default function SuperAdminDashboard() {
                     value={stats.plannedTickets}
                     total={stats.totalTickets}
                     subtitle="Scheduled"
-                    metadata={stats.plannedTickets > 0 ? "Scheduled for future" : "No planned tickets"}
+                    metadata={
+                      stats.plannedTickets > 0
+                        ? "Scheduled for future"
+                        : "No planned tickets"
+                    }
                   />
                   <StatCard
                     title="Resolved"
@@ -1175,7 +1334,14 @@ export default function SuperAdminDashboard() {
                     icon={CheckCircle2}
                     total={stats.totalTickets}
                     subtitle="Successfully solved"
-                    metadata={stats.completedTickets > 0 ? `${((stats.ResolvedTickets / stats.completedTickets) * 100).toFixed(0)}% of completed` : "No resolved tickets"}
+                    metadata={
+                      stats.completedTickets > 0
+                        ? `${(
+                            (stats.ResolvedTickets / stats.completedTickets) *
+                            100
+                          ).toFixed(0)}% of completed`
+                        : "No resolved tickets"
+                    }
                   />
                   <StatCard
                     title="Closed"
@@ -1184,7 +1350,11 @@ export default function SuperAdminDashboard() {
                     icon={FileText}
                     total={stats.totalTickets}
                     subtitle="Finalized"
-                    metadata={stats.ClosedTickets > 0 ? "No further action" : "No closed tickets"}
+                    metadata={
+                      stats.ClosedTickets > 0
+                        ? "No further action"
+                        : "No closed tickets"
+                    }
                   />
                 </div>
               </div>
@@ -1205,7 +1375,11 @@ export default function SuperAdminDashboard() {
                     icon={AlertCircle}
                     total={stats.totalTickets}
                     subtitle="Critical issues"
-                    metadata={stats.veryHighPriority > 0 ? "Immediate attention" : "No critical tickets"}
+                    metadata={
+                      stats.veryHighPriority > 0
+                        ? "Immediate attention"
+                        : "No critical tickets"
+                    }
                     showProgress={true}
                   />
                   <StatCard
@@ -1215,7 +1389,11 @@ export default function SuperAdminDashboard() {
                     icon={CircleDot}
                     total={stats.totalTickets}
                     subtitle="Important issues"
-                    metadata={stats.highPriority > 0 ? "Needs attention" : "No high priority"}
+                    metadata={
+                      stats.highPriority > 0
+                        ? "Needs attention"
+                        : "No high priority"
+                    }
                     showProgress={true}
                   />
                   <StatCard
@@ -1225,7 +1403,11 @@ export default function SuperAdminDashboard() {
                     icon={CircleDot}
                     total={stats.totalTickets}
                     subtitle="Standard priority"
-                    metadata={stats.mediumPriority > 0 ? "Normal workflow" : "No medium priority"}
+                    metadata={
+                      stats.mediumPriority > 0
+                        ? "Normal workflow"
+                        : "No medium priority"
+                    }
                     showProgress={true}
                   />
                   <StatCard
@@ -1235,7 +1417,11 @@ export default function SuperAdminDashboard() {
                     icon={CircleDot}
                     total={stats.totalTickets}
                     subtitle="Low priority"
-                    metadata={stats.lowPriority > 0 ? "Can be deferred" : "No low priority"}
+                    metadata={
+                      stats.lowPriority > 0
+                        ? "Can be deferred"
+                        : "No low priority"
+                    }
                     showProgress={true}
                   />
                 </div>
@@ -1257,7 +1443,10 @@ export default function SuperAdminDashboard() {
                   {/* Chart Time Range Filter */}
                   <div className="flex items-center justify-end">
                     <div className="flex items-center gap-2">
-                      <label htmlFor="chartTimeRange" className="text-xs text-gray-600 font-medium">
+                      <label
+                        htmlFor="chartTimeRange"
+                        className="text-xs text-gray-600 font-medium"
+                      >
                         Chart Period:
                       </label>
                       <select
@@ -1274,7 +1463,7 @@ export default function SuperAdminDashboard() {
                       </select>
                     </div>
                   </div>
-                  
+
                   <div className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4">
                     <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
                       Tickets Over Time
@@ -1290,7 +1479,12 @@ export default function SuperAdminDashboard() {
                               ...lineChartOptions.scales.x,
                               title: {
                                 ...lineChartOptions.scales.x.title,
-                                text: chartTimeRange === "24h" ? "Hour" : chartTimeRange === "all" ? "Month" : "Date",
+                                text:
+                                  chartTimeRange === "24h"
+                                    ? "Hour"
+                                    : chartTimeRange === "all"
+                                    ? "Month"
+                                    : "Date",
                               },
                             },
                           },
@@ -1318,15 +1512,23 @@ export default function SuperAdminDashboard() {
                               },
                               tooltip: {
                                 callbacks: {
-                                  label: function(context) {
-                                    const label = context.label || '';
-                                    const value = Math.round(context.parsed || 0);
-                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                                    const percentage = total > 0 ? ((value / total) * 100).toFixed(0) : 0;
+                                  label: function (context) {
+                                    const label = context.label || "";
+                                    const value = Math.round(
+                                      context.parsed || 0
+                                    );
+                                    const total = context.dataset.data.reduce(
+                                      (a, b) => a + b,
+                                      0
+                                    );
+                                    const percentage =
+                                      total > 0
+                                        ? ((value / total) * 100).toFixed(0)
+                                        : 0;
                                     return `${label}: ${value} (${percentage}%)`;
-                                  }
-                                }
-                              }
+                                  },
+                                },
+                              },
                             },
                           }}
                         />
@@ -1351,96 +1553,101 @@ export default function SuperAdminDashboard() {
                 </div>
               </div>
             </div>
-
-            
           </div>
         );
         break;
 
-        case "tickets":
-          return (
-            <>
+      case "tickets":
+        return (
+          <>
+            <div className="mb-4 flex flex-wrap gap-2 sm:gap-3 items-end justify-end">
+              <button
+                onClick={() => (window.location.href = "/tickets/glpi")}
+                className="cursor-pointer flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-white border text-black border-gray-200 rounded-lg sm:rounded-xl hover:shadow-md transition-shadow text-xs sm:text-sm font-medium whitespace-nowrap"
+              >
+                GLPI ↑
+              </button>
 
-              <div className="mb-4 flex flex-wrap gap-2 sm:gap-3 items-end justify-end">
-                  <button
-                    onClick={() => (window.location.href = "/tickets/glpi")}
-                    className="cursor-pointer flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-white border text-black border-gray-200 rounded-lg sm:rounded-xl hover:shadow-md transition-shadow text-xs sm:text-sm font-medium whitespace-nowrap"
-                  >
-                    GLPI ↑
-                  </button>
+              <button
+                onClick={() => (window.location.href = "/tickets/email")}
+                className="cursor-pointer flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-white border text-black border-gray-200 rounded-lg sm:rounded-xl hover:shadow-md transition-shadow text-xs sm:text-sm font-medium whitespace-nowrap"
+              >
+                Email ↑
+              </button>
 
-                  <button
-                    onClick={() => (window.location.href = "/tickets/email")}
-                    className="cursor-pointer flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-white border text-black border-gray-200 rounded-lg sm:rounded-xl hover:shadow-md transition-shadow text-xs sm:text-sm font-medium whitespace-nowrap"
-                  >
-                    Email ↑
-                  </button>
-
-                  <button
-                    onClick={() => (window.location.href = "/tickets/solman")}
-                    className="cursor-pointer flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-white border text-black border-gray-200 rounded-lg sm:rounded-xl hover:shadow-md transition-shadow text-xs sm:text-sm font-medium whitespace-nowrap"
-                  >
-                    Solman ↑
-                  </button>
-                </div>
-              {/* Desktop Table View */}
-              <div className="hidden md:block overflow-x-auto w-full rounded-xl border border-gray-200 shadow-md bg-white/70 backdrop-blur">
-                
-                <table className="w-full border-collapse">
-                  <thead className="bg-gray-50 text-gray-700 text-sm">
-                    <tr>
-                      {["ID", "Name", "Status", "Priority", "Category", "Requester"].map((h) => (
-                        <th
-                          key={h}
-                          className="py-3 px-4 font-semibold border-b border-gray-200 text-left"
-                        >
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-
-                  <tbody className="text-sm text-gray-800">
-                    {tickets.map((t, idx) => (
-                      <tr
-                        key={t.id}
-                        className={`transition-all ${
-                          idx % 2 === 0 ? "bg-white/50" : "bg-white"
-                        } hover:bg-blue-50 cursor-pointer`}
+              <button
+                onClick={() => (window.location.href = "/tickets/solman")}
+                className="cursor-pointer flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-white border text-black border-gray-200 rounded-lg sm:rounded-xl hover:shadow-md transition-shadow text-xs sm:text-sm font-medium whitespace-nowrap"
+              >
+                Solman ↑
+              </button>
+            </div>
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto w-full rounded-xl border border-gray-200 shadow-md bg-white/70 backdrop-blur">
+              <table className="w-full border-collapse">
+                <thead className="bg-gray-50 text-gray-700 text-sm">
+                  <tr>
+                    {[
+                      "ID",
+                      "Name",
+                      "Status",
+                      "Priority",
+                      "Category",
+                      "Requester",
+                    ].map((h) => (
+                      <th
+                        key={h}
+                        className="py-3 px-4 font-semibold border-b border-gray-200 text-left"
                       >
-                        {/* ID */}
-                        <td className="py-3 px-4 border-b border-gray-200 font-medium text-gray-900">
-                          #{t.id}
-                        </td>
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
 
-                        {/* Name */}
-                        <td className="py-3 px-4 border-b border-gray-200 max-w-[260px] truncate">
-                          {t.name}
-                        </td>
+                <tbody className="text-sm text-gray-800">
+                  {tickets.map((t, idx) => (
+                    <tr
+                      key={t.id}
+                      className={`transition-all ${
+                        idx % 2 === 0 ? "bg-white/50" : "bg-white"
+                      } hover:bg-blue-50 cursor-pointer`}
+                    >
+                      {/* ID */}
+                      <td className="py-3 px-4 border-b border-gray-200 font-medium text-gray-900">
+                        #{t.id}
+                      </td>
 
-                        {/* Status Label Badge */}
-                        <td className="py-3 px-2 border-b border-gray-200">
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-semibold
+                      {/* Name */}
+                      <td className="py-3 px-4 border-b border-gray-200 max-w-[260px] truncate">
+                        {t.name}
+                      </td>
+
+                      {/* Status Label Badge */}
+                      <td className="py-3 px-2 border-b border-gray-200">
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-semibold
                               ${
                                 {
                                   New: "bg-blue-100 text-blue-700",
-                                  "Processing (assigned)": "bg-yellow-100 text-yellow-700",
-                                  "Processing (planned)": "bg-yellow-100 text-yellow-700",
+                                  "Processing (assigned)":
+                                    "bg-yellow-100 text-yellow-700",
+                                  "Processing (planned)":
+                                    "bg-yellow-100 text-yellow-700",
                                   Solved: "bg-green-100 text-green-700",
                                   Closed: "bg-gray-200 text-gray-700",
                                 }[t.status_label] || "bg-gray-100 text-gray-700"
                               }
                             `}
-                          >
-                            {t.status_label}
-                          </span>
-                        </td>
+                        >
+                          {t.status_label}
+                        </span>
+                      </td>
 
-                        {/* Priority Badge */}
-                        <td className="py-3 px-2 border-b border-gray-200">
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-semibold
+                      {/* Priority Badge */}
+                      <td className="py-3 px-2 border-b border-gray-200">
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-semibold
                               ${
                                 {
                                   "Very High": "bg-red-100 text-red-700",
@@ -1448,64 +1655,67 @@ export default function SuperAdminDashboard() {
                                   Medium: "bg-yellow-100 text-yellow-700",
                                   Low: "bg-green-100 text-green-700",
                                   "Very Low": "bg-gray-100 text-gray-600",
-                                }[t.priority_label] || "bg-gray-100 text-gray-700"
+                                }[t.priority_label] ||
+                                "bg-gray-100 text-gray-700"
                               }
                             `}
-                          >
-                            {t.priority_label}
-                          </span>
-                        </td>
+                        >
+                          {t.priority_label}
+                        </span>
+                      </td>
 
-                        {/* Category */}
-                        <td className="py-1 px-2 border-b border-gray-200">
-                          <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
-                            {t.itilcategory_label}
-                          </span>
-                        </td>
+                      {/* Category */}
+                      <td className="py-1 px-2 border-b border-gray-200">
+                        <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
+                          {t.itilcategory_label}
+                        </span>
+                      </td>
 
-                        {/* Requester */}
-                        <td className="py-3 px-2 border-b border-gray-200">
-                          {t.users?.full_name}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                      {/* Requester */}
+                      <td className="py-3 px-2 border-b border-gray-200">
+                        {t.users?.full_name}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-              {/* Mobile Card View */}
-              <div className="md:hidden space-y-3">
-                {tickets.map((t) => (
-                  <div
-                    key={t.id}
-                    className="bg-white/70 backdrop-blur rounded-xl border border-gray-200 shadow-md p-4"
-                  >
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs text-gray-500 mb-1">#{t.id}</div>
-                        <div className="font-medium text-gray-900 text-sm mb-2 line-clamp-2">
-                          {t.name}
-                        </div>
+            {/* Mobile Card View */}
+            <div className="md:hidden space-y-3">
+              {tickets.map((t) => (
+                <div
+                  key={t.id}
+                  className="bg-white/70 backdrop-blur rounded-xl border border-gray-200 shadow-md p-4"
+                >
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs text-gray-500 mb-1">#{t.id}</div>
+                      <div className="font-medium text-gray-900 text-sm mb-2 line-clamp-2">
+                        {t.name}
                       </div>
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap flex-shrink-0
+                    </div>
+                    <span
+                      className={`px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap flex-shrink-0
                           ${
                             {
                               New: "bg-blue-100 text-blue-700",
-                              "Processing (assigned)": "bg-yellow-100 text-yellow-700",
-                              "Processing (planned)": "bg-yellow-100 text-yellow-700",
+                              "Processing (assigned)":
+                                "bg-yellow-100 text-yellow-700",
+                              "Processing (planned)":
+                                "bg-yellow-100 text-yellow-700",
                               Solved: "bg-green-100 text-green-700",
                               Closed: "bg-gray-200 text-gray-700",
                             }[t.status_label] || "bg-gray-100 text-gray-700"
                           }
                         `}
-                      >
-                        {t.status_label}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-semibold
+                    >
+                      {t.status_label}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <span
+                      className={`px-2 py-1 rounded-full text-xs font-semibold
                           ${
                             {
                               "Very High": "bg-red-100 text-red-700",
@@ -1516,25 +1726,25 @@ export default function SuperAdminDashboard() {
                             }[t.priority_label] || "bg-gray-100 text-gray-700"
                           }
                         `}
-                      >
-                        {t.priority_label}
+                    >
+                      {t.priority_label}
+                    </span>
+                    <span className="px-2 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
+                      {t.itilcategory_label}
+                    </span>
+                    {t.users?.full_name && (
+                      <span className="px-2 py-1 rounded-full bg-gray-100 text-gray-700 text-xs">
+                        {t.users.full_name}
                       </span>
-                      <span className="px-2 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
-                        {t.itilcategory_label}
-                      </span>
-                      {t.users?.full_name && (
-                        <span className="px-2 py-1 rounded-full bg-gray-100 text-gray-700 text-xs">
-                          {t.users.full_name}
-                        </span>
-                      )}
-                    </div>
+                    )}
                   </div>
-                ))}
-              </div>
-            </>
-          );
+                </div>
+              ))}
+            </div>
+          </>
+        );
         break;
-        // ... keep other cases (tickets, teams, reports, kb, settings) the same
+      // ... keep other cases (tickets, teams, reports, settings) the same
       default:
         return (
           <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6">
@@ -1574,7 +1784,7 @@ export default function SuperAdminDashboard() {
       console.error("Logout error", error);
     } finally {
       // Clear localStorage
-      if (typeof window !== 'undefined') {
+      if (typeof window !== "undefined") {
         localStorage.clear();
       }
       router.push("/login");
@@ -1599,20 +1809,44 @@ export default function SuperAdminDashboard() {
             aria-label="Toggle menu"
           >
             {sidebarOpen ? (
-              <svg className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              <svg
+                className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
               </svg>
             ) : (
-              <svg className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              <svg
+                className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4 6h16M4 12h16M4 18h16"
+                />
               </svg>
             )}
           </button>
           <div className="p-1.5 sm:p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg sm:rounded-xl shadow-lg">
-            <span className="text-white font-bold text-base sm:text-lg">PG</span>
+            <span className="text-white font-bold text-base sm:text-lg">
+              PG
+            </span>
           </div>
           <div>
-            <p className="text-xs sm:text-lg font-semibold text-gray-900">PowerGrid Super Admin</p>
+            <p className="text-xs sm:text-lg font-semibold text-gray-900">
+              PowerGrid Super Admin
+            </p>
             {/* <p className="text-xs text-gray-500 hidden sm:block">Orchestrating enterprise support</p> */}
           </div>
         </div>
@@ -1652,10 +1886,10 @@ export default function SuperAdminDashboard() {
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
-              transition={{ 
-                type: "spring", 
-                stiffness: 300, 
-                damping: 30
+              transition={{
+                type: "spring",
+                stiffness: 300,
+                damping: 30,
               }}
               className="fixed left-0 top-0 z-50 w-64 sm:w-72 md:w-80 lg:w-64 h-screen bg-white/95 backdrop-blur-xl shadow-2xl overflow-y-auto border-r border-gray-200/50"
             >
@@ -1667,7 +1901,9 @@ export default function SuperAdminDashboard() {
                       <span className="text-white font-bold text-sm">PG</span>
                     </div>
                     <div>
-                      <p className="text-xs sm:text-sm font-semibold text-gray-900">PowerGrid</p>
+                      <p className="text-xs sm:text-sm font-semibold text-gray-900">
+                        PowerGrid
+                      </p>
                       <p className="text-xs text-gray-500">Admin Portal</p>
                     </div>
                   </div>
@@ -1676,50 +1912,54 @@ export default function SuperAdminDashboard() {
                     className="p-2 hover:bg-gray-100 rounded-lg transition-all duration-200 active:scale-95"
                     aria-label="Close menu"
                   >
-                    <svg className="w-5 h-5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    <svg
+                      className="w-5 h-5 text-gray-700"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M6 18L18 6M6 6l12 12"
+                      />
                     </svg>
                   </button>
                 </div>
-            {/* Navigation */}
-            <nav className="space-y-1 sm:space-y-2">
-              <SidebarButton
-                tab="dashboard"
-                icon={<LayoutDashboard size = {20} />}
-                label="Dashboard"
-                isActive={activeTab === "dashboard"}
-              />
-              <SidebarButton
-                tab="tickets"
-                icon={<Tags size = {20} />}
-                label="Tickets"
-                isActive={activeTab === "tickets"}
-              />
-              <SidebarButton
-                tab="teams"
-                icon={<Users size = {20} />}
-                label="Teams & Agents"
-                isActive={activeTab === "teams"}
-              />
-              <SidebarButton
-                tab="reports"
-                icon={<ChartNoAxesCombined size = {20} />}
-                label="Reports & Analytics"
-                isActive={activeTab === "reports"}
-              />
-              <SidebarButton
-                tab="kb"
-                icon={<BookCopy size = {20} />}
-                label="Knowledge Base"
-                isActive={activeTab === "kb"}
-              />
-              <SidebarButton
-                tab="settings"
-                icon={<Settings size = {20} />}
-                label="Settings"
-                isActive={activeTab === "settings"}
-              />
-            </nav>
+                {/* Navigation */}
+                <nav className="space-y-1 sm:space-y-2">
+                  <SidebarButton
+                    tab="dashboard"
+                    icon={<LayoutDashboard size={20} />}
+                    label="Dashboard"
+                    isActive={activeTab === "dashboard"}
+                  />
+                  <SidebarButton
+                    tab="tickets"
+                    icon={<Tags size={20} />}
+                    label="Tickets"
+                    isActive={activeTab === "tickets"}
+                  />
+                  <SidebarButton
+                    tab="teams"
+                    icon={<Users size={20} />}
+                    label="Teams & Agents"
+                    isActive={activeTab === "teams"}
+                  />
+                  <SidebarButton
+                    tab="reports"
+                    icon={<ChartNoAxesCombined size={20} />}
+                    label="Reports & Analytics"
+                    isActive={activeTab === "reports"}
+                  />
+                  <SidebarButton
+                    tab="settings"
+                    icon={<Settings size={20} />}
+                    label="Settings"
+                    isActive={activeTab === "settings"}
+                  />
+                </nav>
 
                 {/* User Profile */}
                 <motion.div
@@ -1730,13 +1970,17 @@ export default function SuperAdminDashboard() {
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
-                      <span className="text-white font-semibold text-sm">{user?.full_name?.charAt(0) || 'U'}</span>
+                      <span className="text-white font-semibold text-sm">
+                        {user?.full_name?.charAt(0) || "U"}
+                      </span>
                     </div>
                     <div>
                       <p className="text-sm font-medium text-gray-900">
-                      {user?.full_name || 'User'}
+                        {user?.full_name || "User"}
                       </p>
-                      <p className="text-xs text-gray-500">{user?.role == 'admin' ? 'Administrator' : 'Employee'}</p>
+                      <p className="text-xs text-gray-500">
+                        {user?.role == "admin" ? "Administrator" : "Employee"}
+                      </p>
                     </div>
                   </div>
                 </motion.div>

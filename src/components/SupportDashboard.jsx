@@ -51,6 +51,13 @@ export default function SupportDashboard() {
         // Use user_id as primary (tickets are assigned to user_id, not glpi_id)
         const userId = user.user_id;
 
+        console.log("SupportDashboard: Fetching tickets for user:", userId);
+        console.log("SupportDashboard: User object:", {
+          user_id: user.user_id,
+          email: user.email,
+          role: user.role,
+        });
+
         const myTicketsQuery = supabase
           .from("ticket_details")
           .select(
@@ -65,6 +72,30 @@ export default function SupportDashboard() {
 
         const { data: myAssignedTickets, error: ticketsError } =
           await myTicketsQuery;
+
+        console.log("SupportDashboard: Query result:", {
+          ticketsFound: myAssignedTickets?.length || 0,
+          error: ticketsError?.message,
+          userId: userId,
+        });
+
+        // Also check all tickets assigned to this user (regardless of status) for debugging
+        const { data: allAssignedTickets } = await supabase
+          .from("ticket_details")
+          .select("id, name, status_id, status_label, _users_id_assign")
+          .eq("_users_id_assign", userId);
+
+        console.log(
+          "SupportDashboard: All tickets assigned (any status):",
+          allAssignedTickets?.length || 0
+        );
+        if (allAssignedTickets && allAssignedTickets.length > 0) {
+          allAssignedTickets.forEach((t) => {
+            console.log(
+              `  - Ticket #${t.id}: ${t.name} - Status: ${t.status_label} (${t.status_id})`
+            );
+          });
+        }
 
         if (ticketsError) {
           // If error is about missing column, return empty array
@@ -98,7 +129,30 @@ export default function SupportDashboard() {
 
     // Auto-refresh every 30 seconds
     const interval = setInterval(fetchTickets, 30000);
-    return () => clearInterval(interval);
+
+    // Real-time subscription for ticket updates (reassignments, status changes)
+    const ticketSubscription = supabase
+      .channel(`ticket-updates-${user.user_id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "ticket_details",
+          filter: `_users_id_assign=eq.${user.user_id}`,
+        },
+        (payload) => {
+          console.log("Ticket updated (real-time):", payload);
+          // Refresh tickets when a ticket assigned to this user is updated
+          fetchTickets();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      clearInterval(interval);
+      ticketSubscription.unsubscribe();
+    };
   }, [mounted, user, filterSource, searchTerm]);
 
   // Filter tickets
@@ -142,7 +196,7 @@ export default function SupportDashboard() {
         body: JSON.stringify({
           ticket_id: ticketId,
           status_id: newStatusId,
-          user_id: user.glpi_id || user.user_id,
+          user_id: user.user_id, // Use user_id (not glpi_id) for consistency
         }),
       });
 
@@ -304,6 +358,7 @@ export default function SupportDashboard() {
 
                   <div className="flex flex-col gap-2">
                     <select
+                      data-ticket-id={ticket.id}
                       onChange={(e) =>
                         handleUpdateStatus(ticket.id, parseInt(e.target.value))
                       }

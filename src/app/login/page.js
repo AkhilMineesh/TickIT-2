@@ -72,13 +72,8 @@ export default function LoginPage() {
       if (userRow.role === "super admin") {
         destination = "/super_admin";
       } else if (userRow.role === "admin") {
-        // If admin has team_id, they're a team head - send to support dashboard
-        // Otherwise, they're a regular admin - send to admin dashboard
-        if (userRow.team_id) {
-          destination = "/support";
-        } else {
-          destination = "/admin";
-        }
+        // Admins always go to admin dashboard (not support dashboard)
+        destination = "/admin";
       }
 
       setStatusMessage("Authentication succeeded. Redirecting…");

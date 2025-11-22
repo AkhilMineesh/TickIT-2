@@ -5,7 +5,6 @@ import {
   Tags,
   Users,
   ChartNoAxesCombined,
-  BookCopy,
   Settings,
   Ticket,
   Activity,
@@ -24,8 +23,9 @@ import {
   Target,
   UserCheck,
   ArrowLeft,
+  X,
 } from "lucide-react";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import Head from "next/head";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -36,6 +36,7 @@ import { clearUser, getUser } from "@/lib/auth";
 import TicketStats from "./dashboard/TicketStats";
 import EnhancedTicketDetail from "./tickets/EnhancedTicketDetail";
 import NotificationBell from "./NotificationBell";
+import ReassignModal from "./tickets/ReassignModal";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -79,11 +80,16 @@ export default function AdminDashboard() {
   const [teamMembers, setTeamMembers] = useState([]); // Store team members
   const [groupInfo, setGroupInfo] = useState(null); // Store group information
   const [loadingTeam, setLoadingTeam] = useState(false); // Loading state for team data
+  const [reassignModalOpen, setReassignModalOpen] = useState(false);
+  const [ticketToReassign, setTicketToReassign] = useState(null);
+  const [slaTrackingMap, setSlaTrackingMap] = useState({}); // Map ticket_id -> SLA tracking data
+  const [reassignSuccessMessage, setReassignSuccessMessage] = useState(null);
+  const [reassignmentMap, setReassignmentMap] = useState({}); // Map ticket_id -> { to_user_id, to_user_name, reassigned_at }
 
   // Use ref to track last loaded user to prevent infinite loops
   const lastLoadedUserRef = useRef(null);
   const lastLoadedTeamRef = useRef(null); // Track last loaded team data
-  
+
   const user = getUser();
 
   // Create a stable user key for comparison
@@ -95,7 +101,10 @@ export default function AdminDashboard() {
   // Memoize user values to prevent unnecessary re-renders
   const userGroupId = useMemo(() => {
     if (!user?.group_id) {
-      console.warn("AdminDashboard: User group_id is missing! User object:", user);
+      console.warn(
+        "AdminDashboard: User group_id is missing! User object:",
+        user
+      );
       return null;
     }
     const groupId = Number(user.group_id);
@@ -110,218 +119,463 @@ export default function AdminDashboard() {
 
   // Load all tickets once (30 days) and filter client-side
   // Fetches from both ticket_details and solman_tickets tables
-  useEffect(() => {
-    async function loadTickets() {
-      // Skip if we've already loaded for this user
-      if (lastLoadedUserRef.current === userKey) {
-        return;
-      }
+  const fetchTickets = async (forceRefresh = false) => {
+    // Skip if we've already loaded for this user (unless force refresh)
+    if (!forceRefresh && lastLoadedUserRef.current === userKey) {
+      return;
+    }
 
-      setLoading(true);
+    setLoading(true);
 
-      if (!supabase) {
-        setLoading(false);
-        return;
-      }
+    if (!supabase) {
+      setLoading(false);
+      return;
+    }
 
-      // Only load tickets if user is authenticated
-      if (!user || !userKey) {
-        setLoading(false);
-        return;
-      }
+    // Only load tickets if user is authenticated
+    if (!user || !userKey) {
+      setLoading(false);
+      return;
+    }
 
-      // Normalize role comparison to handle case variations
-      const normalizedRole = userRole?.toLowerCase().trim();
-      const shouldFilterByGroup = userGroupId && normalizedRole === "admin";
+    // Normalize role comparison to handle case variations
+    const normalizedRole = userRole?.toLowerCase().trim();
+    const shouldFilterByGroup = userGroupId && normalizedRole === "admin";
 
-      // For group-filtered queries, fetch ALL tickets (no date restriction)
-      // For super admins, fetch last 30 days to avoid loading too much data
-      const now = new Date();
-      const startDate = new Date();
-      startDate.setDate(now.getDate() - 30);
+    // For group-filtered queries, fetch ALL tickets (no date restriction)
+    // For super admins, fetch last 30 days to avoid loading too much data
+    const now = new Date();
+    const startDate = new Date();
+    startDate.setDate(now.getDate() - 30);
 
-      // Fetch tickets from ticket_details table
-      let ticketDetailsQuery = supabase
-        .from("ticket_details")
-        .select(
-          `
+    // Fetch tickets from ticket_details table
+    let ticketDetailsQuery = supabase.from("ticket_details").select(
+      `
           *,
           users: _users_requester_id ( full_name )
         `
-        );
-      
-      // Filter by admin's group_id (smallint) matching ticket_details._groups_assign_id (smallint)
-      // Only filter for admin users, super admins see all tickets
-      if (shouldFilterByGroup) {
-        // When filtering by group, fetch ALL tickets for that group (no date restriction)
-        ticketDetailsQuery = ticketDetailsQuery.eq("_groups_assign_id", userGroupId);
-        console.log("AdminDashboard: Filtering ticket_details by group_id:", userGroupId, "(all time, no date filter)");
-      } else {
-        // For super admins, limit to last 30 days
-        ticketDetailsQuery = ticketDetailsQuery.gte("created_at", startDate.toISOString());
-        console.log("AdminDashboard: Loading ticket_details for super admin (last 30 days)");
-      }
+    );
 
-      // Fetch tickets from solman_tickets table
-      let solmanTicketsQuery = supabase
-        .from("solman_tickets")
-        .select("*");
-
-      // Filter solman_tickets by admin's group_id matching solman_tickets.group_assigned_id
-      if (shouldFilterByGroup) {
-        // When filtering by group, fetch ALL tickets for that group (no date restriction)
-        solmanTicketsQuery = solmanTicketsQuery.eq("group_assigned_id", userGroupId);
-        console.log("AdminDashboard: Filtering solman_tickets by group_assigned_id:", userGroupId, "(all time, no date filter)");
-      } else {
-        // For super admins, limit to last 30 days
-        solmanTicketsQuery = solmanTicketsQuery.gte("created_at", startDate.toISOString());
-        console.log("AdminDashboard: Loading solman_tickets for super admin (last 30 days)");
-      }
-
-      // Execute both queries in parallel
-      const [ticketDetailsResult, solmanTicketsResult] = await Promise.all([
-        ticketDetailsQuery.order("created_at", { ascending: false }),
-        solmanTicketsQuery.order("created_at", { ascending: false })
-      ]);
-      console.log("Ticket details result:", ticketDetailsResult);
-      console.log("Solman tickets result:", solmanTicketsResult);
-      // Handle ticket_details results
-      if (ticketDetailsResult.error) {
-        console.error("AdminDashboard: Error fetching ticket_details:", ticketDetailsResult.error);
-      } else {
-        console.log("AdminDashboard: Loaded ticket_details:", ticketDetailsResult.data?.length || 0, "tickets");
-        if (ticketDetailsResult.data && ticketDetailsResult.data.length > 0 && shouldFilterByGroup) {
-          const uniqueGroupIds = [...new Set(ticketDetailsResult.data.map(t => t._groups_assign_id))];
-          console.log("AdminDashboard: ticket_details unique _groups_assign_id values:", uniqueGroupIds);
-        }
-      }
-
-      // Handle solman_tickets results
-      if (solmanTicketsResult.error) {
-        console.error("AdminDashboard: Error fetching solman_tickets:", solmanTicketsResult.error);
-      } else {
-        console.log("AdminDashboard: Loaded solman_tickets:", solmanTicketsResult.data?.length || 0, "tickets");
-        if (solmanTicketsResult.data && solmanTicketsResult.data.length > 0 && shouldFilterByGroup) {
-          const uniqueGroupIds = [...new Set(solmanTicketsResult.data.map(t => t.group_assigned_id))];
-          console.log("AdminDashboard: solman_tickets unique group_assigned_id values:", uniqueGroupIds);
-        }
-      }
-
-      // Normalize solman_tickets to match ticket_details structure
-      const normalizeSolmanTicket = (solmanTicket) => {
-        // Map priority text to priority_id and priority_label
-        const priorityMap = {
-          'Critical': { id: 6, label: 'Major' },
-          'High': { id: 5, label: 'Very High' },
-          'Medium': { id: 3, label: 'Medium' },
-          'Low': { id: 2, label: 'Low' },
-          'Very Low': { id: 1, label: 'Very Low' }
-        };
-        
-        // Map status text to status_id and status_label
-        const statusMap = {
-          'New': { id: 1, label: 'New' },
-          'In Progress': { id: 2, label: 'Processing (assigned)' },
-          'Assigned': { id: 2, label: 'Processing (assigned)' },
-          'Pending': { id: 4, label: 'Pending' },
-          'Resolved': { id: 5, label: 'Solved' },
-          'Closed': { id: 6, label: 'Closed' },
-          'Solved': { id: 5, label: 'Solved' }
-        };
-        
-        const priority = priorityMap[solmanTicket.priority] || priorityMap['Medium'];
-        const status = statusMap[solmanTicket.status] || statusMap['New'];
-        
-        // Map solman_tickets fields to ticket_details structure
-        return {
-          // Core fields (mapped from solman_tickets)
-          id: solmanTicket.id,
-          name: solmanTicket.title || `Solman Ticket #${solmanTicket.id}`,
-          content: solmanTicket.description || '',
-          
-          // Status fields (normalized)
-          status_id: status.id,
-          status_label: status.label,
-          
-          // Priority fields (normalized)
-          priority_id: priority.id,
-          priority_label: priority.label,
-          
-          // Request type (default for solman tickets)
-          requesttypes_id: 8, // GLPI Website
-          requesttypes_label: 'GLPI Website',
-          
-          // Urgency and Impact (default to Medium)
-          urgency_id: 3,
-          urgency_label: 'Medium',
-          impact_id: 3,
-          impact_label: 'Medium',
-          
-          // Category fields
-          itilcategory_id: null,
-          itilcategory_label: solmanTicket.category || solmanTicket.incident_type || 'General',
-          
-          // User/Requester fields
-          _users_requester_id: null, // solman doesn't have glpi_id reference
-          _users_requester_label: solmanTicket.requester_name || solmanTicket.requester_email || 'Unknown',
-          
-          // Group assignment (mapped from group_assigned_id)
-          _groups_assign_id: solmanTicket.group_assigned_id || null,
-          _groups_assign_label: null, // Will need to be joined if needed
-          
-          // Type (default to Incident)
-          type_id: 1,
-          type_label: 'Incident',
-          
-          // Timestamps
-          created_at: solmanTicket.created_at,
-          updated_at: solmanTicket.updated_at,
-          
-          // Assigned user
-          _users_id_assign: null, // solman uses assigned_to (text), not user_id
-          
-          // Keep original solman fields for reference
-          _source: 'solman_tickets',
-          _original: {
-            title: solmanTicket.title,
-            description: solmanTicket.description,
-            incident_type: solmanTicket.incident_type,
-            assigned_to: solmanTicket.assigned_to,
-            system_id: solmanTicket.system_id,
-            component: solmanTicket.component,
-            resolution: solmanTicket.resolution,
-            resolution_notes: solmanTicket.resolution_notes,
-            comments: solmanTicket.comments
-          }
-        };
-      };
-
-      // Normalize solman tickets
-      const normalizedSolmanTickets = (solmanTicketsResult.data || []).map(normalizeSolmanTicket);
-
-      // Merge both ticket sources
-      const allTicketsData = [
-        ...(ticketDetailsResult.data || []),
-        ...normalizedSolmanTickets
-      ];
-
-      // Sort merged tickets by created_at (most recent first)
-      allTicketsData.sort((a, b) => {
-        const dateA = new Date(a.created_at);
-        const dateB = new Date(b.created_at);
-        return dateB - dateA;
-      });
-
-      console.log("AdminDashboard: Total merged tickets:", allTicketsData.length);
-      console.log("AdminDashboard: ticket_details:", ticketDetailsResult.data?.length || 0, "solman_tickets:", normalizedSolmanTickets.length);
-      setAllTickets(allTicketsData);
-      
-      // Mark as loaded for this user
-      lastLoadedUserRef.current = userKey;
-      setLoading(false);
+    // Filter by admin's group_id (smallint) matching ticket_details._groups_assign_id (smallint)
+    // Only filter for admin users, super admins see all tickets
+    if (shouldFilterByGroup) {
+      // When filtering by group, fetch ALL tickets for that group (no date restriction)
+      ticketDetailsQuery = ticketDetailsQuery.eq(
+        "_groups_assign_id",
+        userGroupId
+      );
+      console.log(
+        "AdminDashboard: Filtering ticket_details by group_id:",
+        userGroupId,
+        "(all time, no date filter)"
+      );
+    } else {
+      // For super admins, limit to last 30 days
+      ticketDetailsQuery = ticketDetailsQuery.gte(
+        "created_at",
+        startDate.toISOString()
+      );
+      console.log(
+        "AdminDashboard: Loading ticket_details for super admin (last 30 days)"
+      );
     }
 
-    loadTickets();
+    // Fetch tickets from solman_tickets table
+    let solmanTicketsQuery = supabase.from("solman_tickets").select("*");
+
+    // Filter solman_tickets by admin's group_id matching solman_tickets.group_assigned_id
+    if (shouldFilterByGroup) {
+      // When filtering by group, fetch ALL tickets for that group (no date restriction)
+      solmanTicketsQuery = solmanTicketsQuery.eq(
+        "group_assigned_id",
+        userGroupId
+      );
+      console.log(
+        "AdminDashboard: Filtering solman_tickets by group_assigned_id:",
+        userGroupId,
+        "(all time, no date filter)"
+      );
+    } else {
+      // For super admins, limit to last 30 days
+      solmanTicketsQuery = solmanTicketsQuery.gte(
+        "created_at",
+        startDate.toISOString()
+      );
+      console.log(
+        "AdminDashboard: Loading solman_tickets for super admin (last 30 days)"
+      );
+    }
+
+    // Execute both queries in parallel
+    const [ticketDetailsResult, solmanTicketsResult] = await Promise.all([
+      ticketDetailsQuery.order("created_at", { ascending: false }),
+      solmanTicketsQuery.order("created_at", { ascending: false }),
+    ]);
+    console.log("Ticket details result:", ticketDetailsResult);
+    console.log("Solman tickets result:", solmanTicketsResult);
+    // Handle ticket_details results
+    if (ticketDetailsResult.error) {
+      console.error(
+        "AdminDashboard: Error fetching ticket_details:",
+        ticketDetailsResult.error
+      );
+    } else {
+      console.log(
+        "AdminDashboard: Loaded ticket_details:",
+        ticketDetailsResult.data?.length || 0,
+        "tickets"
+      );
+      if (
+        ticketDetailsResult.data &&
+        ticketDetailsResult.data.length > 0 &&
+        shouldFilterByGroup
+      ) {
+        const uniqueGroupIds = [
+          ...new Set(ticketDetailsResult.data.map((t) => t._groups_assign_id)),
+        ];
+        console.log(
+          "AdminDashboard: ticket_details unique _groups_assign_id values:",
+          uniqueGroupIds
+        );
+      }
+    }
+
+    // Handle solman_tickets results
+    if (solmanTicketsResult.error) {
+      console.error(
+        "AdminDashboard: Error fetching solman_tickets:",
+        solmanTicketsResult.error
+      );
+    } else {
+      console.log(
+        "AdminDashboard: Loaded solman_tickets:",
+        solmanTicketsResult.data?.length || 0,
+        "tickets"
+      );
+      if (
+        solmanTicketsResult.data &&
+        solmanTicketsResult.data.length > 0 &&
+        shouldFilterByGroup
+      ) {
+        const uniqueGroupIds = [
+          ...new Set(solmanTicketsResult.data.map((t) => t.group_assigned_id)),
+        ];
+        console.log(
+          "AdminDashboard: solman_tickets unique group_assigned_id values:",
+          uniqueGroupIds
+        );
+      }
+    }
+
+    // Normalize solman_tickets to match ticket_details structure
+    const normalizeSolmanTicket = (solmanTicket) => {
+      // Map priority text to priority_id and priority_label
+      const priorityMap = {
+        Critical: { id: 6, label: "Major" },
+        High: { id: 5, label: "Very High" },
+        Medium: { id: 3, label: "Medium" },
+        Low: { id: 2, label: "Low" },
+        "Very Low": { id: 1, label: "Very Low" },
+      };
+
+      // Map status text to status_id and status_label
+      const statusMap = {
+        New: { id: 1, label: "New" },
+        "In Progress": { id: 2, label: "Processing (assigned)" },
+        Assigned: { id: 2, label: "Processing (assigned)" },
+        Pending: { id: 4, label: "Pending" },
+        Resolved: { id: 5, label: "Solved" },
+        Closed: { id: 6, label: "Closed" },
+        Solved: { id: 5, label: "Solved" },
+      };
+
+      const priority =
+        priorityMap[solmanTicket.priority] || priorityMap["Medium"];
+      const status = statusMap[solmanTicket.status] || statusMap["New"];
+
+      // Map solman_tickets fields to ticket_details structure
+      return {
+        // Core fields (mapped from solman_tickets)
+        id: solmanTicket.id,
+        name: solmanTicket.title || `Solman Ticket #${solmanTicket.id}`,
+        content: solmanTicket.description || "",
+
+        // Status fields (normalized)
+        status_id: status.id,
+        status_label: status.label,
+
+        // Priority fields (normalized)
+        priority_id: priority.id,
+        priority_label: priority.label,
+
+        // Request type (default for solman tickets)
+        requesttypes_id: 8, // GLPI Website
+        requesttypes_label: "GLPI Website",
+
+        // Urgency and Impact (default to Medium)
+        urgency_id: 3,
+        urgency_label: "Medium",
+        impact_id: 3,
+        impact_label: "Medium",
+
+        // Category fields
+        itilcategory_id: null,
+        itilcategory_label:
+          solmanTicket.category || solmanTicket.incident_type || "General",
+
+        // User/Requester fields
+        _users_requester_id: null, // solman doesn't have glpi_id reference
+        _users_requester_label:
+          solmanTicket.requester_name ||
+          solmanTicket.requester_email ||
+          "Unknown",
+
+        // Group assignment (mapped from group_assigned_id)
+        _groups_assign_id: solmanTicket.group_assigned_id || null,
+        _groups_assign_label: null, // Will need to be joined if needed
+
+        // Type (default to Incident)
+        type_id: 1,
+        type_label: "Incident",
+
+        // Timestamps
+        created_at: solmanTicket.created_at,
+        updated_at: solmanTicket.updated_at,
+
+        // Assigned user
+        _users_id_assign: null, // solman uses assigned_to (text), not user_id
+
+        // Keep original solman fields for reference
+        _source: "solman_tickets",
+        _original: {
+          title: solmanTicket.title,
+          description: solmanTicket.description,
+          incident_type: solmanTicket.incident_type,
+          assigned_to: solmanTicket.assigned_to,
+          system_id: solmanTicket.system_id,
+          component: solmanTicket.component,
+          resolution: solmanTicket.resolution,
+          resolution_notes: solmanTicket.resolution_notes,
+          comments: solmanTicket.comments,
+        },
+      };
+    };
+
+    // Normalize solman tickets
+    const normalizedSolmanTickets = (solmanTicketsResult.data || []).map(
+      normalizeSolmanTicket
+    );
+
+    // Merge both ticket sources
+    const allTicketsData = [
+      ...(ticketDetailsResult.data || []),
+      ...normalizedSolmanTickets,
+    ];
+
+    // Sort merged tickets by created_at (most recent first)
+    allTicketsData.sort((a, b) => {
+      const dateA = new Date(a.created_at);
+      const dateB = new Date(b.created_at);
+      return dateB - dateA;
+    });
+
+    console.log("AdminDashboard: Total merged tickets:", allTicketsData.length);
+    console.log(
+      "AdminDashboard: ticket_details:",
+      ticketDetailsResult.data?.length || 0,
+      "solman_tickets:",
+      normalizedSolmanTickets.length
+    );
+    setAllTickets(allTicketsData);
+
+    // Fetch SLA tracking data for all tickets
+    if (allTicketsData.length > 0) {
+      const ticketIds = allTicketsData.map((t) => t.id);
+      fetchSlaTrackingData(ticketIds);
+      fetchReassignmentData(ticketIds);
+    }
+
+    // Mark as loaded for this user
+    lastLoadedUserRef.current = userKey;
+    setLoading(false);
+  };
+
+  // Fetch reassignment data for tickets
+  const fetchReassignmentData = async (ticketIds) => {
+    if (!supabase || !ticketIds || ticketIds.length === 0) return;
+
+    try {
+      const batchSize = 100;
+      const allReassignmentData = [];
+
+      for (let i = 0; i < ticketIds.length; i += batchSize) {
+        const batch = ticketIds.slice(i, i + batchSize);
+        const { data, error } = await supabase
+          .from("escalation_history")
+          .select("ticket_id, to_user_id, created_at, escalation_type")
+          .in("ticket_id", batch)
+          .eq("escalation_type", "reassign")
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          console.error(
+            `Error fetching reassignment data for batch ${i}:`,
+            error
+          );
+          continue;
+        }
+
+        if (data) {
+          allReassignmentData.push(...data);
+        }
+      }
+
+      // Get unique ticket IDs with their latest reassignment (most recent)
+      const reassignmentMap = {};
+      const userIds = new Set();
+
+      allReassignmentData.forEach((record) => {
+        // Only keep the most recent reassignment for each ticket
+        if (
+          !reassignmentMap[record.ticket_id] ||
+          new Date(record.created_at) >
+            new Date(reassignmentMap[record.ticket_id].created_at)
+        ) {
+          reassignmentMap[record.ticket_id] = {
+            to_user_id: record.to_user_id,
+            created_at: record.created_at,
+          };
+          if (record.to_user_id) {
+            userIds.add(record.to_user_id);
+          }
+        }
+      });
+
+      // Fetch user names for all reassigned users
+      if (userIds.size > 0) {
+        const userIdArray = Array.from(userIds);
+        const { data: usersData } = await supabase
+          .from("users")
+          .select("user_id, full_name, email")
+          .in("user_id", userIdArray);
+
+        if (usersData) {
+          const userMap = {};
+          usersData.forEach((user) => {
+            userMap[user.user_id] = user.full_name || user.email || "Unknown";
+          });
+
+          // Add user names to reassignment map
+          Object.keys(reassignmentMap).forEach((ticketId) => {
+            const reassignment = reassignmentMap[ticketId];
+            if (reassignment.to_user_id && userMap[reassignment.to_user_id]) {
+              reassignment.to_user_name = userMap[reassignment.to_user_id];
+            }
+          });
+        }
+      }
+
+      console.log(
+        `Fetched reassignment data for ${
+          Object.keys(reassignmentMap).length
+        } tickets`
+      );
+      setReassignmentMap(reassignmentMap);
+    } catch (err) {
+      console.error("Error fetching reassignment data:", err);
+    }
+  };
+
+  // Fetch SLA tracking data for tickets
+  const fetchSlaTrackingData = async (ticketIds) => {
+    if (!supabase || !ticketIds || ticketIds.length === 0) return;
+
+    try {
+      // Fetch in batches to avoid query size limits (Supabase has a limit of ~1000 items in .in())
+      const batchSize = 100;
+      const allTrackingData = [];
+
+      for (let i = 0; i < ticketIds.length; i += batchSize) {
+        const batch = ticketIds.slice(i, i + batchSize);
+        const { data, error } = await supabase
+          .from("sla_tracking")
+          .select("ticket_id, response_deadline, response_status, responded_at")
+          .in("ticket_id", batch);
+
+        if (error) {
+          console.error(
+            `Error fetching SLA tracking data for batch ${i}:`,
+            error
+          );
+          continue;
+        }
+
+        if (data) {
+          allTrackingData.push(...data);
+        }
+      }
+
+      // Create a map of ticket_id -> SLA tracking data
+      const trackingMap = {};
+      allTrackingData.forEach((tracking) => {
+        trackingMap[tracking.ticket_id] = tracking;
+      });
+
+      console.log(
+        `Fetched SLA tracking for ${
+          Object.keys(trackingMap).length
+        } tickets out of ${ticketIds.length} requested`
+      );
+      setSlaTrackingMap(trackingMap);
+    } catch (err) {
+      console.error("Error fetching SLA tracking:", err);
+    }
+  };
+
+  // Helper function to check if response SLA is breached
+  const isResponseSlaBreached = (ticket) => {
+    const tracking = slaTrackingMap[ticket.id];
+
+    // If no tracking data, try to check if ticket has been assigned and is not responded
+    // This handles cases where SLA tracking might not exist yet
+    if (!tracking) {
+      // If ticket is assigned but we don't have SLA data, assume it might be breached
+      // This is a fallback - ideally all tickets should have SLA tracking
+      if (
+        ticket._users_id_assign &&
+        ticket.status_id !== 5 &&
+        ticket.status_id !== 6
+      ) {
+        // Ticket is assigned and not solved/closed - check if it's old enough to be breached
+        const created = new Date(ticket.created_at);
+        const now = new Date();
+        const hoursSinceCreation = (now - created) / (1000 * 60 * 60);
+        // If ticket is older than 2 hours (default response time) and not responded, consider it breached
+        if (hoursSinceCreation > 2) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Check if response_status is "breached"
+    if (tracking.response_status === "breached") {
+      return true;
+    }
+
+    // Also check if deadline has passed and ticket hasn't been responded to
+    if (tracking.response_deadline && !tracking.responded_at) {
+      const now = new Date();
+      const deadline = new Date(tracking.response_deadline);
+      return now > deadline;
+    }
+
+    return false;
+  };
+
+  // Fetches from both ticket_details and solman_tickets tables
+  useEffect(() => {
+    fetchTickets(false);
   }, [userKey, userGroupId, userRole]); // Only reload when user key or essential user values change
 
   // Load team members and group info
@@ -356,7 +610,9 @@ export default function AdminDashboard() {
         // Fetch all users with the same group_id (excluding the logged-in admin)
         const { data: usersData, error: usersError } = await supabase
           .from("users")
-          .select("user_id, username, email, full_name, role, glpi_id, created_at")
+          .select(
+            "user_id, username, email, full_name, role, glpi_id, created_at"
+          )
           .eq("group_id", userGroupId)
           .neq("user_id", userId) // Exclude the logged-in admin
           .order("full_name", { ascending: true });
@@ -386,29 +642,29 @@ export default function AdminDashboard() {
   // Use ref to cache previous result and avoid unnecessary recalculations when chartTimeRange changes
   const filteredTicketsRef = useRef(null);
   const filteredTicketsKeyRef = useRef(null);
-  
+
   const filteredTickets = useMemo(() => {
     // Create a key based on dependencies
     const key = `${allTickets.length}-${timeRange}`;
-    
+
     // If dependencies haven't changed, return cached result
     if (filteredTicketsKeyRef.current === key && filteredTicketsRef.current) {
       return filteredTicketsRef.current;
     }
-    
+
     if (!allTickets.length) {
       filteredTicketsRef.current = [];
       filteredTicketsKeyRef.current = key;
       return [];
     }
-    
+
     // If timeRange is "all", return all tickets without date filtering
     if (timeRange === "all") {
       filteredTicketsRef.current = allTickets;
       filteredTicketsKeyRef.current = key;
       return allTickets;
     }
-    
+
     const now = new Date();
     let startDate = new Date();
 
@@ -430,7 +686,7 @@ export default function AdminDashboard() {
       const ticketDate = new Date(ticket.created_at);
       return ticketDate >= startDate;
     });
-    
+
     filteredTicketsRef.current = filtered;
     filteredTicketsKeyRef.current = key;
     return filtered;
@@ -558,20 +814,33 @@ export default function AdminDashboard() {
         lowPriority: 0,
       };
     }
-    
+
     const total = ticketList.length;
-    const newTickets = ticketList.filter((ticket) => ticket.status_label === "New").length;
-    const pendingTickets = ticketList.filter((ticket) => ticket.status_label === "Pending").length;
-    const assignedTickets = ticketList.filter((ticket) => ticket.status_label === "Processing (assigned)").length;
-    const plannedTickets = ticketList.filter((ticket) => ticket.status_label === "Processing (planned)").length;
-    const resolvedTickets = ticketList.filter((ticket) => ticket.status_label === "Solved").length;
-    const closedTickets = ticketList.filter((ticket) => ticket.status_label === "Closed").length;
-    const activeTickets = newTickets + pendingTickets + assignedTickets + plannedTickets;
+    const newTickets = ticketList.filter(
+      (ticket) => ticket.status_label === "New"
+    ).length;
+    const pendingTickets = ticketList.filter(
+      (ticket) => ticket.status_label === "Pending"
+    ).length;
+    const assignedTickets = ticketList.filter(
+      (ticket) => ticket.status_label === "Processing (assigned)"
+    ).length;
+    const plannedTickets = ticketList.filter(
+      (ticket) => ticket.status_label === "Processing (planned)"
+    ).length;
+    const resolvedTickets = ticketList.filter(
+      (ticket) => ticket.status_label === "Solved"
+    ).length;
+    const closedTickets = ticketList.filter(
+      (ticket) => ticket.status_label === "Closed"
+    ).length;
+    const activeTickets =
+      newTickets + pendingTickets + assignedTickets + plannedTickets;
     const completedTickets = resolvedTickets + closedTickets;
 
     // Calculate average age of tickets (time since creation)
     const now = new Date();
-    const ticketAges = ticketList.map(ticket => {
+    const ticketAges = ticketList.map((ticket) => {
       const created = new Date(ticket.created_at);
       return (now - created) / (1000 * 60 * 60); // hours
     });
@@ -582,8 +851,11 @@ export default function AdminDashboard() {
 
     // Calculate average age for resolved tickets
     const resolvedAges = ticketList
-      .filter(ticket => ticket.status_label === "Solved" || ticket.status_label === "Closed")
-      .map(ticket => {
+      .filter(
+        (ticket) =>
+          ticket.status_label === "Solved" || ticket.status_label === "Closed"
+      )
+      .map((ticket) => {
         const created = new Date(ticket.created_at);
         const updated = new Date(ticket.updated_at);
         return (updated - created) / (1000 * 60 * 60); // hours
@@ -596,25 +868,35 @@ export default function AdminDashboard() {
         : 0;
 
     // Calculate high priority tickets
-    const highPriorityTickets = ticketList.filter(ticket => 
-      ticket.priority_label === "Very High" || ticket.priority_label === "High"
+    const highPriorityTickets = ticketList.filter(
+      (ticket) =>
+        ticket.priority_label === "Very High" ||
+        ticket.priority_label === "High"
     ).length;
 
     // Calculate tickets created today
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const ticketsToday = ticketList.filter(ticket => {
+    const ticketsToday = ticketList.filter((ticket) => {
       const created = new Date(ticket.created_at);
       created.setHours(0, 0, 0, 0);
       return created.getTime() === today.getTime();
     }).length;
 
     // Calculate tickets by priority
-    const veryHighPriority = ticketList.filter(t => t.priority_label === "Very High").length;
-    const highPriority = ticketList.filter(t => t.priority_label === "High").length;
-    const mediumPriority = ticketList.filter(t => t.priority_label === "Medium").length;
-    const lowPriority = ticketList.filter(t => t.priority_label === "Low" || t.priority_label === "Very Low").length;
-    
+    const veryHighPriority = ticketList.filter(
+      (t) => t.priority_label === "Very High"
+    ).length;
+    const highPriority = ticketList.filter(
+      (t) => t.priority_label === "High"
+    ).length;
+    const mediumPriority = ticketList.filter(
+      (t) => t.priority_label === "Medium"
+    ).length;
+    const lowPriority = ticketList.filter(
+      (t) => t.priority_label === "Low" || t.priority_label === "Very Low"
+    ).length;
+
     return {
       totalTickets: total,
       NewTickets: newTickets,
@@ -653,7 +935,10 @@ export default function AdminDashboard() {
         return d.toISOString();
       } else if (chartTimeRange === "all") {
         // Use year-month as key for monthly aggregation
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+          2,
+          "0"
+        )}`;
       }
       return d.toISOString();
     };
@@ -755,20 +1040,20 @@ export default function AdminDashboard() {
       },
       tooltip: {
         callbacks: {
-          label: function(context) {
+          label: function (context) {
             return `${context.dataset.label}: ${Math.round(context.parsed.y)}`;
-          }
-        }
-      }
+          },
+        },
+      },
     },
     scales: {
       y: {
         beginAtZero: true,
         ticks: {
           stepSize: 1,
-          callback: function(value) {
+          callback: function (value) {
             return Math.round(value);
-          }
+          },
         },
         title: {
           display: true,
@@ -794,14 +1079,14 @@ export default function AdminDashboard() {
       "Solved",
       "Closed",
     ];
-    
+
     const statusCounts = {
-      "New": 0,
+      New: 0,
       "Processing (assigned)": 0,
       "Processing (planned)": 0,
-      "Pending": 0,
-      "Solved": 0,
-      "Closed": 0,
+      Pending: 0,
+      Solved: 0,
+      Closed: 0,
     };
 
     chartTickets.forEach((ticket) => {
@@ -818,12 +1103,18 @@ export default function AdminDashboard() {
     const labels = [];
     const data = [];
     const colors = {
-      "New": ["rgba(59, 130, 246, 0.8)", "rgba(59, 130, 246, 1)"],
-      "Processing (assigned)": ["rgba(245, 158, 11, 0.8)", "rgba(245, 158, 11, 1)"],
-      "Processing (planned)": ["rgba(139, 92, 246, 0.8)", "rgba(139, 92, 246, 1)"],
-      "Pending": ["rgba(239, 68, 68, 0.8)", "rgba(239, 68, 68, 1)"],
-      "Solved": ["rgba(16, 185, 129, 0.8)", "rgba(16, 185, 129, 1)"],
-      "Closed": ["rgba(107, 114, 128, 0.8)", "rgba(107, 114, 128, 1)"],
+      New: ["rgba(59, 130, 246, 0.8)", "rgba(59, 130, 246, 1)"],
+      "Processing (assigned)": [
+        "rgba(245, 158, 11, 0.8)",
+        "rgba(245, 158, 11, 1)",
+      ],
+      "Processing (planned)": [
+        "rgba(139, 92, 246, 0.8)",
+        "rgba(139, 92, 246, 1)",
+      ],
+      Pending: ["rgba(239, 68, 68, 0.8)", "rgba(239, 68, 68, 1)"],
+      Solved: ["rgba(16, 185, 129, 0.8)", "rgba(16, 185, 129, 1)"],
+      Closed: ["rgba(107, 114, 128, 0.8)", "rgba(107, 114, 128, 1)"],
     };
 
     statusOrder.forEach((status) => {
@@ -837,8 +1128,12 @@ export default function AdminDashboard() {
         {
           label: "Tickets by Status",
           data,
-          backgroundColor: labels.map(status => colors[status]?.[0] || "rgba(156, 163, 175, 0.8)"),
-          borderColor: labels.map(status => colors[status]?.[1] || "rgba(156, 163, 175, 1)"),
+          backgroundColor: labels.map(
+            (status) => colors[status]?.[0] || "rgba(156, 163, 175, 0.8)"
+          ),
+          borderColor: labels.map(
+            (status) => colors[status]?.[1] || "rgba(156, 163, 175, 1)"
+          ),
           borderWidth: 1,
         },
       ],
@@ -882,20 +1177,20 @@ export default function AdminDashboard() {
       },
       tooltip: {
         callbacks: {
-          label: function(context) {
+          label: function (context) {
             return `${context.dataset.label}: ${Math.round(context.parsed.y)}`;
-          }
-        }
-      }
+          },
+        },
+      },
     },
     scales: {
       y: {
         beginAtZero: true,
         ticks: {
           stepSize: 1,
-          callback: function(value) {
+          callback: function (value) {
             return Math.round(value);
-          }
+          },
         },
         title: {
           display: true,
@@ -1290,6 +1585,65 @@ export default function AdminDashboard() {
     setSelectedTicket(transformedTicket);
   };
 
+  // Handle reassign button click
+  const handleReassignClick = (e, ticket) => {
+    e.stopPropagation(); // Prevent ticket click
+    setTicketToReassign(ticket);
+    setReassignModalOpen(true);
+  };
+
+  // Handle successful reassignment
+  const handleReassignSuccess = async (responseData) => {
+    const ticketId = ticketToReassign?.id;
+    const assignedToUserId =
+      responseData?.assigned_to || responseData?.to_user_id;
+
+    // Fetch member name
+    let memberName = "team member";
+    if (assignedToUserId) {
+      try {
+        const { data: memberData } = await supabase
+          .from("users")
+          .select("full_name, email")
+          .eq("user_id", assignedToUserId)
+          .maybeSingle();
+
+        if (memberData) {
+          memberName =
+            memberData.full_name || memberData.email || "team member";
+        }
+      } catch (err) {
+        console.error("Error fetching member name:", err);
+      }
+    }
+
+    // Show success message with member name - message stays visible until dismissed
+    if (ticketId && assignedToUserId) {
+      setReassignSuccessMessage(
+        `Ticket #${ticketId} has been reassigned to ${memberName}`
+      );
+    } else if (ticketId) {
+      setReassignSuccessMessage(
+        `Ticket #${ticketId} has been reassigned successfully`
+      );
+    } else {
+      setReassignSuccessMessage("Ticket reassigned successfully");
+    }
+
+    // Refresh tickets (force refresh even if already loaded)
+    // This will also trigger reassignment data refresh via fetchTickets
+    fetchTickets(true);
+    setReassignModalOpen(false);
+    setTicketToReassign(null);
+  };
+
+  // Check if user is admin
+  const isAdmin = useMemo(() => {
+    if (!user) return false;
+    const role = user.role?.toLowerCase() || "";
+    return role === "admin" || role === "super admin" || role === "super_admin";
+  }, [user]);
+
   console.log(tickets);
   // Render different content based on active tab
   const renderContent = () => {
@@ -1313,17 +1667,6 @@ export default function AdminDashboard() {
                     Welcome, {user?.full_name || "User"}.
                   </h1>
                 </div>
-                {/* Navigation to Support Dashboard (for team heads) */}
-                {user?.team_id && (
-                  <button
-                    onClick={() => router.push("/support")}
-                    className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm shadow-md"
-                    title="View My Assigned Tickets"
-                  >
-                    <UserCheck className="w-4 h-4" />
-                    My Tickets
-                  </button>
-                )}
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
                 <select
@@ -1632,7 +1975,11 @@ export default function AdminDashboard() {
                               title: {
                                 ...lineChartOptions.scales.x.title,
                                 text:
-                                  chartTimeRange === "24h" ? "Hour" : chartTimeRange === "all" ? "Month" : "Date",
+                                  chartTimeRange === "24h"
+                                    ? "Hour"
+                                    : chartTimeRange === "all"
+                                    ? "Month"
+                                    : "Date",
                               },
                             },
                           },
@@ -1660,15 +2007,23 @@ export default function AdminDashboard() {
                               },
                               tooltip: {
                                 callbacks: {
-                                  label: function(context) {
-                                    const label = context.label || '';
-                                    const value = Math.round(context.parsed || 0);
-                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                                    const percentage = total > 0 ? ((value / total) * 100).toFixed(0) : 0;
+                                  label: function (context) {
+                                    const label = context.label || "";
+                                    const value = Math.round(
+                                      context.parsed || 0
+                                    );
+                                    const total = context.dataset.data.reduce(
+                                      (a, b) => a + b,
+                                      0
+                                    );
+                                    const percentage =
+                                      total > 0
+                                        ? ((value / total) * 100).toFixed(0)
+                                        : 0;
                                     return `${label}: ${value} (${percentage}%)`;
-                                  }
-                                }
-                              }
+                                  },
+                                },
+                              },
                             },
                           }}
                         />
@@ -1791,6 +2146,34 @@ export default function AdminDashboard() {
               </div>
             )}
 
+            {/* Success Popup Message - Toast style */}
+            <AnimatePresence>
+              {reassignSuccessMessage && (
+                <motion.div
+                  initial={{ opacity: 0, y: -50, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -50, scale: 0.9 }}
+                  className="fixed top-4 right-4 z-50 max-w-md"
+                >
+                  <div className="bg-green-500 text-white p-4 rounded-lg shadow-2xl flex items-center justify-between gap-4 border-2 border-green-600">
+                    <div className="flex items-center gap-3">
+                      <CheckCircle2 className="w-6 h-6 flex-shrink-0" />
+                      <p className="font-semibold text-sm">
+                        {reassignSuccessMessage}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setReassignSuccessMessage(null)}
+                      className="text-white hover:text-green-100 transition-colors p-1 rounded hover:bg-green-600"
+                      title="Dismiss"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             {/* No Tickets Message */}
             {!loading && displayTickets.length === 0 && (
               <div className="text-center py-12 bg-white/70 backdrop-blur rounded-xl border border-gray-200">
@@ -1826,6 +2209,12 @@ export default function AdminDashboard() {
                         {h}
                       </th>
                     ))}
+                    {/* Actions column header (Admin only) */}
+                    {isAdmin && (
+                      <th className="py-3 px-4 font-semibold border-b border-gray-200 text-left">
+                        Actions
+                      </th>
+                    )}
                   </tr>
                 </thead>
 
@@ -1900,6 +2289,33 @@ export default function AdminDashboard() {
                       <td className="py-3 px-2 border-b border-gray-200">
                         {t.users?.full_name}
                       </td>
+
+                      {/* Actions - Reassign or Reassigned Status */}
+                      <td className="py-3 px-2 border-b border-gray-200">
+                        {isAdmin && t._users_id_assign && (
+                          <>
+                            {reassignmentMap[t.id] ? (
+                              // Ticket has been reassigned - show reassigned status
+                              <div className="px-3 py-1.5 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center gap-1">
+                                <CheckCircle2 className="w-3 h-3" />
+                                Reassigned to{" "}
+                                {reassignmentMap[t.id].to_user_name ||
+                                  "team member"}
+                              </div>
+                            ) : isResponseSlaBreached(t) ? (
+                              // Ticket breached but not reassigned - show reassign button
+                              <button
+                                onClick={(e) => handleReassignClick(e, t)}
+                                className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center gap-1"
+                                title="Reassign ticket (Response SLA breached)"
+                              >
+                                <Users className="w-3 h-3" />
+                                Reassign
+                              </button>
+                            ) : null}
+                          </>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -1964,6 +2380,31 @@ export default function AdminDashboard() {
                       </span>
                     )}
                   </div>
+                  {/* Reassign button or Reassigned Status (Admin only, mobile view) */}
+                  {isAdmin && t._users_id_assign && (
+                    <>
+                      {reassignmentMap[t.id] ? (
+                        // Ticket has been reassigned - show reassigned status
+                        <div className="mt-3 w-full px-3 py-2 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center justify-center gap-2">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Reassigned to{" "}
+                          {reassignmentMap[t.id].to_user_name || "team member"}
+                        </div>
+                      ) : isResponseSlaBreached(t) ? (
+                        // Ticket breached but not reassigned - show reassign button
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleReassignClick(e, t);
+                          }}
+                          className="mt-3 w-full px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-2"
+                        >
+                          <Users className="w-3 h-3" />
+                          Reassign Ticket
+                        </button>
+                      ) : null}
+                    </>
+                  )}
                 </div>
               ))}
             </div>
@@ -1984,6 +2425,17 @@ export default function AdminDashboard() {
                 />
               )}
             </AnimatePresence>
+
+            {/* Reassign Modal */}
+            <ReassignModal
+              ticket={ticketToReassign}
+              isOpen={reassignModalOpen}
+              onClose={() => {
+                setReassignModalOpen(false);
+                setTicketToReassign(null);
+              }}
+              onSuccess={handleReassignSuccess}
+            />
           </>
         );
         break;
@@ -2003,7 +2455,10 @@ export default function AdminDashboard() {
                 </h1>
                 {groupInfo && (
                   <p className="text-xs sm:text-sm text-gray-600 mt-1">
-                    Group: <span className="font-semibold text-gray-900">{groupInfo.group_label}</span>
+                    Group:{" "}
+                    <span className="font-semibold text-gray-900">
+                      {groupInfo.group_label}
+                    </span>
                   </p>
                 )}
               </div>
@@ -2019,12 +2474,12 @@ export default function AdminDashboard() {
                 <div className="flex items-center gap-3 mb-3">
                   <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-full flex items-center justify-center shadow-lg">
                     <span className="text-white font-bold text-lg">
-                      {user.full_name?.charAt(0) || 'A'}
+                      {user.full_name?.charAt(0) || "A"}
                     </span>
                   </div>
                   <div>
                     <h3 className="text-sm sm:text-base font-bold text-gray-900">
-                      {user.full_name || 'Admin User'}
+                      {user.full_name || "Admin User"}
                     </h3>
                     <p className="text-xs text-gray-600">Administrator</p>
                   </div>
@@ -2037,19 +2492,27 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-indigo-200/60">
                   <div>
                     <p className="text-xs text-gray-600 mb-1">Email</p>
-                    <p className="text-xs sm:text-sm font-medium text-gray-900 truncate">{user.email || 'N/A'}</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-900 truncate">
+                      {user.email || "N/A"}
+                    </p>
                   </div>
                   <div>
                     <p className="text-xs text-gray-600 mb-1">Username</p>
-                    <p className="text-xs sm:text-sm font-medium text-gray-900 truncate">{user.username || 'N/A'}</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-900 truncate">
+                      {user.username || "N/A"}
+                    </p>
                   </div>
                   <div>
                     <p className="text-xs text-gray-600 mb-1">GLPI ID</p>
-                    <p className="text-xs sm:text-sm font-medium text-gray-900">{user.glpi_id || 'N/A'}</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-900">
+                      {user.glpi_id || "N/A"}
+                    </p>
                   </div>
                   <div>
                     <p className="text-xs text-gray-600 mb-1">Role</p>
-                    <p className="text-xs sm:text-sm font-medium text-gray-900 capitalize">{user.role || 'N/A'}</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-900 capitalize">
+                      {user.role || "N/A"}
+                    </p>
                   </div>
                 </div>
               </motion.div>
@@ -2067,7 +2530,8 @@ export default function AdminDashboard() {
                   Team Members
                   {teamMembers.length > 0 && (
                     <span className="ml-2 text-xs text-gray-500 font-normal">
-                      ({teamMembers.length} {teamMembers.length === 1 ? 'member' : 'members'})
+                      ({teamMembers.length}{" "}
+                      {teamMembers.length === 1 ? "member" : "members"})
                     </span>
                   )}
                 </h2>
@@ -2076,12 +2540,16 @@ export default function AdminDashboard() {
               {loadingTeam ? (
                 <div className="p-8 text-center">
                   <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
-                  <p className="text-sm text-gray-500 mt-2">Loading team members...</p>
+                  <p className="text-sm text-gray-500 mt-2">
+                    Loading team members...
+                  </p>
                 </div>
               ) : teamMembers.length === 0 ? (
                 <div className="p-8 text-center">
                   <Users className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                  <p className="text-sm text-gray-500">No other team members found.</p>
+                  <p className="text-sm text-gray-500">
+                    No other team members found.
+                  </p>
                 </div>
               ) : (
                 <>
@@ -2112,34 +2580,40 @@ export default function AdminDashboard() {
                           <tr
                             key={member.user_id}
                             className={`hover:bg-gray-50 transition-colors ${
-                              idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'
+                              idx % 2 === 0 ? "bg-white" : "bg-gray-50/50"
                             }`}
                           >
                             <td className="px-4 py-3 whitespace-nowrap">
                               <div className="flex items-center gap-3">
                                 <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
                                   <span className="text-white font-semibold text-xs">
-                                    {member.full_name?.charAt(0) || 'U'}
+                                    {member.full_name?.charAt(0) || "U"}
                                   </span>
                                 </div>
                                 <span className="text-sm font-medium text-gray-900">
-                                  {member.full_name || 'N/A'}
+                                  {member.full_name || "N/A"}
                                 </span>
                               </div>
                             </td>
                             <td className="px-4 py-3 whitespace-nowrap">
-                              <span className="text-sm text-gray-700">{member.email || 'N/A'}</span>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span className="text-sm text-gray-700">{member.username || 'N/A'}</span>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 capitalize">
-                                {member.role || 'N/A'}
+                              <span className="text-sm text-gray-700">
+                                {member.email || "N/A"}
                               </span>
                             </td>
                             <td className="px-4 py-3 whitespace-nowrap">
-                              <span className="text-sm text-gray-700">{member.glpi_id || 'N/A'}</span>
+                              <span className="text-sm text-gray-700">
+                                {member.username || "N/A"}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 capitalize">
+                                {member.role || "N/A"}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="text-sm text-gray-700">
+                                {member.glpi_id || "N/A"}
+                              </span>
                             </td>
                           </tr>
                         ))}
@@ -2157,23 +2631,25 @@ export default function AdminDashboard() {
                         <div className="flex items-start gap-3">
                           <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center flex-shrink-0">
                             <span className="text-white font-semibold text-sm">
-                              {member.full_name?.charAt(0) || 'U'}
+                              {member.full_name?.charAt(0) || "U"}
                             </span>
                           </div>
                           <div className="flex-1 min-w-0">
                             <h3 className="text-sm font-semibold text-gray-900 mb-1">
-                              {member.full_name || 'N/A'}
+                              {member.full_name || "N/A"}
                             </h3>
                             <div className="space-y-1">
                               <p className="text-xs text-gray-600">
-                                <span className="font-medium">Email:</span> {member.email || 'N/A'}
+                                <span className="font-medium">Email:</span>{" "}
+                                {member.email || "N/A"}
                               </p>
                               <p className="text-xs text-gray-600">
-                                <span className="font-medium">Username:</span> {member.username || 'N/A'}
+                                <span className="font-medium">Username:</span>{" "}
+                                {member.username || "N/A"}
                               </p>
                               <div className="flex items-center gap-2 mt-2">
                                 <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 capitalize">
-                                  {member.role || 'N/A'}
+                                  {member.role || "N/A"}
                                 </span>
                                 {member.glpi_id && (
                                   <span className="text-xs text-gray-500">
@@ -2402,12 +2878,6 @@ export default function AdminDashboard() {
                     icon={<ChartNoAxesCombined size={20} />}
                     label="Reports & Analytics"
                     isActive={activeTab === "reports"}
-                  />
-                  <SidebarButton
-                    tab="kb"
-                    icon={<BookCopy size={20} />}
-                    label="Knowledge Base"
-                    isActive={activeTab === "kb"}
                   />
                   <SidebarButton
                     tab="settings"
