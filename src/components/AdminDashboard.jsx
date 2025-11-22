@@ -136,21 +136,23 @@ export default function AdminDashboard() {
         return;
       }
 
-    setLoading(true);
+      try {
+        setLoading(true);
 
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
+        if (!supabase) {
+          setLoading(false);
+          return;
+        }
 
-    // Only load tickets if user is authenticated
-    if (!user || !userKey) {
-      setLoading(false);
-      return;
-    }
+        // Only load tickets if user is authenticated
+        if (!user || !userKey) {
+          setLoading(false);
+          return;
+        }
 
-      // Use memoized userTeamId
-      const shouldFilterByTeam = currentUserTeamId !== null;
+        // Use memoized userTeamId
+        const shouldFilterByTeam = currentUserTeamId !== null;
+        const shouldFilterByGroup = userGroupId !== null;
       
       // Regular admins (no team_id, no prefix) can see all tickets
       // Team-specific admins and support employees see only their team's tickets
@@ -166,202 +168,173 @@ export default function AdminDashboard() {
           *,
           users: _users_requester_id ( full_name )
         `
-    );
-
-    // Filter by admin's group_id (smallint) matching ticket_details._groups_assign_id (smallint)
-    // Only filter for admin users, super admins see all tickets
-    if (shouldFilterByGroup) {
-      // When filtering by group, fetch ALL tickets for that group (no date restriction)
-      ticketDetailsQuery = ticketDetailsQuery.eq(
-        "_groups_assign_id",
-        userGroupId
-      );
-      console.log(
-        "AdminDashboard: Filtering ticket_details by group_id:",
-        userGroupId,
-        "(all time, no date filter)"
-      );
-    } else {
-      // For super admins, limit to last 30 days
-      ticketDetailsQuery = ticketDetailsQuery.gte(
-        "created_at",
-        startDate.toISOString()
-      );
-      console.log(
-        "AdminDashboard: Loading ticket_details for super admin (last 30 days)"
-      );
-    }
-
-    // Fetch tickets from solman_tickets table
-    let solmanTicketsQuery = supabase.from("solman_tickets").select("*");
-
-    // Filter solman_tickets by admin's group_id matching solman_tickets.group_assigned_id
-    if (shouldFilterByGroup) {
-      // When filtering by group, fetch ALL tickets for that group (no date restriction)
-      solmanTicketsQuery = solmanTicketsQuery.eq(
-        "group_assigned_id",
-        userGroupId
-      );
-      console.log(
-        "AdminDashboard: Filtering solman_tickets by group_assigned_id:",
-        userGroupId,
-        "(all time, no date filter)"
-      );
-    } else {
-      // For super admins, limit to last 30 days
-      solmanTicketsQuery = solmanTicketsQuery.gte(
-        "created_at",
-        startDate.toISOString()
-      );
-      console.log(
-        "AdminDashboard: Loading solman_tickets for super admin (last 30 days)"
-      );
-    }
-
-    // Execute both queries in parallel
-    const [ticketDetailsResult, solmanTicketsResult] = await Promise.all([
-      ticketDetailsQuery.order("created_at", { ascending: false }),
-      solmanTicketsQuery.order("created_at", { ascending: false }),
-    ]);
-    console.log("Ticket details result:", ticketDetailsResult);
-    console.log("Solman tickets result:", solmanTicketsResult);
-    // Handle ticket_details results
-    if (ticketDetailsResult.error) {
-      console.error(
-        "AdminDashboard: Error fetching ticket_details:",
-        ticketDetailsResult.error
-      );
-    } else {
-      console.log(
-        "AdminDashboard: Loaded ticket_details:",
-        ticketDetailsResult.data?.length || 0,
-        "tickets"
-      );
-      if (
-        ticketDetailsResult.data &&
-        ticketDetailsResult.data.length > 0 &&
-        shouldFilterByGroup
-      ) {
-        const uniqueGroupIds = [
-          ...new Set(ticketDetailsResult.data.map((t) => t._groups_assign_id)),
-        ];
-        console.log(
-          "AdminDashboard: ticket_details unique _groups_assign_id values:",
-          uniqueGroupIds
         );
-      
-      // Filter by team: tickets assigned to user's team
-      if (shouldFilterByTeam) {
-        // Filter by _groups_assign_id matching user's team_id
-        ticketDetailsQuery = ticketDetailsQuery.eq("_groups_assign_id", currentUserTeamId);
-        console.log("AdminDashboard: Filtering ticket_details by team_id:", currentUserTeamId, "(all time, no date filter)");
-      } else {
-        // For regular admins (no team restriction), limit to last 30 days
-        ticketDetailsQuery = ticketDetailsQuery.gte("created_at", startDate.toISOString());
-        console.log("AdminDashboard: Loading ticket_details for regular admin (last 30 days)");
-      }
-    }
 
-      // Fetch tickets from solman_tickets table
-      let solmanTicketsQuery = supabase
-        .from("solman_tickets")
-        .select("*");
-
-      // Filter solman_tickets by team
-      if (shouldFilterByTeam) {
-        // Filter by group_assigned_id matching user's team_id
-        solmanTicketsQuery = solmanTicketsQuery.eq("group_assigned_id", currentUserTeamId);
-        console.log("AdminDashboard: Filtering solman_tickets by team_id:", userTeamId, "(all time, no date filter)");
-      } else {
-        // For regular admins, limit to last 30 days
-        solmanTicketsQuery = solmanTicketsQuery.gte("created_at", startDate.toISOString());
-        console.log("AdminDashboard: Loading solman_tickets for regular admin (last 30 days)");
-      }
-    }
-
-      // Execute both queries in parallel
-      const [ticketDetailsResult, solmanTicketsResult] = await Promise.all([
-        ticketDetailsQuery.order("created_at", { ascending: false }),
-        solmanTicketsQuery.order("created_at", { ascending: false })
-      ]);
-      console.log("Ticket details result:", ticketDetailsResult);
-      console.log("Solman tickets result:", solmanTicketsResult);
-      // Handle ticket_details results
-      if (ticketDetailsResult.error) {
-        console.error("AdminDashboard: Error fetching ticket_details:", ticketDetailsResult.error);
-      } else {
-        console.log("AdminDashboard: Loaded ticket_details:", ticketDetailsResult.data?.length || 0, "tickets");
-        if (ticketDetailsResult.data && ticketDetailsResult.data.length > 0 && shouldFilterByTeam) {
-          const uniqueGroupIds = [...new Set(ticketDetailsResult.data.map(t => t._groups_assign_id))];
-          console.log("AdminDashboard: ticket_details unique _groups_assign_id values:", uniqueGroupIds);
+        // Filter by admin's group_id (smallint) matching ticket_details._groups_assign_id (smallint)
+        // Only filter for admin users, super admins see all tickets
+        if (shouldFilterByGroup) {
+          // When filtering by group, fetch ALL tickets for that group (no date restriction)
+          ticketDetailsQuery = ticketDetailsQuery.eq(
+            "_groups_assign_id",
+            userGroupId
+          );
+          console.log(
+            "AdminDashboard: Filtering ticket_details by group_id:",
+            userGroupId,
+            "(all time, no date filter)"
+          );
+        } else {
+          // For super admins, limit to last 30 days
+          ticketDetailsQuery = ticketDetailsQuery.gte(
+            "created_at",
+            startDate.toISOString()
+          );
+          console.log(
+            "AdminDashboard: Loading ticket_details for super admin (last 30 days)"
+          );
         }
 
-      // Handle solman_tickets results
-      if (solmanTicketsResult.error) {
-        console.error("AdminDashboard: Error fetching solman_tickets:", solmanTicketsResult.error);
-      } else {
-        console.log("AdminDashboard: Loaded solman_tickets:", solmanTicketsResult.data?.length || 0, "tickets");
-        if (solmanTicketsResult.data && solmanTicketsResult.data.length > 0 && shouldFilterByTeam) {
-          const uniqueGroupIds = [...new Set(solmanTicketsResult.data.map(t => t.group_assigned_id))];
-          console.log("AdminDashboard: solman_tickets unique group_assigned_id values:", uniqueGroupIds);
+        // Fetch tickets from solman_tickets table
+        let solmanTicketsQuery = supabase.from("solman_tickets").select("*");
+
+        // Filter solman_tickets by admin's group_id matching solman_tickets.group_assigned_id
+        if (shouldFilterByGroup) {
+          // When filtering by group, fetch ALL tickets for that group (no date restriction)
+          solmanTicketsQuery = solmanTicketsQuery.eq(
+            "group_assigned_id",
+            userGroupId
+          );
+          console.log(
+            "AdminDashboard: Filtering solman_tickets by group_assigned_id:",
+            userGroupId,
+            "(all time, no date filter)"
+          );
+        } else {
+          // For super admins, limit to last 30 days
+          solmanTicketsQuery = solmanTicketsQuery.gte(
+            "created_at",
+            startDate.toISOString()
+          );
+          console.log(
+            "AdminDashboard: Loading solman_tickets for super admin (last 30 days)"
+          );
         }
-      }
 
-      // Get unique ticket IDs with their latest reassignment (most recent)
-      const reassignmentMap = {};
-      const userIds = new Set();
-
-      allReassignmentData.forEach((record) => {
-        // Only keep the most recent reassignment for each ticket
-        if (
-          !reassignmentMap[record.ticket_id] ||
-          new Date(record.created_at) >
-            new Date(reassignmentMap[record.ticket_id].created_at)
-        ) {
-          reassignmentMap[record.ticket_id] = {
-            to_user_id: record.to_user_id,
-            created_at: record.created_at,
-          };
-          if (record.to_user_id) {
-            userIds.add(record.to_user_id);
+        // Execute both queries in parallel
+        const [ticketDetailsResult, solmanTicketsResult] = await Promise.all([
+          ticketDetailsQuery.order("created_at", { ascending: false }),
+          solmanTicketsQuery.order("created_at", { ascending: false }),
+        ]);
+        console.log("Ticket details result:", ticketDetailsResult);
+        console.log("Solman tickets result:", solmanTicketsResult);
+        
+        // Handle ticket_details results
+        if (ticketDetailsResult.error) {
+          console.error(
+            "AdminDashboard: Error fetching ticket_details:",
+            ticketDetailsResult.error
+          );
+        } else {
+          console.log(
+            "AdminDashboard: Loaded ticket_details:",
+            ticketDetailsResult.data?.length || 0,
+            "tickets"
+          );
+          if (
+            ticketDetailsResult.data &&
+            ticketDetailsResult.data.length > 0 &&
+            shouldFilterByGroup
+          ) {
+            const uniqueGroupIds = [
+              ...new Set(ticketDetailsResult.data.map((t) => t._groups_assign_id)),
+            ];
+            console.log(
+              "AdminDashboard: ticket_details unique _groups_assign_id values:",
+              uniqueGroupIds
+            );
           }
         }
-      });
 
-      // Fetch user names for all reassigned users
-      if (userIds.size > 0) {
-        const userIdArray = Array.from(userIds);
-        const { data: usersData } = await supabase
-          .from("users")
-          .select("user_id, full_name, email")
-          .in("user_id", userIdArray);
-
-        if (usersData) {
-          const userMap = {};
-          usersData.forEach((user) => {
-            userMap[user.user_id] = user.full_name || user.email || "Unknown";
-          });
-
-          // Add user names to reassignment map
-          Object.keys(reassignmentMap).forEach((ticketId) => {
-            const reassignment = reassignmentMap[ticketId];
-            if (reassignment.to_user_id && userMap[reassignment.to_user_id]) {
-              reassignment.to_user_name = userMap[reassignment.to_user_id];
-            }
-          });
+        // Handle solman_tickets results
+        if (solmanTicketsResult.error) {
+          console.error(
+            "AdminDashboard: Error fetching solman_tickets:",
+            solmanTicketsResult.error
+          );
+        } else {
+          console.log(
+            "AdminDashboard: Loaded solman_tickets:",
+            solmanTicketsResult.data?.length || 0,
+            "tickets"
+          );
+          if (
+            solmanTicketsResult.data &&
+            solmanTicketsResult.data.length > 0 &&
+            shouldFilterByGroup
+          ) {
+            const uniqueGroupIds = [
+              ...new Set(solmanTicketsResult.data.map((t) => t.group_assigned_id)),
+            ];
+            console.log(
+              "AdminDashboard: solman_tickets unique group_assigned_id values:",
+              uniqueGroupIds
+            );
+          }
         }
-      }
 
-      console.log(
-        `Fetched reassignment data for ${
-          Object.keys(reassignmentMap).length
-        } tickets`
-      );
-      setReassignmentMap(reassignmentMap);
-    } catch (err) {
-      console.error("Error fetching reassignment data:", err);
-    }
+        // Normalize Solman tickets to match ticket_details format
+        const normalizedSolmanTickets = (solmanTicketsResult.data || []).map((ticket) => {
+          return {
+            ...ticket,
+            _originalTicket: ticket,
+            name: ticket.title,
+            content: ticket.description,
+            status_label: ticket.status,
+            priority_label: ticket.priority,
+            itilcategory_label: ticket.category,
+            _groups_assign_id: ticket.group_assigned_id,
+            created_at: ticket.created_at || ticket.date,
+            updated_at: ticket.updated_at || ticket.modified_at,
+          };
+        });
+
+        // Merge both ticket sources
+        let allTicketsData = [
+          ...(ticketDetailsResult.data || []),
+          ...normalizedSolmanTickets
+        ];
+
+        // Additional client-side filtering by team (for category-based matching)
+        if (shouldFilterByTeam) {
+          allTicketsData = allTicketsData.filter(ticket => canUserViewTicket(user, ticket));
+          console.log("AdminDashboard: After team filtering:", allTicketsData.length, "tickets");
+        }
+
+        // Sort merged tickets by created_at (most recent first)
+        allTicketsData.sort((a, b) => {
+          const dateA = new Date(a.created_at);
+          const dateB = new Date(b.created_at);
+          return dateB - dateA;
+        });
+
+        setAllTickets(allTicketsData);
+
+        // Fetch SLA tracking data for all tickets
+        const ticketIds = allTicketsData.map(t => t.id).filter(id => id);
+        if (ticketIds.length > 0) {
+          await fetchSlaTrackingData(ticketIds);
+        }
+
+        lastLoadedUserRef.current = userKey;
+        setLoading(false);
+      } catch (err) {
+        console.error("Error loading tickets:", err);
+        setLoading(false);
+      }
   };
+
+  loadTickets();
+  }, [userKey, userTeamId]); // Only reload when user key or team ID changes
 
   // Fetch SLA tracking data for tickets
   const fetchSlaTrackingData = async (ticketIds) => {
@@ -387,23 +360,15 @@ export default function AdminDashboard() {
           continue;
         }
 
-      // Merge both ticket sources
-      let allTicketsData = [
-        ...(ticketDetailsResult.data || []),
-        ...normalizedSolmanTickets
-      ];
-
-      // Additional client-side filtering by team (for category-based matching)
-      if (shouldFilterByTeam) {
-        allTicketsData = allTicketsData.filter(ticket => canUserViewTicket(user, ticket));
-        console.log("AdminDashboard: After team filtering:", allTicketsData.length, "tickets");
+        if (data && data.length > 0) {
+          allTrackingData.push(...data);
+        }
       }
 
-      // Sort merged tickets by created_at (most recent first)
-      allTicketsData.sort((a, b) => {
-        const dateA = new Date(a.created_at);
-        const dateB = new Date(b.created_at);
-        return dateB - dateA;
+      // Create a map of ticket_id -> tracking data
+      const trackingMap = {};
+      allTrackingData.forEach((tracking) => {
+        trackingMap[tracking.ticket_id] = tracking;
       });
 
       console.log(
@@ -448,6 +413,13 @@ export default function AdminDashboard() {
       return true;
     }
 
+    return false;
+  };
+
+  // Load tickets when user or team changes
+  useEffect(() => {
+    if (!userKey) return;
+    
     loadTickets();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userKey, userTeamId]); // Only reload when user key or team ID changes
