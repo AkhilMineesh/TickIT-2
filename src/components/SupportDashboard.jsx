@@ -186,7 +186,7 @@ export default function SupportDashboard() {
         body: JSON.stringify({
           ticket_id: ticketId,
           status_id: newStatusId,
-          user_id: user.glpi_id || user.user_id,
+          user_id: user.user_id, // Use user_id (not glpi_id) for consistency
         }),
       });
 
@@ -392,6 +392,7 @@ export default function SupportDashboard() {
 
                   <div className="flex flex-col gap-2">
                     <select
+                      data-ticket-id={ticket.id}
                       onChange={(e) =>
                         handleUpdateStatus(ticket.id, parseInt(e.target.value))
                       }
