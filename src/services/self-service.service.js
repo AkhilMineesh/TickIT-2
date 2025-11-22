@@ -52,9 +52,39 @@ export async function handleGeneralQuery(userMessage) {
       max_tokens: 800, // Increased for more comprehensive responses
     });
 
-    return response.choices[0].message.content;
+    const content = response.choices[0]?.message?.content;
+
+    // Validate that we got actual content, not the prompt
+    if (!content || content.trim().length === 0) {
+      console.error("⚠️ OpenAI returned empty response");
+      throw new Error("Empty response from OpenAI");
+    }
+
+    // Check if the response is actually the prompt (shouldn't happen, but safety check)
+    if (
+      content.includes("Please provide a comprehensive, well-formatted") &&
+      content.includes("CRITICAL FORMATTING REQUIREMENTS")
+    ) {
+      console.error("⚠️ OpenAI returned the prompt instead of a response");
+      throw new Error(
+        "Invalid response from OpenAI - received prompt instead of answer"
+      );
+    }
+
+    console.log(
+      "✅ Self-service response received:",
+      content.substring(0, 100) + "..."
+    );
+    return content;
   } catch (error) {
-    console.error("Self-service error:", error);
+    console.error("❌ Self-service error:", error);
+    console.error("Error details:", {
+      message: error.message,
+      status: error.status,
+      code: error.code,
+    });
+
+    // Return a helpful error message instead of the prompt
     return "## ⚠️ Service Temporarily Unavailable\n\nI apologize, but I'm having trouble responding right now. Please contact IT helpdesk at **helpdesk@powergrid.com** or call **x5555** for immediate assistance.\n\n### Alternative Support Channels:\n- 📧 Email: helpdesk@powergrid.com\n- 📞 Phone: x5555\n- 🌐 Status Page: https://status.powergrid.com";
   }
 }

@@ -82,12 +82,19 @@ class TicketAssignmentService {
         `✅ Assigning ticket ${ticketId} to support employee ${member.full_name} (${userId}, workload: ${member.workload})`
       );
 
-      return await this.assignTicketToSpecificMember(
+      const assignmentResult = await this.assignTicketToSpecificMember(
         ticketId,
         userId,
         "system_assign",
         `Auto-assigned to least busy support employee (workload: ${member.workload})`
       );
+
+      // Add member name to the result
+      return {
+        ...assignmentResult,
+        assignedToName: member.full_name,
+        workload: member.workload,
+      };
     } catch (error) {
       console.error(
         `Error assigning ticket ${ticketId} to team ${teamId}:`,

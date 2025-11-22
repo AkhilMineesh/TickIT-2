@@ -283,11 +283,11 @@ const formatKnowledgeBaseResponse = (articles, query) => {
   articles.forEach((article, index) => {
     const relevancePercent = Math.round((article.relevance_score || 0) * 100);
     response += `### ${index + 1}. ${article.title}\n\n`;
-    
+
     if (article.summary) {
       response += `${article.summary}\n\n`;
     }
-    
+
     response += `**Category:** ${article.category || "General"}`;
     if (relevancePercent > 0) {
       response += ` | **Relevance:** ${relevancePercent}%`;
@@ -333,7 +333,11 @@ Please wait while we gather accurate information.`;
 ### Service Level Agreement
 - Initial Response: Within 2 business hours
 - Target Resolution: ${getTargetResolution(ticket.priority)}
-- Support Channel: ${ticket.category === "Network" ? "24/7 Network Team" : "Business Hours (9 AM - 6 PM)"}
+- Support Channel: ${
+      ticket.category === "Network"
+        ? "24/7 Network Team"
+        : "Business Hours (9 AM - 6 PM)"
+    }
 
 ### Next Steps
 1. Confirmation email within 5 minutes
@@ -361,7 +365,11 @@ ${getProgressTimeline(status.status)}
 ${getStatusRecommendations(status.status)}
 
 ### Contacts
-- Email: ${status.assignee ? status.assignee.toLowerCase().replace(" ", ".") + "@company.com" : "support@company.com"}
+- Email: ${
+      status.assignee
+        ? status.assignee.toLowerCase().replace(" ", ".") + "@company.com"
+        : "support@company.com"
+    }
 - Phone: Ext. 4357 (HELP)`;
   }
 
@@ -474,7 +482,10 @@ const getProgressTimeline = (status) => {
     solved:
       "- Solution implemented\n- Pending your confirmation\n- Next: Auto-close in 48 hours",
   };
-  return timelines[status?.toLowerCase()] || "- Analysis in progress\n- Next update expected soon";
+  return (
+    timelines[status?.toLowerCase()] ||
+    "- Analysis in progress\n- Next update expected soon"
+  );
 };
 
 const getStatusRecommendations = (status) => {
@@ -487,7 +498,10 @@ const getStatusRecommendations = (status) => {
     solved:
       "- Test the solution\n- Reply to ticket with results\n- Ticket closes automatically in 48h",
   };
-  return recommendations[status?.toLowerCase()] || "- Keep communication open\n- Monitor for updates\n- Escalate if urgent";
+  return (
+    recommendations[status?.toLowerCase()] ||
+    "- Keep communication open\n- Monitor for updates\n- Escalate if urgent"
+  );
 };
 
 const getTicketAge = (createdDate) => {
@@ -546,7 +560,10 @@ const getProactiveSuggestions = (intent) => {
     general_inquiry:
       "- Bookmark this information\n- Consider related training\n- Apply learnings immediately\n- Reach out for clarification",
   };
-  return suggestions[intent] || "- Document this interaction\n- Apply insights gained\n- Follow up if needed\n- Learn more about this topic";
+  return (
+    suggestions[intent] ||
+    "- Document this interaction\n- Apply insights gained\n- Follow up if needed\n- Learn more about this topic"
+  );
 };
 
 // ------------------------------
@@ -814,7 +831,7 @@ export default function ChatInterface() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: optimizedPrompt, // Send optimized prompt instead of raw input
+          message: trimmed, // Send raw user message - the pipeline will handle optimization
           user_email: 8,
           intent: intent,
           context: context,
@@ -827,21 +844,40 @@ export default function ChatInterface() {
         throw new Error(data?.error || "Request failed");
       }
 
+      // Debug: Log the response structure
+      console.log("📥 API Response:", {
+        action: data.pipeline?.action,
+        hasKbArticles: !!data.pipeline?.kb_articles,
+        kbArticlesCount: data.pipeline?.kb_articles?.length,
+        resultAction: data.pipeline?.result?.action,
+        fullPipeline: data.pipeline,
+      });
+
       // Use enhanced response formatter with optimized prompt info
       let formatted;
       let kbArticles = null;
-      
+
       try {
         // Check if this is a knowledge base response
-        if (
-          data.pipeline?.result?.action === "knowledge_base" &&
-          data.pipeline?.result?.kb_articles
-        ) {
-          kbArticles = data.pipeline.result.kb_articles;
+        // The pipeline returns the object directly, so check data.pipeline.action (not data.pipeline.result.action)
+        const isKBResponse =
+          data.pipeline?.action === "knowledge_base" &&
+          data.pipeline?.kb_articles;
+        console.log("🔍 Checking KB response:", {
+          isKBResponse,
+          action: data.pipeline?.action,
+          hasKbArticles: !!data.pipeline?.kb_articles,
+          kbArticlesLength: data.pipeline?.kb_articles?.length,
+        });
+
+        if (isKBResponse) {
+          console.log("✅ KB Response detected, formatting KB articles...");
+          kbArticles = data.pipeline.kb_articles;
           formatted = formatKnowledgeBaseResponse(
-            data.pipeline.result.kb_articles,
-            data.pipeline.result.kb_query || trimmed
+            data.pipeline.kb_articles,
+            data.pipeline.kb_query || trimmed
           );
+          console.log("📝 Formatted KB response length:", formatted.length);
         }
         // Check if this is a general query response (from self-service)
         else if (
@@ -849,7 +885,23 @@ export default function ChatInterface() {
           data.pipeline?.result?.message
         ) {
           // The message from self-service should already be well-formatted
-          formatted = data.pipeline.result.message;
+          const message = data.pipeline.result.message;
+
+          // Safety check: if the message contains the prompt text, it's an error
+          if (
+            message.includes(
+              "Please provide a comprehensive, well-formatted"
+            ) &&
+            message.includes("CRITICAL FORMATTING REQUIREMENTS")
+          ) {
+            console.error(
+              "⚠️ Received prompt text instead of response - this is an error"
+            );
+            formatted =
+              "## ⚠️ Service Temporarily Unavailable\n\nI apologize, but I'm having trouble processing your request right now. Please try again or contact IT helpdesk at **helpdesk@powergrid.com** or call **x5555** for immediate assistance.";
+          } else {
+            formatted = message;
+          }
         } else {
           formatted = formatEnhancedResponse(data.pipeline, trimmed, {
             intent,
@@ -877,13 +929,13 @@ export default function ChatInterface() {
         role: "assistant",
         content: formatted,
       };
-      
+
       // Add KB articles metadata if available
       if (kbArticles && kbArticles.length > 0) {
         assistantMessage.kb_articles = kbArticles;
         assistantMessage.kb_query = trimmed;
       }
-      
+
       setMessages((m) => [...m, assistantMessage]);
     } catch (err) {
       const errMsg = `## 🔌 System Connection Issue
@@ -928,14 +980,15 @@ I'm currently unable to reach our support systems. This is usually temporary.
             was_helpful: true,
             query: query,
           }),
-        }).catch(err => console.error("Failed to record KB feedback:", err));
+        }).catch((err) => console.error("Failed to record KB feedback:", err));
       }
 
       // Add confirmation message
       const confirmation = {
         id: Date.now(),
         role: "assistant",
-        content: "## ✅ Great!\n\nI'm glad the articles helped resolve your issue. If you need any further assistance, feel free to ask!",
+        content:
+          "## ✅ Great!\n\nI'm glad the articles helped resolve your issue. If you need any further assistance, feel free to ask!",
       };
       setMessages((m) => [...m, confirmation]);
     } catch (error) {
@@ -943,11 +996,150 @@ I'm currently unable to reach our support systems. This is usually temporary.
     }
   };
 
-  const handleKBNotHelpful = (query) => {
-    // Prompt user to create a ticket
-    const ticketPrompt = `I still need help with: ${query}`;
-    setInput(ticketPrompt);
-    // Optionally auto-send or let user edit first
+  const handleKBNotHelpful = async (query) => {
+    // Create a ticket automatically when user says KB articles didn't help
+    try {
+      setIsLoading(true);
+      setAssistantTyping(true);
+
+      // Add a user message indicating they need help
+      const userMessage = {
+        id: Date.now(),
+        role: "user",
+        content: `I still need help with: ${query}`,
+      };
+      setMessages((m) => [...m, userMessage]);
+
+      // Call the API to create a ticket
+      // Use explicit ticket creation language to ensure it's treated as "create" action
+      // The LLM router looks for negative sentiment and technical issues to determine "create" action
+      const ticketRequestMessage = `${query} - I need help creating a support ticket for this issue`;
+
+      console.log(
+        "🎫 Creating ticket from KB 'Not Helpful' button:",
+        ticketRequestMessage
+      );
+
+      const res = await fetch("/api/chatreq", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: ticketRequestMessage, // Explicit ticket creation request
+          user_email: 8,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data?.error || "Failed to create ticket");
+      }
+
+      // Format the ticket creation response
+      let formatted;
+
+      // Check different possible response structures
+      const ticketData =
+        data.pipeline?.result?.data ||
+        data.pipeline?.result?.glpi_response ||
+        data.pipeline?.result?.data?.id
+          ? data.pipeline.result.data
+          : null;
+
+      if (data.pipeline?.result?.action === "create" && ticketData) {
+        const ticket = ticketData;
+        const ticketId = ticket.id || ticket.ticket_id || "Pending";
+        const assignedToName = data.pipeline?.result?.assignedToName || null;
+
+        formatted = `## ✅ Ticket Created Successfully
+
+Your support ticket has been created:
+
+**Ticket ID:** #${ticketId}  
+**Title:** ${query}  
+**Status:** New  
+**Priority:** ${
+          ticket.priority
+            ? ["Low", "Medium", "High", "Critical"][ticket.priority - 1] ||
+              "Medium"
+            : "Medium"
+        }${
+          assignedToName
+            ? `  
+**Assigned To:** ${assignedToName} (automatically assigned based on workload)`
+            : ""
+        }
+
+### What Happens Next?
+1. You'll receive a confirmation email within 5 minutes
+2. ${
+          assignedToName
+            ? `Support team member **${assignedToName}** has been automatically assigned`
+            : "A support team member will be assigned"
+        } based on workload
+3. You'll get your first update within 2 business hours
+
+### Need Immediate Help?
+- 📧 Email: helpdesk@powergrid.com
+- 📞 Phone: x5555
+
+We'll keep you updated on the progress of your ticket.`;
+      } else if (data.pipeline?.action === "create") {
+        // Alternative structure where action is at pipeline level
+        formatted = `## ✅ Ticket Created Successfully
+
+Your support ticket has been created for: "${query}"
+
+### What Happens Next?
+1. You'll receive a confirmation email within 5 minutes
+2. A support team member has been automatically assigned based on workload
+3. You'll get your first update within 2 business hours
+
+### Need Immediate Help?
+- 📧 Email: helpdesk@powergrid.com
+- 📞 Phone: x5555`;
+      } else {
+        // Fallback if ticket structure is different
+        formatted = `## ✅ Ticket Request Submitted
+
+Your request for help with "${query}" has been submitted. Our support team will review it and create a ticket for you.
+
+### Next Steps
+- You'll receive confirmation shortly
+- A support team member will contact you within 2 business hours
+
+### Need Immediate Help?
+- 📧 Email: helpdesk@powergrid.com
+- 📞 Phone: x5555`;
+      }
+
+      // Add assistant response
+      const assistantMessage = {
+        id: Date.now() + 1,
+        role: "assistant",
+        content: formatted,
+      };
+
+      setMessages((m) => [...m, assistantMessage]);
+    } catch (err) {
+      console.error("Error creating ticket:", err);
+      const errorMessage = {
+        id: Date.now() + 1,
+        role: "assistant",
+        content: `## ⚠️ Error Creating Ticket
+
+I encountered an issue while creating your ticket. Please try again or contact support directly:
+
+- 📧 Email: helpdesk@powergrid.com
+- 📞 Phone: x5555
+
+Error: ${err.message || "Unknown error"}`,
+      };
+      setMessages((m) => [...m, errorMessage]);
+    } finally {
+      setIsLoading(false);
+      setAssistantTyping(false);
+    }
   };
 
   const handleKeyDown = (e) => {
@@ -1107,7 +1299,13 @@ I'm currently unable to reach our support systems. This is usually temporary.
           } backdrop-blur-xl flex items-center justify-between shadow-sm z-30`}
         >
           <div className="flex items-center gap-3">
-            <div className={`text-lg font-bold ${isDark ? "text-white" : "text-gray-900"}`}>Chat</div>
+            <div
+              className={`text-lg font-bold ${
+                isDark ? "text-white" : "text-gray-900"
+              }`}
+            >
+              Chat
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
@@ -1311,9 +1509,7 @@ I'm currently unable to reach our support systems. This is usually temporary.
                                 ? "bg-gradient-to-br from-blue-800 to-blue-900 border-blue-700"
                                 : "bg-gradient-to-br from-blue-100 to-blue-200 border-blue-200"
                             }`}
-                          >
-                            
-                          </div>
+                          ></div>
                         )}
 
                         {/* Message Bubble */}
@@ -1334,24 +1530,33 @@ I'm currently unable to reach our support systems. This is usually temporary.
                           </div>
 
                           {/* KB Article Action Buttons */}
-                          {!isUser && msg.kb_articles && msg.kb_articles.length > 0 && (
-                            <div className="mt-4 space-y-2 pt-4 border-t border-gray-300/20">
-                              <div className="flex flex-wrap gap-2">
-                                <button
-                                  onClick={() => handleKBHelpful(msg.kb_articles, msg.kb_query)}
-                                  className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg text-sm font-medium transition-colors"
-                                >
-                                  ✅ Yes, this helped
-                                </button>
-                                <button
-                                  onClick={() => handleKBNotHelpful(msg.kb_query)}
-                                  className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors"
-                                >
-                                  ❌ No, I still need help
-                                </button>
+                          {!isUser &&
+                            msg.kb_articles &&
+                            msg.kb_articles.length > 0 && (
+                              <div className="mt-4 space-y-2 pt-4 border-t border-gray-300/20">
+                                <div className="flex flex-wrap gap-2">
+                                  <button
+                                    onClick={() =>
+                                      handleKBHelpful(
+                                        msg.kb_articles,
+                                        msg.kb_query
+                                      )
+                                    }
+                                    className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg text-sm font-medium transition-colors"
+                                  >
+                                    ✅ Yes, this helped
+                                  </button>
+                                  <button
+                                    onClick={() =>
+                                      handleKBNotHelpful(msg.kb_query)
+                                    }
+                                    className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors"
+                                  >
+                                    ❌ No, I still need help
+                                  </button>
+                                </div>
                               </div>
-                            </div>
-                          )}
+                            )}
 
                           <div
                             className={`text-xs mt-3 flex items-center gap-2 ${
@@ -1394,9 +1599,7 @@ I'm currently unable to reach our support systems. This is usually temporary.
                                 ? "bg-gradient-to-br from-gray-700 to-gray-800 border-gray-600"
                                 : "bg-gradient-to-br from-gray-800 to-gray-900 border-gray-700"
                             }`}
-                          >
-                            
-                          </div>
+                          ></div>
                         )}
                       </motion.div>
                     );
@@ -1417,9 +1620,7 @@ I'm currently unable to reach our support systems. This is usually temporary.
                           ? "bg-gradient-to-br from-blue-800 to-blue-900 border-blue-700"
                           : "bg-gradient-to-br from-blue-100 to-blue-200 border-blue-200"
                       }`}
-                    >
-                      
-                    </div>
+                    ></div>
 
                     <motion.div
                       initial={{ scale: 0.9 }}
@@ -1430,11 +1631,33 @@ I'm currently unable to reach our support systems. This is usually temporary.
                           : "bg-white border-gray-200/80"
                       } border px-6 py-4 rounded-3xl rounded-bl-xl shadow-sm`}
                     >
-                      <div className={`flex items-center gap-2 ${isDark ? "text-gray-300" : "text-gray-600"}`}>
-                        <span className={`w-2 h-2 rounded-full ${isDark ? "bg-gray-500" : "bg-gray-400"}`} />
-                        <span className={`w-2 h-2 rounded-full ${isDark ? "bg-gray-500" : "bg-gray-400"}`} />
-                        <span className={`w-2 h-2 rounded-full ${isDark ? "bg-gray-500" : "bg-gray-400"}`} />
-                        <span className={`text-sm font-medium ml-2 ${isDark ? "text-gray-400" : "text-gray-500"}`}>Typing...</span>
+                      <div
+                        className={`flex items-center gap-2 ${
+                          isDark ? "text-gray-300" : "text-gray-600"
+                        }`}
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            isDark ? "bg-gray-500" : "bg-gray-400"
+                          }`}
+                        />
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            isDark ? "bg-gray-500" : "bg-gray-400"
+                          }`}
+                        />
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            isDark ? "bg-gray-500" : "bg-gray-400"
+                          }`}
+                        />
+                        <span
+                          className={`text-sm font-medium ml-2 ${
+                            isDark ? "text-gray-400" : "text-gray-500"
+                          }`}
+                        >
+                          Typing...
+                        </span>
                       </div>
                     </motion.div>
                   </motion.div>
@@ -1531,8 +1754,6 @@ I'm currently unable to reach our support systems. This is usually temporary.
                   </motion.button>
                 </div>
               </motion.div>
-
-              
             </div>
           </div>
         </div>
