@@ -5,7 +5,11 @@ import { Bell } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { motion, AnimatePresence } from "framer-motion";
 
-export default function NotificationBell() {
+/**
+ * NotificationBell component
+ * @param {string|null} userId - User ID to filter alerts. null = show admin alerts (assigned_user_id IS NULL)
+ */
+export default function NotificationBell({ userId = null }) {
   const [alertCount, setAlertCount] = useState(0);
   const [alerts, setAlerts] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -27,14 +31,25 @@ export default function NotificationBell() {
       // Only fetch unread breach alerts
       let alertsData = [];
 
-      // Query only unread breach alerts
-      const { data: dataWithRead, error: errorWithRead } = await supabase
+      // Build query based on user type
+      let query = supabase
         .from("sla_alerts")
         .select("*")
         .eq("alert_type", "breached")
-        .eq("is_read", false)
-        .order("sent_at", { ascending: false })
-        .limit(50);
+        .eq("is_read", false);
+
+      // Filter by assigned user:
+      // - If userId is provided: show alerts for that specific user
+      // - If userId is null: show admin alerts (assigned_user_id IS NULL)
+      if (userId !== null) {
+        query = query.eq("assigned_user_id", userId);
+      } else {
+        query = query.is("assigned_user_id", null);
+      }
+
+      query = query.order("sent_at", { ascending: false }).limit(50);
+
+      const { data: dataWithRead, error: errorWithRead } = await query;
 
       if (errorWithRead) {
         // If error is about missing column, try without is_read filter
@@ -437,7 +452,10 @@ export default function NotificationBell() {
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
                                 <span className="text-xs font-semibold text-red-600 uppercase tracking-wide">
-                                  {alert.alert_category === "response" ? "Response" : "Resolution"} Breach
+                                  {alert.alert_category === "response"
+                                    ? "Response"
+                                    : "Resolution"}{" "}
+                                  Breach
                                 </span>
                                 <span className="text-sm font-medium text-gray-900">
                                   Ticket #{ticket.id || alert.ticket_id}

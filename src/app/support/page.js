@@ -1,7 +1,5 @@
-import SupportDashboard from "@/components/SupportDashboard";
+import SupportEmployeeDashboard from "@/components/SupportEmployeeDashboard";
 
 export default function SupportPage() {
-  return <SupportDashboard />;
+  return <SupportEmployeeDashboard />;
 }
-
-

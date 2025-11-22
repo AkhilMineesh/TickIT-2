@@ -7,6 +7,7 @@ import {
   ChartNoAxesCombined,
   Settings,
   Ticket,
+  BookCopy,
   Activity,
   TrendingUp,
   CheckCircle2,
@@ -33,7 +34,11 @@ import { Line, Doughnut, Bar } from "react-chartjs-2";
 import profileIcon from "../../public/profile.png";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
-import { getUserTeamId, canUserViewTicket, getTeamFilterForUser } from "@/utils/team-filtering";
+import {
+  getUserTeamId,
+  canUserViewTicket,
+  getTeamFilterForUser,
+} from "@/utils/team-filtering";
 import TicketStats from "./dashboard/TicketStats";
 import EnhancedTicketDetail from "./tickets/EnhancedTicketDetail";
 import NotificationBell from "./NotificationBell";
@@ -86,7 +91,7 @@ export default function AdminDashboard() {
   const [ticketToReassign, setTicketToReassign] = useState(null);
   const [slaTrackingMap, setSlaTrackingMap] = useState({}); // Map ticket_id -> SLA tracking data
   const [reassignSuccessMessage, setReassignSuccessMessage] = useState(null);
-  const [reassignmentMap, setReassignmentMap] = useState({}); // Map ticket_id -> { to_user_id, to_user_name, reassigned_at }
+  const [reassignmentMap, setReassignmentMap] = useState({}); // Map ticket_id -> has been reassigned
 
   // Use ref to track last loaded user to prevent infinite loops
   const lastLoadedUserRef = useRef(null);
@@ -125,243 +130,259 @@ export default function AdminDashboard() {
   const userRole = useMemo(() => user?.role, [user?.role]);
   const userId = useMemo(() => user?.user_id, [user?.user_id]);
 
-  // Load all tickets once (30 days) and filter client-side
-  // Fetches from both ticket_details and solman_tickets tables
-  useEffect(() => {
-    // Get user's team ID inside useEffect to use latest userTeamId value
-    const currentUserTeamId = userTeamId;
-    async function loadTickets() {
-      // Skip if we've already loaded for this user
-      if (lastLoadedUserRef.current === userKey) {
+  // Fetch tickets function (reusable)
+  const fetchTickets = useCallback(
+    async (forceRefresh = false) => {
+      // Skip if we've already loaded for this user (unless force refresh)
+      if (!forceRefresh && lastLoadedUserRef.current === userKey) {
         return;
       }
 
-    setLoading(true);
+      setLoading(true);
 
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
+      if (!supabase) {
+        setLoading(false);
+        return;
+      }
 
-    // Only load tickets if user is authenticated
-    if (!user || !userKey) {
-      setLoading(false);
-      return;
-    }
+      // Only load tickets if user is authenticated
+      if (!user || !userKey) {
+        setLoading(false);
+        return;
+      }
 
-      // Use memoized userTeamId
-      const shouldFilterByTeam = currentUserTeamId !== null;
-      
-      // Regular admins (no team_id, no prefix) can see all tickets
-      // Team-specific admins and support employees see only their team's tickets
-      const now = new Date();
-      const startDate = new Date();
-      startDate.setDate(now.getDate() - 30);
+      try {
+        // Use memoized userTeamId
+        const shouldFilterByTeam = userTeamId !== null;
+        const shouldFilterByGroup =
+          userGroupId !== null &&
+          userRole !== "super admin" &&
+          userRole !== "super_admin";
 
-      // Fetch tickets from ticket_details table
-      let ticketDetailsQuery = supabase
-        .from("ticket_details")
-        .select(
+        // Regular admins (no team_id, no prefix) can see all tickets
+        // Team-specific admins and support employees see only their team's tickets
+        const now = new Date();
+        const startDate = new Date();
+        startDate.setDate(now.getDate() - 30);
+
+        // Fetch tickets from ticket_details table
+        let ticketDetailsQuery = supabase.from("ticket_details").select(
           `
           *,
           users: _users_requester_id ( full_name )
         `
-    );
-
-    // Filter by admin's group_id (smallint) matching ticket_details._groups_assign_id (smallint)
-    // Only filter for admin users, super admins see all tickets
-    if (shouldFilterByGroup) {
-      // When filtering by group, fetch ALL tickets for that group (no date restriction)
-      ticketDetailsQuery = ticketDetailsQuery.eq(
-        "_groups_assign_id",
-        userGroupId
-      );
-      console.log(
-        "AdminDashboard: Filtering ticket_details by group_id:",
-        userGroupId,
-        "(all time, no date filter)"
-      );
-    } else {
-      // For super admins, limit to last 30 days
-      ticketDetailsQuery = ticketDetailsQuery.gte(
-        "created_at",
-        startDate.toISOString()
-      );
-      console.log(
-        "AdminDashboard: Loading ticket_details for super admin (last 30 days)"
-      );
-    }
-
-    // Fetch tickets from solman_tickets table
-    let solmanTicketsQuery = supabase.from("solman_tickets").select("*");
-
-    // Filter solman_tickets by admin's group_id matching solman_tickets.group_assigned_id
-    if (shouldFilterByGroup) {
-      // When filtering by group, fetch ALL tickets for that group (no date restriction)
-      solmanTicketsQuery = solmanTicketsQuery.eq(
-        "group_assigned_id",
-        userGroupId
-      );
-      console.log(
-        "AdminDashboard: Filtering solman_tickets by group_assigned_id:",
-        userGroupId,
-        "(all time, no date filter)"
-      );
-    } else {
-      // For super admins, limit to last 30 days
-      solmanTicketsQuery = solmanTicketsQuery.gte(
-        "created_at",
-        startDate.toISOString()
-      );
-      console.log(
-        "AdminDashboard: Loading solman_tickets for super admin (last 30 days)"
-      );
-    }
-
-    // Execute both queries in parallel
-    const [ticketDetailsResult, solmanTicketsResult] = await Promise.all([
-      ticketDetailsQuery.order("created_at", { ascending: false }),
-      solmanTicketsQuery.order("created_at", { ascending: false }),
-    ]);
-    console.log("Ticket details result:", ticketDetailsResult);
-    console.log("Solman tickets result:", solmanTicketsResult);
-    // Handle ticket_details results
-    if (ticketDetailsResult.error) {
-      console.error(
-        "AdminDashboard: Error fetching ticket_details:",
-        ticketDetailsResult.error
-      );
-    } else {
-      console.log(
-        "AdminDashboard: Loaded ticket_details:",
-        ticketDetailsResult.data?.length || 0,
-        "tickets"
-      );
-      if (
-        ticketDetailsResult.data &&
-        ticketDetailsResult.data.length > 0 &&
-        shouldFilterByGroup
-      ) {
-        const uniqueGroupIds = [
-          ...new Set(ticketDetailsResult.data.map((t) => t._groups_assign_id)),
-        ];
-        console.log(
-          "AdminDashboard: ticket_details unique _groups_assign_id values:",
-          uniqueGroupIds
         );
-      
-      // Filter by team: tickets assigned to user's team
-      if (shouldFilterByTeam) {
-        // Filter by _groups_assign_id matching user's team_id
-        ticketDetailsQuery = ticketDetailsQuery.eq("_groups_assign_id", currentUserTeamId);
-        console.log("AdminDashboard: Filtering ticket_details by team_id:", currentUserTeamId, "(all time, no date filter)");
-      } else {
-        // For regular admins (no team restriction), limit to last 30 days
-        ticketDetailsQuery = ticketDetailsQuery.gte("created_at", startDate.toISOString());
-        console.log("AdminDashboard: Loading ticket_details for regular admin (last 30 days)");
-      }
-    }
 
-      // Fetch tickets from solman_tickets table
-      let solmanTicketsQuery = supabase
-        .from("solman_tickets")
-        .select("*");
-
-      // Filter solman_tickets by team
-      if (shouldFilterByTeam) {
-        // Filter by group_assigned_id matching user's team_id
-        solmanTicketsQuery = solmanTicketsQuery.eq("group_assigned_id", currentUserTeamId);
-        console.log("AdminDashboard: Filtering solman_tickets by team_id:", userTeamId, "(all time, no date filter)");
-      } else {
-        // For regular admins, limit to last 30 days
-        solmanTicketsQuery = solmanTicketsQuery.gte("created_at", startDate.toISOString());
-        console.log("AdminDashboard: Loading solman_tickets for regular admin (last 30 days)");
-      }
-    }
-
-      // Execute both queries in parallel
-      const [ticketDetailsResult, solmanTicketsResult] = await Promise.all([
-        ticketDetailsQuery.order("created_at", { ascending: false }),
-        solmanTicketsQuery.order("created_at", { ascending: false })
-      ]);
-      console.log("Ticket details result:", ticketDetailsResult);
-      console.log("Solman tickets result:", solmanTicketsResult);
-      // Handle ticket_details results
-      if (ticketDetailsResult.error) {
-        console.error("AdminDashboard: Error fetching ticket_details:", ticketDetailsResult.error);
-      } else {
-        console.log("AdminDashboard: Loaded ticket_details:", ticketDetailsResult.data?.length || 0, "tickets");
-        if (ticketDetailsResult.data && ticketDetailsResult.data.length > 0 && shouldFilterByTeam) {
-          const uniqueGroupIds = [...new Set(ticketDetailsResult.data.map(t => t._groups_assign_id))];
-          console.log("AdminDashboard: ticket_details unique _groups_assign_id values:", uniqueGroupIds);
+        // Filter by admin's group_id (smallint) matching ticket_details._groups_assign_id (smallint)
+        // Only filter for admin users, super admins see all tickets
+        if (shouldFilterByGroup) {
+          // When filtering by group, fetch ALL tickets for that group (no date restriction)
+          ticketDetailsQuery = ticketDetailsQuery.eq(
+            "_groups_assign_id",
+            userGroupId
+          );
+          console.log(
+            "AdminDashboard: Filtering ticket_details by group_id:",
+            userGroupId,
+            "(all time, no date filter)"
+          );
+        } else {
+          // For super admins, limit to last 30 days
+          ticketDetailsQuery = ticketDetailsQuery.gte(
+            "created_at",
+            startDate.toISOString()
+          );
+          console.log(
+            "AdminDashboard: Loading ticket_details for super admin (last 30 days)"
+          );
         }
 
-      // Handle solman_tickets results
-      if (solmanTicketsResult.error) {
-        console.error("AdminDashboard: Error fetching solman_tickets:", solmanTicketsResult.error);
-      } else {
-        console.log("AdminDashboard: Loaded solman_tickets:", solmanTicketsResult.data?.length || 0, "tickets");
-        if (solmanTicketsResult.data && solmanTicketsResult.data.length > 0 && shouldFilterByTeam) {
-          const uniqueGroupIds = [...new Set(solmanTicketsResult.data.map(t => t.group_assigned_id))];
-          console.log("AdminDashboard: solman_tickets unique group_assigned_id values:", uniqueGroupIds);
+        // Fetch tickets from solman_tickets table
+        let solmanTicketsQuery = supabase.from("solman_tickets").select("*");
+
+        // Filter solman_tickets by admin's group_id matching solman_tickets.group_assigned_id
+        if (shouldFilterByGroup) {
+          // When filtering by group, fetch ALL tickets for that group (no date restriction)
+          solmanTicketsQuery = solmanTicketsQuery.eq(
+            "group_assigned_id",
+            userGroupId
+          );
+          console.log(
+            "AdminDashboard: Filtering solman_tickets by group_assigned_id:",
+            userGroupId,
+            "(all time, no date filter)"
+          );
+        } else {
+          // For super admins, limit to last 30 days
+          solmanTicketsQuery = solmanTicketsQuery.gte(
+            "created_at",
+            startDate.toISOString()
+          );
+          console.log(
+            "AdminDashboard: Loading solman_tickets for super admin (last 30 days)"
+          );
         }
-      }
 
-      // Get unique ticket IDs with their latest reassignment (most recent)
-      const reassignmentMap = {};
-      const userIds = new Set();
+        // Execute both queries in parallel
+        const [ticketDetailsResult, solmanTicketsResult] = await Promise.all([
+          ticketDetailsQuery.order("created_at", { ascending: false }),
+          solmanTicketsQuery.order("created_at", { ascending: false }),
+        ]);
 
-      allReassignmentData.forEach((record) => {
-        // Only keep the most recent reassignment for each ticket
-        if (
-          !reassignmentMap[record.ticket_id] ||
-          new Date(record.created_at) >
-            new Date(reassignmentMap[record.ticket_id].created_at)
-        ) {
-          reassignmentMap[record.ticket_id] = {
-            to_user_id: record.to_user_id,
-            created_at: record.created_at,
-          };
-          if (record.to_user_id) {
-            userIds.add(record.to_user_id);
+        // Handle ticket_details results
+        let ticketDetailsData = [];
+        if (ticketDetailsResult.error) {
+          console.error(
+            "AdminDashboard: Error fetching ticket_details:",
+            ticketDetailsResult.error
+          );
+        } else {
+          ticketDetailsData = ticketDetailsResult.data || [];
+          console.log(
+            "AdminDashboard: Loaded ticket_details:",
+            ticketDetailsData.length,
+            "tickets"
+          );
+        }
+
+        // Handle solman_tickets results
+        let solmanTicketsData = [];
+        if (solmanTicketsResult.error) {
+          console.error(
+            "AdminDashboard: Error fetching solman_tickets:",
+            solmanTicketsResult.error
+          );
+        } else {
+          solmanTicketsData = solmanTicketsResult.data || [];
+          console.log(
+            "AdminDashboard: Loaded solman_tickets:",
+            solmanTicketsData.length,
+            "tickets"
+          );
+        }
+
+        // Normalize solman tickets to match ticket_details structure
+        const normalizedSolmanTickets = solmanTicketsData.map((ticket) => ({
+          ...ticket,
+          id: ticket.ticket_id || ticket.id,
+          name: ticket.title || ticket.name,
+          requesttypes_id: 8, // GLPI
+        }));
+
+        // Merge both ticket sources
+        let allTicketsData = [...ticketDetailsData, ...normalizedSolmanTickets];
+
+        // Additional client-side filtering by team (for category-based matching)
+        if (shouldFilterByTeam) {
+          allTicketsData = allTicketsData.filter((ticket) =>
+            canUserViewTicket(user, ticket)
+          );
+          console.log(
+            "AdminDashboard: After team filtering:",
+            allTicketsData.length,
+            "tickets"
+          );
+        }
+
+        // Sort merged tickets by created_at (most recent first)
+        allTicketsData.sort((a, b) => {
+          const dateA = new Date(a.created_at);
+          const dateB = new Date(b.created_at);
+          return dateB - dateA;
+        });
+
+        setAllTickets(allTicketsData);
+        lastLoadedUserRef.current = userKey;
+
+        // Fetch reassignment data
+        const ticketIds = allTicketsData.map((t) => t.id).filter(Boolean);
+        if (ticketIds.length > 0) {
+          const { data: allReassignmentData, error: reassignError } =
+            await supabase
+              .from("escalation_history")
+              .select("ticket_id, to_user_id, created_at")
+              .eq("escalation_type", "reassign")
+              .in("ticket_id", ticketIds);
+
+          if (reassignError) {
+            console.error("Error fetching reassignment data:", reassignError);
+          } else if (allReassignmentData) {
+            // Create a map of ticket_id -> { to_user_id, to_user_name, created_at }
+            // Keep only the latest reassignment for each ticket
+            const reassignmentMap = {};
+            const userIds = new Set();
+
+            allReassignmentData.forEach((record) => {
+              if (
+                !reassignmentMap[record.ticket_id] ||
+                new Date(record.created_at) >
+                  new Date(reassignmentMap[record.ticket_id].created_at)
+              ) {
+                reassignmentMap[record.ticket_id] = {
+                  to_user_id: record.to_user_id,
+                  created_at: record.created_at,
+                };
+                if (record.to_user_id) {
+                  userIds.add(record.to_user_id);
+                }
+              }
+            });
+
+            // Fetch user names for all reassigned users
+            if (userIds.size > 0) {
+              const { data: usersData, error: usersError } = await supabase
+                .from("users")
+                .select("user_id, full_name, email")
+                .in("user_id", Array.from(userIds));
+
+              if (usersError) {
+                console.error(
+                  "Error fetching reassigned user names:",
+                  usersError
+                );
+              } else if (usersData) {
+                const userNamesMap = usersData.reduce((acc, user) => {
+                  acc[user.user_id] = user.full_name || user.email;
+                  return acc;
+                }, {});
+
+                // Add user names to reassignment map
+                for (const ticketId in reassignmentMap) {
+                  reassignmentMap[ticketId].to_user_name =
+                    userNamesMap[reassignmentMap[ticketId].to_user_id] ||
+                    "team member";
+                }
+              }
+            }
+
+            console.log(
+              `Found ${
+                Object.keys(reassignmentMap).length
+              } tickets that have been reassigned`
+            );
+            setReassignmentMap(reassignmentMap);
           }
         }
-      });
 
-      // Fetch user names for all reassigned users
-      if (userIds.size > 0) {
-        const userIdArray = Array.from(userIds);
-        const { data: usersData } = await supabase
-          .from("users")
-          .select("user_id, full_name, email")
-          .in("user_id", userIdArray);
-
-        if (usersData) {
-          const userMap = {};
-          usersData.forEach((user) => {
-            userMap[user.user_id] = user.full_name || user.email || "Unknown";
-          });
-
-          // Add user names to reassignment map
-          Object.keys(reassignmentMap).forEach((ticketId) => {
-            const reassignment = reassignmentMap[ticketId];
-            if (reassignment.to_user_id && userMap[reassignment.to_user_id]) {
-              reassignment.to_user_name = userMap[reassignment.to_user_id];
-            }
-          });
+        // Fetch SLA tracking data
+        if (ticketIds.length > 0) {
+          await fetchSlaTrackingData(ticketIds);
         }
+      } catch (err) {
+        console.error("Error loading tickets:", err);
+      } finally {
+        setLoading(false);
       }
+    },
+    [user, userKey, userTeamId, userGroupId, userRole, supabase]
+  );
 
-      console.log(
-        `Fetched reassignment data for ${
-          Object.keys(reassignmentMap).length
-        } tickets`
-      );
-      setReassignmentMap(reassignmentMap);
-    } catch (err) {
-      console.error("Error fetching reassignment data:", err);
-    }
-  };
+  // Load all tickets once (30 days) and filter client-side
+  // Fetches from both ticket_details and solman_tickets tables
+  useEffect(() => {
+    fetchTickets();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userKey, userTeamId]); // Only reload when user key or team ID changes
 
   // Fetch SLA tracking data for tickets
   const fetchSlaTrackingData = async (ticketIds) => {
@@ -370,7 +391,7 @@ export default function AdminDashboard() {
     try {
       // Fetch in batches to avoid query size limits (Supabase has a limit of ~1000 items in .in())
       const batchSize = 100;
-      const allTrackingData = [];
+      const trackingMap = {};
 
       for (let i = 0; i < ticketIds.length; i += batchSize) {
         const batch = ticketIds.slice(i, i + batchSize);
@@ -387,24 +408,12 @@ export default function AdminDashboard() {
           continue;
         }
 
-      // Merge both ticket sources
-      let allTicketsData = [
-        ...(ticketDetailsResult.data || []),
-        ...normalizedSolmanTickets
-      ];
-
-      // Additional client-side filtering by team (for category-based matching)
-      if (shouldFilterByTeam) {
-        allTicketsData = allTicketsData.filter(ticket => canUserViewTicket(user, ticket));
-        console.log("AdminDashboard: After team filtering:", allTicketsData.length, "tickets");
+        if (data) {
+          data.forEach((tracking) => {
+            trackingMap[tracking.ticket_id] = tracking;
+          });
+        }
       }
-
-      // Sort merged tickets by created_at (most recent first)
-      allTicketsData.sort((a, b) => {
-        const dateA = new Date(a.created_at);
-        const dateB = new Date(b.created_at);
-        return dateB - dateA;
-      });
 
       console.log(
         `Fetched SLA tracking for ${
@@ -448,9 +457,8 @@ export default function AdminDashboard() {
       return true;
     }
 
-    loadTickets();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userKey, userTeamId]); // Only reload when user key or team ID changes
+    return false;
+  };
 
   // Load team members and group info
   useEffect(() => {
@@ -1506,8 +1514,20 @@ export default function AdminDashboard() {
       setReassignSuccessMessage("Ticket reassigned successfully");
     }
 
+    // Update reassignmentMap immediately for this ticket
+    if (ticketId && assignedToUserId) {
+      setReassignmentMap((prevMap) => ({
+        ...prevMap,
+        [ticketId]: {
+          to_user_id: assignedToUserId,
+          to_user_name: memberName,
+          created_at: new Date().toISOString(),
+        },
+      }));
+    }
+
     // Refresh tickets (force refresh even if already loaded)
-    // This will also trigger reassignment data refresh via fetchTickets
+    // This will also trigger SLA tracking refresh via fetchTickets
     fetchTickets(true);
     setReassignModalOpen(false);
     setTicketToReassign(null);
@@ -2022,33 +2042,29 @@ export default function AdminDashboard() {
               </div>
             )}
 
-            {/* Success Popup Message - Toast style */}
-            <AnimatePresence>
-              {reassignSuccessMessage && (
-                <motion.div
-                  initial={{ opacity: 0, y: -50, scale: 0.9 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -50, scale: 0.9 }}
-                  className="fixed top-4 right-4 z-50 max-w-md"
+            {/* Success Message - Persistent until manually dismissed or next reassignment */}
+            {reassignSuccessMessage && (
+              <motion.div
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
+                  <p className="text-green-800 font-medium">
+                    {reassignSuccessMessage}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setReassignSuccessMessage(null)}
+                  className="text-green-600 hover:text-green-800 transition-colors"
+                  title="Dismiss"
                 >
-                  <div className="bg-green-500 text-white p-4 rounded-lg shadow-2xl flex items-center justify-between gap-4 border-2 border-green-600">
-                    <div className="flex items-center gap-3">
-                      <CheckCircle2 className="w-6 h-6 flex-shrink-0" />
-                      <p className="font-semibold text-sm">
-                        {reassignSuccessMessage}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => setReassignSuccessMessage(null)}
-                      className="text-white hover:text-green-100 transition-colors p-1 rounded hover:bg-green-600"
-                      title="Dismiss"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  <X className="w-4 h-4" />
+                </button>
+              </motion.div>
+            )}
 
             {/* No Tickets Message */}
             {!loading && displayTickets.length === 0 && (
@@ -2166,29 +2182,36 @@ export default function AdminDashboard() {
                         {t.users?.full_name}
                       </td>
 
-                      {/* Actions - Reassign or Reassigned Status */}
+                      {/* Actions - Reassign (Admin only, only if response SLA breached, not solved/closed, and not already reassigned) */}
                       <td className="py-3 px-2 border-b border-gray-200">
                         {isAdmin && t._users_id_assign && (
                           <>
+                            {/* Show "Reassigned to [member]" if already reassigned */}
                             {reassignmentMap[t.id] ? (
-                              // Ticket has been reassigned - show reassigned status
                               <div className="px-3 py-1.5 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center gap-1">
                                 <CheckCircle2 className="w-3 h-3" />
                                 Reassigned to{" "}
                                 {reassignmentMap[t.id].to_user_name ||
                                   "team member"}
                               </div>
-                            ) : isResponseSlaBreached(t) ? (
-                              // Ticket breached but not reassigned - show reassign button
-                              <button
-                                onClick={(e) => handleReassignClick(e, t)}
-                                className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center gap-1"
-                                title="Reassign ticket (Response SLA breached)"
-                              >
-                                <Users className="w-3 h-3" />
-                                Reassign
-                              </button>
-                            ) : null}
+                            ) : (
+                              /* Show Reassign button only if:
+                                 1. Status is NOT Solved (status_id !== 5) and NOT Closed (status_id !== 6)
+                                 2. Response SLA is breached
+                              */
+                              t.status_id !== 5 &&
+                              t.status_id !== 6 &&
+                              isResponseSlaBreached(t) && (
+                                <button
+                                  onClick={(e) => handleReassignClick(e, t)}
+                                  className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center gap-1"
+                                  title="Reassign ticket (Response SLA breached)"
+                                >
+                                  <Users className="w-3 h-3" />
+                                  Reassign
+                                </button>
+                              )
+                            )}
                           </>
                         )}
                       </td>
@@ -2256,29 +2279,36 @@ export default function AdminDashboard() {
                       </span>
                     )}
                   </div>
-                  {/* Reassign button or Reassigned Status (Admin only, mobile view) */}
+                  {/* Reassign button (Admin only, mobile view) */}
                   {isAdmin && t._users_id_assign && (
                     <>
+                      {/* Show "Reassigned to [member]" if already reassigned */}
                       {reassignmentMap[t.id] ? (
-                        // Ticket has been reassigned - show reassigned status
                         <div className="mt-3 w-full px-3 py-2 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center justify-center gap-2">
                           <CheckCircle2 className="w-3 h-3" />
                           Reassigned to{" "}
                           {reassignmentMap[t.id].to_user_name || "team member"}
                         </div>
-                      ) : isResponseSlaBreached(t) ? (
-                        // Ticket breached but not reassigned - show reassign button
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleReassignClick(e, t);
-                          }}
-                          className="mt-3 w-full px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-2"
-                        >
-                          <Users className="w-3 h-3" />
-                          Reassign Ticket
-                        </button>
-                      ) : null}
+                      ) : (
+                        /* Show Reassign button only if:
+                           1. Status is NOT Solved (status_id !== 5) and NOT Closed (status_id !== 6)
+                           2. Response SLA is breached
+                        */
+                        t.status_id !== 5 &&
+                        t.status_id !== 6 &&
+                        isResponseSlaBreached(t) && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleReassignClick(e, t);
+                            }}
+                            className="mt-3 w-full px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-2"
+                          >
+                            <Users className="w-3 h-3" />
+                            Reassign Ticket
+                          </button>
+                        )
+                      )}
                     </>
                   )}
                 </div>
@@ -2293,24 +2323,33 @@ export default function AdminDashboard() {
                   onClose={() => setSelectedTicket(null)}
                   onTicketUpdated={(updatedTicket) => {
                     // Update the ticket in the local state instead of reloading
-                    setAllTickets(prevTickets => {
-                      return prevTickets.map(t => {
+                    setAllTickets((prevTickets) => {
+                      return prevTickets.map((t) => {
                         // Check both id and _originalTicket.id
-                        if (t.id === updatedTicket?.id || 
-                            t.id === updatedTicket?._originalTicket?.id ||
-                            (t._originalTicket && t._originalTicket.id === updatedTicket?.id)) {
+                        if (
+                          t.id === updatedTicket?.id ||
+                          t.id === updatedTicket?._originalTicket?.id ||
+                          (t._originalTicket &&
+                            t._originalTicket.id === updatedTicket?.id)
+                        ) {
                           // Update the ticket with new status
                           return {
                             ...t,
                             ...updatedTicket,
-                            status_label: updatedTicket.status || updatedTicket.status_label || t.status_label,
-                            status: updatedTicket.status || updatedTicket.status_label || t.status,
+                            status_label:
+                              updatedTicket.status ||
+                              updatedTicket.status_label ||
+                              t.status_label,
+                            status:
+                              updatedTicket.status ||
+                              updatedTicket.status_label ||
+                              t.status,
                           };
                         }
                         return t;
                       });
                     });
-                    
+
                     // Close the detail modal
                     setSelectedTicket(null);
                   }}
@@ -2679,7 +2718,15 @@ export default function AdminDashboard() {
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             All systems operational
           </span>
-          <NotificationBell />
+          <button
+            onClick={() => router.push("/kb")}
+            className="flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg sm:rounded-xl hover:bg-gray-50 transition-colors"
+          >
+            <BookCopy className="w-4 h-4" />
+            <span className="hidden sm:inline">Knowledge Base</span>
+            <span className="sm:hidden">KB</span>
+          </button>
+          <NotificationBell userId={null} />
           <button
             onClick={handleLogout}
             className="cursor-pointer px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-gray-900 text-white text-xs sm:text-sm font-semibold shadow-lg hover:bg-gray-800 transition-colors whitespace-nowrap"
@@ -2782,11 +2829,11 @@ export default function AdminDashboard() {
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={() => {
-                      router.push("/admin/knowledge-base");
+                      router.push("/kb");
                       setSidebarOpen(false);
                     }}
                     className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${
-                      pathname === "/admin/knowledge-base"
+                      pathname === "/kb"
                         ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
                         : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
                     }`}
