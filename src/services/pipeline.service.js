@@ -1,6 +1,7 @@
 import { determineGLPIAction } from "./llm-router.service";
 import { generateGLPIRequestBody } from "./glpi-request-generator.service";
 import { handleGeneralQuery } from "./self-service.service";
+import { searchArticles } from "./knowledge-base.service";
 import { glpi } from "@/lib/glpi";
 import { executeTicketAction } from "./supabase.service";
 import { slaEngine } from "./sla-engine.service";
@@ -16,6 +17,28 @@ export async function processUserRequest(
   console.log("📧 Source:", source, userEmail ? `| User: ${userEmail}` : "");
 
   try {
+    // PART 1.5: Check Knowledge Base FIRST (before routing)
+    console.log("📚 PART 1.5: Checking knowledge base...");
+    const kbResults = await searchArticles(userMessage, {
+      limit: 3,
+      minRelevance: 0.4, // Only show highly relevant articles
+    });
+
+    // If relevant articles found, suggest them first
+    if (kbResults.articles && kbResults.articles.length > 0) {
+      console.log(`📖 Found ${kbResults.articles.length} relevant KB articles`);
+      return {
+        success: true,
+        action: "knowledge_base",
+        kb_articles: kbResults.articles,
+        kb_query: userMessage,
+        message: `I found ${kbResults.articles.length} article(s) that might help. Please check if they resolve your issue.`,
+        glpi_api_called: false,
+      };
+    }
+
+    console.log("📚 No relevant KB articles found, proceeding with normal flow");
+
     // PART 2: Analysis & Routing
     console.log("🤖 PART 2: Analyzing with LLM router...");
     const action = await determineGLPIAction(userMessage);

@@ -18,16 +18,22 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
         if (isAuthenticated()) {
           const user = getUser();
           const userRole = user?.role?.toLowerCase() || "";
+          // Check if user_id has team prefix
+          const userIdLower = (user?.user_id || "").toLowerCase();
+          const hasTeamPrefix = userIdLower.includes('_network') || 
+                               userIdLower.includes('_software') || 
+                               userIdLower.includes('_hardware');
+          
           let destination = "/employee";
           if (userRole === "super admin" || userRole === "super_admin") {
             destination = "/super_admin";
           } else if (userRole === "admin") {
-            // If admin has team_id, they're a team head - send to support dashboard
-            if (user?.team_id) {
-              destination = "/support";
-            } else {
-              destination = "/admin";
-            }
+            // All admins (team-specific or regular) should go to admin dashboard
+            // Team-specific admins can view, assign, and resolve tickets for their team
+            destination = "/admin";
+          } else if (userRole === "support employee" && (user?.team_id || hasTeamPrefix)) {
+            // Support employees go to support dashboard
+            destination = "/support";
           }
           router.push(destination);
           return;
@@ -49,16 +55,22 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
         if (!requireRole(allowedRoles)) {
           // Redirect to appropriate dashboard based on role
           const userRole = user?.role?.toLowerCase() || "";
+          // Check if user_id has team prefix
+          const userIdLower = (user?.user_id || "").toLowerCase();
+          const hasTeamPrefix = userIdLower.includes('_network') || 
+                               userIdLower.includes('_software') || 
+                               userIdLower.includes('_hardware');
+          
           let destination = "/employee";
           if (userRole === "super admin" || userRole === "super_admin") {
             destination = "/super_admin";
           } else if (userRole === "admin") {
-            // If admin has team_id, they're a team head - send to support dashboard
-            if (user?.team_id) {
-              destination = "/support";
-            } else {
-              destination = "/admin";
-            }
+            // All admins (team-specific or regular) should go to admin dashboard
+            // Team-specific admins can view, assign, and resolve tickets for their team
+            destination = "/admin";
+          } else if (userRole === "support employee" && (user?.team_id || hasTeamPrefix)) {
+            // Support employees go to support dashboard
+            destination = "/support";
           }
           router.push(destination);
           return;

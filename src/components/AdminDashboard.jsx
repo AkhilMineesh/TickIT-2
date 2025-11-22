@@ -27,12 +27,13 @@ import {
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import Head from "next/head";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Line, Doughnut, Bar } from "react-chartjs-2";
 import profileIcon from "../../public/profile.png";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
+import { getUserTeamId, canUserViewTicket, getTeamFilterForUser } from "@/utils/team-filtering";
 import TicketStats from "./dashboard/TicketStats";
 import EnhancedTicketDetail from "./tickets/EnhancedTicketDetail";
 import NotificationBell from "./NotificationBell";
@@ -64,6 +65,7 @@ ChartJS.register(
 
 export default function AdminDashboard() {
   const router = useRouter();
+  const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("dashboard");
   const [filterStatus, setFilterStatus] = useState("all");
@@ -92,6 +94,12 @@ export default function AdminDashboard() {
     return `${user.user_id}-${user.group_id}-${user.role}`;
   }, [user?.user_id, user?.group_id, user?.role]);
 
+  // Memoize user team ID to prevent unnecessary recalculations
+  const userTeamId = useMemo(() => {
+    if (!user) return null;
+    return getUserTeamId(user);
+  }, [user?.user_id, user?.team_id]);
+
   // Memoize user values to prevent unnecessary re-renders
   const userGroupId = useMemo(() => {
     if (!user?.group_id) {
@@ -111,6 +119,8 @@ export default function AdminDashboard() {
   // Load all tickets once (30 days) and filter client-side
   // Fetches from both ticket_details and solman_tickets tables
   useEffect(() => {
+    // Get user's team ID inside useEffect to use latest userTeamId value
+    const currentUserTeamId = userTeamId;
     async function loadTickets() {
       // Skip if we've already loaded for this user
       if (lastLoadedUserRef.current === userKey) {
@@ -130,12 +140,11 @@ export default function AdminDashboard() {
         return;
       }
 
-      // Normalize role comparison to handle case variations
-      const normalizedRole = userRole?.toLowerCase().trim();
-      const shouldFilterByGroup = userGroupId && normalizedRole === "admin";
-
-      // For group-filtered queries, fetch ALL tickets (no date restriction)
-      // For super admins, fetch last 30 days to avoid loading too much data
+      // Use memoized userTeamId
+      const shouldFilterByTeam = currentUserTeamId !== null;
+      
+      // Regular admins (no team_id, no prefix) can see all tickets
+      // Team-specific admins and support employees see only their team's tickets
       const now = new Date();
       const startDate = new Date();
       startDate.setDate(now.getDate() - 30);
@@ -150,16 +159,15 @@ export default function AdminDashboard() {
         `
         );
       
-      // Filter by admin's group_id (smallint) matching ticket_details._groups_assign_id (smallint)
-      // Only filter for admin users, super admins see all tickets
-      if (shouldFilterByGroup) {
-        // When filtering by group, fetch ALL tickets for that group (no date restriction)
-        ticketDetailsQuery = ticketDetailsQuery.eq("_groups_assign_id", userGroupId);
-        console.log("AdminDashboard: Filtering ticket_details by group_id:", userGroupId, "(all time, no date filter)");
+      // Filter by team: tickets assigned to user's team
+      if (shouldFilterByTeam) {
+        // Filter by _groups_assign_id matching user's team_id
+        ticketDetailsQuery = ticketDetailsQuery.eq("_groups_assign_id", currentUserTeamId);
+        console.log("AdminDashboard: Filtering ticket_details by team_id:", currentUserTeamId, "(all time, no date filter)");
       } else {
-        // For super admins, limit to last 30 days
+        // For regular admins (no team restriction), limit to last 30 days
         ticketDetailsQuery = ticketDetailsQuery.gte("created_at", startDate.toISOString());
-        console.log("AdminDashboard: Loading ticket_details for super admin (last 30 days)");
+        console.log("AdminDashboard: Loading ticket_details for regular admin (last 30 days)");
       }
 
       // Fetch tickets from solman_tickets table
@@ -167,15 +175,15 @@ export default function AdminDashboard() {
         .from("solman_tickets")
         .select("*");
 
-      // Filter solman_tickets by admin's group_id matching solman_tickets.group_assigned_id
-      if (shouldFilterByGroup) {
-        // When filtering by group, fetch ALL tickets for that group (no date restriction)
-        solmanTicketsQuery = solmanTicketsQuery.eq("group_assigned_id", userGroupId);
-        console.log("AdminDashboard: Filtering solman_tickets by group_assigned_id:", userGroupId, "(all time, no date filter)");
+      // Filter solman_tickets by team
+      if (shouldFilterByTeam) {
+        // Filter by group_assigned_id matching user's team_id
+        solmanTicketsQuery = solmanTicketsQuery.eq("group_assigned_id", currentUserTeamId);
+        console.log("AdminDashboard: Filtering solman_tickets by team_id:", userTeamId, "(all time, no date filter)");
       } else {
-        // For super admins, limit to last 30 days
+        // For regular admins, limit to last 30 days
         solmanTicketsQuery = solmanTicketsQuery.gte("created_at", startDate.toISOString());
-        console.log("AdminDashboard: Loading solman_tickets for super admin (last 30 days)");
+        console.log("AdminDashboard: Loading solman_tickets for regular admin (last 30 days)");
       }
 
       // Execute both queries in parallel
@@ -190,7 +198,7 @@ export default function AdminDashboard() {
         console.error("AdminDashboard: Error fetching ticket_details:", ticketDetailsResult.error);
       } else {
         console.log("AdminDashboard: Loaded ticket_details:", ticketDetailsResult.data?.length || 0, "tickets");
-        if (ticketDetailsResult.data && ticketDetailsResult.data.length > 0 && shouldFilterByGroup) {
+        if (ticketDetailsResult.data && ticketDetailsResult.data.length > 0 && shouldFilterByTeam) {
           const uniqueGroupIds = [...new Set(ticketDetailsResult.data.map(t => t._groups_assign_id))];
           console.log("AdminDashboard: ticket_details unique _groups_assign_id values:", uniqueGroupIds);
         }
@@ -201,7 +209,7 @@ export default function AdminDashboard() {
         console.error("AdminDashboard: Error fetching solman_tickets:", solmanTicketsResult.error);
       } else {
         console.log("AdminDashboard: Loaded solman_tickets:", solmanTicketsResult.data?.length || 0, "tickets");
-        if (solmanTicketsResult.data && solmanTicketsResult.data.length > 0 && shouldFilterByGroup) {
+        if (solmanTicketsResult.data && solmanTicketsResult.data.length > 0 && shouldFilterByTeam) {
           const uniqueGroupIds = [...new Set(solmanTicketsResult.data.map(t => t.group_assigned_id))];
           console.log("AdminDashboard: solman_tickets unique group_assigned_id values:", uniqueGroupIds);
         }
@@ -300,10 +308,16 @@ export default function AdminDashboard() {
       const normalizedSolmanTickets = (solmanTicketsResult.data || []).map(normalizeSolmanTicket);
 
       // Merge both ticket sources
-      const allTicketsData = [
+      let allTicketsData = [
         ...(ticketDetailsResult.data || []),
         ...normalizedSolmanTickets
       ];
+
+      // Additional client-side filtering by team (for category-based matching)
+      if (shouldFilterByTeam) {
+        allTicketsData = allTicketsData.filter(ticket => canUserViewTicket(user, ticket));
+        console.log("AdminDashboard: After team filtering:", allTicketsData.length, "tickets");
+      }
 
       // Sort merged tickets by created_at (most recent first)
       allTicketsData.sort((a, b) => {
@@ -322,7 +336,8 @@ export default function AdminDashboard() {
     }
 
     loadTickets();
-  }, [userKey, userGroupId, userRole]); // Only reload when user key or essential user values change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userKey, userTeamId]); // Only reload when user key or team ID changes
 
   // Load team members and group info
   useEffect(() => {
@@ -978,7 +993,7 @@ export default function AdminDashboard() {
         },
         body: JSON.stringify({
           tickets: transformedTickets,
-          title: "TickIT Hub - Admin Ticket Report",
+          title: "PowerGrid Hub - Admin Ticket Report",
         }),
       });
 
@@ -1279,6 +1294,8 @@ export default function AdminDashboard() {
       date: ticket.created_at || new Date().toISOString(),
       requester:
         ticket.users?.full_name || ticket._users_requester_label || "Unknown",
+      // Preserve original ticket data for source detection
+      _originalTicket: ticket,
     };
   };
 
@@ -1313,17 +1330,6 @@ export default function AdminDashboard() {
                     Welcome, {user?.full_name || "User"}.
                   </h1>
                 </div>
-                {/* Navigation to Support Dashboard (for team heads) */}
-                {user?.team_id && (
-                  <button
-                    onClick={() => router.push("/support")}
-                    className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm shadow-md"
-                    title="View My Assigned Tickets"
-                  >
-                    <UserCheck className="w-4 h-4" />
-                    My Tickets
-                  </button>
-                )}
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
                 <select
@@ -1974,6 +1980,29 @@ export default function AdminDashboard() {
                 <EnhancedTicketDetail
                   ticket={selectedTicket}
                   onClose={() => setSelectedTicket(null)}
+                  onTicketUpdated={(updatedTicket) => {
+                    // Update the ticket in the local state instead of reloading
+                    setAllTickets(prevTickets => {
+                      return prevTickets.map(t => {
+                        // Check both id and _originalTicket.id
+                        if (t.id === updatedTicket?.id || 
+                            t.id === updatedTicket?._originalTicket?.id ||
+                            (t._originalTicket && t._originalTicket.id === updatedTicket?.id)) {
+                          // Update the ticket with new status
+                          return {
+                            ...t,
+                            ...updatedTicket,
+                            status_label: updatedTicket.status || updatedTicket.status_label || t.status_label,
+                            status: updatedTicket.status || updatedTicket.status_label || t.status,
+                          };
+                        }
+                        return t;
+                      });
+                    });
+                    
+                    // Close the detail modal
+                    setSelectedTicket(null);
+                  }}
                   source={
                     selectedTicket._originalTicket
                       ? getSourceFromRequestType(
@@ -2403,12 +2432,24 @@ export default function AdminDashboard() {
                     label="Reports & Analytics"
                     isActive={activeTab === "reports"}
                   />
-                  <SidebarButton
-                    tab="kb"
-                    icon={<BookCopy size={20} />}
-                    label="Knowledge Base"
-                    isActive={activeTab === "kb"}
-                  />
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => {
+                      router.push("/admin/knowledge-base");
+                      setSidebarOpen(false);
+                    }}
+                    className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${
+                      pathname === "/admin/knowledge-base"
+                        ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
+                        : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                    }`}
+                  >
+                    <span className="mr-2 sm:mr-3 text-base sm:text-lg">
+                      <BookCopy size={20} />
+                    </span>
+                    Knowledge Base
+                  </motion.button>
                   <SidebarButton
                     tab="settings"
                     icon={<Settings size={20} />}
