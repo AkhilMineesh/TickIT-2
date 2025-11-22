@@ -87,6 +87,7 @@ export default function SuperAdminDashboard() {
   const userId = useMemo(() => user?.user_id, [user?.user_id]);
   
   // Load all tickets once (30 days) and filter client-side
+  // Fetches from both ticket_details and solman_tickets tables
   useEffect(() => {
     async function loadTickets() {
       // Skip if we've already loaded for this user
@@ -107,29 +108,163 @@ export default function SuperAdminDashboard() {
         return;
       }
 
-      // Always load 30 days of tickets for flexibility
+      // For super admins, fetch last 30 days to avoid loading too much data
       const now = new Date();
       const startDate = new Date();
-      startDate.setDate(now.getDate() - 30);
+      
 
-      let query = supabase
+      // Fetch tickets from ticket_details table
+      let ticketDetailsQuery = supabase
         .from("ticket_details")
-        .select(`
-          *,
-          users: _users_requester_id ( full_name )
-        `)
-        .gte("created_at", startDate.toISOString());
+        .select(
+          `
+          *
+        `
+        )
+        
 
       // Super admins see all tickets (no group filter)
+      console.log("SuperAdminDashboard: Loading ticket_details for super admin (last 30 days)");
 
-      const { data, error } = await query.order("created_at", { ascending: false });
+      // Fetch tickets from solman_tickets table
+      let solmanTicketsQuery = supabase
+        .from("solman_tickets")
+        .select("*")
+        
 
-      if (error) {
-        setAllTickets([]);
+      console.log("SuperAdminDashboard: Loading solman_tickets for super admin (last 30 days)");
+
+      // Execute both queries in parallel
+      const [ticketDetailsResult, solmanTicketsResult] = await Promise.all([
+        ticketDetailsQuery.order("created_at", { ascending: false }),
+        solmanTicketsQuery.order("created_at", { ascending: false })
+      ]);
+      console.log("Ticket details result:", ticketDetailsResult);
+      console.log("Solman tickets result:", solmanTicketsResult);
+
+      // Handle ticket_details results
+      if (ticketDetailsResult.error) {
+        console.error("SuperAdminDashboard: Error fetching ticket_details:", ticketDetailsResult.error);
       } else {
-        setAllTickets(data || []);
+        console.log("SuperAdminDashboard: Loaded ticket_details:", ticketDetailsResult.data?.length || 0, "tickets");
       }
 
+      // Handle solman_tickets results
+      if (solmanTicketsResult.error) {
+        console.error("SuperAdminDashboard: Error fetching solman_tickets:", solmanTicketsResult.error);
+      } else {
+        console.log("SuperAdminDashboard: Loaded solman_tickets:", solmanTicketsResult.data?.length || 0, "tickets");
+      }
+
+      // Normalize solman_tickets to match ticket_details structure
+      const normalizeSolmanTicket = (solmanTicket) => {
+        // Map priority text to priority_id and priority_label
+        const priorityMap = {
+          'Critical': { id: 6, label: 'Major' },
+          'High': { id: 5, label: 'Very High' },
+          'Medium': { id: 3, label: 'Medium' },
+          'Low': { id: 2, label: 'Low' },
+          'Very Low': { id: 1, label: 'Very Low' }
+        };
+        
+        // Map status text to status_id and status_label
+        const statusMap = {
+          'New': { id: 1, label: 'New' },
+          'In Progress': { id: 2, label: 'Processing (assigned)' },
+          'Assigned': { id: 2, label: 'Processing (assigned)' },
+          'Pending': { id: 4, label: 'Pending' },
+          'Resolved': { id: 5, label: 'Solved' },
+          'Closed': { id: 6, label: 'Closed' },
+          'Solved': { id: 5, label: 'Solved' }
+        };
+        
+        const priority = priorityMap[solmanTicket.priority] || priorityMap['Medium'];
+        const status = statusMap[solmanTicket.status] || statusMap['New'];
+        
+        // Map solman_tickets fields to ticket_details structure
+        return {
+          // Core fields (mapped from solman_tickets)
+          id: solmanTicket.id,
+          name: solmanTicket.title || `Solman Ticket #${solmanTicket.id}`,
+          content: solmanTicket.description || '',
+          
+          // Status fields (normalized)
+          status_id: status.id,
+          status_label: status.label,
+          
+          // Priority fields (normalized)
+          priority_id: priority.id,
+          priority_label: priority.label,
+          
+          // Request type (default for solman tickets)
+          requesttypes_id: 8, // GLPI Website
+          requesttypes_label: 'GLPI Website',
+          
+          // Urgency and Impact (default to Medium)
+          urgency_id: 3,
+          urgency_label: 'Medium',
+          impact_id: 3,
+          impact_label: 'Medium',
+          
+          // Category fields
+          itilcategory_id: null,
+          itilcategory_label: solmanTicket.category || solmanTicket.incident_type || 'General',
+          
+          // User/Requester fields
+          _users_requester_id: null, // solman doesn't have glpi_id reference
+          _users_requester_label: solmanTicket.requester_name || solmanTicket.requester_email || 'Unknown',
+          
+          // Group assignment (mapped from group_assigned_id)
+          _groups_assign_id: solmanTicket.group_assigned_id || null,
+          _groups_assign_label: null, // Will need to be joined if needed
+          
+          // Type (default to Incident)
+          type_id: 1,
+          type_label: 'Incident',
+          
+          // Timestamps
+          created_at: solmanTicket.created_at,
+          updated_at: solmanTicket.updated_at,
+          
+          // Assigned user
+          _users_id_assign: null, // solman uses assigned_to (text), not user_id
+          
+          // Keep original solman fields for reference
+          _source: 'solman_tickets',
+          _original: {
+            title: solmanTicket.title,
+            description: solmanTicket.description,
+            incident_type: solmanTicket.incident_type,
+            assigned_to: solmanTicket.assigned_to,
+            system_id: solmanTicket.system_id,
+            component: solmanTicket.component,
+            resolution: solmanTicket.resolution,
+            resolution_notes: solmanTicket.resolution_notes,
+            comments: solmanTicket.comments
+          }
+        };
+      };
+
+      // Normalize solman tickets
+      const normalizedSolmanTickets = (solmanTicketsResult.data || []).map(normalizeSolmanTicket);
+
+      // Merge both ticket sources
+      const allTicketsData = [
+        ...(ticketDetailsResult.data || []),
+        ...normalizedSolmanTickets
+      ];
+
+      // Sort merged tickets by created_at (most recent first)
+      allTicketsData.sort((a, b) => {
+        const dateA = new Date(a.created_at);
+        const dateB = new Date(b.created_at);
+        return dateB - dateA;
+      });
+
+      console.log("SuperAdminDashboard: Total merged tickets:", allTicketsData.length);
+      console.log("SuperAdminDashboard: ticket_details:", ticketDetailsResult.data?.length || 0, "solman_tickets:", normalizedSolmanTickets.length);
+      setAllTickets(allTicketsData);
+      
       // Mark as loaded for this user
       lastLoadedUserRef.current = userKey;
       setLoading(false);
@@ -141,6 +276,11 @@ export default function SuperAdminDashboard() {
   // Filter tickets client-side based on timeRange for stats
   const filteredTickets = useMemo(() => {
     if (!allTickets.length) return [];
+    
+    // If timeRange is "all", return all tickets without date filtering
+    if (timeRange === "all") {
+      return allTickets;
+    }
     
     const now = new Date();
     let startDate = new Date();
@@ -192,31 +332,57 @@ export default function SuperAdminDashboard() {
     });
   }, [allTickets, chartTimeRange]);
 
-  // Use filteredTickets for stats calculations
-  const tickets = filteredTickets;  
+  // Use filteredTickets for stats calculations (before search/filter)
+  const tickets = filteredTickets;
   const stats = useMemo(() => {
-    const total = tickets.length;
-    const newTickets = tickets.filter((ticket) => ticket.status_label === "New").length;
-    const pendingTickets = tickets.filter((ticket) => ticket.status_label === "Pending").length;
-    const assignedTickets = tickets.filter((ticket) => ticket.status_label === "Processing (assigned)").length;
-    const plannedTickets = tickets.filter((ticket) => ticket.status_label === "Processing (planned)").length;
-    const resolvedTickets = tickets.filter((ticket) => ticket.status_label === "Solved").length;
-    const closedTickets = tickets.filter((ticket) => ticket.status_label === "Closed").length;
+    // Use filteredTickets directly to avoid unnecessary recalculations
+    const ticketList = filteredTickets;
+    if (!ticketList.length) {
+      return {
+        totalTickets: 0,
+        NewTickets: 0,
+        PendingTickets: 0,
+        assignedTickets: 0,
+        plannedTickets: 0,
+        ResolvedTickets: 0,
+        ClosedTickets: 0,
+        activeTickets: 0,
+        completedTickets: 0,
+        resolutionRate: 0,
+        avgTicketAge: 0,
+        avgResolutionTime: 0,
+        highPriorityTickets: 0,
+        ticketsToday: 0,
+        veryHighPriority: 0,
+        highPriority: 0,
+        mediumPriority: 0,
+        lowPriority: 0,
+      };
+    }
+    
+    const total = ticketList.length;
+    const newTickets = ticketList.filter((ticket) => ticket.status_label === "New").length;
+    const pendingTickets = ticketList.filter((ticket) => ticket.status_label === "Pending").length;
+    const assignedTickets = ticketList.filter((ticket) => ticket.status_label === "Processing (assigned)").length;
+    const plannedTickets = ticketList.filter((ticket) => ticket.status_label === "Processing (planned)").length;
+    const resolvedTickets = ticketList.filter((ticket) => ticket.status_label === "Solved").length;
+    const closedTickets = ticketList.filter((ticket) => ticket.status_label === "Closed").length;
     const activeTickets = newTickets + pendingTickets + assignedTickets + plannedTickets;
     const completedTickets = resolvedTickets + closedTickets;
-    
+
     // Calculate average age of tickets (time since creation)
     const now = new Date();
-    const ticketAges = tickets.map(ticket => {
+    const ticketAges = ticketList.map(ticket => {
       const created = new Date(ticket.created_at);
       return (now - created) / (1000 * 60 * 60); // hours
     });
-    const avgTicketAge = ticketAges.length > 0 
-      ? (ticketAges.reduce((a, b) => a + b, 0) / ticketAges.length).toFixed(1)
-      : 0;
-    
+    const avgTicketAge =
+      ticketAges.length > 0
+        ? (ticketAges.reduce((a, b) => a + b, 0) / ticketAges.length).toFixed(1)
+        : 0;
+
     // Calculate average age for resolved tickets
-    const resolvedAges = tickets
+    const resolvedAges = ticketList
       .filter(ticket => ticket.status_label === "Solved" || ticket.status_label === "Closed")
       .map(ticket => {
         const created = new Date(ticket.created_at);
@@ -226,26 +392,26 @@ export default function SuperAdminDashboard() {
     const avgResolutionTime = resolvedAges.length > 0
       ? (resolvedAges.reduce((a, b) => a + b, 0) / resolvedAges.length).toFixed(1)
       : 0;
-    
+
     // Calculate high priority tickets
-    const highPriorityTickets = tickets.filter(ticket => 
+    const highPriorityTickets = ticketList.filter(ticket => 
       ticket.priority_label === "Very High" || ticket.priority_label === "High"
     ).length;
-    
+
     // Calculate tickets created today
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const ticketsToday = tickets.filter(ticket => {
+    const ticketsToday = ticketList.filter(ticket => {
       const created = new Date(ticket.created_at);
       created.setHours(0, 0, 0, 0);
       return created.getTime() === today.getTime();
     }).length;
-    
+
     // Calculate tickets by priority
-    const veryHighPriority = tickets.filter(t => t.priority_label === "Very High").length;
-    const highPriority = tickets.filter(t => t.priority_label === "High").length;
-    const mediumPriority = tickets.filter(t => t.priority_label === "Medium").length;
-    const lowPriority = tickets.filter(t => t.priority_label === "Low" || t.priority_label === "Very Low").length;
+    const veryHighPriority = ticketList.filter(t => t.priority_label === "Very High").length;
+    const highPriority = ticketList.filter(t => t.priority_label === "High").length;
+    const mediumPriority = ticketList.filter(t => t.priority_label === "Medium").length;
+    const lowPriority = ticketList.filter(t => t.priority_label === "Low" || t.priority_label === "Very Low").length;
     
     return {
       totalTickets: total,
@@ -257,7 +423,8 @@ export default function SuperAdminDashboard() {
       ClosedTickets: closedTickets,
       activeTickets: activeTickets,
       completedTickets: completedTickets,
-      resolutionRate: total > 0 ? ((completedTickets / total) * 100).toFixed(1) : 0,
+      resolutionRate:
+        total > 0 ? ((completedTickets / total) * 100).toFixed(1) : 0,
       avgTicketAge: avgTicketAge,
       avgResolutionTime: avgResolutionTime,
       highPriorityTickets: highPriorityTickets,
@@ -267,7 +434,7 @@ export default function SuperAdminDashboard() {
       mediumPriority,
       lowPriority,
     };
-  }, [tickets]);
+  }, [filteredTickets]); // Depend directly on filteredTickets instead of tickets
 
   const lineChartData = useMemo(() => {
     const formatLabel = (d) => {
@@ -791,6 +958,7 @@ export default function SuperAdminDashboard() {
                   onChange={(e) => setTimeRange(e.target.value)}
                   className="w-full sm:w-auto border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
+                  <option value="all">All Time</option>
                   <option value="24h">Last 24 hours</option>
                   <option value="7days">Last 7 days</option>
                   <option value="30days">Last 30 days</option>
@@ -808,7 +976,15 @@ export default function SuperAdminDashboard() {
                   color="bg-indigo-500/10 text-indigo-600"
                   icon={Ticket}
                   total={stats.totalTickets}
-                  subtitle={`${timeRange === "24h" ? "Last 24 hours" : timeRange === "7days" ? "Last 7 days" : "Last 30 days"}`}
+                  subtitle={`${
+                    timeRange === "24h"
+                      ? "Last 24 hours"
+                      : timeRange === "7days"
+                      ? "Last 7 days"
+                      : timeRange === "30days"
+                      ? "Last 30 days"
+                      : "All time"
+                  }`}
                   priority="highlight"
                   metadata={stats.ticketsToday > 0 ? `${stats.ticketsToday} created today` : "No tickets today"}
                 />

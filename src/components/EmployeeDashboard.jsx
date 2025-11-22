@@ -83,7 +83,7 @@ export default function EmployeeDashboard() {
   const [selectedTicket, setSelectedTicket] = useState(null);
 
   // Time range filter for stats cards
-  const [statsTimeRange, setStatsTimeRange] = useState("7days"); // '24h', '7days', '30days'
+  const [statsTimeRange, setStatsTimeRange] = useState("7days"); // '24h', '7days', '30days', 'all'
   
   // Time range filter for search section (only filters displayed results)
   const [searchTimeRange, setSearchTimeRange] = useState("7days"); // '24h', '7days', '30days'
@@ -93,6 +93,11 @@ export default function EmployeeDashboard() {
      ----------------------------- */
   const filterTicketsByTimeRange = useCallback((ticketList, range) => {
     if (!ticketList || ticketList.length === 0) return [];
+    
+    // If range is "all", return all tickets without date filtering
+    if (range === "all") {
+      return ticketList;
+    }
     
     const now = new Date();
     let startDate = new Date();
@@ -213,7 +218,7 @@ export default function EmployeeDashboard() {
             )
           `)
           .eq("_users_requester_id", user.glpi_id)
-          .gte("created_at", startDate.toISOString())
+          // .gte("created_at", startDate.toISOString())
           .order("created_at", { ascending: false });
 
 
@@ -255,7 +260,7 @@ export default function EmployeeDashboard() {
       setSearchResults(filtered);
     }
   }, [searchTimeRange, tickets, filterTicketsByTimeRange]);
-
+  console.log("Tickets", tickets);
   /* -----------------------------
      Search handler (useCallback)
      - optimized and clearer than many if/else chains
@@ -396,6 +401,7 @@ export default function EmployeeDashboard() {
                   onChange={(e) => setStatsTimeRange(e.target.value)}
                   className="cursor-pointer text-black text-xs sm:text-sm bg-white/80 border border-gray-300 rounded-lg sm:rounded-xl px-3 py-2 w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 >
+                  <option value="all">All Time</option>
                   <option value="24h">Last 24 hours</option>
                   <option value="7days">Last 7 days</option>
                   <option value="30days">Last 30 days</option>
@@ -524,14 +530,14 @@ export default function EmployeeDashboard() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6 }}
-              className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6"
+              className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-3 sm:p-4 md:p-6 flex flex-col min-h-[500px] max-h-[calc(100vh-12rem)] sm:max-h-[calc(100vh-14rem)] md:max-h-[calc(100vh-16rem)] lg:max-h-[calc(100vh-10rem)] xl:max-h-[calc(100vh-8rem)]"
             >
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 gap-3 sm:gap-4">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-2 sm:mb-3 gap-2 sm:gap-3 flex-shrink-0">
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-lg sm:text-xl font-semibold text-gray-900">
+                  <h2 className="text-base sm:text-lg md:text-xl font-semibold text-gray-900">
                     Ticket Search & Management
                   </h2>
-                  <p className="text-gray-500 text-xs sm:text-sm mt-1">
+                  <p className="text-gray-500 text-xs sm:text-sm mt-0.5 hidden sm:block">
                     Find and manage support tickets efficiently
                   </p>
                 </div>
@@ -539,8 +545,9 @@ export default function EmployeeDashboard() {
                   <select
                     value={searchTimeRange}
                     onChange={(e) => setSearchTimeRange(e.target.value)}
-                    className="cursor-pointer text-black text-xs sm:text-sm bg-white/80 border border-gray-300 rounded-lg sm:rounded-xl px-3 py-2 w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="cursor-pointer text-black text-xs sm:text-sm bg-white/80 border border-gray-300 rounded-lg sm:rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
+                    <option value="all">All Time</option>
                     <option value="24h">Last 24 hours</option>
                     <option value="7days">Last 7 days</option>
                     <option value="30days">Last 30 days</option>
