@@ -83,10 +83,10 @@ export default function EmployeeDashboard() {
   const [selectedTicket, setSelectedTicket] = useState(null);
 
   // Time range filter for stats cards
-  const [statsTimeRange, setStatsTimeRange] = useState("7days"); // '24h', '7days', '30days', 'all'
+  const [statsTimeRange, setStatsTimeRange] = useState("all"); // '24h', '7days', '30days', 'all'
   
   // Time range filter for search section (only filters displayed results)
-  const [searchTimeRange, setSearchTimeRange] = useState("7days"); // '24h', '7days', '30days'
+  const [searchTimeRange, setSearchTimeRange] = useState("all"); // '24h', '7days', '30days', 'all'
 
   /* -----------------------------
      Helper function to filter tickets by time range

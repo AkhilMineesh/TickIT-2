@@ -70,15 +70,9 @@ export default function AdminDashboard() {
   const [filterCategory, setFilterCategory] = useState("all");
   const [filterSource, setFilterSource] = useState("all"); // all, glpi, email, chat, solman
   const [searchTerm, setSearchTerm] = useState("");
-  // Default to "all" when group filtering is active, otherwise "7days"
-  const [timeRange, setTimeRange] = useState(() => {
-    const user = getUser();
-    const normalizedRole = user?.role?.toLowerCase().trim();
-    const hasGroupId = user?.group_id;
-    // If user is an admin with a group_id, default to "all" to show all group tickets
-    return (hasGroupId && normalizedRole === "admin") ? "all" : "7days";
-  }); // For stats cards
-  const [chartTimeRange, setChartTimeRange] = useState("30days"); // Separate filter for charts
+  // Default to "all" for all users
+  const [timeRange, setTimeRange] = useState("all"); // For stats cards
+  const [chartTimeRange, setChartTimeRange] = useState("all"); // Separate filter for charts
   const [loading, setLoading] = useState(false);
   const [allTickets, setAllTickets] = useState([]); // Store all loaded tickets (30 days)
   const [selectedTicket, setSelectedTicket] = useState(null); // Selected ticket for detail view
@@ -389,11 +383,29 @@ export default function AdminDashboard() {
   }, [userGroupId, userId]); // Removed 'user' from dependencies to prevent infinite loop
   console.log("All tickets:", allTickets);
   // Filter tickets client-side based on timeRange for stats
+  // Use ref to cache previous result and avoid unnecessary recalculations when chartTimeRange changes
+  const filteredTicketsRef = useRef(null);
+  const filteredTicketsKeyRef = useRef(null);
+  
   const filteredTickets = useMemo(() => {
-    if (!allTickets.length) return [];
+    // Create a key based on dependencies
+    const key = `${allTickets.length}-${timeRange}`;
+    
+    // If dependencies haven't changed, return cached result
+    if (filteredTicketsKeyRef.current === key && filteredTicketsRef.current) {
+      return filteredTicketsRef.current;
+    }
+    
+    if (!allTickets.length) {
+      filteredTicketsRef.current = [];
+      filteredTicketsKeyRef.current = key;
+      return [];
+    }
     
     // If timeRange is "all", return all tickets without date filtering
     if (timeRange === "all") {
+      filteredTicketsRef.current = allTickets;
+      filteredTicketsKeyRef.current = key;
       return allTickets;
     }
     
@@ -414,15 +426,24 @@ export default function AdminDashboard() {
         startDate.setDate(now.getDate() - 7);
     }
 
-    return allTickets.filter((ticket) => {
+    const filtered = allTickets.filter((ticket) => {
       const ticketDate = new Date(ticket.created_at);
       return ticketDate >= startDate;
     });
+    
+    filteredTicketsRef.current = filtered;
+    filteredTicketsKeyRef.current = key;
+    return filtered;
   }, [allTickets, timeRange]);
 
   // Filter tickets client-side based on chartTimeRange for charts
   const chartTickets = useMemo(() => {
     if (!allTickets.length) return [];
+
+    // If chartTimeRange is "all", return all tickets without date filtering
+    if (chartTimeRange === "all") {
+      return allTickets;
+    }
 
     const now = new Date();
     let startDate = new Date();
@@ -618,56 +639,101 @@ export default function AdminDashboard() {
   }, [filteredTickets]); // Depend directly on filteredTickets instead of tickets
 
   const lineChartData = useMemo(() => {
-    const formatLabel = (d) => {
-      const dd = new Date(d);
-      if (chartTimeRange === "24h")
-        return dd.toLocaleTimeString([], { hour: "2-digit" });
-      return dd.toLocaleDateString([], { month: "short", day: "numeric" });
-    };
-
     const now = new Date();
-    const labels = [];
-    const buckets = new Map();
+    const bucketMap = new Map(); // Store key -> { label, count }
 
-    const pushLabel = (date) => {
-      const key = formatLabel(date);
-      labels.push(key);
-      buckets.set(key, 0);
+    // Helper to get bucket key for a date based on time range
+    const getBucketKey = (date) => {
+      const d = new Date(date);
+      if (chartTimeRange === "24h") {
+        d.setMinutes(0, 0, 0);
+        return d.toISOString();
+      } else if (chartTimeRange === "7days" || chartTimeRange === "30days") {
+        d.setHours(0, 0, 0, 0);
+        return d.toISOString();
+      } else if (chartTimeRange === "all") {
+        // Use year-month as key for monthly aggregation
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      }
+      return d.toISOString();
     };
 
+    // Helper to format label for display
+    const formatLabel = (date) => {
+      const d = new Date(date);
+      if (chartTimeRange === "24h") {
+        return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      } else if (chartTimeRange === "7days" || chartTimeRange === "30days") {
+        return d.toLocaleDateString([], { month: "short", day: "numeric" });
+      } else if (chartTimeRange === "all") {
+        return d.toLocaleDateString([], { month: "short", year: "numeric" });
+      }
+      return d.toLocaleDateString([], { month: "short", day: "numeric" });
+    };
+
+    // Create buckets based on time range
     if (chartTimeRange === "24h") {
       for (let i = 23; i >= 0; i--) {
         const d = new Date(now);
         d.setHours(now.getHours() - i, 0, 0, 0);
-        pushLabel(d);
+        const key = getBucketKey(d);
+        const label = formatLabel(d);
+        bucketMap.set(key, { label, count: 0 });
       }
     } else if (chartTimeRange === "7days") {
       for (let i = 6; i >= 0; i--) {
         const d = new Date(now);
         d.setDate(now.getDate() - i);
-        pushLabel(d);
+        d.setHours(0, 0, 0, 0);
+        const key = getBucketKey(d);
+        const label = formatLabel(d);
+        bucketMap.set(key, { label, count: 0 });
       }
-    } else {
+    } else if (chartTimeRange === "30days") {
       for (let i = 29; i >= 0; i--) {
         const d = new Date(now);
         d.setDate(now.getDate() - i);
-        pushLabel(d);
+        d.setHours(0, 0, 0, 0);
+        const key = getBucketKey(d);
+        const label = formatLabel(d);
+        bucketMap.set(key, { label, count: 0 });
+      }
+    } else if (chartTimeRange === "all") {
+      // Create monthly buckets for the last 12 months
+      for (let i = 11; i >= 0; i--) {
+        const d = new Date(now);
+        d.setMonth(now.getMonth() - i);
+        d.setDate(1);
+        d.setHours(0, 0, 0, 0);
+        const key = getBucketKey(d);
+        const label = formatLabel(d);
+        bucketMap.set(key, { label, count: 0 });
       }
     }
 
-    chartTickets.forEach((t) => {
-      const key = formatLabel(t.created_at);
-      if (buckets.has(key)) buckets.set(key, (buckets.get(key) || 0) + 1);
+    // Count tickets in each bucket
+    chartTickets.forEach((ticket) => {
+      const ticketDate = new Date(ticket.created_at);
+      const key = getBucketKey(ticketDate);
+      if (bucketMap.has(key)) {
+        bucketMap.get(key).count++;
+      }
     });
 
-    const createdCounts = labels.map((l) => buckets.get(l) || 0);
+    // Extract labels and data in order
+    const labels = [];
+    const data = [];
+    bucketMap.forEach((value) => {
+      labels.push(value.label);
+      data.push(value.count);
+    });
 
     return {
       labels,
       datasets: [
         {
           label: "Tickets Created",
-          data: createdCounts,
+          data,
           fill: false,
           backgroundColor: "rgb(75, 192, 192)",
           borderColor: "rgba(75, 192, 192, 0.8)",
@@ -687,10 +753,23 @@ export default function AdminDashboard() {
         display: true,
         text: "Tickets Over Time",
       },
+      tooltip: {
+        callbacks: {
+          label: function(context) {
+            return `${context.dataset.label}: ${Math.round(context.parsed.y)}`;
+          }
+        }
+      }
     },
     scales: {
       y: {
         beginAtZero: true,
+        ticks: {
+          stepSize: 1,
+          callback: function(value) {
+            return Math.round(value);
+          }
+        },
         title: {
           display: true,
           text: "Number of Tickets",
@@ -706,40 +785,60 @@ export default function AdminDashboard() {
   };
 
   const doughnutChartData = useMemo(() => {
-    let open = 0;
-    let inProgress = 0;
-    let resolved = 0;
-    let closed = 0;
-    chartTickets.forEach((t) => {
-      const s = (t.status_label || "").toLowerCase();
-      if (s.includes("new") || s.includes("open")) open++;
-      else if (
-        s.includes("processing") ||
-        s.includes("assigned") ||
-        s.includes("planned")
-      )
-        inProgress++;
-      else if (s.includes("solved") || s.includes("resolved")) resolved++;
-      else if (s.includes("closed")) closed++;
+    // Use actual database status labels - include ALL statuses in order
+    const statusOrder = [
+      "New",
+      "Processing (assigned)",
+      "Processing (planned)",
+      "Pending",
+      "Solved",
+      "Closed",
+    ];
+    
+    const statusCounts = {
+      "New": 0,
+      "Processing (assigned)": 0,
+      "Processing (planned)": 0,
+      "Pending": 0,
+      "Solved": 0,
+      "Closed": 0,
+    };
+
+    chartTickets.forEach((ticket) => {
+      const status = ticket.status_label || "New";
+      if (statusCounts.hasOwnProperty(status)) {
+        statusCounts[status]++;
+      } else {
+        // Handle any unexpected statuses
+        statusCounts["New"]++;
+      }
     });
+
+    // Include ALL statuses in the chart (even with 0 count)
+    const labels = [];
+    const data = [];
+    const colors = {
+      "New": ["rgba(59, 130, 246, 0.8)", "rgba(59, 130, 246, 1)"],
+      "Processing (assigned)": ["rgba(245, 158, 11, 0.8)", "rgba(245, 158, 11, 1)"],
+      "Processing (planned)": ["rgba(139, 92, 246, 0.8)", "rgba(139, 92, 246, 1)"],
+      "Pending": ["rgba(239, 68, 68, 0.8)", "rgba(239, 68, 68, 1)"],
+      "Solved": ["rgba(16, 185, 129, 0.8)", "rgba(16, 185, 129, 1)"],
+      "Closed": ["rgba(107, 114, 128, 0.8)", "rgba(107, 114, 128, 1)"],
+    };
+
+    statusOrder.forEach((status) => {
+      labels.push(status);
+      data.push(statusCounts[status] || 0);
+    });
+
     return {
-      labels: ["Open", "In Progress", "Resolved", "Closed"],
+      labels,
       datasets: [
         {
           label: "Tickets by Status",
-          data: [open, inProgress, resolved, closed],
-          backgroundColor: [
-            "rgba(239, 68, 68, 0.8)",
-            "rgba(59, 130, 246, 0.8)",
-            "rgba(16, 185, 129, 0.8)",
-            "rgba(107, 114, 128, 0.8)",
-          ],
-          borderColor: [
-            "rgba(239, 68, 68, 1)",
-            "rgba(59, 130, 246, 1)",
-            "rgba(16, 185, 129, 1)",
-            "rgba(107, 114, 128, 1)",
-          ],
+          data,
+          backgroundColor: labels.map(status => colors[status]?.[0] || "rgba(156, 163, 175, 0.8)"),
+          borderColor: labels.map(status => colors[status]?.[1] || "rgba(156, 163, 175, 1)"),
           borderWidth: 1,
         },
       ],
@@ -763,20 +862,8 @@ export default function AdminDashboard() {
         {
           label: "Number of Tickets",
           data,
-          backgroundColor: [
-            "rgba(239, 68, 68, 0.8)",
-            "rgba(245, 158, 11, 0.8)",
-            "rgba(16, 185, 129, 0.8)",
-            "rgba(59, 130, 246, 0.8)",
-            "rgba(139, 92, 246, 0.8)",
-          ],
-          borderColor: [
-            "rgba(239, 68, 68, 1)",
-            "rgba(245, 158, 11, 1)",
-            "rgba(16, 185, 129, 1)",
-            "rgba(59, 130, 246, 1)",
-            "rgba(139, 92, 246, 1)",
-          ],
+          backgroundColor: "rgba(59, 130, 246, 0.8)", // Same color for all bars
+          borderColor: "rgba(59, 130, 246, 1)",
           borderWidth: 1,
         },
       ],
@@ -793,10 +880,23 @@ export default function AdminDashboard() {
         display: true,
         text: "Top Recurring Issues",
       },
+      tooltip: {
+        callbacks: {
+          label: function(context) {
+            return `${context.dataset.label}: ${Math.round(context.parsed.y)}`;
+          }
+        }
+      }
     },
     scales: {
       y: {
         beginAtZero: true,
+        ticks: {
+          stepSize: 1,
+          callback: function(value) {
+            return Math.round(value);
+          }
+        },
         title: {
           display: true,
           text: "Number of Tickets",
@@ -1508,6 +1608,7 @@ export default function AdminDashboard() {
                         onChange={(e) => setChartTimeRange(e.target.value)}
                         className="border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
+                        <option value="all">All Time</option>
                         <option value="24h">Last 24 hours</option>
                         <option value="7days">Last 7 days</option>
                         <option value="30days">Last 30 days</option>
@@ -1531,7 +1632,7 @@ export default function AdminDashboard() {
                               title: {
                                 ...lineChartOptions.scales.x.title,
                                 text:
-                                  chartTimeRange === "24h" ? "Hour" : "Date",
+                                  chartTimeRange === "24h" ? "Hour" : chartTimeRange === "all" ? "Month" : "Date",
                               },
                             },
                           },
@@ -1555,7 +1656,19 @@ export default function AdminDashboard() {
                             plugins: {
                               legend: {
                                 position: "bottom",
+                                display: true,
                               },
+                              tooltip: {
+                                callbacks: {
+                                  label: function(context) {
+                                    const label = context.label || '';
+                                    const value = Math.round(context.parsed || 0);
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = total > 0 ? ((value / total) * 100).toFixed(0) : 0;
+                                    return `${label}: ${value} (${percentage}%)`;
+                                  }
+                                }
+                              }
                             },
                           }}
                         />
