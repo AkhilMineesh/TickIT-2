@@ -92,6 +92,8 @@ export async function POST(request) {
     }
 
     // Build ticket record
+    // Generate timestamps dynamically using current server time
+    const currentTimestamp = new Date().toISOString();
     const ticketData = {
       title: title.trim(),
       description: description.trim(),
@@ -104,8 +106,8 @@ export async function POST(request) {
       category: category?.trim() || null,
       system_id: system_id?.trim() || null,
       component: component?.trim() || null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      created_at: currentTimestamp,
+      updated_at: currentTimestamp
     };
 
     const { data, error } = await supabase

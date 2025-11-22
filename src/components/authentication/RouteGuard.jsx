@@ -22,7 +22,8 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
           if (userRole === "super admin" || userRole === "super_admin") {
             destination = "/super_admin";
           } else if (userRole === "admin") {
-            // Admins always go to admin dashboard (not support dashboard)
+            // All admins (team-specific or regular) should go to admin dashboard
+            // Team-specific admins can view, assign, and resolve tickets for their team
             destination = "/admin";
           } else if (userRole === "support employee" && user?.team_id) {
             // Support employees with team_id go to support dashboard
@@ -66,7 +67,8 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
           if (userRole === "super admin" || userRole === "super_admin") {
             destination = "/super_admin";
           } else if (userRole === "admin") {
-            // Admins always go to admin dashboard (not support dashboard)
+            // All admins (team-specific or regular) should go to admin dashboard
+            // Team-specific admins can view, assign, and resolve tickets for their team
             destination = "/admin";
           } else if (userRole === "support employee" && user?.team_id) {
             // Support employees with team_id go to support dashboard
