@@ -12,7 +12,7 @@ const SOLMAN_TABLE = 'solman_tickets';
 // GET /api/solman/tickets/[id] - Fetch ticket details by ID
 export async function GET(request, { params }) {
   try {
-    const { id } = params;
+    const { id } = await params;
 
     if (!id) {
       return NextResponse.json(
@@ -57,7 +57,7 @@ export async function GET(request, { params }) {
 // PUT /api/solman/tickets/[id] - Update ticket
 export async function PUT(request, { params }) {
   try {
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
 
     if (!id) {
@@ -68,8 +68,10 @@ export async function PUT(request, { params }) {
     }
 
     // Build update object (only include provided fields)
+    // Always update the updated_at timestamp dynamically
+    const currentTimestamp = new Date().toISOString();
     const updateData = {
-      updated_at: new Date().toISOString()
+      updated_at: currentTimestamp
     };
 
     // Allowed fields to update
