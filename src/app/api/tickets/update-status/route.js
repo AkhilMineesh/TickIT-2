@@ -41,10 +41,25 @@ export async function POST(request) {
 
     // Verify user is assigned to this ticket
     if (ticket._users_id_assign !== user_id) {
-      return NextResponse.json(
-        { error: "You are not assigned to this ticket" },
-        { status: 403 }
-      );
+      // Check if user is admin/team head (they can update any ticket)
+      const { data: user } = await supabase
+        .from("users")
+        .select("role, is_team_head")
+        .eq("user_id", user_id)
+        .single();
+
+      const userRole = user?.role?.toLowerCase() || "";
+      const isAdmin =
+        userRole === "admin" ||
+        userRole === "super admin" ||
+        userRole === "super_admin";
+
+      if (!isAdmin && !user?.is_team_head) {
+        return NextResponse.json(
+          { error: "You are not assigned to this ticket" },
+          { status: 403 }
+        );
+      }
     }
 
     // Map status_id to status_label
@@ -106,5 +121,3 @@ export async function POST(request) {
     );
   }
 }
-
-

@@ -1,24 +1,29 @@
-'use client'
+"use client";
 
-import { useRouter, usePathname } from 'next/navigation'
-import { useState } from 'react'
-import { clearUser, getUser } from '@/lib/auth'
-
+import { useRouter, usePathname } from "next/navigation";
+import { useState } from "react";
+import { clearUser, getUser } from "@/lib/auth";
 
 export default function Header() {
-  const router = useRouter()
-  const pathname = usePathname()
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState("")
-  const user = getUser()  
+  const router = useRouter();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const user = getUser();
 
   // Example dataset (replace with API, tickets, or DB query)
-  const data = ["Network Issue", "Password Reset", "VPN Access", "Email Error", "Printer Not Working"]
+  const data = [
+    "Network Issue",
+    "Password Reset",
+    "VPN Access",
+    "Email Error",
+    "Printer Not Working",
+  ];
 
   // Filtered results (quick search on type)
-  const filtered = data.filter(item => 
+  const filtered = data.filter((item) =>
     item.toLowerCase().includes(query.toLowerCase())
-  )
+  );
 
   return (
     <header className="max-w-full fixed top-0 left-0 right-0 bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 shadow-sm z-1">
@@ -35,71 +40,77 @@ export default function Header() {
             </div>
           </div>
 
-          <div className='flex flex-row items-center gap-2 right-0'>
+          <div className="flex flex-row items-center gap-2 right-0">
             {/* Home Button */}
             <button
-              onClick={() => router.push('/employee')}
+              onClick={() => router.push("/employee")}
               className={`px-4 py-2 rounded-lg md:text-sm text-xs font-medium transition-all duration-200 cursor-pointer    ${
-                pathname === '/'
-                  ? 'bg-blue-100 text-blue-700 border border-blue-200'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                pathname === "/"
+                  ? "bg-blue-100 text-blue-700 border border-blue-200"
+                  : "text-gray-600 hover:text-gray-900 hover:bg-gray-50"
               }`}
             >
               Home
             </button>
-          
+
             {/* User name and role */}
-            <div className='flex flex-col md:text-sm text-xs'>
-                <span className="bg-[linear-gradient(270deg,#1d4ed8,#10b981,#8b5cf6)] bg-[length:200%_200%] bg-clip-text text-transparent text-md w-full text-right animate-[gradientMove_2s_ease_infinite]">
-                  {user?.full_name || 'User'}
-                </span>
-                <span className='text-gray-400'>
-                  {user?.role === 'admin' ? 'Administrator' : 'Employee'}
-                </span>
-              </div>
-              {/* Inline keyframes for the moving gradient */}
-              <style jsx>{`
-                @keyframes gradientMove {
-                  0% { background-position: 0% 50%; }
-                  50% { background-position: 100% 50%; }
-                  100% { background-position: 0% 50%; }
-                }
-              `}</style>
-
-              {/* User Icon & SignOut Dropdown */}
-              <div className="">
-                <button
-                  onClick={() => setOpen(!open)}
-                  className="rounded-full aspect-square w-12 h-12 border border-gray-200 hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer"
-                >
-                  <img
-                    src="/profile.png"
-                    alt="Profile"
-                    className="w-12 h-12 object-cover rounded-full"
-                  />
-                </button>
-
-                {open && (
-                  <div className="absolute right-0 mb-2 w-25 bg-white border border-gray-200 rounded-xl shadow-lg align-center bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 border border-gray-100">
-                    <button
-                      onClick={() => {
-                        clearUser()
-                        if (typeof window !== 'undefined') {
-                          localStorage.clear()
-                        }
-                        setOpen(false)
-                        router.push('/login')
-                      }}
-                      className="w-full px-2 py-2 text-red-700 rounded-xl hover:scale-105 active:scale-95 cursor-pointer transition-all duration-200"
-                    >
-                      Sign Out
-                    </button>
-                  </div>
-                )}
-              </div>
+            <div className="flex flex-col md:text-sm text-xs">
+              <span className="bg-[linear-gradient(270deg,#1d4ed8,#10b981,#8b5cf6)] bg-[length:200%_200%] bg-clip-text text-transparent text-md w-full text-right animate-[gradientMove_2s_ease_infinite]">
+                {user?.full_name || "User"}
+              </span>
+              <span className="text-gray-400">
+                {user?.role === "admin" ? "Administrator" : "Employee"}
+              </span>
             </div>
+            {/* Inline keyframes for the moving gradient */}
+            <style jsx>{`
+              @keyframes gradientMove {
+                0% {
+                  background-position: 0% 50%;
+                }
+                50% {
+                  background-position: 100% 50%;
+                }
+                100% {
+                  background-position: 0% 50%;
+                }
+              }
+            `}</style>
+
+            {/* User Icon & SignOut Dropdown */}
+            <div className="">
+              <button
+                onClick={() => setOpen(!open)}
+                className="rounded-full aspect-square w-12 h-12 border border-gray-200 hover:scale-105 transition-all duration-300 overflow-hidden cursor-pointer"
+              >
+                <img
+                  src="/profile.png"
+                  alt="Profile"
+                  className="w-12 h-12 object-cover rounded-full"
+                />
+              </button>
+
+              {open && (
+                <div className="absolute right-0 mb-2 w-25 bg-white border border-gray-200 rounded-xl shadow-lg align-center bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 border border-gray-100">
+                  <button
+                    onClick={() => {
+                      clearUser();
+                      if (typeof window !== "undefined") {
+                        localStorage.clear();
+                      }
+                      setOpen(false);
+                      router.push("/login");
+                    }}
+                    className="w-full px-2 py-2 text-red-700 rounded-xl hover:scale-105 active:scale-95 cursor-pointer transition-all duration-200"
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </header>
-  )
+  );
 }

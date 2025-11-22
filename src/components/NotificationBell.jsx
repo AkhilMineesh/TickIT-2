@@ -24,10 +24,10 @@ export default function NotificationBell() {
         return;
       }
 
-      // First get alerts - try with is_read filter, fallback to all if column doesn't exist
+      // Only fetch unread breach alerts
       let alertsData = [];
 
-      // Try query with is_read filter first
+      // Query only unread breach alerts
       const { data: dataWithRead, error: errorWithRead } = await supabase
         .from("sla_alerts")
         .select("*")
@@ -66,12 +66,18 @@ export default function NotificationBell() {
         alertsData = dataWithRead || [];
       }
 
-      // Then get ticket details for each alert
+      // Get ticket details and SLA tracking (for breach deadlines)
       const ticketIds = [
         ...new Set(alertsData.map((a) => a.ticket_id).filter(Boolean)),
       ];
-      let ticketsMap = {};
+      const trackingIds = [
+        ...new Set(alertsData.map((a) => a.sla_tracking_id).filter(Boolean)),
+      ];
 
+      let ticketsMap = {};
+      let trackingMap = {};
+
+      // Fetch ticket details
       if (ticketIds.length > 0) {
         const { data: ticketsData, error: ticketsError } = await supabase
           .from("ticket_details")
@@ -88,11 +94,67 @@ export default function NotificationBell() {
         }
       }
 
+      // Fetch SLA tracking to get actual breach deadlines
+      if (trackingIds.length > 0) {
+        const { data: trackingData, error: trackingError } = await supabase
+          .from("sla_tracking")
+          .select("id, response_deadline, resolution_deadline")
+          .in("id", trackingIds);
+
+        if (trackingError) {
+          console.warn("Error fetching SLA tracking:", trackingError);
+        } else if (trackingData) {
+          trackingMap = trackingData.reduce((acc, tracking) => {
+            acc[tracking.id] = tracking;
+            return acc;
+          }, {});
+        }
+      }
+
       // Combine alerts with ticket data
-      const data = alertsData.map((alert) => ({
-        ...alert,
-        ticket: ticketsMap[alert.ticket_id] || null,
-      }));
+      // Parse metadata if it's a string (Supabase JSONB might return as string)
+      const data = alertsData.map((alert) => {
+        let metadata = alert.metadata;
+        // If metadata is a string, parse it
+        if (typeof metadata === "string") {
+          try {
+            metadata = JSON.parse(metadata);
+          } catch (e) {
+            console.warn("Failed to parse metadata:", e);
+            metadata = {};
+          }
+        }
+        // If metadata is null/undefined, set to empty object
+        if (!metadata) {
+          metadata = {};
+        }
+
+        // If breach time is not in metadata, try to get it from SLA tracking
+        // This handles old alerts that don't have breached_at in metadata
+        if (!metadata.breached_at && alert.sla_tracking_id) {
+          const tracking = trackingMap[alert.sla_tracking_id];
+          if (tracking) {
+            // Use the appropriate deadline based on alert category
+            if (
+              alert.alert_category === "response" &&
+              tracking.response_deadline
+            ) {
+              metadata.breached_at = tracking.response_deadline;
+            } else if (
+              alert.alert_category === "resolution" &&
+              tracking.resolution_deadline
+            ) {
+              metadata.breached_at = tracking.resolution_deadline;
+            }
+          }
+        }
+
+        return {
+          ...alert,
+          metadata: metadata,
+          ticket: ticketsMap[alert.ticket_id] || null,
+        };
+      });
 
       setAlerts(data);
       setAlertCount(data.length);
@@ -158,6 +220,7 @@ export default function NotificationBell() {
         }
       }
 
+      // Clear alerts and count - new breaches will appear via real-time subscription
       setAlerts([]);
       setAlertCount(0);
     } catch (error) {
@@ -221,7 +284,7 @@ export default function NotificationBell() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const formatTime = (timestamp) => {
+  const formatTime = (timestamp, isBreach = false) => {
     const date = new Date(timestamp);
     const now = new Date();
     const diffMs = now - date;
@@ -229,11 +292,67 @@ export default function NotificationBell() {
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
 
+    // For breach alerts, show actual dates instead of relative time
+    if (isBreach) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const yesterday = new Date(today);
+      yesterday.setDate(yesterday.getDate() - 1);
+      const dateOnly = new Date(date);
+      dateOnly.setHours(0, 0, 0, 0);
+
+      // Check if it's today
+      if (dateOnly.getTime() === today.getTime()) {
+        return `Today at ${date.toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        })}`;
+      }
+      // Check if it's yesterday
+      else if (dateOnly.getTime() === yesterday.getTime()) {
+        return `Yesterday at ${date.toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        })}`;
+      }
+      // Check if it's within this week (last 7 days)
+      else if (diffDays < 7) {
+        const dayName = date.toLocaleDateString([], { weekday: "short" });
+        return `${dayName} at ${date.toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        })}`;
+      }
+      // Older than a week - show full date
+      else {
+        return date.toLocaleDateString([], {
+          month: "short",
+          day: "numeric",
+          year:
+            date.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+    }
+
+    // For non-breach alerts, use relative time
     if (diffMins < 1) return "Just now";
     if (diffMins < 60) return `${diffMins}m ago`;
     if (diffHours < 24) return `${diffHours}h ago`;
     if (diffDays < 7) return `${diffDays}d ago`;
     return date.toLocaleDateString();
+  };
+
+  const formatExactTime = (timestamp) => {
+    const date = new Date(timestamp);
+    return date.toLocaleString([], {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   };
 
   return (
@@ -315,23 +434,33 @@ export default function NotificationBell() {
                             <div className="w-2 h-2 bg-red-500 rounded-full"></div>
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="text-xs font-semibold text-red-600 uppercase tracking-wide">
-                                {alert.alert_category} Breach
-                              </span>
-                              <span className="text-xs text-gray-400">
-                                {formatTime(alert.sent_at)}
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-semibold text-red-600 uppercase tracking-wide">
+                                  {alert.alert_category === "response" ? "Response" : "Resolution"} Breach
+                                </span>
+                                <span className="text-sm font-medium text-gray-900">
+                                  Ticket #{ticket.id || alert.ticket_id}
+                                </span>
+                              </div>
+                              <span
+                                className="text-xs text-gray-400"
+                                title={formatExactTime(
+                                  alert.metadata?.breached_at || alert.sent_at
+                                )}
+                              >
+                                {(() => {
+                                  // Get breach time from metadata
+                                  const breachTime =
+                                    alert.metadata?.breached_at;
+                                  if (breachTime) {
+                                    return formatTime(breachTime, true); // true = isBreach
+                                  }
+                                  // Fallback to sent_at if no breach time
+                                  return formatTime(alert.sent_at, true);
+                                })()}
                               </span>
                             </div>
-                            <p className="text-sm font-medium text-gray-900 mb-1">
-                              Ticket #{ticket.id || alert.ticket_id}
-                            </p>
-                            <p className="text-sm text-gray-600 line-clamp-2">
-                              {ticket.name || "Unknown ticket"}
-                            </p>
-                            <p className="text-xs text-gray-500 mt-1 line-clamp-1">
-                              {alert.message}
-                            </p>
                           </div>
                         </div>
                       </motion.div>
