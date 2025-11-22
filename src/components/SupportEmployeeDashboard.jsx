@@ -14,6 +14,7 @@ import {
   ArrowRight,
   Filter,
   X,
+  BookCopy,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
@@ -248,6 +249,14 @@ export default function SupportEmployeeDashboard() {
               </p>
             </div>
             <div className="flex items-center gap-4">
+              {/* Knowledge Base Link */}
+              <button
+                onClick={() => router.push("/kb")}
+                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                <BookCopy className="w-4 h-4" />
+                Knowledge Base
+              </button>
               {/* Notification Bell for SLA breaches */}
               {user?.user_id && <NotificationBell userId={user.user_id} />}
               <button

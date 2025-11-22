@@ -7,6 +7,7 @@ import {
   ChartNoAxesCombined,
   Settings,
   Ticket,
+  BookCopy,
   Activity,
   TrendingUp,
   CheckCircle2,
@@ -2717,6 +2718,14 @@ export default function AdminDashboard() {
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             All systems operational
           </span>
+          <button
+            onClick={() => router.push("/kb")}
+            className="flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg sm:rounded-xl hover:bg-gray-50 transition-colors"
+          >
+            <BookCopy className="w-4 h-4" />
+            <span className="hidden sm:inline">Knowledge Base</span>
+            <span className="sm:hidden">KB</span>
+          </button>
           <NotificationBell userId={null} />
           <button
             onClick={handleLogout}
@@ -2816,6 +2825,24 @@ export default function AdminDashboard() {
                     label="Reports & Analytics"
                     isActive={activeTab === "reports"}
                   />
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => {
+                      router.push("/kb");
+                      setSidebarOpen(false);
+                    }}
+                    className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${
+                      pathname === "/kb"
+                        ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
+                        : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                    }`}
+                  >
+                    <span className="mr-2 sm:mr-3 text-base sm:text-lg">
+                      <BookCopy size={20} />
+                    </span>
+                    Knowledge Base
+                  </motion.button>
                   <SidebarButton
                     tab="settings"
                     icon={<Settings size={20} />}
