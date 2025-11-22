@@ -22,6 +22,8 @@ import {
   CircleDot,
   Timer,
   Target,
+  UserCheck,
+  ArrowLeft,
 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import Head from "next/head";
@@ -1205,10 +1207,23 @@ export default function AdminDashboard() {
               animate={{ opacity: 1, y: 0 }}
               className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3"
             >
-              <div>
-                <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                  Welcome, {user?.full_name || "User"}.
-                </h1>
+              <div className="flex items-center gap-4">
+                <div>
+                  <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                    Welcome, {user?.full_name || "User"}.
+                  </h1>
+                </div>
+                {/* Navigation to Support Dashboard (for team heads) */}
+                {user?.team_id && (
+                  <button
+                    onClick={() => router.push("/support")}
+                    className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm shadow-md"
+                    title="View My Assigned Tickets"
+                  >
+                    <UserCheck className="w-4 h-4" />
+                    My Tickets
+                  </button>
+                )}
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
                 <select
