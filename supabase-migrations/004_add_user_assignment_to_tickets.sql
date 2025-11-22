@@ -13,3 +13,4 @@ WHERE _users_id_assign IS NOT NULL;
 COMMENT ON COLUMN ticket_details._users_id_assign IS 'User ID of the support team member assigned to this ticket';
 
 
+
