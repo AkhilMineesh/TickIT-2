@@ -12,18 +12,23 @@ import {
   Search,
   LayoutDashboard,
   ArrowRight,
+  Home,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
+import { getUserTeamId, canUserViewTicket } from "@/utils/team-filtering";
+import Header from "./Header";
 
 export default function SupportDashboard() {
   const router = useRouter();
   const [user, setUser] = useState(null);
   const [myTickets, setMyTickets] = useState([]);
+  const [allTeamTickets, setAllTeamTickets] = useState([]); // All tickets for team overview
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterSource, setFilterSource] = useState("all"); // all, chat, email, glpi
   const [mounted, setMounted] = useState(false);
+  const [showTeamOverview, setShowTeamOverview] = useState(false); // Toggle between my tickets and team overview
 
   // Handle client-side only operations
   useEffect(() => {
@@ -47,11 +52,11 @@ export default function SupportDashboard() {
       try {
         setLoading(true);
 
-        // Get my assigned tickets (all active statuses)
-        // Use user_id as primary (tickets are assigned to user_id, not glpi_id)
         const userId = user.user_id;
+        const userTeamId = getUserTeamId(user);
 
-        const myTicketsQuery = supabase
+        // Fetch my assigned tickets
+        let myTicketsQuery = supabase
           .from("ticket_details")
           .select(
             `
@@ -59,33 +64,67 @@ export default function SupportDashboard() {
             users: _users_requester_id ( full_name, email )
           `
           )
-          .eq("_users_id_assign", userId) // Use user_id (primary identifier)
-          .in("status_id", [2, 3, 4, 5]) // Processing, Planned, Pending, Solved (exclude Closed)
-          .order("created_at", { ascending: false });
+          .eq("_users_id_assign", userId)
+          .in("status_id", [2, 3, 4, 5]); // Processing, Planned, Pending, Solved
+        
+        // Filter by team
+        if (userTeamId) {
+          myTicketsQuery = myTicketsQuery.eq("_groups_assign_id", userTeamId);
+        }
+        myTicketsQuery = myTicketsQuery.order("created_at", { ascending: false });
 
-        const { data: myAssignedTickets, error: ticketsError } =
-          await myTicketsQuery;
+        // Fetch all team tickets (for team overview)
+        let teamTicketsQuery = supabase
+          .from("ticket_details")
+          .select(
+            `
+            *,
+            users: _users_requester_id ( full_name, email )
+          `
+          )
+          .in("status_id", [1, 2, 3, 4, 5]); // All active statuses
+        
+        if (userTeamId) {
+          teamTicketsQuery = teamTicketsQuery.eq("_groups_assign_id", userTeamId);
+        }
+        teamTicketsQuery = teamTicketsQuery.order("created_at", { ascending: false });
 
-        if (ticketsError) {
-          // If error is about missing column, return empty array
+        // Execute both queries in parallel
+        const [myTicketsResult, teamTicketsResult] = await Promise.all([
+          myTicketsQuery,
+          teamTicketsQuery,
+        ]);
+
+        // Handle my tickets result
+        if (myTicketsResult.error) {
           if (
-            ticketsError.code === "42703" ||
-            ticketsError.message?.includes("column") ||
-            ticketsError.message?.includes("_users_id_assign")
+            myTicketsResult.error.code === "42703" ||
+            myTicketsResult.error.message?.includes("column")
           ) {
-            console.warn(
-              "_users_id_assign column not found. No assigned tickets available."
-            );
+            console.warn("_users_id_assign column not found.");
             setMyTickets([]);
           } else {
-            console.error(
-              "Error fetching my tickets:",
-              ticketsError.message || ticketsError.code
-            );
+            console.error("Error fetching my tickets:", myTicketsResult.error);
             setMyTickets([]);
           }
         } else {
-          setMyTickets(myAssignedTickets || []);
+          let filteredTickets = myTicketsResult.data || [];
+          if (userTeamId) {
+            filteredTickets = filteredTickets.filter(ticket => canUserViewTicket(user, ticket));
+          }
+          setMyTickets(filteredTickets);
+        }
+
+        // Handle team tickets result
+        if (teamTicketsResult.error) {
+          console.error("Error fetching team tickets:", teamTicketsResult.error);
+          setAllTeamTickets([]);
+        } else {
+          let filteredTeamTickets = teamTicketsResult.data || [];
+          if (userTeamId) {
+            filteredTeamTickets = filteredTeamTickets.filter(ticket => canUserViewTicket(user, ticket));
+          }
+          setAllTeamTickets(filteredTeamTickets);
         }
       } catch (error) {
         console.error("Error:", error);
@@ -99,11 +138,16 @@ export default function SupportDashboard() {
     // Auto-refresh every 30 seconds
     const interval = setInterval(fetchTickets, 30000);
     return () => clearInterval(interval);
-  }, [mounted, user, filterSource, searchTerm]);
+  }, [mounted, user]);
+
+  // Filter tickets (either my tickets or all team tickets)
+  const ticketsToDisplay = useMemo(() => {
+    return showTeamOverview ? allTeamTickets : myTickets;
+  }, [showTeamOverview, myTickets, allTeamTickets]);
 
   // Filter tickets
   const filteredTickets = useMemo(() => {
-    let filtered = myTickets;
+    let filtered = ticketsToDisplay;
 
     // Filter by source
     if (filterSource !== "all") {
@@ -131,7 +175,7 @@ export default function SupportDashboard() {
     }
 
     return filtered;
-  }, [myTickets, filterSource, searchTerm]);
+  }, [ticketsToDisplay, filterSource, searchTerm]);
 
   // Update ticket status
   const handleUpdateStatus = async (ticketId, newStatusId) => {
@@ -172,41 +216,85 @@ export default function SupportDashboard() {
     );
   }
 
+  // Get team name
+  const teamNames = {
+    1: "Network",
+    2: "Software",
+    3: "Hardware",
+  };
+  const userTeamId = getUserTeamId(user);
+  const teamName = userTeamId ? teamNames[userTeamId] || "Support" : "Support";
+
   return (
-    <div className="w-full mx-auto min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
-      <div className="w-full mx-auto px-4 py-6">
-        {/* Header */}
+    <div className="w-full min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
+      {/* Header */}
+      <Header />
+      
+      <div className="w-full mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-6">
+        {/* Dashboard Header */}
         <div className="mb-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-2">
+              <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-2">
                 Support Team Dashboard
               </h1>
-              <p className="text-gray-600">
-                Welcome, {user.full_name || "Support Team Member"}
+              <p className="text-gray-600 text-sm sm:text-base">
+                Welcome, {user.full_name || "Support Team Member"} - {teamName} Team
               </p>
             </div>
-            {/* Navigation to Admin Dashboard (for team heads) */}
-            {user?.is_team_head && (
-              <button
-                onClick={() => router.push("/admin")}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm shadow-md"
-              >
-                <LayoutDashboard className="w-4 h-4" />
-                Team Overview
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            )}
+            {/* Navigation buttons */}
+            <div className="flex items-center gap-2">
+              {/* For team-specific admins, show link to admin dashboard */}
+              {user?.role === "admin" && userTeamId && (
+                <button
+                  onClick={() => router.push("/admin")}
+                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm shadow-md"
+                >
+                  <LayoutDashboard className="w-4 h-4" />
+                  Admin Dashboard
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
+              {/* For support employees, show toggle between My Tickets and Team Overview */}
+              {user?.role === "support employee" && (
+                <>
+                  <button
+                    onClick={() => setShowTeamOverview(false)}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors font-medium text-sm shadow-md ${
+                      !showTeamOverview
+                        ? "bg-blue-600 text-white"
+                        : "bg-white border border-gray-200 text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    <User className="w-4 h-4" />
+                    My Tickets ({myTickets.length})
+                  </button>
+                  <button
+                    onClick={() => setShowTeamOverview(true)}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors font-medium text-sm shadow-md ${
+                      showTeamOverview
+                        ? "bg-blue-600 text-white"
+                        : "bg-white border border-gray-200 text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    <LayoutDashboard className="w-4 h-4" />
+                    Team Overview ({allTeamTickets.length})
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* My Tickets Header */}
+        {/* Section Header */}
         <div className="mb-4">
           <h2 className="text-xl font-semibold text-gray-800">
-            My Tickets ({myTickets.length})
+            {showTeamOverview ? `All ${teamName} Team Tickets` : "My Tickets"} ({filteredTickets.length})
           </h2>
           <p className="text-sm text-gray-600 mt-1">
-            Tickets assigned to you by the system
+            {showTeamOverview
+              ? `All tickets assigned to ${teamName} Team`
+              : "Tickets assigned to you by the system"}
           </p>
         </div>
 
