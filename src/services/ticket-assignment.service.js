@@ -37,34 +37,56 @@ class TicketAssignmentService {
 
       if (!member) {
         console.warn(
-          `⚠️ No available members for team ${teamId}. Ticket ${ticketId} will remain unassigned.`
+          `⚠️ No available employees for team ${teamId}. Ticket ${ticketId} will remain unassigned.`
         );
-        // Fallback: assign to team head if available
+        // Fallback: assign to team head if they are a support employee (not admin)
         const teamMembers = await workloadCalculator.getTeamMembers(teamId);
-        const teamHead = teamMembers.find((m) => m.is_team_head);
+        const teamHead = teamMembers.find(
+          (m) => m.is_team_head && m.role === "support employee"
+        );
 
         if (teamHead) {
           console.log(
-            `📌 Fallback: Assigning ticket ${ticketId} to team head ${teamHead.full_name}`
+            `📌 Fallback: Assigning ticket ${ticketId} to team head (support employee) ${teamHead.full_name}`
           );
           return await this.assignTicketToSpecificMember(
             ticketId,
             teamHead.glpi_user_id || teamHead.user_id,
             "system_assign",
-            "No available members, assigned to team head"
+            "No available members, assigned to team head (support employee)"
           );
         }
 
-        throw new Error(`No available members found for team ${teamId}`);
+        // If no support employees available, ticket remains unassigned
+        console.error(
+          `❌ No available support employees found for team ${teamId}. Ticket ${ticketId} will remain unassigned.`
+        );
+        throw new Error(
+          `No available support employees found for team ${teamId}. Admins are excluded from ticket assignment.`
+        );
       }
 
       // Assign ticket to this member
-      const userId = member.glpi_user_id || member.user_id;
+      // Use userId from member object (set in getLeastBusyMember)
+      // This ensures we use the correct user_id for support employees only
+      const userId = member.userId || member.glpi_user_id || member.user_id;
+
+      // Double-check: verify this is a support employee, not an admin
+      if (member.role !== "support employee") {
+        throw new Error(
+          `Cannot assign ticket to ${userId} - user is not a support employee (role: ${member.role})`
+        );
+      }
+
+      console.log(
+        `✅ Assigning ticket ${ticketId} to support employee ${member.full_name} (${userId}, workload: ${member.workload})`
+      );
+
       return await this.assignTicketToSpecificMember(
         ticketId,
         userId,
         "system_assign",
-        `Auto-assigned to least busy member (workload: ${member.workload})`
+        `Auto-assigned to least busy support employee (workload: ${member.workload})`
       );
     } catch (error) {
       console.error(

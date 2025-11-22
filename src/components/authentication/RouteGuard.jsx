@@ -17,13 +17,16 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
         // If already logged in, redirect based on role
         if (isAuthenticated()) {
           const user = getUser();
-          const userRole = user?.role?.toLowerCase() || "";
+          const userRole = (user?.role || "").toLowerCase();
           let destination = "/employee";
           if (userRole === "super admin" || userRole === "super_admin") {
             destination = "/super_admin";
           } else if (userRole === "admin") {
             // Admins always go to admin dashboard (not support dashboard)
             destination = "/admin";
+          } else if (userRole === "support employee" && user?.team_id) {
+            // Support employees with team_id go to support dashboard
+            destination = "/support";
           }
           router.push(destination);
           return;
@@ -39,18 +42,35 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
         return;
       }
 
+      const user = getUser();
+      const userRole = user?.role?.toLowerCase() || "";
+
+      // Special case: If support employee with team_id tries to access /employee, redirect to /support
+      if (
+        pathname === "/employee" &&
+        userRole === "support employee" &&
+        user?.team_id
+      ) {
+        router.push("/support");
+        return;
+      }
+
       // Check role-based access
       if (allowedRoles.length > 0) {
-        const user = getUser();
-        if (!requireRole(allowedRoles)) {
+        // Check if user role matches allowed roles
+        const roleMatches = requireRole(allowedRoles);
+
+        if (!roleMatches) {
           // Redirect to appropriate dashboard based on role
-          const userRole = user?.role?.toLowerCase() || "";
           let destination = "/employee";
           if (userRole === "super admin" || userRole === "super_admin") {
             destination = "/super_admin";
           } else if (userRole === "admin") {
             // Admins always go to admin dashboard (not support dashboard)
             destination = "/admin";
+          } else if (userRole === "support employee" && user?.team_id) {
+            // Support employees with team_id go to support dashboard
+            destination = "/support";
           }
           router.push(destination);
           return;

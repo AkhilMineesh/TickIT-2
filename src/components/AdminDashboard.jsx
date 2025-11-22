@@ -84,7 +84,7 @@ export default function AdminDashboard() {
   const [ticketToReassign, setTicketToReassign] = useState(null);
   const [slaTrackingMap, setSlaTrackingMap] = useState({}); // Map ticket_id -> SLA tracking data
   const [reassignSuccessMessage, setReassignSuccessMessage] = useState(null);
-  const [reassignmentMap, setReassignmentMap] = useState({}); // Map ticket_id -> { to_user_id, to_user_name, reassigned_at }
+  const [reassignmentMap, setReassignmentMap] = useState({}); // Map ticket_id -> has been reassigned
 
   // Use ref to track last loaded user to prevent infinite loops
   const lastLoadedUserRef = useRef(null);
@@ -400,92 +400,6 @@ export default function AdminDashboard() {
     setLoading(false);
   };
 
-  // Fetch reassignment data for tickets
-  const fetchReassignmentData = async (ticketIds) => {
-    if (!supabase || !ticketIds || ticketIds.length === 0) return;
-
-    try {
-      const batchSize = 100;
-      const allReassignmentData = [];
-
-      for (let i = 0; i < ticketIds.length; i += batchSize) {
-        const batch = ticketIds.slice(i, i + batchSize);
-        const { data, error } = await supabase
-          .from("escalation_history")
-          .select("ticket_id, to_user_id, created_at, escalation_type")
-          .in("ticket_id", batch)
-          .eq("escalation_type", "reassign")
-          .order("created_at", { ascending: false });
-
-        if (error) {
-          console.error(
-            `Error fetching reassignment data for batch ${i}:`,
-            error
-          );
-          continue;
-        }
-
-        if (data) {
-          allReassignmentData.push(...data);
-        }
-      }
-
-      // Get unique ticket IDs with their latest reassignment (most recent)
-      const reassignmentMap = {};
-      const userIds = new Set();
-
-      allReassignmentData.forEach((record) => {
-        // Only keep the most recent reassignment for each ticket
-        if (
-          !reassignmentMap[record.ticket_id] ||
-          new Date(record.created_at) >
-            new Date(reassignmentMap[record.ticket_id].created_at)
-        ) {
-          reassignmentMap[record.ticket_id] = {
-            to_user_id: record.to_user_id,
-            created_at: record.created_at,
-          };
-          if (record.to_user_id) {
-            userIds.add(record.to_user_id);
-          }
-        }
-      });
-
-      // Fetch user names for all reassigned users
-      if (userIds.size > 0) {
-        const userIdArray = Array.from(userIds);
-        const { data: usersData } = await supabase
-          .from("users")
-          .select("user_id, full_name, email")
-          .in("user_id", userIdArray);
-
-        if (usersData) {
-          const userMap = {};
-          usersData.forEach((user) => {
-            userMap[user.user_id] = user.full_name || user.email || "Unknown";
-          });
-
-          // Add user names to reassignment map
-          Object.keys(reassignmentMap).forEach((ticketId) => {
-            const reassignment = reassignmentMap[ticketId];
-            if (reassignment.to_user_id && userMap[reassignment.to_user_id]) {
-              reassignment.to_user_name = userMap[reassignment.to_user_id];
-            }
-          });
-        }
-      }
-
-      console.log(
-        `Fetched reassignment data for ${
-          Object.keys(reassignmentMap).length
-        } tickets`
-      );
-      setReassignmentMap(reassignmentMap);
-    } catch (err) {
-      console.error("Error fetching reassignment data:", err);
-    }
-  };
-
   // Fetch SLA tracking data for tickets
   const fetchSlaTrackingData = async (ticketIds) => {
     if (!supabase || !ticketIds || ticketIds.length === 0) return;
@@ -529,6 +443,92 @@ export default function AdminDashboard() {
       setSlaTrackingMap(trackingMap);
     } catch (err) {
       console.error("Error fetching SLA tracking:", err);
+    }
+  };
+
+  // Fetch reassignment data for tickets
+  const fetchReassignmentData = async (ticketIds) => {
+    if (!supabase || !ticketIds || ticketIds.length === 0) return;
+
+    try {
+      const batchSize = 100;
+      const allReassignmentData = [];
+
+      for (let i = 0; i < ticketIds.length; i += batchSize) {
+        const batch = ticketIds.slice(i, i + batchSize);
+        const { data, error } = await supabase
+          .from("escalation_history")
+          .select("ticket_id, to_user_id, created_at")
+          .eq("escalation_type", "reassign")
+          .in("ticket_id", batch)
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          console.error(
+            `Error fetching reassignment data for batch ${i}:`,
+            error
+          );
+          continue;
+        }
+
+        if (data) {
+          allReassignmentData.push(...data);
+        }
+      }
+
+      // Create a map of ticket_id -> { to_user_id, to_user_name, created_at }
+      // Keep only the latest reassignment for each ticket
+      const reassignmentMap = {};
+      const userIds = new Set();
+
+      allReassignmentData.forEach((record) => {
+        if (
+          !reassignmentMap[record.ticket_id] ||
+          new Date(record.created_at) >
+            new Date(reassignmentMap[record.ticket_id].created_at)
+        ) {
+          reassignmentMap[record.ticket_id] = {
+            to_user_id: record.to_user_id,
+            created_at: record.created_at,
+          };
+          if (record.to_user_id) {
+            userIds.add(record.to_user_id);
+          }
+        }
+      });
+
+      // Fetch user names for all reassigned users
+      if (userIds.size > 0) {
+        const { data: usersData, error: usersError } = await supabase
+          .from("users")
+          .select("user_id, full_name, email")
+          .in("user_id", Array.from(userIds));
+
+        if (usersError) {
+          console.error("Error fetching reassigned user names:", usersError);
+        } else {
+          const userNamesMap = usersData.reduce((acc, user) => {
+            acc[user.user_id] = user.full_name || user.email;
+            return acc;
+          }, {});
+
+          // Add user names to reassignment map
+          for (const ticketId in reassignmentMap) {
+            reassignmentMap[ticketId].to_user_name =
+              userNamesMap[reassignmentMap[ticketId].to_user_id] ||
+              "team member";
+          }
+        }
+      }
+
+      console.log(
+        `Found ${
+          Object.keys(reassignmentMap).length
+        } tickets that have been reassigned`
+      );
+      setReassignmentMap(reassignmentMap);
+    } catch (err) {
+      console.error("Error fetching reassignment data:", err);
     }
   };
 
@@ -1630,8 +1630,20 @@ export default function AdminDashboard() {
       setReassignSuccessMessage("Ticket reassigned successfully");
     }
 
+    // Update reassignmentMap immediately for this ticket
+    if (ticketId && assignedToUserId) {
+      setReassignmentMap((prevMap) => ({
+        ...prevMap,
+        [ticketId]: {
+          to_user_id: assignedToUserId,
+          to_user_name: memberName,
+          created_at: new Date().toISOString(),
+        },
+      }));
+    }
+
     // Refresh tickets (force refresh even if already loaded)
-    // This will also trigger reassignment data refresh via fetchTickets
+    // This will also trigger SLA tracking refresh via fetchTickets
     fetchTickets(true);
     setReassignModalOpen(false);
     setTicketToReassign(null);
@@ -2146,33 +2158,29 @@ export default function AdminDashboard() {
               </div>
             )}
 
-            {/* Success Popup Message - Toast style */}
-            <AnimatePresence>
-              {reassignSuccessMessage && (
-                <motion.div
-                  initial={{ opacity: 0, y: -50, scale: 0.9 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -50, scale: 0.9 }}
-                  className="fixed top-4 right-4 z-50 max-w-md"
+            {/* Success Message - Persistent until manually dismissed or next reassignment */}
+            {reassignSuccessMessage && (
+              <motion.div
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
+                  <p className="text-green-800 font-medium">
+                    {reassignSuccessMessage}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setReassignSuccessMessage(null)}
+                  className="text-green-600 hover:text-green-800 transition-colors"
+                  title="Dismiss"
                 >
-                  <div className="bg-green-500 text-white p-4 rounded-lg shadow-2xl flex items-center justify-between gap-4 border-2 border-green-600">
-                    <div className="flex items-center gap-3">
-                      <CheckCircle2 className="w-6 h-6 flex-shrink-0" />
-                      <p className="font-semibold text-sm">
-                        {reassignSuccessMessage}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => setReassignSuccessMessage(null)}
-                      className="text-white hover:text-green-100 transition-colors p-1 rounded hover:bg-green-600"
-                      title="Dismiss"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  <X className="w-4 h-4" />
+                </button>
+              </motion.div>
+            )}
 
             {/* No Tickets Message */}
             {!loading && displayTickets.length === 0 && (
@@ -2290,29 +2298,36 @@ export default function AdminDashboard() {
                         {t.users?.full_name}
                       </td>
 
-                      {/* Actions - Reassign or Reassigned Status */}
+                      {/* Actions - Reassign (Admin only, only if response SLA breached, not solved/closed, and not already reassigned) */}
                       <td className="py-3 px-2 border-b border-gray-200">
                         {isAdmin && t._users_id_assign && (
                           <>
+                            {/* Show "Reassigned to [member]" if already reassigned */}
                             {reassignmentMap[t.id] ? (
-                              // Ticket has been reassigned - show reassigned status
                               <div className="px-3 py-1.5 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center gap-1">
                                 <CheckCircle2 className="w-3 h-3" />
                                 Reassigned to{" "}
                                 {reassignmentMap[t.id].to_user_name ||
                                   "team member"}
                               </div>
-                            ) : isResponseSlaBreached(t) ? (
-                              // Ticket breached but not reassigned - show reassign button
-                              <button
-                                onClick={(e) => handleReassignClick(e, t)}
-                                className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center gap-1"
-                                title="Reassign ticket (Response SLA breached)"
-                              >
-                                <Users className="w-3 h-3" />
-                                Reassign
-                              </button>
-                            ) : null}
+                            ) : (
+                              /* Show Reassign button only if:
+                                 1. Status is NOT Solved (status_id !== 5) and NOT Closed (status_id !== 6)
+                                 2. Response SLA is breached
+                              */
+                              t.status_id !== 5 &&
+                              t.status_id !== 6 &&
+                              isResponseSlaBreached(t) && (
+                                <button
+                                  onClick={(e) => handleReassignClick(e, t)}
+                                  className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center gap-1"
+                                  title="Reassign ticket (Response SLA breached)"
+                                >
+                                  <Users className="w-3 h-3" />
+                                  Reassign
+                                </button>
+                              )
+                            )}
                           </>
                         )}
                       </td>
@@ -2380,29 +2395,36 @@ export default function AdminDashboard() {
                       </span>
                     )}
                   </div>
-                  {/* Reassign button or Reassigned Status (Admin only, mobile view) */}
+                  {/* Reassign button (Admin only, mobile view) */}
                   {isAdmin && t._users_id_assign && (
                     <>
+                      {/* Show "Reassigned to [member]" if already reassigned */}
                       {reassignmentMap[t.id] ? (
-                        // Ticket has been reassigned - show reassigned status
                         <div className="mt-3 w-full px-3 py-2 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center justify-center gap-2">
                           <CheckCircle2 className="w-3 h-3" />
                           Reassigned to{" "}
                           {reassignmentMap[t.id].to_user_name || "team member"}
                         </div>
-                      ) : isResponseSlaBreached(t) ? (
-                        // Ticket breached but not reassigned - show reassign button
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleReassignClick(e, t);
-                          }}
-                          className="mt-3 w-full px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-2"
-                        >
-                          <Users className="w-3 h-3" />
-                          Reassign Ticket
-                        </button>
-                      ) : null}
+                      ) : (
+                        /* Show Reassign button only if:
+                           1. Status is NOT Solved (status_id !== 5) and NOT Closed (status_id !== 6)
+                           2. Response SLA is breached
+                        */
+                        t.status_id !== 5 &&
+                        t.status_id !== 6 &&
+                        isResponseSlaBreached(t) && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleReassignClick(e, t);
+                            }}
+                            className="mt-3 w-full px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-2"
+                          >
+                            <Users className="w-3 h-3" />
+                            Reassign Ticket
+                          </button>
+                        )
+                      )}
                     </>
                   )}
                 </div>
@@ -2780,7 +2802,7 @@ export default function AdminDashboard() {
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             All systems operational
           </span>
-          <NotificationBell />
+          <NotificationBell userId={null} />
           <button
             onClick={handleLogout}
             className="cursor-pointer px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-gray-900 text-white text-xs sm:text-sm font-semibold shadow-lg hover:bg-gray-800 transition-colors whitespace-nowrap"
