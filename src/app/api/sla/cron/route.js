@@ -1,23 +1,6 @@
 import { NextResponse } from "next/server";
 import { slaEngine } from "@/services/sla-engine.service";
 
-/**
- * POST /api/sla/cron
- * Cron endpoint to process all active tickets' SLA
- *
- * This should be called periodically (every 5 minutes) via:
- * - Vercel Cron Jobs
- * - External cron service (cron-job.org, etc.)
- * - Scheduled task
- *
- * Configured in vercel.json:
- * {
- *   "crons": [{
- *     "path": "/api/sla/cron",
- *     "schedule": "*/5 * * * *"
- *   }]
- * }
- */
 export async function POST(request) {
   try {
     // Optional: Add authentication/authorization check
