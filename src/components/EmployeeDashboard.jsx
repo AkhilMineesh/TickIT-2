@@ -228,13 +228,14 @@ export default function EmployeeDashboard() {
           `)
           .eq("_users_requester_id", user.glpi_id)
           // .gte("created_at", startDate.toISOString())
+          
           .order("created_at", { ascending: false });
 
         if (fetchError) {
           console.error("Supabase error:", fetchError);
           throw fetchError;
         }
-
+        console.log("EmployeeDashboard: Loading ticket_details for employee (all time)");
         // Set tickets and search results (filtered by searchTimeRange)
         const fetchedTickets = data || [];
         setTickets(fetchedTickets);

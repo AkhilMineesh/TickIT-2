@@ -124,8 +124,8 @@ export default function SuperAdminDashboard() {
         
 
       // Super admins see all tickets (no group filter)
-      console.log("SuperAdminDashboard: Loading ticket_details for super admin (last 30 days)");
-
+      
+      console.log("SuperAdminDashboard: Loading ticket_details for super admin (all time)");
       // Fetch tickets from solman_tickets table
       let solmanTicketsQuery = supabase
         .from("solman_tickets")
