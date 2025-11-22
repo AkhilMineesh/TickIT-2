@@ -70,15 +70,26 @@ export default function AdminDashboard() {
   const [filterCategory, setFilterCategory] = useState("all");
   const [filterSource, setFilterSource] = useState("all"); // all, glpi, email, chat, solman
   const [searchTerm, setSearchTerm] = useState("");
-  const [timeRange, setTimeRange] = useState("7days"); // For stats cards
+  // Default to "all" when group filtering is active, otherwise "7days"
+  const [timeRange, setTimeRange] = useState(() => {
+    const user = getUser();
+    const normalizedRole = user?.role?.toLowerCase().trim();
+    const hasGroupId = user?.group_id;
+    // If user is an admin with a group_id, default to "all" to show all group tickets
+    return (hasGroupId && normalizedRole === "admin") ? "all" : "7days";
+  }); // For stats cards
   const [chartTimeRange, setChartTimeRange] = useState("30days"); // Separate filter for charts
   const [loading, setLoading] = useState(false);
   const [allTickets, setAllTickets] = useState([]); // Store all loaded tickets (30 days)
   const [selectedTicket, setSelectedTicket] = useState(null); // Selected ticket for detail view
+  const [teamMembers, setTeamMembers] = useState([]); // Store team members
+  const [groupInfo, setGroupInfo] = useState(null); // Store group information
+  const [loadingTeam, setLoadingTeam] = useState(false); // Loading state for team data
 
   // Use ref to track last loaded user to prevent infinite loops
   const lastLoadedUserRef = useRef(null);
-
+  const lastLoadedTeamRef = useRef(null); // Track last loaded team data
+  
   const user = getUser();
 
   // Create a stable user key for comparison
@@ -88,14 +99,23 @@ export default function AdminDashboard() {
   }, [user?.user_id, user?.group_id, user?.role]);
 
   // Memoize user values to prevent unnecessary re-renders
-  const userGroupId = useMemo(
-    () => (user?.group_id ? Number(user.group_id) : null),
-    [user?.group_id]
-  );
+  const userGroupId = useMemo(() => {
+    if (!user?.group_id) {
+      console.warn("AdminDashboard: User group_id is missing! User object:", user);
+      return null;
+    }
+    const groupId = Number(user.group_id);
+    if (isNaN(groupId)) {
+      console.error("AdminDashboard: Invalid group_id value:", user.group_id);
+      return null;
+    }
+    return groupId;
+  }, [user?.group_id]);
   const userRole = useMemo(() => user?.role, [user?.role]);
   const userId = useMemo(() => user?.user_id, [user?.user_id]);
 
   // Load all tickets once (30 days) and filter client-side
+  // Fetches from both ticket_details and solman_tickets tables
   useEffect(() => {
     async function loadTickets() {
       // Skip if we've already loaded for this user
@@ -116,37 +136,192 @@ export default function AdminDashboard() {
         return;
       }
 
-      // Always load 30 days of tickets for flexibility
+      // Normalize role comparison to handle case variations
+      const normalizedRole = userRole?.toLowerCase().trim();
+      const shouldFilterByGroup = userGroupId && normalizedRole === "admin";
+
+      // For group-filtered queries, fetch ALL tickets (no date restriction)
+      // For super admins, fetch last 30 days to avoid loading too much data
       const now = new Date();
       const startDate = new Date();
       startDate.setDate(now.getDate() - 30);
 
-      let query = supabase
+      // Fetch tickets from ticket_details table
+      let ticketDetailsQuery = supabase
         .from("ticket_details")
         .select(
           `
           *,
           users: _users_requester_id ( full_name )
         `
-        )
-        .gte("created_at", startDate.toISOString());
-
+        );
+      
       // Filter by admin's group_id (smallint) matching ticket_details._groups_assign_id (smallint)
       // Only filter for admin users, super admins see all tickets
-      if (userGroupId && userRole === "admin") {
-        query = query.eq("_groups_assign_id", userGroupId);
+      if (shouldFilterByGroup) {
+        // When filtering by group, fetch ALL tickets for that group (no date restriction)
+        ticketDetailsQuery = ticketDetailsQuery.eq("_groups_assign_id", userGroupId);
+        console.log("AdminDashboard: Filtering ticket_details by group_id:", userGroupId, "(all time, no date filter)");
+      } else {
+        // For super admins, limit to last 30 days
+        ticketDetailsQuery = ticketDetailsQuery.gte("created_at", startDate.toISOString());
+        console.log("AdminDashboard: Loading ticket_details for super admin (last 30 days)");
       }
 
-      const { data, error } = await query.order("created_at", {
-        ascending: false,
+      // Fetch tickets from solman_tickets table
+      let solmanTicketsQuery = supabase
+        .from("solman_tickets")
+        .select("*");
+
+      // Filter solman_tickets by admin's group_id matching solman_tickets.group_assigned_id
+      if (shouldFilterByGroup) {
+        // When filtering by group, fetch ALL tickets for that group (no date restriction)
+        solmanTicketsQuery = solmanTicketsQuery.eq("group_assigned_id", userGroupId);
+        console.log("AdminDashboard: Filtering solman_tickets by group_assigned_id:", userGroupId, "(all time, no date filter)");
+      } else {
+        // For super admins, limit to last 30 days
+        solmanTicketsQuery = solmanTicketsQuery.gte("created_at", startDate.toISOString());
+        console.log("AdminDashboard: Loading solman_tickets for super admin (last 30 days)");
+      }
+
+      // Execute both queries in parallel
+      const [ticketDetailsResult, solmanTicketsResult] = await Promise.all([
+        ticketDetailsQuery.order("created_at", { ascending: false }),
+        solmanTicketsQuery.order("created_at", { ascending: false })
+      ]);
+      console.log("Ticket details result:", ticketDetailsResult);
+      console.log("Solman tickets result:", solmanTicketsResult);
+      // Handle ticket_details results
+      if (ticketDetailsResult.error) {
+        console.error("AdminDashboard: Error fetching ticket_details:", ticketDetailsResult.error);
+      } else {
+        console.log("AdminDashboard: Loaded ticket_details:", ticketDetailsResult.data?.length || 0, "tickets");
+        if (ticketDetailsResult.data && ticketDetailsResult.data.length > 0 && shouldFilterByGroup) {
+          const uniqueGroupIds = [...new Set(ticketDetailsResult.data.map(t => t._groups_assign_id))];
+          console.log("AdminDashboard: ticket_details unique _groups_assign_id values:", uniqueGroupIds);
+        }
+      }
+
+      // Handle solman_tickets results
+      if (solmanTicketsResult.error) {
+        console.error("AdminDashboard: Error fetching solman_tickets:", solmanTicketsResult.error);
+      } else {
+        console.log("AdminDashboard: Loaded solman_tickets:", solmanTicketsResult.data?.length || 0, "tickets");
+        if (solmanTicketsResult.data && solmanTicketsResult.data.length > 0 && shouldFilterByGroup) {
+          const uniqueGroupIds = [...new Set(solmanTicketsResult.data.map(t => t.group_assigned_id))];
+          console.log("AdminDashboard: solman_tickets unique group_assigned_id values:", uniqueGroupIds);
+        }
+      }
+
+      // Normalize solman_tickets to match ticket_details structure
+      const normalizeSolmanTicket = (solmanTicket) => {
+        // Map priority text to priority_id and priority_label
+        const priorityMap = {
+          'Critical': { id: 6, label: 'Major' },
+          'High': { id: 5, label: 'Very High' },
+          'Medium': { id: 3, label: 'Medium' },
+          'Low': { id: 2, label: 'Low' },
+          'Very Low': { id: 1, label: 'Very Low' }
+        };
+        
+        // Map status text to status_id and status_label
+        const statusMap = {
+          'New': { id: 1, label: 'New' },
+          'In Progress': { id: 2, label: 'Processing (assigned)' },
+          'Assigned': { id: 2, label: 'Processing (assigned)' },
+          'Pending': { id: 4, label: 'Pending' },
+          'Resolved': { id: 5, label: 'Solved' },
+          'Closed': { id: 6, label: 'Closed' },
+          'Solved': { id: 5, label: 'Solved' }
+        };
+        
+        const priority = priorityMap[solmanTicket.priority] || priorityMap['Medium'];
+        const status = statusMap[solmanTicket.status] || statusMap['New'];
+        
+        // Map solman_tickets fields to ticket_details structure
+        return {
+          // Core fields (mapped from solman_tickets)
+          id: solmanTicket.id,
+          name: solmanTicket.title || `Solman Ticket #${solmanTicket.id}`,
+          content: solmanTicket.description || '',
+          
+          // Status fields (normalized)
+          status_id: status.id,
+          status_label: status.label,
+          
+          // Priority fields (normalized)
+          priority_id: priority.id,
+          priority_label: priority.label,
+          
+          // Request type (default for solman tickets)
+          requesttypes_id: 8, // GLPI Website
+          requesttypes_label: 'GLPI Website',
+          
+          // Urgency and Impact (default to Medium)
+          urgency_id: 3,
+          urgency_label: 'Medium',
+          impact_id: 3,
+          impact_label: 'Medium',
+          
+          // Category fields
+          itilcategory_id: null,
+          itilcategory_label: solmanTicket.category || solmanTicket.incident_type || 'General',
+          
+          // User/Requester fields
+          _users_requester_id: null, // solman doesn't have glpi_id reference
+          _users_requester_label: solmanTicket.requester_name || solmanTicket.requester_email || 'Unknown',
+          
+          // Group assignment (mapped from group_assigned_id)
+          _groups_assign_id: solmanTicket.group_assigned_id || null,
+          _groups_assign_label: null, // Will need to be joined if needed
+          
+          // Type (default to Incident)
+          type_id: 1,
+          type_label: 'Incident',
+          
+          // Timestamps
+          created_at: solmanTicket.created_at,
+          updated_at: solmanTicket.updated_at,
+          
+          // Assigned user
+          _users_id_assign: null, // solman uses assigned_to (text), not user_id
+          
+          // Keep original solman fields for reference
+          _source: 'solman_tickets',
+          _original: {
+            title: solmanTicket.title,
+            description: solmanTicket.description,
+            incident_type: solmanTicket.incident_type,
+            assigned_to: solmanTicket.assigned_to,
+            system_id: solmanTicket.system_id,
+            component: solmanTicket.component,
+            resolution: solmanTicket.resolution,
+            resolution_notes: solmanTicket.resolution_notes,
+            comments: solmanTicket.comments
+          }
+        };
+      };
+
+      // Normalize solman tickets
+      const normalizedSolmanTickets = (solmanTicketsResult.data || []).map(normalizeSolmanTicket);
+
+      // Merge both ticket sources
+      const allTicketsData = [
+        ...(ticketDetailsResult.data || []),
+        ...normalizedSolmanTickets
+      ];
+
+      // Sort merged tickets by created_at (most recent first)
+      allTicketsData.sort((a, b) => {
+        const dateA = new Date(a.created_at);
+        const dateB = new Date(b.created_at);
+        return dateB - dateA;
       });
 
-      if (error) {
-        setAllTickets([]);
-      } else {
-        setAllTickets(data || []);
-      }
-
+      console.log("AdminDashboard: Total merged tickets:", allTicketsData.length);
+      console.log("AdminDashboard: ticket_details:", ticketDetailsResult.data?.length || 0, "solman_tickets:", normalizedSolmanTickets.length);
+      setAllTickets(allTicketsData);
+      
       // Mark as loaded for this user
       lastLoadedUserRef.current = userKey;
       setLoading(false);
@@ -155,10 +330,73 @@ export default function AdminDashboard() {
     loadTickets();
   }, [userKey, userGroupId, userRole]); // Only reload when user key or essential user values change
 
+  // Load team members and group info
+  useEffect(() => {
+    async function loadTeamData() {
+      // Skip if we've already loaded for this user group
+      const teamKey = `${userGroupId}-${userId}`;
+      if (lastLoadedTeamRef.current === teamKey) {
+        return;
+      }
+
+      if (!supabase || !userGroupId || !userId) {
+        return;
+      }
+
+      setLoadingTeam(true);
+
+      try {
+        // Fetch group information
+        const { data: groupData, error: groupError } = await supabase
+          .from("groups")
+          .select("*")
+          .eq("group_id", userGroupId)
+          .maybeSingle();
+
+        if (groupError) {
+          console.error("Error fetching group:", groupError);
+        } else {
+          setGroupInfo(groupData);
+        }
+
+        // Fetch all users with the same group_id (excluding the logged-in admin)
+        const { data: usersData, error: usersError } = await supabase
+          .from("users")
+          .select("user_id, username, email, full_name, role, glpi_id, created_at")
+          .eq("group_id", userGroupId)
+          .neq("user_id", userId) // Exclude the logged-in admin
+          .order("full_name", { ascending: true });
+
+        if (usersError) {
+          console.error("Error fetching team members:", usersError);
+          setTeamMembers([]);
+        } else {
+          setTeamMembers(usersData || []);
+        }
+
+        // Mark as loaded for this team
+        lastLoadedTeamRef.current = teamKey;
+      } catch (error) {
+        console.error("Error loading team data:", error);
+      } finally {
+        setLoadingTeam(false);
+      }
+    }
+
+    if (userGroupId && userId) {
+      loadTeamData();
+    }
+  }, [userGroupId, userId]); // Removed 'user' from dependencies to prevent infinite loop
+  console.log("All tickets:", allTickets);
   // Filter tickets client-side based on timeRange for stats
   const filteredTickets = useMemo(() => {
     if (!allTickets.length) return [];
-
+    
+    // If timeRange is "all", return all tickets without date filtering
+    if (timeRange === "all") {
+      return allTickets;
+    }
+    
     const now = new Date();
     let startDate = new Date();
 
@@ -275,32 +513,44 @@ export default function AdminDashboard() {
   // Use filteredTickets for stats calculations (before search/filter)
   const tickets = filteredTickets;
   const stats = useMemo(() => {
-    const total = tickets.length;
-    const newTickets = tickets.filter(
-      (ticket) => ticket.status_label === "New"
-    ).length;
-    const pendingTickets = tickets.filter(
-      (ticket) => ticket.status_label === "Pending"
-    ).length;
-    const assignedTickets = tickets.filter(
-      (ticket) => ticket.status_label === "Processing (assigned)"
-    ).length;
-    const plannedTickets = tickets.filter(
-      (ticket) => ticket.status_label === "Processing (planned)"
-    ).length;
-    const resolvedTickets = tickets.filter(
-      (ticket) => ticket.status_label === "Solved"
-    ).length;
-    const closedTickets = tickets.filter(
-      (ticket) => ticket.status_label === "Closed"
-    ).length;
-    const activeTickets =
-      newTickets + pendingTickets + assignedTickets + plannedTickets;
+    // Use filteredTickets directly to avoid unnecessary recalculations
+    const ticketList = filteredTickets;
+    if (!ticketList.length) {
+      return {
+        totalTickets: 0,
+        NewTickets: 0,
+        PendingTickets: 0,
+        assignedTickets: 0,
+        plannedTickets: 0,
+        ResolvedTickets: 0,
+        ClosedTickets: 0,
+        activeTickets: 0,
+        completedTickets: 0,
+        resolutionRate: 0,
+        avgTicketAge: 0,
+        avgResolutionTime: 0,
+        highPriorityTickets: 0,
+        ticketsToday: 0,
+        veryHighPriority: 0,
+        highPriority: 0,
+        mediumPriority: 0,
+        lowPriority: 0,
+      };
+    }
+    
+    const total = ticketList.length;
+    const newTickets = ticketList.filter((ticket) => ticket.status_label === "New").length;
+    const pendingTickets = ticketList.filter((ticket) => ticket.status_label === "Pending").length;
+    const assignedTickets = ticketList.filter((ticket) => ticket.status_label === "Processing (assigned)").length;
+    const plannedTickets = ticketList.filter((ticket) => ticket.status_label === "Processing (planned)").length;
+    const resolvedTickets = ticketList.filter((ticket) => ticket.status_label === "Solved").length;
+    const closedTickets = ticketList.filter((ticket) => ticket.status_label === "Closed").length;
+    const activeTickets = newTickets + pendingTickets + assignedTickets + plannedTickets;
     const completedTickets = resolvedTickets + closedTickets;
 
     // Calculate average age of tickets (time since creation)
     const now = new Date();
-    const ticketAges = tickets.map((ticket) => {
+    const ticketAges = ticketList.map(ticket => {
       const created = new Date(ticket.created_at);
       return (now - created) / (1000 * 60 * 60); // hours
     });
@@ -310,12 +560,9 @@ export default function AdminDashboard() {
         : 0;
 
     // Calculate average age for resolved tickets
-    const resolvedAges = tickets
-      .filter(
-        (ticket) =>
-          ticket.status_label === "Solved" || ticket.status_label === "Closed"
-      )
-      .map((ticket) => {
+    const resolvedAges = ticketList
+      .filter(ticket => ticket.status_label === "Solved" || ticket.status_label === "Closed")
+      .map(ticket => {
         const created = new Date(ticket.created_at);
         const updated = new Date(ticket.updated_at);
         return (updated - created) / (1000 * 60 * 60); // hours
@@ -328,35 +575,25 @@ export default function AdminDashboard() {
         : 0;
 
     // Calculate high priority tickets
-    const highPriorityTickets = tickets.filter(
-      (ticket) =>
-        ticket.priority_label === "Very High" ||
-        ticket.priority_label === "High"
+    const highPriorityTickets = ticketList.filter(ticket => 
+      ticket.priority_label === "Very High" || ticket.priority_label === "High"
     ).length;
 
     // Calculate tickets created today
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const ticketsToday = tickets.filter((ticket) => {
+    const ticketsToday = ticketList.filter(ticket => {
       const created = new Date(ticket.created_at);
       created.setHours(0, 0, 0, 0);
       return created.getTime() === today.getTime();
     }).length;
 
     // Calculate tickets by priority
-    const veryHighPriority = tickets.filter(
-      (t) => t.priority_label === "Very High"
-    ).length;
-    const highPriority = tickets.filter(
-      (t) => t.priority_label === "High"
-    ).length;
-    const mediumPriority = tickets.filter(
-      (t) => t.priority_label === "Medium"
-    ).length;
-    const lowPriority = tickets.filter(
-      (t) => t.priority_label === "Low" || t.priority_label === "Very Low"
-    ).length;
-
+    const veryHighPriority = ticketList.filter(t => t.priority_label === "Very High").length;
+    const highPriority = ticketList.filter(t => t.priority_label === "High").length;
+    const mediumPriority = ticketList.filter(t => t.priority_label === "Medium").length;
+    const lowPriority = ticketList.filter(t => t.priority_label === "Low" || t.priority_label === "Very Low").length;
+    
     return {
       totalTickets: total,
       NewTickets: newTickets,
@@ -378,7 +615,7 @@ export default function AdminDashboard() {
       mediumPriority,
       lowPriority,
     };
-  }, [tickets]);
+  }, [filteredTickets]); // Depend directly on filteredTickets instead of tickets
 
   const lineChartData = useMemo(() => {
     const formatLabel = (d) => {
@@ -996,6 +1233,7 @@ export default function AdminDashboard() {
                   onChange={(e) => setTimeRange(e.target.value)}
                   className="w-full sm:w-auto border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
+                  <option value="all">All Time</option>
                   <option value="24h">Last 24 hours</option>
                   <option value="7days">Last 7 days</option>
                   <option value="30days">Last 30 days</option>
@@ -1636,7 +1874,213 @@ export default function AdminDashboard() {
           </>
         );
         break;
-      // ... keep other cases (tickets, teams, reports, kb, settings) the same
+
+      case "teams":
+        return (
+          <div className="space-y-4">
+            {/* Header */}
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3"
+            >
+              <div>
+                <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                  Teams & Agents
+                </h1>
+                {groupInfo && (
+                  <p className="text-xs sm:text-sm text-gray-600 mt-1">
+                    Group: <span className="font-semibold text-gray-900">{groupInfo.group_label}</span>
+                  </p>
+                )}
+              </div>
+            </motion.div>
+
+            {/* Admin Details Card */}
+            {user && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-gradient-to-br from-indigo-50 to-blue-50/50 backdrop-blur-xl rounded-lg sm:rounded-xl border border-indigo-200/60 shadow-md p-4 sm:p-5"
+              >
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-blue-600 rounded-full flex items-center justify-center shadow-lg">
+                    <span className="text-white font-bold text-lg">
+                      {user.full_name?.charAt(0) || 'A'}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-gray-900">
+                      {user.full_name || 'Admin User'}
+                    </h3>
+                    <p className="text-xs text-gray-600">Administrator</p>
+                  </div>
+                  <div className="ml-auto">
+                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">
+                      You
+                    </span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-indigo-200/60">
+                  <div>
+                    <p className="text-xs text-gray-600 mb-1">Email</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-900 truncate">{user.email || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-600 mb-1">Username</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-900 truncate">{user.username || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-600 mb-1">GLPI ID</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-900">{user.glpi_id || 'N/A'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-600 mb-1">Role</p>
+                    <p className="text-xs sm:text-sm font-medium text-gray-900 capitalize">{user.role || 'N/A'}</p>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Team Members Table */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md overflow-hidden"
+            >
+              <div className="p-4 sm:p-5 border-b border-gray-200">
+                <h2 className="text-sm sm:text-base font-semibold text-gray-900">
+                  Team Members
+                  {teamMembers.length > 0 && (
+                    <span className="ml-2 text-xs text-gray-500 font-normal">
+                      ({teamMembers.length} {teamMembers.length === 1 ? 'member' : 'members'})
+                    </span>
+                  )}
+                </h2>
+              </div>
+
+              {loadingTeam ? (
+                <div className="p-8 text-center">
+                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                  <p className="text-sm text-gray-500 mt-2">Loading team members...</p>
+                </div>
+              ) : teamMembers.length === 0 ? (
+                <div className="p-8 text-center">
+                  <Users className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                  <p className="text-sm text-gray-500">No other team members found.</p>
+                </div>
+              ) : (
+                <>
+                  {/* Desktop Table View */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                            Name
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                            Email
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                            Username
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                            Role
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                            GLPI ID
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {teamMembers.map((member, idx) => (
+                          <tr
+                            key={member.user_id}
+                            className={`hover:bg-gray-50 transition-colors ${
+                              idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'
+                            }`}
+                          >
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
+                                  <span className="text-white font-semibold text-xs">
+                                    {member.full_name?.charAt(0) || 'U'}
+                                  </span>
+                                </div>
+                                <span className="text-sm font-medium text-gray-900">
+                                  {member.full_name || 'N/A'}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="text-sm text-gray-700">{member.email || 'N/A'}</span>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="text-sm text-gray-700">{member.username || 'N/A'}</span>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 capitalize">
+                                {member.role || 'N/A'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span className="text-sm text-gray-700">{member.glpi_id || 'N/A'}</span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile Card View */}
+                  <div className="md:hidden divide-y divide-gray-200">
+                    {teamMembers.map((member) => (
+                      <div
+                        key={member.user_id}
+                        className="p-4 hover:bg-gray-50 transition-colors"
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center flex-shrink-0">
+                            <span className="text-white font-semibold text-sm">
+                              {member.full_name?.charAt(0) || 'U'}
+                            </span>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h3 className="text-sm font-semibold text-gray-900 mb-1">
+                              {member.full_name || 'N/A'}
+                            </h3>
+                            <div className="space-y-1">
+                              <p className="text-xs text-gray-600">
+                                <span className="font-medium">Email:</span> {member.email || 'N/A'}
+                              </p>
+                              <p className="text-xs text-gray-600">
+                                <span className="font-medium">Username:</span> {member.username || 'N/A'}
+                              </p>
+                              <div className="flex items-center gap-2 mt-2">
+                                <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 capitalize">
+                                  {member.role || 'N/A'}
+                                </span>
+                                {member.glpi_id && (
+                                  <span className="text-xs text-gray-500">
+                                    GLPI: {member.glpi_id}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </motion.div>
+          </div>
+        );
+        break;
+
       default:
         return (
           <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6">
