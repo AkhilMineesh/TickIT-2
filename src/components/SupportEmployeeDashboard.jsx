@@ -15,7 +15,6 @@ import {
   Filter,
   X,
   BookCopy,
-  RefreshCw,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
@@ -33,7 +32,6 @@ export default function SupportEmployeeDashboard() {
   const [filterDateRange, setFilterDateRange] = useState("all"); // all, 24h, 7days, 30days
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [mounted, setMounted] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
 
   // Handle client-side only operations
   useEffect(() => {
@@ -62,103 +60,143 @@ export default function SupportEmployeeDashboard() {
 
     try {
       setLoading(true);
-      setRefreshing(true);
 
-        const userId = user.user_id;
-        const userEmail = user.email;
-        const username = user.username;
+      const userId = user.user_id;
+      const userEmail = user.email;
+      const username = user.username;
 
       console.log(
         "SupportEmployeeDashboard: Fetching tickets for user:",
         userId
       );
 
-        // Fetch tickets from ticket_details table assigned to this user
-        const { data: myAssignedTickets, error: ticketsError } = await supabase
-          .from("ticket_details")
-          .select(
-            `
+      // Fetch tickets from ticket_details table assigned to this user
+      // Note: _users_id_assign might be bigint (GLPI ID) or text (user_id)
+      // To avoid glpi_id dependency, fetch all tickets and filter client-side
+      const { data: allTicketDetails, error: ticketsError } = await supabase
+        .from("ticket_details")
+        .select(
+          `
             *,
             users: _users_requester_id ( full_name, email )
           `
-          )
-          .eq("_users_id_assign", userId)
-          .order("created_at", { ascending: false });
+        )
+        .order("created_at", { ascending: false });
 
-        if (ticketsError) {
-          console.error("Error fetching ticket_details:", ticketsError);
-        }
-
-        // Fetch tickets from solman_tickets table assigned to this user
-        // assigned_to is a text field, so we'll fetch all and filter client-side
-        // to match user_id, email, or username
-        const { data: allSolmanTickets, error: solmanError } = await supabase
-          .from("solman_tickets")
-          .select("*")
-          .not("assigned_to", "is", null)
-          .order("created_at", { ascending: false });
-
-        // Filter solman tickets where assigned_to matches user_id, email, or username
-        const solmanTickets = (allSolmanTickets || []).filter(
-          (ticket) =>
-            ticket.assigned_to === userId ||
-            ticket.assigned_to === userEmail ||
-            ticket.assigned_to === username
+      // Filter tickets client-side to match user_id, email, or username
+      // This avoids glpi_id dependency and works with both bigint and text assignments
+      const myAssignedTickets = (allTicketDetails || []).filter((ticket) => {
+        const assignedTo = ticket._users_id_assign;
+        // Match by user_id (string), email, or username
+        // Convert to string for comparison to handle both bigint and text
+        const assignedToStr = String(assignedTo || "");
+        return (
+          assignedToStr === String(userId) ||
+          assignedToStr === String(userEmail) ||
+          assignedToStr === String(username)
         );
+      });
 
-        if (solmanError) {
-          console.error("Error fetching solman_tickets:", solmanError);
-        }
-
-        // Normalize solman tickets to match ticket_details structure
-        const normalizedSolmanTickets = (solmanTickets || []).map((ticket) => ({
-          ...ticket,
-          id: ticket.id,
-          name: ticket.title || ticket.name,
-          content: ticket.description || ticket.content || ticket.title,
-          status_id: ticket.status === "New" ? 1 : ticket.status === "Processing" ? 2 : ticket.status === "Pending" ? 4 : ticket.status === "Solved" ? 5 : ticket.status === "Closed" ? 6 : 1,
-          status_label: ticket.status || "New",
-          requesttypes_id: 8, // GLPI
-          requesttypes_label: "GLPI Website",
-          priority_id: ticket.priority === "Very High" ? 5 : ticket.priority === "High" ? 4 : ticket.priority === "Medium" ? 3 : ticket.priority === "Low" ? 2 : ticket.priority === "Very Low" ? 1 : 3,
-          priority_label: ticket.priority || "Medium",
-          itilcategory_label: ticket.category || "Uncategorized",
-          _users_id_assign: ticket.assigned_to,
-          _users_requester_label: ticket.requester_name || ticket.requester_email || "Unknown",
-          users: ticket.requester_name || ticket.requester_email ? {
-            full_name: ticket.requester_name || ticket.requester_email,
-            email: ticket.requester_email || null
-          } : null,
-        }));
-
-        // Merge both ticket sources
-        const allTickets = [
-          ...(myAssignedTickets || []),
-          ...normalizedSolmanTickets,
-        ];
-
-        // Sort by created_at (most recent first)
-        allTickets.sort((a, b) => {
-          const dateA = new Date(a.created_at);
-          const dateB = new Date(b.created_at);
-          return dateB - dateA;
-        });
-
-        setMyTickets(allTickets);
-        console.log(
-          `SupportEmployeeDashboard: Loaded ${
-            myAssignedTickets?.length || 0
-          } ticket_details and ${
-            normalizedSolmanTickets.length
-          } solman_tickets (total: ${allTickets.length} assigned tickets)`
-        );
-      } catch (error) {
-        console.error("Error:", error);
-        setMyTickets([]);
-      } finally {
-        setLoading(false);
+      if (ticketsError) {
+        console.error("Error fetching ticket_details:", ticketsError);
       }
-    };
+
+      // Fetch tickets from solman_tickets table assigned to this user
+      // assigned_to is a text field, so we'll fetch all and filter client-side
+      // to match user_id, email, or username
+      const { data: allSolmanTickets, error: solmanError } = await supabase
+        .from("solman_tickets")
+        .select("*")
+        .not("assigned_to", "is", null)
+        .order("created_at", { ascending: false });
+
+      // Filter solman tickets where assigned_to matches user_id, email, or username
+      const solmanTickets = (allSolmanTickets || []).filter(
+        (ticket) =>
+          ticket.assigned_to === userId ||
+          ticket.assigned_to === userEmail ||
+          ticket.assigned_to === username
+      );
+
+      if (solmanError) {
+        console.error("Error fetching solman_tickets:", solmanError);
+      }
+
+      // Normalize solman tickets to match ticket_details structure
+      const normalizedSolmanTickets = (solmanTickets || []).map((ticket) => ({
+        ...ticket,
+        id: ticket.id,
+        name: ticket.title || ticket.name,
+        content: ticket.description || ticket.content || ticket.title,
+        status_id:
+          ticket.status === "New"
+            ? 1
+            : ticket.status === "Processing"
+            ? 2
+            : ticket.status === "Pending"
+            ? 4
+            : ticket.status === "Solved"
+            ? 5
+            : ticket.status === "Closed"
+            ? 6
+            : 1,
+        status_label: ticket.status || "New",
+        requesttypes_id: 8, // GLPI
+        requesttypes_label: "GLPI Website",
+        priority_id:
+          ticket.priority === "Very High"
+            ? 5
+            : ticket.priority === "High"
+            ? 4
+            : ticket.priority === "Medium"
+            ? 3
+            : ticket.priority === "Low"
+            ? 2
+            : ticket.priority === "Very Low"
+            ? 1
+            : 3,
+        priority_label: ticket.priority || "Medium",
+        itilcategory_label: ticket.category || "Uncategorized",
+        _users_id_assign: ticket.assigned_to,
+        _users_requester_label:
+          ticket.requester_name || ticket.requester_email || "Unknown",
+        users:
+          ticket.requester_name || ticket.requester_email
+            ? {
+                full_name: ticket.requester_name || ticket.requester_email,
+                email: ticket.requester_email || null,
+              }
+            : null,
+      }));
+
+      // Merge both ticket sources
+      const allTickets = [
+        ...(myAssignedTickets || []),
+        ...normalizedSolmanTickets,
+      ];
+
+      // Sort by created_at (most recent first)
+      allTickets.sort((a, b) => {
+        const dateA = new Date(a.created_at);
+        const dateB = new Date(b.created_at);
+        return dateB - dateA;
+      });
+
+      setMyTickets(allTickets);
+      console.log(
+        `SupportEmployeeDashboard: Loaded ${
+          myAssignedTickets?.length || 0
+        } ticket_details and ${
+          normalizedSolmanTickets.length
+        } solman_tickets (total: ${allTickets.length} assigned tickets)`
+      );
+    } catch (error) {
+      console.error("Error:", error);
+      setMyTickets([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [user, supabase]);
 
   // Set up auto-refresh and real-time subscriptions
   useEffect(() => {
@@ -168,17 +206,18 @@ export default function SupportEmployeeDashboard() {
 
     // Initial fetch
     fetchTickets();
-    
+
     // Auto-refresh every 30 seconds
     const interval = setInterval(fetchTickets, 30000);
 
     // Real-time subscription for ticket_details updates
+    // Listen to all events (*) to catch INSERT, UPDATE, DELETE
     const ticketDetailsSubscription = supabase
       .channel(`ticket-details-updates-${user.user_id}`)
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "ticket_details",
           filter: `_users_id_assign=eq.${user.user_id}`,
@@ -203,7 +242,8 @@ export default function SupportEmployeeDashboard() {
         },
         (payload) => {
           // Check if the assigned_to matches the user
-          const assignedTo = payload.new?.assigned_to || payload.old?.assigned_to;
+          const assignedTo =
+            payload.new?.assigned_to || payload.old?.assigned_to;
           if (
             assignedTo === user.user_id ||
             assignedTo === user.email ||
@@ -631,7 +671,6 @@ export default function SupportEmployeeDashboard() {
             ticket={selectedTicket}
             onClose={handleCloseOverlay}
           />
-          
         )}
       </AnimatePresence>
     </div>

@@ -1,8 +1,13 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import ReactMarkdown from "react-markdown";
+import { CheckCircle } from "lucide-react";
 import SlaStatusCard from "../sla/SlaStatusCard";
+import { getUser } from "@/lib/auth";
+import ResolutionFormModal from "./ResolutionFormModal";
+import CreateKBFromTicketModal from "./CreateKBFromTicketModal";
 
 const getStatusBadgeClass = (status) => {
   const normalized = (status || "").toLowerCase();
@@ -64,6 +69,40 @@ const InfoRow = ({ label, value, className = "" }) => (
     </span>
   </div>
 );
+
+// Check if user can resolve a ticket
+// User can resolve if:
+// 1. User exists
+// 2. Ticket is assigned to the user (via _users_id_assign or assigned_to_user_id)
+// 3. User is a support employee, admin, or super admin
+const canUserResolveTicket = (user, ticket) => {
+  if (!user || !ticket) return false;
+
+  // Admins and super admins can always resolve
+  const userRole = user.role?.toLowerCase();
+  if (
+    userRole === "admin" ||
+    userRole === "super admin" ||
+    userRole === "super_admin"
+  ) {
+    return true;
+  }
+
+  // Support employees can resolve tickets assigned to them
+  if (userRole === "support employee" || userRole === "support_employee") {
+    const assignedUserId =
+      ticket._users_id_assign ||
+      ticket.assigned_to_user_id ||
+      ticket.assigned_to;
+    return (
+      assignedUserId === user.user_id ||
+      assignedUserId === user.email ||
+      assignedUserId === user.username
+    );
+  }
+
+  return false;
+};
 
 export default function EnhancedTicketDetail({
   ticket,
@@ -338,13 +377,13 @@ export default function EnhancedTicketDetail({
                 <span
                   className={`px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-sm border ${statusBadge}`}
                 >
-                  {status}
+                  {ticketStatus}
                 </span>
-                {priority && (
+                {ticketPriority && (
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-sm border ${priorityBadge}`}
                   >
-                    Priority {priority}
+                    Priority {ticketPriority}
                   </span>
                 )}
               </div>
@@ -458,8 +497,10 @@ export default function EnhancedTicketDetail({
                   </div>
                 </div>
 
-                {/* SLA Status Card */}
-                <SlaStatusCard ticketId={id} />
+                {/* SLA Status Card - Only show for GLPI tickets, not Solman */}
+                {source !== "Solman" && source !== "solman" && (
+                  <SlaStatusCard ticketId={id} />
+                )}
               </div>
             </div>
 

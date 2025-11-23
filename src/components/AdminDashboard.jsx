@@ -137,63 +137,70 @@ export default function AdminDashboard() {
 
   // Fetch SLA tracking data for tickets (memoized to prevent recreation)
   // Defined before fetchTickets so it can be used in fetchTickets dependencies
-  const fetchSlaTrackingData = useCallback(async (ticketIds) => {
-    if (!supabase || !ticketIds || ticketIds.length === 0) return;
+  const fetchSlaTrackingData = useCallback(
+    async (ticketIds) => {
+      if (!supabase || !ticketIds || ticketIds.length === 0) return;
 
-    try {
-      // Fetch in batches to avoid query size limits (Supabase has a limit of ~1000 items in .in())
-      const batchSize = 100;
-      const trackingMap = {};
+      try {
+        // Fetch in batches to avoid query size limits (Supabase has a limit of ~1000 items in .in())
+        const batchSize = 100;
+        const trackingMap = {};
 
-      for (let i = 0; i < ticketIds.length; i += batchSize) {
-        const batch = ticketIds.slice(i, i + batchSize);
-        const { data, error } = await supabase
-          .from("sla_tracking")
-          .select("ticket_id, response_deadline, response_status, responded_at")
-          .in("ticket_id", batch);
+        for (let i = 0; i < ticketIds.length; i += batchSize) {
+          const batch = ticketIds.slice(i, i + batchSize);
+          const { data, error } = await supabase
+            .from("sla_tracking")
+            .select(
+              "ticket_id, response_deadline, response_status, responded_at, resolution_deadline, resolution_status, resolved_at"
+            )
+            .in("ticket_id", batch);
 
-        if (error) {
-          console.error(
-            `Error fetching SLA tracking data for batch ${i}:`,
-            error
-          );
-          continue;
-        }
-
-        if (data) {
-          data.forEach((tracking) => {
-            trackingMap[tracking.ticket_id] = tracking;
-          });
-        }
-      }
-
-      console.log(
-        `Fetched SLA tracking for ${
-          Object.keys(trackingMap).length
-        } tickets out of ${ticketIds.length} requested`
-      );
-      
-      // Only update if data actually changed
-      setSlaTrackingMap(prev => {
-        const prevKeys = Object.keys(prev).sort().join(',');
-        const newKeys = Object.keys(trackingMap).sort().join(',');
-        if (prevKeys === newKeys) {
-          // Check if any values changed
-          let hasChanges = false;
-          for (const key in trackingMap) {
-            if (JSON.stringify(prev[key]) !== JSON.stringify(trackingMap[key])) {
-              hasChanges = true;
-              break;
-            }
+          if (error) {
+            console.error(
+              `Error fetching SLA tracking data for batch ${i}:`,
+              error
+            );
+            continue;
           }
-          return hasChanges ? trackingMap : prev;
+
+          if (data) {
+            data.forEach((tracking) => {
+              trackingMap[tracking.ticket_id] = tracking;
+            });
+          }
         }
-        return trackingMap;
-      });
-    } catch (err) {
-      console.error("Error fetching SLA tracking:", err);
-    }
-  }, [supabase]);
+
+        console.log(
+          `Fetched SLA tracking for ${
+            Object.keys(trackingMap).length
+          } tickets out of ${ticketIds.length} requested`
+        );
+
+        // Only update if data actually changed
+        setSlaTrackingMap((prev) => {
+          const prevKeys = Object.keys(prev).sort().join(",");
+          const newKeys = Object.keys(trackingMap).sort().join(",");
+          if (prevKeys === newKeys) {
+            // Check if any values changed
+            let hasChanges = false;
+            for (const key in trackingMap) {
+              if (
+                JSON.stringify(prev[key]) !== JSON.stringify(trackingMap[key])
+              ) {
+                hasChanges = true;
+                break;
+              }
+            }
+            return hasChanges ? trackingMap : prev;
+          }
+          return trackingMap;
+        });
+      } catch (err) {
+        console.error("Error fetching SLA tracking:", err);
+      }
+    },
+    [supabase]
+  );
 
   // Fetch tickets function (reusable)
   const fetchTickets = useCallback(
@@ -205,7 +212,9 @@ export default function AdminDashboard() {
 
       // Prevent multiple simultaneous calls
       if (isFetchingRef.current) {
-        console.log("AdminDashboard: fetchTickets already in progress, skipping...");
+        console.log(
+          "AdminDashboard: fetchTickets already in progress, skipping..."
+        );
         return;
       }
 
@@ -355,8 +364,12 @@ export default function AdminDashboard() {
         const normalizedSolmanTickets = solmanTicketsData.map((ticket) => {
           const normalized = normalizeSolmanTicket(ticket);
           // Populate group label if available
-          if (normalized._groups_assign_id && groupsMap[normalized._groups_assign_id]) {
-            normalized._groups_assign_label = groupsMap[normalized._groups_assign_id];
+          if (
+            normalized._groups_assign_id &&
+            groupsMap[normalized._groups_assign_id]
+          ) {
+            normalized._groups_assign_label =
+              groupsMap[normalized._groups_assign_id];
           }
           return normalized;
         });
@@ -375,8 +388,11 @@ export default function AdminDashboard() {
         }));
 
         // Merge both ticket sources
-        let allTicketsData = [...ticketDetailsWithSource, ...normalizedSolmanTickets];
-        
+        let allTicketsData = [
+          ...ticketDetailsWithSource,
+          ...normalizedSolmanTickets,
+        ];
+
         console.log("All tickets data:", allTicketsData);
         // Additional client-side filtering by team (for category-based matching)
         if (shouldFilterByTeam) {
@@ -398,10 +414,13 @@ export default function AdminDashboard() {
         });
 
         // Only update state if data actually changed (prevent unnecessary re-renders)
-        const ticketsKey = allTicketsData.length > 0 
-          ? `${allTicketsData.length}-${allTicketsData[0]?.id}-${allTicketsData[allTicketsData.length - 1]?.id}`
-          : 'empty';
-        
+        const ticketsKey =
+          allTicketsData.length > 0
+            ? `${allTicketsData.length}-${allTicketsData[0]?.id}-${
+                allTicketsData[allTicketsData.length - 1]?.id
+              }`
+            : "empty";
+
         if (ticketsKey !== lastTicketsKeyRef.current) {
           setAllTickets(allTicketsData);
           lastTicketsKeyRef.current = ticketsKey;
@@ -499,53 +518,6 @@ export default function AdminDashboard() {
     fetchTickets();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userKey, userTeamId]); // Only reload when user key or team ID changes
-
-  // Fetch SLA tracking data for tickets
-  const fetchSlaTrackingData = useCallback(
-    async (ticketIds) => {
-      if (!supabase || !ticketIds || ticketIds.length === 0) return;
-
-      try {
-        // Fetch in batches to avoid query size limits (Supabase has a limit of ~1000 items in .in())
-        const batchSize = 100;
-        const trackingMap = {};
-
-        for (let i = 0; i < ticketIds.length; i += batchSize) {
-          const batch = ticketIds.slice(i, i + batchSize);
-          const { data, error } = await supabase
-            .from("sla_tracking")
-            .select(
-              "ticket_id, response_deadline, response_status, responded_at, resolution_deadline, resolution_status, resolved_at"
-            )
-            .in("ticket_id", batch);
-
-          if (error) {
-            console.error(
-              `Error fetching SLA tracking data for batch ${i}:`,
-              error
-            );
-            continue;
-          }
-
-          if (data) {
-            data.forEach((tracking) => {
-              trackingMap[tracking.ticket_id] = tracking;
-            });
-          }
-        }
-
-        console.log(
-          `Fetched SLA tracking for ${
-            Object.keys(trackingMap).length
-          } tickets out of ${ticketIds.length} requested`
-        );
-        setSlaTrackingMap(trackingMap);
-      } catch (err) {
-        console.error("Error fetching SLA tracking:", err);
-      }
-    },
-    [supabase]
-  );
 
   // Fetch breach alerts to determine which tickets are breached
   const fetchBreachAlerts = useCallback(
@@ -762,24 +734,24 @@ export default function AdminDashboard() {
       filteredTicketsRef.current = allTickets;
       filteredTicketsKeyRef.current = key;
       return allTickets;
-      }
+    }
 
-      const now = new Date();
-      let startDate = new Date();
+    const now = new Date();
+    let startDate = new Date();
 
-      switch (timeRange) {
-        case "24h":
-          startDate.setHours(now.getHours() - 24);
-          break;
-        case "7days":
-          startDate.setDate(now.getDate() - 7);
-          break;
-        case "30days":
-          startDate.setDate(now.getDate() - 30);
-          break;
-        default:
-          startDate.setDate(now.getDate() - 7);
-      }
+    switch (timeRange) {
+      case "24h":
+        startDate.setHours(now.getHours() - 24);
+        break;
+      case "7days":
+        startDate.setDate(now.getDate() - 7);
+        break;
+      case "30days":
+        startDate.setDate(now.getDate() - 30);
+        break;
+      default:
+        startDate.setDate(now.getDate() - 7);
+    }
 
     const filtered = allTickets.filter((ticket) => {
       const ticketDate = new Date(ticket.created_at);
@@ -996,7 +968,7 @@ export default function AdminDashboard() {
     const lowPriority = ticketList.filter(
       (t) => t.priority_label === "Low" || t.priority_label === "Very Low"
     ).length;
-    
+
     return {
       totalTickets: total,
       NewTickets: newTickets,
@@ -1349,23 +1321,23 @@ export default function AdminDashboard() {
     try {
       const transformedTickets = tickets.map((ticket) => ({
         id: ticket.id,
-  
+
         // Name (PDF uses ticket.name)
         name: ticket.name,
-  
+
         // PDF uses status_label, not status
         status_label: ticket.status_label,
-  
+
         // priority_label must match GLPI field
         priority_label: ticket.priority_label,
-  
+
         // requester label expected in PDF
         _users_requester_label: ticket._users_requester_label,
-  
+
         // created_at expected in PDF
         created_at: ticket.created_at,
       }));
-  
+
       const res = await fetch("/api/export/pdf", {
         method: "POST",
         headers: {
@@ -1376,36 +1348,36 @@ export default function AdminDashboard() {
           title: "PowerGrid Hub - Admin Ticket Report",
         }),
       });
-  
+
       if (!res.ok) {
         console.error("PDF export failed!");
         return;
       }
-  
+
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
-  
+
       const a = document.createElement("a");
       a.href = url;
       a.download = "admin-ticket-report.pdf";
       a.click();
-  
+
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.log("PDF error: ", err);
     }
   };
-  
+
   // Enhanced Informative StatCard Component with Lucide Icons
   // OPTIMIZED: Reduced padding, icon sizes, and spacing for better density
-  const StatCard = ({ 
-    title, 
-    value, 
-    color, 
+  const StatCard = ({
+    title,
+    value,
+    color,
     icon: IconComponent,
-    total, 
-    subtitle, 
-    trend, 
+    total,
+    subtitle,
+    trend,
     trendValue,
     metadata,
     priority = "normal",
@@ -1419,7 +1391,7 @@ export default function AdminDashboard() {
         : 0;
     const isHighlight = priority === "highlight";
     const isLarge = priority === "large";
-    
+
     // Extract base color for progress bar
     const getProgressColor = () => {
       if (color.includes("indigo")) return "bg-indigo-500";
@@ -1436,18 +1408,27 @@ export default function AdminDashboard() {
 
     // Get border and ring colors based on card color for primary metrics
     const getBorderAndRingColors = () => {
-      if (color.includes("indigo")) return { border: "border-indigo-300", ring: "ring-indigo-100" };
-      if (color.includes("amber")) return { border: "border-amber-300", ring: "ring-amber-100" };
-      if (color.includes("blue")) return { border: "border-blue-300", ring: "ring-blue-100" };
-      if (color.includes("emerald")) return { border: "border-emerald-300", ring: "ring-emerald-100" };
-      if (color.includes("sky")) return { border: "border-sky-300", ring: "ring-sky-100" };
-      if (color.includes("green")) return { border: "border-green-300", ring: "ring-green-100" };
-      if (color.includes("purple")) return { border: "border-purple-300", ring: "ring-purple-100" };
-      if (color.includes("red")) return { border: "border-red-300", ring: "ring-red-100" };
-      if (color.includes("rose")) return { border: "border-rose-300", ring: "ring-rose-100" };
+      if (color.includes("indigo"))
+        return { border: "border-indigo-300", ring: "ring-indigo-100" };
+      if (color.includes("amber"))
+        return { border: "border-amber-300", ring: "ring-amber-100" };
+      if (color.includes("blue"))
+        return { border: "border-blue-300", ring: "ring-blue-100" };
+      if (color.includes("emerald"))
+        return { border: "border-emerald-300", ring: "ring-emerald-100" };
+      if (color.includes("sky"))
+        return { border: "border-sky-300", ring: "ring-sky-100" };
+      if (color.includes("green"))
+        return { border: "border-green-300", ring: "ring-green-100" };
+      if (color.includes("purple"))
+        return { border: "border-purple-300", ring: "ring-purple-100" };
+      if (color.includes("red"))
+        return { border: "border-red-300", ring: "ring-red-100" };
+      if (color.includes("rose"))
+        return { border: "border-rose-300", ring: "ring-rose-100" };
       return { border: "border-gray-300", ring: "ring-gray-100" };
     };
-    
+
     return (
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -1468,7 +1449,7 @@ export default function AdminDashboard() {
         {isHighlight && (
           <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-indigo-100/20 to-transparent rounded-bl-full pointer-events-none" />
         )}
-        
+
         <div className="relative">
           {/* Header with icon and badge - OPTIMIZED: Reduced icon size and padding */}
           <div className="flex items-start justify-between mb-2">
@@ -1507,7 +1488,7 @@ export default function AdminDashboard() {
               )}
             </div>
           </div>
-          
+
           {/* Main value - OPTIMIZED: Reduced font sizes and margins */}
           <div className="mb-1.5">
             <p
@@ -1530,7 +1511,7 @@ export default function AdminDashboard() {
               </p>
             )}
           </div>
-          
+
           {/* Progress bar and percentage - OPTIMIZED: Reduced spacing */}
           {showProgress && total > 0 && typeof value === "number" && (
             <div className="mt-2 space-y-1">
@@ -1541,7 +1522,7 @@ export default function AdminDashboard() {
                 </span>
               </div>
               <div className="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                <motion.div 
+                <motion.div
                   initial={{ width: 0 }}
                   animate={{ width: `${Math.min(percentage, 100)}%` }}
                   transition={{ duration: 0.8, ease: "easeOut" }}
@@ -1550,7 +1531,7 @@ export default function AdminDashboard() {
               </div>
             </div>
           )}
-          
+
           {/* Metadata/Additional info - OPTIMIZED: Reduced spacing */}
           {metadata && (
             <div className="mt-2 pt-2 border-t border-gray-200">
@@ -1684,20 +1665,20 @@ export default function AdminDashboard() {
   const normalizeSolmanTicket = (ticket) => {
     // Map status text to status_id and status_label
     const statusMap = {
-      "New": { id: 1, label: "New" },
-      "new": { id: 1, label: "New" },
-      "Processing": { id: 2, label: "Processing (assigned)" },
-      "processing": { id: 2, label: "Processing (assigned)" },
+      New: { id: 1, label: "New" },
+      new: { id: 1, label: "New" },
+      Processing: { id: 2, label: "Processing (assigned)" },
+      processing: { id: 2, label: "Processing (assigned)" },
       "In Progress": { id: 2, label: "Processing (assigned)" },
       "in progress": { id: 2, label: "Processing (assigned)" },
-      "Pending": { id: 4, label: "Pending" },
-      "pending": { id: 4, label: "Pending" },
-      "Solved": { id: 5, label: "Solved" },
-      "solved": { id: 5, label: "Solved" },
-      "Resolved": { id: 5, label: "Solved" },
-      "resolved": { id: 5, label: "Solved" },
-      "Closed": { id: 6, label: "Closed" },
-      "closed": { id: 6, label: "Closed" },
+      Pending: { id: 4, label: "Pending" },
+      pending: { id: 4, label: "Pending" },
+      Solved: { id: 5, label: "Solved" },
+      solved: { id: 5, label: "Solved" },
+      Resolved: { id: 5, label: "Solved" },
+      resolved: { id: 5, label: "Solved" },
+      Closed: { id: 6, label: "Closed" },
+      closed: { id: 6, label: "Closed" },
     };
     const statusInfo = statusMap[ticket.status] || { id: 1, label: "New" };
 
@@ -1705,24 +1686,29 @@ export default function AdminDashboard() {
     const priorityMap = {
       "Very High": { id: 5, label: "Very High" },
       "very high": { id: 5, label: "Very High" },
-      "High": { id: 4, label: "High" },
-      "high": { id: 4, label: "High" },
-      "Medium": { id: 3, label: "Medium" },
-      "medium": { id: 3, label: "Medium" },
-      "Low": { id: 2, label: "Low" },
-      "low": { id: 2, label: "Low" },
+      High: { id: 4, label: "High" },
+      high: { id: 4, label: "High" },
+      Medium: { id: 3, label: "Medium" },
+      medium: { id: 3, label: "Medium" },
+      Low: { id: 2, label: "Low" },
+      low: { id: 2, label: "Low" },
       "Very Low": { id: 1, label: "Very Low" },
       "very low": { id: 1, label: "Very Low" },
     };
-    const priorityInfo = priorityMap[ticket.priority] || { id: 3, label: "Medium" };
+    const priorityInfo = priorityMap[ticket.priority] || {
+      id: 3,
+      label: "Medium",
+    };
 
     // Map category to itilcategory (default to "Uncategorized" if not found)
-    const categoryLabel = ticket.category || ticket.incident_type || "Uncategorized";
+    const categoryLabel =
+      ticket.category || ticket.incident_type || "Uncategorized";
     // Default itilcategory_id to 12 (General IT) if category doesn't match known categories
     const itilcategoryId = 12; // General IT as default
 
     // Map requester info
-    const requesterLabel = ticket.requester_name || ticket.requester_email || "Unknown";
+    const requesterLabel =
+      ticket.requester_name || ticket.requester_email || "Unknown";
 
     return {
       // Preserve original ticket data
@@ -1760,14 +1746,18 @@ export default function AdminDashboard() {
       type_label: "Incident",
       // Timestamps
       created_at: ticket.created_at || new Date().toISOString(),
-      updated_at: ticket.updated_at || ticket.created_at || new Date().toISOString(),
+      updated_at:
+        ticket.updated_at || ticket.created_at || new Date().toISOString(),
       // Assignment
       _users_id_assign: ticket.assigned_to || null,
       // Users object for requester (for compatibility)
-      users: ticket.requester_name || ticket.requester_email ? {
-        full_name: ticket.requester_name || ticket.requester_email,
-        email: ticket.requester_email || null
-      } : null,
+      users:
+        ticket.requester_name || ticket.requester_email
+          ? {
+              full_name: ticket.requester_name || ticket.requester_email,
+              email: ticket.requester_email || null,
+            }
+          : null,
       // Source identifier for filtering
       _source: "solman",
       _is_solman: true, // Additional flag for easy identification
@@ -1914,7 +1904,7 @@ export default function AdminDashboard() {
         if (loading && tickets.length === 0) {
           return <DashboardLoading />;
         }
-        
+
         return (
           <div className="space-y-4">
             {/* Header with Time Filter - OPTIMIZED: Reduced vertical spacing */}
@@ -1924,11 +1914,11 @@ export default function AdminDashboard() {
               className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3"
             >
               <div className="flex items-center gap-4">
-              <div>
+                <div>
                   <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
                     Welcome, {user?.full_name || "User"}.
-                </h1>
-              </div>
+                  </h1>
+                </div>
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
                 <select
@@ -2018,8 +2008,8 @@ export default function AdminDashboard() {
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-xs sm:text-sm font-semibold text-gray-700 flex items-center gap-1.5">
                     <BarChart3 className="w-3.5 h-3.5 text-indigo-600" />
-                  Status Breakdown
-                </h3>
+                    Status Breakdown
+                  </h3>
                   {stats.avgTicketAge > 0 && (
                     <div className="flex items-center gap-1 text-xs text-gray-500">
                       <Timer className="w-3 h-3" />
@@ -2317,20 +2307,22 @@ export default function AdminDashboard() {
         );
         break;
 
-        case "tickets":
-          return (
-            <>
+      case "tickets":
+        return (
+          <>
             {/* Total Ticket Count Display */}
             <div className="mb-4 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200 shadow-sm">
               <div className="flex items-center justify-between">
                 <div>
                   <div className="flex flex-row items-center gap-2">
-                    <p className="text-2xl text-gray-600 font-medium">Total Tickets:</p>
+                    <p className="text-2xl text-gray-600 font-medium">
+                      Total Tickets:
+                    </p>
                     <p className="text-2xl text-black font-medium">
                       {displayTickets.length}
                     </p>
                   </div>
-                  
+
                   <p className="text-xs text-gray-500 mt-1">
                     {displayTickets.length === filteredTickets.length
                       ? "Showing all tickets"
@@ -2342,7 +2334,9 @@ export default function AdminDashboard() {
                   filterStatus !== "all" ||
                   searchTerm ? (
                     <div className="space-y-1">
-                      <p className="text-xs text-gray-600 font-medium">Active Filters:</p>
+                      <p className="text-xs text-gray-600 font-medium">
+                        Active Filters:
+                      </p>
                       <div className="flex flex-wrap gap-1 justify-end">
                         {filterSource !== "all" && (
                           <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
@@ -2375,7 +2369,7 @@ export default function AdminDashboard() {
                 <span className="text-sm font-medium text-gray-700">
                   Source:
                 </span>
-                  <button
+                <button
                   onClick={() => setFilterSource("all")}
                   className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
                     filterSource === "all"
@@ -2384,8 +2378,8 @@ export default function AdminDashboard() {
                   }`}
                 >
                   All
-                  </button>
-                  <button
+                </button>
+                <button
                   onClick={() => setFilterSource("glpi")}
                   className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
                     filterSource === "glpi"
@@ -2394,7 +2388,7 @@ export default function AdminDashboard() {
                   }`}
                 >
                   GLPI
-                  </button>
+                </button>
                 <button
                   onClick={() => setFilterSource("email")}
                   className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
@@ -2473,13 +2467,13 @@ export default function AdminDashboard() {
                     {reassignSuccessMessage}
                   </p>
                 </div>
-                  <button
+                <button
                   onClick={() => setReassignSuccessMessage(null)}
                   className="text-green-600 hover:text-green-800 transition-colors"
                   title="Dismiss"
-                  >
+                >
                   <X className="w-4 h-4" />
-                  </button>
+                </button>
               </motion.div>
             )}
 
@@ -2496,13 +2490,13 @@ export default function AdminDashboard() {
                       }`
                     : "Try adjusting your filters"}
                 </p>
-                </div>
+              </div>
             )}
-              {/* Desktop Table View */}
-              <div className="hidden md:block overflow-x-auto w-full rounded-xl border border-gray-200 shadow-md bg-white/70 backdrop-blur">
-                <table className="w-full border-collapse">
-                  <thead className="bg-gray-50 text-gray-700 text-sm">
-                    <tr>
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto w-full rounded-xl border border-gray-200 shadow-md bg-white/70 backdrop-blur">
+              <table className="w-full border-collapse">
+                <thead className="bg-gray-50 text-gray-700 text-sm">
+                  <tr>
                     {[
                       "ID",
                       "Name",
@@ -2511,45 +2505,45 @@ export default function AdminDashboard() {
                       "Category",
                       "Requester",
                     ].map((h) => (
-                        <th
-                          key={h}
-                          className="py-3 px-4 font-semibold border-b border-gray-200 text-left"
-                        >
-                          {h}
-                        </th>
-                      ))}
+                      <th
+                        key={h}
+                        className="py-3 px-4 font-semibold border-b border-gray-200 text-left"
+                      >
+                        {h}
+                      </th>
+                    ))}
                     {/* Actions column header (Admin only) */}
                     {isAdmin && (
                       <th className="py-3 px-4 font-semibold border-b border-gray-200 text-left">
                         Actions
                       </th>
                     )}
-                    </tr>
-                  </thead>
+                  </tr>
+                </thead>
 
-                  <tbody className="text-sm text-gray-800">
+                <tbody className="text-sm text-gray-800">
                   {displayTickets.map((t, idx) => (
-                      <tr
-                        key={t.id}
+                    <tr
+                      key={t.id}
                       onClick={() => handleTicketClick(t)}
-                        className={`transition-all ${
-                          idx % 2 === 0 ? "bg-white/50" : "bg-white"
-                        } hover:bg-blue-50 cursor-pointer`}
-                      >
-                        {/* ID */}
-                        <td className="py-3 px-4 border-b border-gray-200 font-medium text-gray-900">
-                          #{t.id}
-                        </td>
+                      className={`transition-all ${
+                        idx % 2 === 0 ? "bg-white/50" : "bg-white"
+                      } hover:bg-blue-50 cursor-pointer`}
+                    >
+                      {/* ID */}
+                      <td className="py-3 px-4 border-b border-gray-200 font-medium text-gray-900">
+                        #{t.id}
+                      </td>
 
-                        {/* Name */}
-                        <td className="py-3 px-4 border-b border-gray-200 max-w-[260px] truncate">
-                          {t.name}
-                        </td>
+                      {/* Name */}
+                      <td className="py-3 px-4 border-b border-gray-200 max-w-[260px] truncate">
+                        {t.name}
+                      </td>
 
-                        {/* Status Label Badge */}
-                        <td className="py-3 px-2 border-b border-gray-200">
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-semibold
+                      {/* Status Label Badge */}
+                      <td className="py-3 px-2 border-b border-gray-200">
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-semibold
                               ${
                                 {
                                   New: "bg-blue-100 text-blue-700",
@@ -2562,15 +2556,15 @@ export default function AdminDashboard() {
                                 }[t.status_label] || "bg-gray-100 text-gray-700"
                               }
                             `}
-                          >
-                            {t.status_label}
-                          </span>
-                        </td>
+                        >
+                          {t.status_label}
+                        </span>
+                      </td>
 
-                        {/* Priority Badge */}
-                        <td className="py-3 px-2 border-b border-gray-200">
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-semibold
+                      {/* Priority Badge */}
+                      <td className="py-3 px-2 border-b border-gray-200">
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-semibold
                               ${
                                 {
                                   "Very High": "bg-red-100 text-red-700",
@@ -2582,22 +2576,22 @@ export default function AdminDashboard() {
                                 "bg-gray-100 text-gray-700"
                               }
                             `}
-                          >
-                            {t.priority_label}
-                          </span>
-                        </td>
+                        >
+                          {t.priority_label}
+                        </span>
+                      </td>
 
-                        {/* Category */}
-                        <td className="py-1 px-2 border-b border-gray-200">
-                          <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
-                            {t.itilcategory_label}
-                          </span>
-                        </td>
+                      {/* Category */}
+                      <td className="py-1 px-2 border-b border-gray-200">
+                        <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
+                          {t.itilcategory_label}
+                        </span>
+                      </td>
 
-                        {/* Requester */}
-                        <td className="py-3 px-2 border-b border-gray-200">
-                          {t.users?.full_name}
-                        </td>
+                      {/* Requester */}
+                      <td className="py-3 px-2 border-b border-gray-200">
+                        {t.users?.full_name}
+                      </td>
 
                       {/* Actions - Reassign (Admin only, only if resolution SLA not met, not solved/closed, and not already reassigned) */}
                       <td className="py-3 px-2 border-b border-gray-200">
@@ -2632,29 +2626,29 @@ export default function AdminDashboard() {
                           </>
                         )}
                       </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-              {/* Mobile Card View */}
-              <div className="md:hidden space-y-3">
+            {/* Mobile Card View */}
+            <div className="md:hidden space-y-3">
               {displayTickets.map((t) => (
-                  <div
-                    key={t.id}
+                <div
+                  key={t.id}
                   onClick={() => handleTicketClick(t)}
                   className="bg-white/70 backdrop-blur rounded-xl border border-gray-200 shadow-md p-4 cursor-pointer hover:shadow-lg transition-shadow"
-                  >
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs text-gray-500 mb-1">#{t.id}</div>
-                        <div className="font-medium text-gray-900 text-sm mb-2 line-clamp-2">
-                          {t.name}
-                        </div>
+                >
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs text-gray-500 mb-1">#{t.id}</div>
+                      <div className="font-medium text-gray-900 text-sm mb-2 line-clamp-2">
+                        {t.name}
                       </div>
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap flex-shrink-0
+                    </div>
+                    <span
+                      className={`px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap flex-shrink-0
                           ${
                             {
                               New: "bg-blue-100 text-blue-700",
@@ -2667,13 +2661,13 @@ export default function AdminDashboard() {
                             }[t.status_label] || "bg-gray-100 text-gray-700"
                           }
                         `}
-                      >
-                        {t.status_label}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-semibold
+                    >
+                      {t.status_label}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <span
+                      className={`px-2 py-1 rounded-full text-xs font-semibold
                           ${
                             {
                               "Very High": "bg-red-100 text-red-700",
@@ -2684,18 +2678,18 @@ export default function AdminDashboard() {
                             }[t.priority_label] || "bg-gray-100 text-gray-700"
                           }
                         `}
-                      >
-                        {t.priority_label}
+                    >
+                      {t.priority_label}
+                    </span>
+                    <span className="px-2 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
+                      {t.itilcategory_label}
+                    </span>
+                    {t.users?.full_name && (
+                      <span className="px-2 py-1 rounded-full bg-gray-100 text-gray-700 text-xs">
+                        {t.users.full_name}
                       </span>
-                      <span className="px-2 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
-                        {t.itilcategory_label}
-                      </span>
-                      {t.users?.full_name && (
-                        <span className="px-2 py-1 rounded-full bg-gray-100 text-gray-700 text-xs">
-                          {t.users.full_name}
-                        </span>
-                      )}
-                    </div>
+                    )}
+                  </div>
                   {/* Reassign button (Admin only, mobile view) */}
                   {isAdmin && (
                     <>
@@ -2728,9 +2722,9 @@ export default function AdminDashboard() {
                       )}
                     </>
                   )}
-                  </div>
-                ))}
-              </div>
+                </div>
+              ))}
+            </div>
 
             {/* Enhanced Ticket Detail Overlay */}
             <AnimatePresence>
@@ -2791,8 +2785,8 @@ export default function AdminDashboard() {
               }}
               onSuccess={handleReassignSuccess}
             />
-            </>
-          );
+          </>
+        );
         break;
 
       case "teams":
@@ -3125,7 +3119,9 @@ export default function AdminDashboard() {
           </div>
           <div>
             <p className="text-xs sm:text-lg font-semibold text-gray-900">
-              {user?.group_label?.charAt(0).toUpperCase() + user?.group_label?.slice(1)} Admin
+              {user?.group_label?.charAt(0).toUpperCase() +
+                user?.group_label?.slice(1)}{" "}
+              Admin
             </p>
             {/* <p className="text-xs text-gray-500 hidden sm:block">Orchestrating enterprise support</p> */}
           </div>
@@ -3135,7 +3131,7 @@ export default function AdminDashboard() {
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             All systems operational
           </span>
-          
+
           <NotificationBell userId={null} />
           <button
             onClick={handleLogout}
@@ -3168,9 +3164,9 @@ export default function AdminDashboard() {
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
-              transition={{ 
-                type: "spring", 
-                stiffness: 300, 
+              transition={{
+                type: "spring",
+                stiffness: 300,
                 damping: 30,
               }}
               className="fixed left-0 top-0 z-50 w-64 sm:w-72 md:w-80 lg:w-64 h-screen bg-white/95 backdrop-blur-xl shadow-2xl overflow-y-auto border-r border-gray-200/50"
@@ -3209,27 +3205,27 @@ export default function AdminDashboard() {
                     </svg>
                   </button>
                 </div>
-            {/* Navigation */}
-            <nav className="space-y-1 sm:space-y-2">
-              <SidebarButton
-                tab="dashboard"
+                {/* Navigation */}
+                <nav className="space-y-1 sm:space-y-2">
+                  <SidebarButton
+                    tab="dashboard"
                     icon={<LayoutDashboard size={20} />}
-                label="Dashboard"
-                isActive={activeTab === "dashboard"}
-              />
-              <SidebarButton
-                tab="tickets"
+                    label="Dashboard"
+                    isActive={activeTab === "dashboard"}
+                  />
+                  <SidebarButton
+                    tab="tickets"
                     icon={<Tags size={20} />}
-                label="Tickets"
-                isActive={activeTab === "tickets"}
-              />
-              <SidebarButton
-                tab="teams"
+                    label="Tickets"
+                    isActive={activeTab === "tickets"}
+                  />
+                  <SidebarButton
+                    tab="teams"
                     icon={<Users size={20} />}
-                label="Teams & Agents"
-                isActive={activeTab === "teams"}
-              />
-                  
+                    label="Teams & Agents"
+                    isActive={activeTab === "teams"}
+                  />
+
                   <motion.button
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
@@ -3248,13 +3244,13 @@ export default function AdminDashboard() {
                     </span>
                     Knowledge Base
                   </motion.button>
-              <SidebarButton
-                tab="settings"
+                  <SidebarButton
+                    tab="settings"
                     icon={<Settings size={20} />}
-                label="Settings"
-                isActive={activeTab === "settings"}
-              />
-            </nav>
+                    label="Settings"
+                    isActive={activeTab === "settings"}
+                  />
+                </nav>
 
                 {/* User Profile */}
                 <motion.div

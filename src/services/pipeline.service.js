@@ -56,9 +56,11 @@ export async function processUserRequest(
     // This prevents ticket creation if a relevant KB article exists
     // Skip if user explicitly requested ticket creation after viewing KB articles
     let kbResults = { articles: [], total: 0 };
-    
+
     if (!skipKB) {
-      console.log("📚 PART 1: Checking knowledge base BEFORE ticket creation...");
+      console.log(
+        "📚 PART 1: Checking knowledge base BEFORE ticket creation..."
+      );
       console.log("🔍 Search query:", userMessage);
 
       // First try with high threshold (50%)
@@ -95,7 +97,9 @@ export async function processUserRequest(
         });
       }
     } else {
-      console.log("⏭️ Skipping KB search - user explicitly requested ticket creation");
+      console.log(
+        "⏭️ Skipping KB search - user explicitly requested ticket creation"
+      );
     }
 
     // If relevant articles found, return them and PREVENT ticket creation
@@ -133,7 +137,9 @@ export async function processUserRequest(
         "📚 No relevant KB articles found (relevance < 30%), proceeding with ticket creation flow"
       );
     } else {
-      console.log("⏭️ Skipping KB search - user explicitly requested ticket creation");
+      console.log(
+        "⏭️ Skipping KB search - user explicitly requested ticket creation"
+      );
     }
 
     // PART 2: Analysis & Routing
@@ -470,6 +476,14 @@ export async function processUserRequest(
         }
 
         if (glpiResponse && action !== "list") {
+          // Initialize assignment info for create actions
+          let assignmentInfo = {
+            assignedTo: null,
+            assignedToName: null,
+            assignmentMethod: null,
+          };
+
+          // Try to sync to Supabase first
           try {
             const supabasePayload = {
               ...requestBody,
@@ -494,79 +508,6 @@ export async function processUserRequest(
                   slaError
                 );
               }
-
-              // Assign ticket to team member (if team is assigned)
-              // This uses workload calculation to find the least busy support employee
-              let assignmentInfo = {
-                assignedTo: null,
-                assignedToName: null,
-                assignmentMethod: null,
-              };
-
-              if (
-                requestBody._groups_id_assign ||
-                requestBody._groups_assign_id
-              ) {
-                try {
-                  const teamId =
-                    requestBody._groups_id_assign ||
-                    requestBody._groups_assign_id;
-                  console.log(
-                    `👤 Calculating workload and assigning ticket ${glpiResponse.id} to team ${teamId} member...`
-                  );
-                  const assignmentResult =
-                    await ticketAssignment.assignTicketToMember(
-                      glpiResponse.id,
-                      teamId
-                    );
-                  console.log(
-                    `✅ Ticket ${glpiResponse.id} assigned to support employee ${assignmentResult.assignedTo} (workload-based assignment)`
-                  );
-
-                  // Store assignment info for result
-                  assignmentInfo = {
-                    assignedTo: assignmentResult.assignedTo,
-                    assignedToName: assignmentResult.assignedToName,
-                    assignmentMethod: "workload_based",
-                  };
-                } catch (assignmentError) {
-                  console.error(
-                    "Ticket assignment failed (non-critical):",
-                    assignmentError
-                  );
-                  // Don't fail ticket creation if assignment fails
-                }
-              } else {
-                console.log(
-                  `⚠️ Ticket ${glpiResponse.id} has no team assignment - skipping auto-assignment`
-                );
-              }
-
-              // Create result with assignment info
-              result = {
-                success: true,
-                action: action,
-                glpi_api_called: true,
-                data: glpiResponse,
-                glpi_response: glpiResponse,
-                ticket_created: action === "create", // Mark that ticket was created
-                ticket_id: glpiResponse?.id || glpiResponse?.data?.id,
-                assigned_to: assignmentInfo.assignedTo,
-                assigned_to_name: assignmentInfo.assignedToName,
-                assignedTo: assignmentInfo.assignedTo,
-                assignedToName: assignmentInfo.assignedToName,
-                assignmentMethod: assignmentInfo.assignmentMethod,
-              };
-            } else {
-              // For non-create actions, create result without assignment info
-              result = {
-                success: true,
-                action: action,
-                glpi_api_called: true,
-                data: glpiResponse,
-                glpi_response: glpiResponse,
-                ticket_created: false,
-              };
             }
 
             // Update SLA tracking for ticket updates
@@ -583,18 +524,76 @@ export async function processUserRequest(
             }
           } catch (supabaseError) {
             console.error("Supabase ticket sync failed:", supabaseError);
-            // Still create result even if Supabase sync fails
-            if (!result) {
-              result = {
-                success: true,
-                action: action,
-                glpi_api_called: true,
-                data: glpiResponse,
-                glpi_response: glpiResponse,
-                ticket_created: action === "create",
-                ticket_id: glpiResponse?.id || glpiResponse?.data?.id,
-              };
+            // Continue with assignment even if Supabase sync fails
+          }
+
+          // Assign ticket to team member (if team is assigned) - RUNS EVEN IF SUPABASE SYNC FAILED
+          // This uses workload calculation to find the least busy support employee
+          if (action === "create" && glpiResponse?.id) {
+            if (
+              requestBody._groups_id_assign ||
+              requestBody._groups_assign_id
+            ) {
+              try {
+                const teamId =
+                  requestBody._groups_id_assign ||
+                  requestBody._groups_assign_id;
+                console.log(
+                  `👤 Calculating workload and assigning ticket ${glpiResponse.id} to team ${teamId} member...`
+                );
+                const assignmentResult =
+                  await ticketAssignment.assignTicketToMember(
+                    glpiResponse.id,
+                    teamId
+                  );
+                console.log(
+                  `✅ Ticket ${glpiResponse.id} assigned to support employee ${assignmentResult.assignedTo} (workload-based assignment)`
+                );
+
+                // Store assignment info for result
+                assignmentInfo = {
+                  assignedTo: assignmentResult.assignedTo,
+                  assignedToName: assignmentResult.assignedToName,
+                  assignmentMethod: "workload_based",
+                };
+              } catch (assignmentError) {
+                console.error(
+                  "Ticket assignment failed (non-critical):",
+                  assignmentError
+                );
+                // Don't fail ticket creation if assignment fails
+              }
+            } else {
+              console.log(
+                `⚠️ Ticket ${glpiResponse.id} has no team assignment - skipping auto-assignment`
+              );
             }
+
+            // Create result with assignment info
+            result = {
+              success: true,
+              action: action,
+              glpi_api_called: true,
+              data: glpiResponse,
+              glpi_response: glpiResponse,
+              ticket_created: action === "create", // Mark that ticket was created
+              ticket_id: glpiResponse?.id || glpiResponse?.data?.id,
+              assigned_to: assignmentInfo.assignedTo,
+              assigned_to_name: assignmentInfo.assignedToName,
+              assignedTo: assignmentInfo.assignedTo,
+              assignedToName: assignmentInfo.assignedToName,
+              assignmentMethod: assignmentInfo.assignmentMethod,
+            };
+          } else {
+            // For non-create actions, create result without assignment info
+            result = {
+              success: true,
+              action: action,
+              glpi_api_called: true,
+              data: glpiResponse,
+              glpi_response: glpiResponse,
+              ticket_created: false,
+            };
           }
         } else {
           // If no Supabase sync, still create result
