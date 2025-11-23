@@ -673,10 +673,27 @@ class GLPIPollingService {
           normalized._groups_assign_id = groupId;
           console.log(`✅ Updated group assignment for ticket ${normalized.id}: ${groupId}`);
         } else {
-          // Use default group ID (1 = Network Team) if no group is assigned
-          // Database requires NOT NULL for _groups_assign_id
-          normalized._groups_assign_id = 1;
-          console.log(`⚠️ No group assignment found for ticket ${normalized.id}, using default group ID: 1`);
+          // Use intelligent auto-assignment if no group is assigned
+          console.log(`🤖 No group assignment found for ticket ${normalized.id}, using intelligent auto-assignment...`);
+          try {
+            const { ticketAutoAssignment } = await import("./ticket-auto-assignment.service.js");
+            const assignment = await ticketAutoAssignment.checkAndAssign(normalized, 'glpi');
+            if (assignment.assigned && assignment.team_id) {
+              normalized._groups_assign_id = assignment.team_id;
+              normalized._groups_assign_label = assignment.team_name || `Team ${assignment.team_id}`;
+              console.log(`✅ Auto-assigned ticket ${normalized.id} to Team ${assignment.team_id} (${assignment.team_name || 'Unknown'})`);
+              console.log(`   Confidence: ${assignment.confidence || 'N/A'}% | Reasoning: ${assignment.reasoning || 'N/A'}`);
+            } else {
+              // Fallback to default group ID (1 = Network Team) if auto-assignment fails
+              normalized._groups_assign_id = 1;
+              console.log(`⚠️ Auto-assignment failed, using default group ID: 1`);
+            }
+          } catch (error) {
+            console.error(`❌ Error in auto-assignment:`, error);
+            // Fallback to default group ID (1 = Network Team) if auto-assignment fails
+            normalized._groups_assign_id = 1;
+            console.log(`⚠️ Using default group ID: 1 (fallback)`);
+          }
         }
       }
 
