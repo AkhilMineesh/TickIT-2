@@ -86,16 +86,23 @@ const MarkdownRenderer = ({ children, isDark = false }) => (
           {...props}
         />
       ),
-      a: ({ node, ...props }) => (
-        <a
-          className={`${
-            isDark
-              ? "text-blue-400 hover:text-blue-300"
-              : "text-blue-600 hover:text-blue-700"
-          } font-medium underline underline-offset-2 transition-colors`}
-          {...props}
-        />
-      ),
+      a: ({ node, href, ...props }) => {
+        // Check if this is a KB article link (starts with /kb/)
+        const isKBLink = href?.startsWith('/kb/');
+        return (
+          <a
+            className={`${
+              isDark
+                ? "text-blue-400 hover:text-blue-300"
+                : "text-blue-600 hover:text-blue-700"
+            } font-medium underline underline-offset-2 transition-colors`}
+            href={href}
+            target={isKBLink ? "_blank" : undefined}
+            rel={isKBLink ? "noopener noreferrer" : undefined}
+            {...props}
+          />
+        );
+      },
       blockquote: ({ node, ...props }) => (
         <blockquote
           className={`border-l-4 ${
@@ -282,7 +289,9 @@ const formatKnowledgeBaseResponse = (articles, query) => {
 
   articles.forEach((article, index) => {
     const relevancePercent = Math.round((article.relevance_score || 0) * 100);
-    response += `### ${index + 1}. ${article.title}\n\n`;
+    const articleUrl = `/kb/${article.id}`;
+    
+    response += `### ${index + 1}. [${article.title}](${articleUrl})\n\n`;
 
     if (article.summary) {
       response += `${article.summary}\n\n`;
@@ -293,6 +302,7 @@ const formatKnowledgeBaseResponse = (articles, query) => {
       response += ` | **Relevance:** ${relevancePercent}%`;
     }
     response += `\n\n`;
+    response += `[📖 View Full Article →](${articleUrl})\n\n`;
   });
 
   response += `---\n\n`;
@@ -1072,6 +1082,7 @@ I'm currently unable to reach our support systems. This is usually temporary.
         body: JSON.stringify({
           message: ticketRequestMessage, // Explicit ticket creation request
           user_email: 8,
+          skip_kb_search: true, // Skip KB search since user already viewed articles and still needs help
         }),
       });
 

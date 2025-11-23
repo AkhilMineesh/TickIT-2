@@ -3,7 +3,7 @@ import { processUserRequest } from "@/services/pipeline.service";
 
 export async function POST(request) {
   try {
-    const { message, user_email } = await request.json();
+    const { message, user_email, skip_kb_search } = await request.json();
 
     if (!message) {
       return NextResponse.json(
@@ -13,11 +13,13 @@ export async function POST(request) {
     }
 
     // Execute the 4-part pipeline (now includes general/self-service)
-    // Pass 'chat' as source and user_email if available
+    // Pass 'chat' as source, user_email, and skipKB flag if user explicitly requested ticket
+    // skip_kb_search is set to true when user clicks "I still need help" after viewing KB articles
     const pipelineResult = await processUserRequest(
       message,
       "chat",
-      user_email || null
+      user_email || null,
+      skip_kb_search || false
     );
 
     // Normalize response structure - KB responses return directly, normal flow returns { action, requestBody, result }

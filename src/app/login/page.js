@@ -44,7 +44,10 @@ export default function LoginPage() {
       console.log("Submitting login for:", normalizedEmail);
       const { data: userRow, error: fetchError } = await supabase
         .from("users")
-        .select("*")
+        .select(`
+          *,
+          groups:group_id (group_id, group_label)
+        `)
         .eq("email", normalizedEmail)
         .maybeSingle();
       console.log("Supabase response:", { userRow, fetchError });
@@ -62,6 +65,20 @@ export default function LoginPage() {
 
       // Remove password_hash before storing
       const { password_hash, ...userDataWithoutPassword } = userRow;
+
+      // Extract group_label from the joined groups data and add it to user data
+      if (userDataWithoutPassword.groups) {
+        // Handle both single object and array responses from Supabase
+        const groupData = Array.isArray(userDataWithoutPassword.groups) 
+          ? userDataWithoutPassword.groups[0] 
+          : userDataWithoutPassword.groups;
+        
+        if (groupData && groupData.group_label) {
+          userDataWithoutPassword.group_label = groupData.group_label;
+        }
+        // Remove the nested groups object as we've extracted what we need
+        delete userDataWithoutPassword.groups;
+      }
 
       // Store full user data in localStorage (except password)
       storeUser(userDataWithoutPassword);
@@ -114,7 +131,7 @@ export default function LoginPage() {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
-            className="relative overflow-hidden rounded-3xl border border-white/30 bg-gradient-to-br from-gray-900 via-gray-900 to-indigo-900 p-10 text-white shadow-2xl"
+            className="relative hidden lg:block overflow-hidden rounded-3xl border border-white/30 bg-gradient-to-br from-gray-900 via-gray-900 to-indigo-900 p-10 text-white shadow-2xl"
           >
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(99,102,241,0.25),transparent_55%)]" />
             <div className="relative">

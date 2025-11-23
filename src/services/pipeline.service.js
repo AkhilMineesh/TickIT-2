@@ -43,43 +43,31 @@ function detectSapTicket(userMessage) {
 export async function processUserRequest(
   userMessage,
   source = "chat",
-  userEmail = null
+  userEmail = null,
+  skipKB = false // Flag to skip KB search (e.g., when user explicitly requests ticket after viewing KB)
 ) {
   console.log("=== STARTING 3-PART PIPELINE ===");
   console.log("📥 PART 1: Collected message:", userMessage.substring(0, 100));
   console.log("📧 Source:", source, userEmail ? `| User: ${userEmail}` : "");
+  console.log("🔍 Skip KB search:", skipKB);
 
   try {
     // PART 1: Check Knowledge Base FIRST (before any ticket creation)
     // This prevents ticket creation if a relevant KB article exists
-    console.log("📚 PART 1: Checking knowledge base BEFORE ticket creation...");
-    console.log("🔍 Search query:", userMessage);
+    // Skip if user explicitly requested ticket creation after viewing KB articles
+    let kbResults = { articles: [], total: 0 };
+    
+    if (!skipKB) {
+      console.log("📚 PART 1: Checking knowledge base BEFORE ticket creation...");
+      console.log("🔍 Search query:", userMessage);
 
-    // First try with high threshold (50%)
-    let kbResults = await searchArticles(userMessage, {
-      limit: 3,
-      minRelevance: 0.5, // Higher threshold - only show highly relevant articles (50%+)
-    });
-
-    console.log("📊 KB Search Results (50% threshold):", {
-      totalFound: kbResults.articles?.length || 0,
-      articles:
-        kbResults.articles?.map((a) => ({
-          title: a.title,
-          relevance: Math.round((a.relevance_score || 0) * 100) + "%",
-        })) || [],
-    });
-
-    // If no articles found with 50% threshold, try with lower threshold (30%) for better matching
-    if (!kbResults.articles || kbResults.articles.length === 0) {
-      console.log(
-        "⚠️ No articles found with 50% threshold, trying 30% threshold..."
-      );
+      // First try with high threshold (50%)
       kbResults = await searchArticles(userMessage, {
         limit: 3,
-        minRelevance: 0.3, // Lower threshold for better matching
+        minRelevance: 0.5, // Higher threshold - only show highly relevant articles (50%+)
       });
-      console.log("📊 KB Search Results (30% threshold):", {
+
+      console.log("📊 KB Search Results (50% threshold):", {
         totalFound: kbResults.articles?.length || 0,
         articles:
           kbResults.articles?.map((a) => ({
@@ -87,6 +75,27 @@ export async function processUserRequest(
             relevance: Math.round((a.relevance_score || 0) * 100) + "%",
           })) || [],
       });
+
+      // If no articles found with 50% threshold, try with lower threshold (30%) for better matching
+      if (!kbResults.articles || kbResults.articles.length === 0) {
+        console.log(
+          "⚠️ No articles found with 50% threshold, trying 30% threshold..."
+        );
+        kbResults = await searchArticles(userMessage, {
+          limit: 3,
+          minRelevance: 0.3, // Lower threshold for better matching
+        });
+        console.log("📊 KB Search Results (30% threshold):", {
+          totalFound: kbResults.articles?.length || 0,
+          articles:
+            kbResults.articles?.map((a) => ({
+              title: a.title,
+              relevance: Math.round((a.relevance_score || 0) * 100) + "%",
+            })) || [],
+        });
+      }
+    } else {
+      console.log("⏭️ Skipping KB search - user explicitly requested ticket creation");
     }
 
     // If relevant articles found, return them and PREVENT ticket creation
@@ -119,9 +128,13 @@ export async function processUserRequest(
       return kbResponse;
     }
 
-    console.log(
-      "📚 No relevant KB articles found (relevance < 50%), proceeding with ticket creation flow"
-    );
+    if (!skipKB) {
+      console.log(
+        "📚 No relevant KB articles found (relevance < 30%), proceeding with ticket creation flow"
+      );
+    } else {
+      console.log("⏭️ Skipping KB search - user explicitly requested ticket creation");
+    }
 
     // PART 2: Analysis & Routing
     console.log("🤖 PART 2: Analyzing with LLM router...");

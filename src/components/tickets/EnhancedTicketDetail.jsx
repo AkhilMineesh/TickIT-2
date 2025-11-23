@@ -1,14 +1,8 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle } from "lucide-react";
 import ReactMarkdown from "react-markdown";
-import { getUser } from "@/lib/auth";
-import { canUserResolveTicket } from "@/utils/team-filtering";
 import SlaStatusCard from "../sla/SlaStatusCard";
-import ResolutionFormModal from "./ResolutionFormModal";
-import CreateKBFromTicketModal from "../knowledge-base/CreateKBFromTicketModal";
 
 const getStatusBadgeClass = (status) => {
   const normalized = (status || "").toLowerCase();
@@ -344,7 +338,7 @@ export default function EnhancedTicketDetail({
                 <span
                   className={`px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-sm border ${statusBadge}`}
                 >
-                  {currentStatus}
+                  {status}
                 </span>
                 {priority && (
                   <span
