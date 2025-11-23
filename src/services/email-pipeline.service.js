@@ -222,6 +222,37 @@ class EmailPipelineService {
   async processWithAIPipeline(emailData) {
     const emailContent = `Subject: ${emailData.subject}\n\nBody: ${emailData.body}`;
 
+    // PART 1: Check Knowledge Base FIRST (before ticket creation)
+    console.log("📚 PART 1: Checking knowledge base BEFORE ticket creation...");
+    const { searchArticles } = await import("./knowledge-base.service");
+    const kbResults = await searchArticles(emailContent, {
+      limit: 3,
+      minRelevance: 0.5, // Higher threshold - only show highly relevant articles (50%+)
+    });
+
+    // If relevant articles found, send them via email and PREVENT ticket creation
+    if (kbResults.articles && kbResults.articles.length > 0) {
+      console.log(
+        `📖 Found ${kbResults.articles.length} relevant KB articles - PREVENTING ticket creation`
+      );
+      console.log(
+        `📋 KB Articles found:`,
+        kbResults.articles.map((a) => a.title)
+      );
+
+      // Send KB articles via email instead of creating a ticket
+      await this.sendKBResponseEmail(
+        emailData.from,
+        emailData.subject,
+        kbResults.articles
+      );
+      return; // Stop here - no ticket created
+    }
+
+    console.log(
+      "📚 No relevant KB articles found (relevance < 50%), proceeding with ticket creation flow"
+    );
+
     console.log("🧠 Determining action with AI...");
     const action = await determineGLPIAction(emailContent);
     console.log(`✅ AI action: ${action}`);
@@ -337,6 +368,42 @@ We will contact you shortly.
 
     await this.sendEmail(toEmail, subject, body);
     console.log(`✅ Ack email sent to: ${toEmail}`);
+  }
+
+  // Send KB response email (when KB articles found)
+  async sendKBResponseEmail(toEmail, originalSubject, articles) {
+    const subject = `Re: ${originalSubject} - Knowledge Base Articles`;
+
+    let body = `
+Thank you for contacting POWERGRID IT Support.
+
+We found ${articles.length} article(s) in our Knowledge Base that might help resolve your issue:
+
+`;
+
+    articles.forEach((article, index) => {
+      const relevancePercent = Math.round((article.relevance_score || 0) * 100);
+      body += `
+${index + 1}. ${article.title}
+   ${article.summary || article.content.substring(0, 200) + "..."}
+   Category: ${article.category || "General"}
+   Relevance: ${relevancePercent}%
+
+`;
+    });
+
+    body += `
+If these articles don't resolve your issue, please reply to this email and we'll create a support ticket for you.
+
+-- POWERGRID IT Team
+    `.trim();
+
+    try {
+      await this.sendEmail(toEmail, subject, body);
+      console.log(`✅ KB response email sent to ${toEmail}`);
+    } catch (error) {
+      console.error("Failed to send KB response email:", error);
+    }
   }
 
   // Send general info email

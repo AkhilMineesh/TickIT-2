@@ -8,6 +8,7 @@ import SearchOptions from "./dashboard/SearchOptions";
 import TicketOverlay from "./dashboard/TicketOverlay";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
+import { BookCopy } from "lucide-react";
 
 /**
  * NOTE:
@@ -615,6 +616,13 @@ export default function EmployeeDashboard() {
                   <option value="7days">Last 7 days</option>
                   <option value="30days">Last 30 days</option>
                 </select>
+                <button
+                  onClick={() => router.push("/kb")}
+                  className="flex items-center gap-2 cursor-pointer w-full sm:w-auto px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md active:scale-90 transition-all text-sm font-medium"
+                >
+                  <BookCopy className="w-4 h-4" />
+                  Knowledge Base
+                </button>
                 <button
                   onClick={() => (window.location.href = "/chat")}
                   className="cursor-pointer w-full sm:w-auto px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md active:scale-90 transition-all text-sm font-medium"

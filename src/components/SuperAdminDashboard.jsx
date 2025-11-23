@@ -1177,7 +1177,7 @@ export default function SuperAdminDashboard() {
                   name="timeRange"
                   value={timeRange}
                   onChange={(e) => setTimeRange(e.target.value)}
-                  className="w-full sm:w-auto border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full sm:w-auto border-1  cursor-pointer bg-white/80 text-black backdrop-blur-xl  border-white/20 rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="all">All Time</option>
                   <option value="24h">Last 24 hours</option>

@@ -17,27 +17,78 @@ export async function processUserRequest(
   console.log("📧 Source:", source, userEmail ? `| User: ${userEmail}` : "");
 
   try {
-    // PART 1.5: Check Knowledge Base FIRST (before routing)
-    console.log("📚 PART 1.5: Checking knowledge base...");
-    const kbResults = await searchArticles(userMessage, {
+    // PART 1: Check Knowledge Base FIRST (before any ticket creation)
+    // This prevents ticket creation if a relevant KB article exists
+    console.log("📚 PART 1: Checking knowledge base BEFORE ticket creation...");
+    console.log("🔍 Search query:", userMessage);
+
+    // First try with high threshold (50%)
+    let kbResults = await searchArticles(userMessage, {
       limit: 3,
-      minRelevance: 0.4, // Only show highly relevant articles
+      minRelevance: 0.5, // Higher threshold - only show highly relevant articles (50%+)
     });
 
-    // If relevant articles found, suggest them first
+    console.log("📊 KB Search Results (50% threshold):", {
+      totalFound: kbResults.articles?.length || 0,
+      articles:
+        kbResults.articles?.map((a) => ({
+          title: a.title,
+          relevance: Math.round((a.relevance_score || 0) * 100) + "%",
+        })) || [],
+    });
+
+    // If no articles found with 50% threshold, try with lower threshold (30%) for better matching
+    if (!kbResults.articles || kbResults.articles.length === 0) {
+      console.log(
+        "⚠️ No articles found with 50% threshold, trying 30% threshold..."
+      );
+      kbResults = await searchArticles(userMessage, {
+        limit: 3,
+        minRelevance: 0.3, // Lower threshold for better matching
+      });
+      console.log("📊 KB Search Results (30% threshold):", {
+        totalFound: kbResults.articles?.length || 0,
+        articles:
+          kbResults.articles?.map((a) => ({
+            title: a.title,
+            relevance: Math.round((a.relevance_score || 0) * 100) + "%",
+          })) || [],
+      });
+    }
+
+    // If relevant articles found, return them and PREVENT ticket creation
     if (kbResults.articles && kbResults.articles.length > 0) {
-      console.log(`📖 Found ${kbResults.articles.length} relevant KB articles`);
-      return {
+      console.log(
+        `📖 Found ${kbResults.articles.length} relevant KB articles - PREVENTING ticket creation`
+      );
+      console.log(
+        `📋 KB Articles found:`,
+        kbResults.articles.map(
+          (a) => `${a.title} (${Math.round((a.relevance_score || 0) * 100)}%)`
+        )
+      );
+
+      // Return KB articles and stop pipeline - no ticket will be created
+      const kbResponse = {
         success: true,
         action: "knowledge_base",
         kb_articles: kbResults.articles,
         kb_query: userMessage,
         message: `I found ${kbResults.articles.length} article(s) that might help. Please check if they resolve your issue.`,
         glpi_api_called: false,
+        ticket_created: false, // Explicitly mark that no ticket was created
+        prevent_ticket_creation: true, // Flag to prevent ticket creation
       };
+      console.log("✅ Returning KB response:", {
+        action: kbResponse.action,
+        articlesCount: kbResponse.kb_articles.length,
+      });
+      return kbResponse;
     }
 
-    console.log("📚 No relevant KB articles found, proceeding with normal flow");
+    console.log(
+      "📚 No relevant KB articles found (relevance < 50%), proceeding with ticket creation flow"
+    );
 
     // PART 2: Analysis & Routing
     console.log("🤖 PART 2: Analyzing with LLM router...");
@@ -119,6 +170,7 @@ export async function processUserRequest(
               }
 
               // Assign ticket to team member (if team is assigned)
+              // This uses workload calculation to find the least busy support employee
               if (
                 requestBody._groups_id_assign ||
                 requestBody._groups_assign_id
@@ -128,7 +180,7 @@ export async function processUserRequest(
                     requestBody._groups_id_assign ||
                     requestBody._groups_assign_id;
                   console.log(
-                    `👤 Assigning ticket ${glpiResponse.id} to team ${teamId} member...`
+                    `👤 Calculating workload and assigning ticket ${glpiResponse.id} to team ${teamId} member...`
                   );
                   const assignmentResult =
                     await ticketAssignment.assignTicketToMember(
@@ -136,8 +188,15 @@ export async function processUserRequest(
                       teamId
                     );
                   console.log(
-                    `✅ Ticket assigned to user ${assignmentResult.assignedTo}`
+                    `✅ Ticket ${glpiResponse.id} assigned to support employee ${assignmentResult.assignedTo} (workload-based assignment)`
                   );
+
+                  // Store assignment info in result for client display
+                  if (result) {
+                    result.assignedTo = assignmentResult.assignedTo;
+                    result.assignedToName = assignmentResult.assignedToName;
+                    result.assignmentMethod = "workload_based";
+                  }
                 } catch (assignmentError) {
                   console.error(
                     "Ticket assignment failed (non-critical):",

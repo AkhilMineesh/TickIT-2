@@ -86,8 +86,9 @@ class WorkloadCalculatorService {
 
   /**
    * Get all active team members for a team
+   * Only returns employees (not admins) - admins should not be assigned tickets
    * @param {number} teamId - Team ID (1=Network, 2=Software, 3=Hardware)
-   * @returns {Promise<Array>} - Array of team members with their data
+   * @returns {Promise<Array>} - Array of team members with their data (only employees)
    */
   async getTeamMembers(teamId) {
     if (!teamId) {
@@ -98,10 +99,11 @@ class WorkloadCalculatorService {
       const { data: members, error } = await supabase
         .from(USER_TABLE)
         .select(
-          "user_id, full_name, email, team_id, is_available, is_team_head, glpi_user_id"
+          "user_id, full_name, email, team_id, is_available, is_team_head, glpi_user_id, role"
         )
         .eq("team_id", teamId)
         .eq("is_available", true) // Only available members
+        .eq("role", "support employee") // Only support employees - exclude admins
         .order("is_team_head", { ascending: false }); // Team heads first
 
       if (error) {
@@ -109,6 +111,11 @@ class WorkloadCalculatorService {
         throw error;
       }
 
+      console.log(
+        `Found ${
+          members?.length || 0
+        } available support employees (excluding admins) for team ${teamId}`
+      );
       return members || [];
     } catch (error) {
       console.error(`Error getting team members for team ${teamId}:`, error);
@@ -131,9 +138,18 @@ class WorkloadCalculatorService {
         return null;
       }
 
-      // Calculate workload for each member
+      // Calculate workload for each member (only support employees, admins excluded)
+      // Note: members are already filtered by role='support employee' in getTeamMembers
       const membersWithWorkload = await Promise.all(
         members.map(async (member) => {
+          // Double-check: skip if not a support employee
+          if (member.role !== "support employee") {
+            console.warn(
+              `Skipping ${member.user_id} - not a support employee (role: ${member.role})`
+            );
+            return null;
+          }
+
           const userId = member.glpi_user_id || member.user_id;
           const workload = await this.calculateMemberWorkload(userId);
           return {
@@ -144,8 +160,16 @@ class WorkloadCalculatorService {
         })
       );
 
+      // Filter out null values (non-support employees)
+      const validMembers = membersWithWorkload.filter((m) => m !== null);
+
+      if (validMembers.length === 0) {
+        console.warn(`No valid support employees found for team ${teamId}`);
+        return null;
+      }
+
       // Sort by workload (ascending) - least busy first
-      membersWithWorkload.sort((a, b) => {
+      validMembers.sort((a, b) => {
         // If workloads are equal, prefer non-team-heads (distribute work)
         if (a.workload === b.workload) {
           return a.is_team_head ? 1 : -1;
@@ -153,7 +177,7 @@ class WorkloadCalculatorService {
         return a.workload - b.workload;
       });
 
-      const leastBusy = membersWithWorkload[0];
+      const leastBusy = validMembers[0];
       console.log(
         `✅ Least busy member for team ${teamId}: ${leastBusy.full_name} (workload: ${leastBusy.workload})`
       );
@@ -188,14 +212,16 @@ class WorkloadCalculatorService {
       }
 
       const membersWithWorkload = await Promise.all(
-        members.map(async (member) => {
-          const userId = member.glpi_user_id || member.user_id;
-          const workload = await this.calculateMemberWorkload(userId);
-          return {
-            ...member,
-            workload,
-          };
-        })
+        members
+          .filter((member) => member.role === "support employee") // Only support employees for workload stats
+          .map(async (member) => {
+            const userId = member.glpi_user_id || member.user_id;
+            const workload = await this.calculateMemberWorkload(userId);
+            return {
+              ...member,
+              workload,
+            };
+          })
       );
 
       const totalWorkload = membersWithWorkload.reduce(
