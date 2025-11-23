@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { createClient } from "@supabase/supabase-js";
+import { fast2smsService } from "./fast2sms.service.js";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -926,6 +927,15 @@ class SLAEngineService {
 
       console.log(`🚨 SLA Alert sent for ticket ${ticketId}: ${message}`);
 
+      // Send SMS alert if phone number is available
+      await this.sendSMSAlert(
+        ticketId,
+        alertType,
+        category,
+        message,
+        assignedUserId
+      );
+
       // TODO: Integrate with email/notification service
       // await this.sendEmailAlert(ticketId, alertType, category, message);
       // await this.sendSlackAlert(ticketId, alertType, category, message);
@@ -933,6 +943,166 @@ class SLAEngineService {
       return data;
     } catch (error) {
       console.error(`Error in sendAlert:`, error);
+    }
+  }
+
+  /**
+   * Send SMS alert for SLA breach/warning
+   * @param {number} ticketId - Ticket ID
+   * @param {string} alertType - Type: warning, critical, breached
+   * @param {string} category - Category: response, resolution
+   * @param {string} message - Alert message
+   * @param {string|null} assignedUserId - User ID of assigned team member. null = admin alert.
+   */
+  async sendSMSAlert(
+    ticketId,
+    alertType,
+    category,
+    message,
+    assignedUserId = null
+  ) {
+    try {
+      // Check if SMS alerts are enabled (disabled by default to prevent accidental charges)
+      if (process.env.ENABLE_SMS_ALERTS !== "true") {
+        // SMS alerts are disabled - silently skip (no console log to avoid spam)
+        return;
+      }
+
+      // Check if Fast2SMS is configured
+      if (!fast2smsService.isConfigured()) {
+        console.log("⚠️ Fast2SMS not configured. Skipping SMS alert.");
+        return;
+      }
+
+      // Get ticket details for message formatting
+      const { data: ticket } = await supabase
+        .from(TICKET_TABLE)
+        .select("id, name")
+        .eq("id", ticketId)
+        .single();
+
+      // Determine recipient phone number
+      let phoneNumber = null;
+      let recipientName = null;
+
+      if (assignedUserId) {
+        // Get assigned user's phone number
+        const { data: user } = await supabase
+          .from("users")
+          .select("user_id, full_name, phone_number")
+          .eq("user_id", assignedUserId)
+          .single();
+
+        if (user && user.phone_number) {
+          phoneNumber = user.phone_number;
+          recipientName = user.full_name || "User";
+        }
+      } else {
+        // Admin alert - get admin phone numbers
+        // You can configure admin phone numbers in env or fetch from database
+        const adminPhones = process.env.ADMIN_PHONE_NUMBERS?.split(",") || [];
+        if (adminPhones.length > 0) {
+          // Send to first admin phone (or send to all in bulk)
+          phoneNumber = adminPhones[0].trim();
+          recipientName = "Admin";
+        }
+      }
+
+      if (!phoneNumber) {
+        console.log(
+          `⚠️ No phone number found for ticket ${ticketId} alert. Skipping SMS.`
+        );
+        return;
+      }
+
+      // Get SLA tracking for additional details
+      const { data: slaTracking } = await supabase
+        .from("sla_tracking")
+        .select(
+          "response_deadline, resolution_deadline, time_remaining_response, time_remaining_resolution"
+        )
+        .eq("ticket_id", ticketId)
+        .single();
+
+      // Format SMS message with more details
+      const deadline =
+        category === "response"
+          ? slaTracking?.response_deadline
+          : slaTracking?.resolution_deadline;
+
+      const timeRemaining =
+        category === "response"
+          ? slaTracking?.time_remaining_response
+          : slaTracking?.time_remaining_resolution;
+
+      const smsMessage = fast2smsService.formatSLAAlertMessage({
+        ticketId,
+        alertType,
+        category,
+        message,
+        ticketName: ticket?.name,
+        deadline: deadline,
+        timeRemaining: timeRemaining,
+      });
+
+      // Send SMS
+      const smsResult = await fast2smsService.sendSMS(phoneNumber, smsMessage, {
+        route: "q", // Quick transactional route
+      });
+
+      if (smsResult.success) {
+        console.log(
+          `📱 SMS alert sent to ${recipientName} (${phoneNumber}) for ticket ${ticketId}`
+        );
+      } else {
+        console.error(`❌ Failed to send SMS alert:`, smsResult.error);
+      }
+
+      // Also send WhatsApp if enabled (check env variable)
+      // WhatsApp gets full message with emojis (no cost concern)
+      if (process.env.ENABLE_WHATSAPP_ALERTS === "true") {
+        try {
+          // Format WhatsApp message with emojis (full details)
+          const whatsappMessage = fast2smsService.formatWhatsAppAlertMessage({
+            ticketId,
+            alertType,
+            category,
+            message,
+            ticketName: ticket?.name,
+            deadline: deadline,
+            timeRemaining: timeRemaining,
+          });
+
+          const whatsappResult = await fast2smsService.sendWhatsApp(
+            phoneNumber,
+            whatsappMessage,
+            {}
+          );
+
+          if (whatsappResult.success) {
+            console.log(
+              `💬 WhatsApp alert sent to ${recipientName} (${phoneNumber}) for ticket ${ticketId}`
+            );
+          } else {
+            console.log(
+              `⚠️ WhatsApp alert failed (non-critical): ${whatsappResult.error}`
+            );
+          }
+        } catch (whatsappError) {
+          console.log(
+            `⚠️ WhatsApp alert error (non-critical): ${whatsappError.message}`
+          );
+        }
+      }
+
+      return smsResult;
+    } catch (error) {
+      console.error(
+        `❌ Error sending SMS alert for ticket ${ticketId}:`,
+        error.message
+      );
+      // Don't throw - SMS failure shouldn't break the alert system
+      return { success: false, error: error.message };
     }
   }
 
