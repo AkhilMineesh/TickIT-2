@@ -237,12 +237,7 @@ export default function SuperAdminDashboard() {
         // Super admins don't filter by group
         const shouldFilterByGroup = false;
 
-        // For super admins, limit to last 30 days
-        const now = new Date();
-        const startDate = new Date();
-        startDate.setDate(now.getDate() - 30);
-
-        // Fetch tickets from ticket_details table
+        // Fetch tickets from ticket_details table - ALL tickets (no date restriction)
         let ticketDetailsQuery = supabase.from("ticket_details").select(
           `
           *,
@@ -250,25 +245,17 @@ export default function SuperAdminDashboard() {
         `
         );
 
-        // For super admins, limit to last 30 days
-        ticketDetailsQuery = ticketDetailsQuery.gte(
-          "created_at",
-          startDate.toISOString()
-        );
+        // Super admins see all tickets (no date restriction)
         console.log(
-          "SuperAdminDashboard: Loading ticket_details for super admin (last 30 days)"
+          "SuperAdminDashboard: Loading ticket_details for super admin (all time)"
         );
 
-        // Fetch tickets from solman_tickets table
+        // Fetch tickets from solman_tickets table - ALL tickets (no date restriction)
         let solmanTicketsQuery = supabase.from("solman_tickets").select("*");
 
-        // For super admins, limit to last 30 days
-        solmanTicketsQuery = solmanTicketsQuery.gte(
-          "created_at",
-          startDate.toISOString()
-        );
+        // Super admins see all tickets (no date restriction)
         console.log(
-          "SuperAdminDashboard: Loading solman_tickets for super admin (last 30 days)"
+          "SuperAdminDashboard: Loading solman_tickets for super admin (all time)"
         );
 
         // Execute both queries in parallel
