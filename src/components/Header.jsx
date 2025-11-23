@@ -59,7 +59,7 @@ export default function Header() {
                 {user?.full_name || "User"}
               </span>
               <span className="text-gray-400">
-                {user?.role === "admin" ? "Administrator" : "Employee"}
+                {user?.role === "admin" ? "Administrator" : user?.role === "support employee" ? "Support Employee" : "Employee"}
               </span>
             </div>
             {/* Inline keyframes for the moving gradient */}

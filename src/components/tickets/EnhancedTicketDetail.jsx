@@ -81,7 +81,7 @@ export default function EnhancedTicketDetail({
   const [showKBModal, setShowKBModal] = useState(false);
   const [kbTicket, setKbTicket] = useState(null);
   const [ticketStatus, setTicketStatus] = useState(ticket?.status || ticket?.status_label);
-  
+  console.log("Selected ticket for enhaced view", ticket);
   // Effect to open KB modal when kbTicket is set
   useEffect(() => {
     if (kbTicket) {
@@ -95,16 +95,28 @@ export default function EnhancedTicketDetail({
 
   if (!ticket) return null;
 
+  // Extract human-readable values from database payload
   const {
     id,
-    title,
-    description,
-    status,
-    category,
-    priority,
-    date,
-    requester,
+    name,
+    content, // Description content
+    status_label, // Status (e.g., "Processing (assigned)")
+    itilcategory_label, // Category (e.g., "Software Installation")
+    priority_id, // Priority ID (number)
+    priority_label, // Priority label (e.g., "Medium")
+    created_at, // Creation date
+    users, // Requester user object with full_name and email
+    _users_requester_label, // Alternative requester label
   } = ticket;
+
+  // Map to human-readable variables
+  const description = content;
+  const status = status_label;
+  const category = itilcategory_label;
+  const priority = priority_id; // Use ID for priority badge calculation (getPriorityBadgeClass expects number)
+  const priorityLabel = priority_label; // Use label for display
+  const date = created_at;
+  const requester = users?.full_name || users?.email || _users_requester_label || "Unknown";
 
   const statusBadge = getStatusBadgeClass(status);
   const priorityBadge = getPriorityBadgeClass(priority || 3);
@@ -292,14 +304,14 @@ export default function EnhancedTicketDetail({
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-sm border ${priorityBadge}`}
                   >
-                    Priority {priority}
+                    Priority {priorityLabel || priority}
                   </span>
                 )}
               </div>
               <div className="flex items-start gap-4">
                 <div className="flex-1 min-w-0">
                   <h1 className="text-2xl font-bold text-gray-900 truncate pr-4">
-                    {title}
+                    {name}
                   </h1>
                   {category && (
                     <p className="text-gray-600 text-sm mt-2">{category}</p>
@@ -355,7 +367,7 @@ export default function EnhancedTicketDetail({
                     <InfoRow label="Ticket ID" value={`#${id}`} />
                     <InfoRow label="Status" value={status} />
                     {priority && (
-                      <InfoRow label="Priority" value={`Level ${priority}`} />
+                      <InfoRow label="Priority" value={priorityLabel || `Level ${priority}`} />
                     )}
                     <InfoRow label="Category" value={category} />
                     <InfoRow label="Source" value={source} />
