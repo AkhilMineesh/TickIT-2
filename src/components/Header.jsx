@@ -43,7 +43,20 @@ export default function Header() {
           <div className="flex flex-row items-center gap-2 right-0">
             {/* Home Button */}
             <button
-              onClick={() => router.push("/employee")}
+              onClick={() => {
+                // Determine home route based on user role
+                const userRole = user?.role?.toLowerCase() || "";
+                let destination = "/employee";
+                
+                if (userRole === "admin") {
+                  // All admins (including team admins) should go to /admin
+                  destination = "/admin";
+                } else if (userRole === "support employee") {
+                  destination = "/support";
+                }
+                
+                router.push(destination);
+              }}
               className={`px-4 py-2 rounded-lg md:text-sm text-xs font-medium transition-all duration-200 cursor-pointer    ${
                 pathname === "/"
                   ? "bg-blue-100 text-blue-700 border border-blue-200"

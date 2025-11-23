@@ -1,14 +1,8 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle } from "lucide-react";
 import ReactMarkdown from "react-markdown";
-import { getUser } from "@/lib/auth";
-import { canUserResolveTicket } from "@/utils/team-filtering";
 import SlaStatusCard from "../sla/SlaStatusCard";
-import ResolutionFormModal from "./ResolutionFormModal";
-import CreateKBFromTicketModal from "../knowledge-base/CreateKBFromTicketModal";
 
 const getStatusBadgeClass = (status) => {
   const normalized = (status || "").toLowerCase();
@@ -75,159 +69,22 @@ export default function EnhancedTicketDetail({
   ticket,
   onClose,
   source = "GLPI",
-  onTicketUpdated,
 }) {
-  const [showResolutionModal, setShowResolutionModal] = useState(false);
-  const [showKBModal, setShowKBModal] = useState(false);
-  const [kbTicket, setKbTicket] = useState(null);
-  const [ticketStatus, setTicketStatus] = useState(ticket?.status || ticket?.status_label);
-  console.log("Selected ticket for enhaced view", ticket);
-  // Effect to open KB modal when kbTicket is set
-  useEffect(() => {
-    if (kbTicket) {
-      console.log("useEffect: kbTicket is set, opening KB modal. kbTicket:", kbTicket);
-      setShowKBModal(true);
-    } else {
-      console.log("useEffect: kbTicket is null, closing KB modal");
-      setShowKBModal(false);
-    }
-  }, [kbTicket]);
-
   if (!ticket) return null;
 
-  // Extract human-readable values from database payload
   const {
     id,
-    name,
-    content, // Description content
-    status_label, // Status (e.g., "Processing (assigned)")
-    itilcategory_label, // Category (e.g., "Software Installation")
-    priority_id, // Priority ID (number)
-    priority_label, // Priority label (e.g., "Medium")
-    created_at, // Creation date
-    users, // Requester user object with full_name and email
-    _users_requester_label, // Alternative requester label
+    title,
+    description,
+    status,
+    category,
+    priority,
+    date,
+    requester,
   } = ticket;
-
-  // Map to human-readable variables
-  const description = content;
-  const status = status_label;
-  const category = itilcategory_label;
-  const priority = priority_id; // Use ID for priority badge calculation (getPriorityBadgeClass expects number)
-  const priorityLabel = priority_label; // Use label for display
-  const date = created_at;
-  const requester = users?.full_name || users?.email || _users_requester_label || "Unknown";
 
   const statusBadge = getStatusBadgeClass(status);
   const priorityBadge = getPriorityBadgeClass(priority || 3);
-  
-  // Check if ticket is already resolved (use local status if updated)
-  const currentStatus = ticketStatus || status || status_label;
-  const isResolved =
-    currentStatus?.toLowerCase().includes("solved") ||
-    currentStatus?.toLowerCase().includes("resolved") ||
-    currentStatus?.toLowerCase().includes("closed");
-
-  // Check if current user can resolve this ticket
-  const user = getUser();
-  const canResolve = canUserResolveTicket(user, ticket);
-  
-  // Debug logging to help diagnose button visibility
-  useEffect(() => {
-    const isAssigned = ticket._users_id_assign || ticket.assigned_to_user_id;
-    console.log("EnhancedTicketDetail - Button visibility check:", {
-      ticketId: id,
-      status: currentStatus,
-      isResolved,
-      canResolve,
-      user: {
-        user_id: user?.user_id,
-        role: user?.role,
-        team_id: user?.team_id,
-      },
-      ticket: {
-        _groups_assign_id: ticket._groups_assign_id,
-        group_assigned_id: ticket.group_assigned_id,
-        category: ticket.category,
-        itilcategory_id: ticket.itilcategory_id,
-        _users_id_assign: ticket._users_id_assign,
-        assigned_to_user_id: ticket.assigned_to_user_id,
-        isAssigned: isAssigned,
-      },
-      willShowResolveButton: !isResolved && canResolve,
-    });
-  }, [id, currentStatus, isResolved, canResolve, user, ticket]);
-  
-
-  const handleResolveClick = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    console.log("Resolve button clicked, opening resolution modal");
-    setShowResolutionModal(true);
-  };
-
-
-  const handleResolutionSuccess = (updatedTicket) => {
-    setShowResolutionModal(false);
-    
-    // Update ticket state via callback so resolve button disappears
-    if (onTicketUpdated) {
-      const resolvedTicket = {
-        ...ticket,
-        ...updatedTicket,
-        status: updatedTicket.status || updatedTicket.status_label || "Solved",
-      };
-      onTicketUpdated(resolvedTicket);
-    }
-  };
-
-  const handleCreateKB = (resolvedTicket, resolutionSteps) => {
-    console.log("handleCreateKB called with:", { resolvedTicket, resolutionSteps });
-    
-    // Store ticket with resolution steps for KB creation FIRST
-    const ticketWithResolution = {
-      ...resolvedTicket,
-      resolution_notes: resolutionSteps || resolvedTicket.resolution_notes || resolvedTicket.resolution,
-      resolution: resolutionSteps || resolvedTicket.resolution || resolvedTicket.resolution_notes,
-      status: resolvedTicket.status || resolvedTicket.status_label || "Solved",
-    };
-    
-    console.log("handleCreateKB: Setting kbTicket to:", ticketWithResolution);
-    
-    // Set kbTicket FIRST - this will trigger the useEffect to open the modal
-    setKbTicket(ticketWithResolution);
-    
-    // Update local ticket status to hide resolve button (without calling onTicketUpdated)
-    // This prevents the modal from closing
-    setTicketStatus("Solved");
-    
-    // DON'T call onTicketUpdated here - it would close the modal
-    // We'll update it after KB article is successfully created
-    
-    // Close the resolution modal if it's still open
-    setShowResolutionModal(false);
-  };
-
-  const handleKBSuccess = (article) => {
-    setShowKBModal(false);
-    setKbTicket(null);
-    console.log("KB Article created:", article);
-    
-    // Update parent component with resolved ticket status
-    if (onTicketUpdated) {
-      const resolvedTicket = {
-        ...ticket,
-        status: ticketStatus || "Solved",
-        status_label: ticketStatus || "Solved",
-      };
-      onTicketUpdated(resolvedTicket);
-    }
-    
-    // Close the ticket details window after a short delay to allow state updates
-    setTimeout(() => {
-      onClose();
-    }, 300);
-  };
 
   const sourceColors = {
     GLPI: "from-gray-100 to-gray-200",
@@ -298,20 +155,20 @@ export default function EnhancedTicketDetail({
                 <span
                   className={`px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-sm border ${statusBadge}`}
                 >
-                  {currentStatus}
+                  {status}
                 </span>
                 {priority && (
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-sm border ${priorityBadge}`}
                   >
-                    Priority {priorityLabel || priority}
+                    Priority {priority}
                   </span>
                 )}
               </div>
               <div className="flex items-start gap-4">
                 <div className="flex-1 min-w-0">
                   <h1 className="text-2xl font-bold text-gray-900 truncate pr-4">
-                    {name}
+                    {title}
                   </h1>
                   {category && (
                     <p className="text-gray-600 text-sm mt-2">{category}</p>
@@ -367,7 +224,7 @@ export default function EnhancedTicketDetail({
                     <InfoRow label="Ticket ID" value={`#${id}`} />
                     <InfoRow label="Status" value={status} />
                     {priority && (
-                      <InfoRow label="Priority" value={priorityLabel || `Level ${priority}`} />
+                      <InfoRow label="Priority" value={`Level ${priority}`} />
                     )}
                     <InfoRow label="Category" value={category} />
                     <InfoRow label="Source" value={source} />
@@ -530,53 +387,14 @@ export default function EnhancedTicketDetail({
           <p className="text-xs text-gray-600">
             Last updated: {formatDate(date)}
           </p>
-          <div className="flex items-center gap-3">
-            {!isResolved && canResolve && (
-              <button
-                onClick={handleResolveClick}
-                className="px-6 py-2 bg-green-600 hover:bg-green-700 backdrop-blur-xl border border-green-700 text-white rounded-xl transition-all text-sm font-medium shadow-xl hover:shadow-2xl ring-2 ring-green-400/40 flex items-center gap-2"
-              >
-                <CheckCircle className="w-4 h-4" />
-                Resolve Ticket
-              </button>
-            )}
-            <button
-              onClick={onClose}
-              className="px-6 py-2 bg-white/50 hover:bg-white/60 backdrop-blur-xl border border-white/70 text-gray-700 rounded-xl transition-all text-sm font-medium shadow-xl hover:shadow-2xl ring-2 ring-white/40"
-            >
-              Close
-            </button>
-          </div>
+          <button
+            onClick={onClose}
+            className="px-6 py-2 bg-white/50 hover:bg-white/60 backdrop-blur-xl border border-white/70 text-gray-700 rounded-xl transition-all text-sm font-medium shadow-xl hover:shadow-2xl ring-2 ring-white/40"
+          >
+            Close
+          </button>
         </div>
       </motion.div>
-      
-      {/* Resolution Form Modal */}
-      {showResolutionModal && (
-        <ResolutionFormModal
-          ticket={ticket}
-          isOpen={showResolutionModal}
-          onClose={() => setShowResolutionModal(false)}
-          onSuccess={handleResolutionSuccess}
-          onCreateKB={handleCreateKB}
-          ticketSource={source}
-        />
-      )}
-
-      {/* KB Creation Modal */}
-      {kbTicket && (
-        <CreateKBFromTicketModal
-          ticketId={kbTicket.id}
-          isOpen={showKBModal}
-          onClose={() => {
-            console.log("Closing KB modal");
-            setKbTicket(null); // This will trigger useEffect to close the modal
-          }}
-          onSuccess={handleKBSuccess}
-          ticketSource={source}
-          ticketData={kbTicket}
-          resolutionSteps={kbTicket.resolution_notes || kbTicket.resolution}
-        />
-      )}
     </motion.div>
   );
 }
