@@ -206,7 +206,29 @@ export async function POST(request) {
     }
 
     // Update SLA tracking after reassignment
+    // This will reset the resolution deadline and status to "pending" for the new assignee
     try {
+      // First, explicitly reset SLA status to pending and clear resolved_at
+      // This ensures the ticket gets a fresh SLA start for the new assignee
+      const { error: resetError } = await supabase
+        .from("sla_tracking")
+        .update({
+          resolution_status: "pending",
+          response_status: "pending",
+          resolved_at: null,
+          responded_at: null,
+        })
+        .eq("ticket_id", ticket_id);
+
+      if (resetError) {
+        console.error("Error resetting SLA status:", resetError);
+      } else {
+        console.log(
+          `✅ SLA status reset to pending for reassigned ticket ${ticket_id}`
+        );
+      }
+
+      // Then process SLA to recalculate deadlines from reassignment time
       await slaEngine.processTicketSla(ticket_id);
       console.log(`✅ SLA updated for reassigned ticket ${ticket_id}`);
     } catch (slaError) {

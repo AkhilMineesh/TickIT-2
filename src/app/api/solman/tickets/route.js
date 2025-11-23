@@ -1,51 +1,52 @@
-import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 
 // Server-side Supabase client
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
-const SOLMAN_TABLE = 'solman_tickets';
+const SOLMAN_TABLE = "solman_tickets";
 
 // GET /api/solman/tickets - List all tickets with optional filters
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const status = searchParams.get('status');
-    const incidentType = searchParams.get('incident_type');
-    const priority = searchParams.get('priority');
-    const assignedTo = searchParams.get('assigned_to');
-    const limit = parseInt(searchParams.get('limit') || '100');
-    const offset = parseInt(searchParams.get('offset') || '0');
+    const status = searchParams.get("status");
+    const incidentType = searchParams.get("incident_type");
+    const priority = searchParams.get("priority");
+    const assignedTo = searchParams.get("assigned_to");
+    const limit = parseInt(searchParams.get("limit") || "100");
+    const offset = parseInt(searchParams.get("offset") || "0");
 
     let query = supabase
       .from(SOLMAN_TABLE)
-      .select('*')
-      .order('created_at', { ascending: false })
+      .select("*")
+      .order("created_at", { ascending: false })
       .range(offset, offset + limit - 1);
 
     // Apply filters
     if (status) {
-      query = query.eq('status', status);
+      query = query.eq("status", status);
     }
     if (incidentType) {
-      query = query.eq('incident_type', incidentType);
+      query = query.eq("incident_type", incidentType);
     }
     if (priority) {
-      query = query.eq('priority', priority);
+      query = query.eq("priority", priority);
     }
     if (assignedTo) {
-      query = query.eq('assigned_to', assignedTo);
+      query = query.eq("assigned_to", assignedTo);
     }
 
     const { data, error, count } = await query;
 
     if (error) {
-      console.error('Error fetching Solman tickets:', error);
+      console.error("Error fetching Solman tickets:", error);
       return NextResponse.json(
-        { error: 'Failed to fetch tickets', details: error.message },
+        { error: "Failed to fetch tickets", details: error.message },
         { status: 500 }
       );
     }
@@ -54,12 +55,12 @@ export async function GET(request) {
       success: true,
       tickets: data || [],
       count: data?.length || 0,
-      filters: { status, incidentType, priority, assignedTo }
+      filters: { status, incidentType, priority, assignedTo },
     });
   } catch (error) {
-    console.error('Solman tickets GET error:', error);
+    console.error("Solman tickets GET error:", error);
     return NextResponse.json(
-      { error: 'Internal server error', details: error.message },
+      { error: "Internal server error", details: error.message },
       { status: 500 }
     );
   }
@@ -73,20 +74,23 @@ export async function POST(request) {
       title,
       description,
       incident_type,
-      priority = 'Medium',
-      status = 'New',
+      priority = "Medium",
+      status = "Processing", // Default to "Processing" since tickets are auto-assigned immediately
       requester_email,
       requester_name,
       assigned_to,
       category,
       system_id,
-      component
+      component,
     } = body;
 
     // Validate required fields
     if (!title || !description || !incident_type) {
       return NextResponse.json(
-        { error: 'Missing required fields: title, description, and incident_type are required' },
+        {
+          error:
+            "Missing required fields: title, description, and incident_type are required",
+        },
         { status: 400 }
       );
     }
@@ -107,7 +111,7 @@ export async function POST(request) {
       system_id: system_id?.trim() || null,
       component: component?.trim() || null,
       created_at: currentTimestamp,
-      updated_at: currentTimestamp
+      updated_at: currentTimestamp,
     };
 
     const { data, error } = await supabase
@@ -117,24 +121,26 @@ export async function POST(request) {
       .single();
 
     if (error) {
-      console.error('Error creating Solman ticket:', error);
+      console.error("Error creating Solman ticket:", error);
       return NextResponse.json(
-        { error: 'Failed to create ticket', details: error.message },
+        { error: "Failed to create ticket", details: error.message },
         { status: 500 }
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      ticket: data,
-      message: 'Ticket created successfully'
-    }, { status: 201 });
-  } catch (error) {
-    console.error('Solman tickets POST error:', error);
     return NextResponse.json(
-      { error: 'Internal server error', details: error.message },
+      {
+        success: true,
+        ticket: data,
+        message: "Ticket created successfully",
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Solman tickets POST error:", error);
+    return NextResponse.json(
+      { error: "Internal server error", details: error.message },
       { status: 500 }
     );
   }
 }
-

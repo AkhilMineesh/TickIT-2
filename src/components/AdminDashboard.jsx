@@ -90,6 +90,7 @@ export default function AdminDashboard() {
   const [reassignModalOpen, setReassignModalOpen] = useState(false);
   const [ticketToReassign, setTicketToReassign] = useState(null);
   const [slaTrackingMap, setSlaTrackingMap] = useState({}); // Map ticket_id -> SLA tracking data
+  const [breachAlertsMap, setBreachAlertsMap] = useState({}); // Map ticket_id -> has resolution breach alert
   const [reassignSuccessMessage, setReassignSuccessMessage] = useState(null);
   const [reassignmentMap, setReassignmentMap] = useState({}); // Map ticket_id -> has been reassigned
 
@@ -367,6 +368,7 @@ export default function AdminDashboard() {
         // Fetch SLA tracking data
         if (ticketIds.length > 0) {
           await fetchSlaTrackingData(ticketIds);
+          await fetchBreachAlerts(ticketIds);
         }
       } catch (err) {
         console.error("Error loading tickets:", err);
@@ -385,76 +387,177 @@ export default function AdminDashboard() {
   }, [userKey, userTeamId]); // Only reload when user key or team ID changes
 
   // Fetch SLA tracking data for tickets
-  const fetchSlaTrackingData = async (ticketIds) => {
-    if (!supabase || !ticketIds || ticketIds.length === 0) return;
+  const fetchSlaTrackingData = useCallback(
+    async (ticketIds) => {
+      if (!supabase || !ticketIds || ticketIds.length === 0) return;
 
-    try {
-      // Fetch in batches to avoid query size limits (Supabase has a limit of ~1000 items in .in())
-      const batchSize = 100;
-      const trackingMap = {};
+      try {
+        // Fetch in batches to avoid query size limits (Supabase has a limit of ~1000 items in .in())
+        const batchSize = 100;
+        const trackingMap = {};
 
-      for (let i = 0; i < ticketIds.length; i += batchSize) {
-        const batch = ticketIds.slice(i, i + batchSize);
-        const { data, error } = await supabase
-          .from("sla_tracking")
-          .select("ticket_id, response_deadline, response_status, responded_at")
-          .in("ticket_id", batch);
+        for (let i = 0; i < ticketIds.length; i += batchSize) {
+          const batch = ticketIds.slice(i, i + batchSize);
+          const { data, error } = await supabase
+            .from("sla_tracking")
+            .select(
+              "ticket_id, response_deadline, response_status, responded_at, resolution_deadline, resolution_status, resolved_at"
+            )
+            .in("ticket_id", batch);
 
-        if (error) {
-          console.error(
-            `Error fetching SLA tracking data for batch ${i}:`,
-            error
-          );
-          continue;
+          if (error) {
+            console.error(
+              `Error fetching SLA tracking data for batch ${i}:`,
+              error
+            );
+            continue;
+          }
+
+          if (data) {
+            data.forEach((tracking) => {
+              trackingMap[tracking.ticket_id] = tracking;
+            });
+          }
         }
 
-        if (data) {
-          data.forEach((tracking) => {
-            trackingMap[tracking.ticket_id] = tracking;
-          });
-        }
+        console.log(
+          `Fetched SLA tracking for ${
+            Object.keys(trackingMap).length
+          } tickets out of ${ticketIds.length} requested`
+        );
+        setSlaTrackingMap(trackingMap);
+      } catch (err) {
+        console.error("Error fetching SLA tracking:", err);
       }
+    },
+    [supabase]
+  );
 
-      console.log(
-        `Fetched SLA tracking for ${
-          Object.keys(trackingMap).length
-        } tickets out of ${ticketIds.length} requested`
+  // Fetch breach alerts to determine which tickets are breached
+  const fetchBreachAlerts = useCallback(
+    async (ticketIds) => {
+      if (!supabase || !ticketIds || ticketIds.length === 0) return;
+
+      try {
+        const batchSize = 100;
+        const breachMap = {};
+
+        for (let i = 0; i < ticketIds.length; i += batchSize) {
+          const batch = ticketIds.slice(i, i + batchSize);
+          const { data, error } = await supabase
+            .from("sla_alerts")
+            .select("ticket_id")
+            .eq("alert_type", "breached")
+            .eq("alert_category", "resolution")
+            .in("ticket_id", batch);
+
+          if (error) {
+            console.error(
+              `Error fetching breach alerts for batch ${i}:`,
+              error
+            );
+            continue;
+          }
+
+          if (data) {
+            data.forEach((alert) => {
+              breachMap[alert.ticket_id] = true;
+            });
+          }
+        }
+
+        setBreachAlertsMap(breachMap);
+      } catch (err) {
+        console.error("Error fetching breach alerts:", err);
+      }
+    },
+    [supabase]
+  );
+
+  // Periodically refresh SLA tracking data and process SLA to catch breaches in real-time
+  useEffect(() => {
+    if (!allTickets || allTickets.length === 0) return;
+
+    // Refresh SLA tracking and process SLA for all active tickets
+    const refreshAndProcessSLA = async () => {
+      const activeTickets = allTickets.filter(
+        (t) => t.status_id !== 5 && t.status_id !== 6 // Only active tickets
       );
-      setSlaTrackingMap(trackingMap);
-    } catch (err) {
-      console.error("Error fetching SLA tracking:", err);
-    }
-  };
+      const ticketIds = activeTickets.map((t) => t.id).filter(Boolean);
+
+      if (ticketIds.length > 0) {
+        console.log(
+          `🔄 Processing SLA for ${ticketIds.length} active tickets...`
+        );
+
+        // Process SLA for all active tickets (updates breach status)
+        try {
+          const response = await fetch("/api/sla/cron", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+          });
+          if (response.ok) {
+            console.log("✅ SLA processing completed");
+          }
+        } catch (error) {
+          console.error("Error processing SLA:", error);
+        }
+
+        // Then refresh tracking data to get updated status
+        await fetchSlaTrackingData(ticketIds);
+        await fetchBreachAlerts(ticketIds);
+      }
+    };
+
+    // Initial refresh after 3 seconds (give time for initial load)
+    const initialTimeout = setTimeout(refreshAndProcessSLA, 3000);
+
+    // Then refresh every 30 seconds
+    const interval = setInterval(refreshAndProcessSLA, 30000);
+
+    return () => {
+      clearTimeout(initialTimeout);
+      clearInterval(interval);
+    };
+  }, [allTickets, fetchSlaTrackingData, fetchBreachAlerts]); // Refresh when tickets change
 
   // Helper function to check if response SLA is breached
-  const isResponseSlaBreached = (ticket) => {
+  // Check if resolution SLA is NOT met (breached only)
+  // Changed from response to resolution since tickets are auto-assigned (response is instant)
+  const isResolutionSlaNotMet = (ticket) => {
     const tracking = slaTrackingMap[ticket.id];
+    const hasBreachAlert = breachAlertsMap[ticket.id];
 
-    // If no tracking data, try to check if ticket has been assigned and is not responded
-    // This handles cases where SLA tracking might not exist yet
-    if (!tracking) {
-      // If ticket is assigned but we don't have SLA data, assume it might be breached
-      // This is a fallback - ideally all tickets should have SLA tracking
-      if (
-        ticket._users_id_assign &&
-        ticket.status_id !== 5 &&
-        ticket.status_id !== 6
-      ) {
-        // Ticket is assigned and not solved/closed - check if it's old enough to be breached
-        const created = new Date(ticket.created_at);
-        const now = new Date();
-        const hoursSinceCreation = (now - created) / (1000 * 60 * 60);
-        // If ticket is older than 2 hours (default response time) and not responded, consider it breached
-        if (hoursSinceCreation > 2) {
-          return true;
-        }
+    // If we have tracking data, use it (most reliable)
+    if (tracking) {
+      // Show reassign button ONLY when resolution_status is "breached" (NOT "pending" or "met")
+      // "Pending" means SLA is still active and hasn't been breached yet - no need to reassign
+      // "Breached" means deadline passed - this is when reassignment makes sense
+      if (tracking.resolution_status === "breached") {
+        return true;
       }
+      // If resolution_status is "pending" or "met", don't show reassign button
       return false;
     }
 
-    // Check if response_status is "breached"
-    if (tracking.response_status === "breached") {
+    // Fallback 1: Check if there's a breach alert for this ticket
+    // This is reliable because breach alerts are only created when actually breached
+    if (hasBreachAlert) {
       return true;
+    }
+
+    // Fallback 2: If no tracking data and no breach alert, check if ticket is old enough
+    // This handles cases where SLA tracking data hasn't loaded yet
+    if (ticket.status_id !== 5 && ticket.status_id !== 6) {
+      const created = new Date(ticket.created_at);
+      const now = new Date();
+      const minutesSinceCreation = (now - created) / (1000 * 60);
+
+      // If ticket is older than 10 minutes and not resolved, likely breached
+      // This is a conservative fallback - ideally tracking data should be loaded
+      if (minutesSinceCreation > 10) {
+        return true;
+      }
     }
 
     return false;
@@ -1526,9 +1629,43 @@ export default function AdminDashboard() {
       }));
     }
 
-    // Refresh tickets (force refresh even if already loaded)
-    // This will also trigger SLA tracking refresh via fetchTickets
-    fetchTickets(true);
+    // Optimistically update the ticket status in allTickets immediately
+    // This ensures the UI updates instantly (especially the Pending count)
+    // All reassignments should show as "Pending" - ticket is awaiting new assignee's attention
+    if (ticketId) {
+      setAllTickets((prevTickets) => {
+        return prevTickets.map((ticket) => {
+          if (ticket.id === ticketId) {
+            return {
+              ...ticket,
+              _users_id_assign: assignedToUserId,
+              status_id: 4, // Always "Pending" after reassignment
+              status_label: "Pending",
+              updated_at: new Date().toISOString(),
+            };
+          }
+          return ticket;
+        });
+      });
+    }
+
+    // Refresh tickets and SLA tracking data from database after a short delay
+    // This ensures we get the latest data from the database
+    const refreshData = async () => {
+      // Small delay to ensure database update has propagated
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      // Force refresh tickets from database
+      await fetchTickets(true);
+
+      // Also refresh SLA tracking for this specific ticket
+      if (ticketId) {
+        await fetchSlaTrackingData([ticketId]);
+        await fetchBreachAlerts([ticketId]);
+      }
+    };
+    refreshData();
+
     setReassignModalOpen(false);
     setTicketToReassign(null);
   };
@@ -2182,9 +2319,9 @@ export default function AdminDashboard() {
                         {t.users?.full_name}
                       </td>
 
-                      {/* Actions - Reassign (Admin only, only if response SLA breached, not solved/closed, and not already reassigned) */}
+                      {/* Actions - Reassign (Admin only, only if resolution SLA not met, not solved/closed, and not already reassigned) */}
                       <td className="py-3 px-2 border-b border-gray-200">
-                        {isAdmin && t._users_id_assign && (
+                        {isAdmin && (
                           <>
                             {/* Show "Reassigned to [member]" if already reassigned */}
                             {reassignmentMap[t.id] ? (
@@ -2197,15 +2334,15 @@ export default function AdminDashboard() {
                             ) : (
                               /* Show Reassign button only if:
                                  1. Status is NOT Solved (status_id !== 5) and NOT Closed (status_id !== 6)
-                                 2. Response SLA is breached
+                                 2. Resolution SLA is NOT met (pending or breached)
                               */
                               t.status_id !== 5 &&
                               t.status_id !== 6 &&
-                              isResponseSlaBreached(t) && (
+                              isResolutionSlaNotMet(t) && (
                                 <button
                                   onClick={(e) => handleReassignClick(e, t)}
                                   className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center gap-1"
-                                  title="Reassign ticket (Response SLA breached)"
+                                  title="Reassign ticket (Resolution SLA not met)"
                                 >
                                   <Users className="w-3 h-3" />
                                   Reassign
@@ -2280,7 +2417,7 @@ export default function AdminDashboard() {
                     )}
                   </div>
                   {/* Reassign button (Admin only, mobile view) */}
-                  {isAdmin && t._users_id_assign && (
+                  {isAdmin && (
                     <>
                       {/* Show "Reassigned to [member]" if already reassigned */}
                       {reassignmentMap[t.id] ? (
@@ -2292,11 +2429,11 @@ export default function AdminDashboard() {
                       ) : (
                         /* Show Reassign button only if:
                            1. Status is NOT Solved (status_id !== 5) and NOT Closed (status_id !== 6)
-                           2. Response SLA is breached
+                           2. Resolution SLA is NOT met (pending or breached)
                         */
                         t.status_id !== 5 &&
                         t.status_id !== 6 &&
-                        isResponseSlaBreached(t) && (
+                        isResolutionSlaNotMet(t) && (
                           <button
                             onClick={(e) => {
                               e.stopPropagation();

@@ -80,12 +80,17 @@ export default function EnhancedTicketDetail({
   const [showResolutionModal, setShowResolutionModal] = useState(false);
   const [showKBModal, setShowKBModal] = useState(false);
   const [kbTicket, setKbTicket] = useState(null);
-  const [ticketStatus, setTicketStatus] = useState(ticket?.status || ticket?.status_label);
-  
+  const [localTicketStatus, setLocalTicketStatus] = useState(
+    ticket?.status || ticket?.status_label
+  );
+
   // Effect to open KB modal when kbTicket is set
   useEffect(() => {
     if (kbTicket) {
-      console.log("useEffect: kbTicket is set, opening KB modal. kbTicket:", kbTicket);
+      console.log(
+        "useEffect: kbTicket is set, opening KB modal. kbTicket:",
+        kbTicket
+      );
       setShowKBModal(true);
     } else {
       console.log("useEffect: kbTicket is null, closing KB modal");
@@ -98,19 +103,63 @@ export default function EnhancedTicketDetail({
   const {
     id,
     title,
+    name,
     description,
+    content,
+    content_text,
+    body,
     status,
+    status_label,
+    status_id,
     category,
+    itilcategory_label,
     priority,
+    priority_label,
     date,
+    created_at,
+    updated_at,
     requester,
+    users,
   } = ticket;
 
-  const statusBadge = getStatusBadgeClass(status);
+  // Use correct field for description (try multiple possible fields)
+  const ticketDescription =
+    description ||
+    content ||
+    content_text ||
+    body ||
+    name ||
+    title ||
+    "No description provided";
+
+  // Use correct field names from ticket object
+  const ticketStatus =
+    localTicketStatus ||
+    status ||
+    status_label ||
+    (status_id === 1
+      ? "New"
+      : status_id === 2
+      ? "Processing (assigned)"
+      : status_id === 3
+      ? "Pending"
+      : status_id === 4
+      ? "Solved"
+      : status_id === 5
+      ? "Closed"
+      : "Unknown");
+  const ticketCategory = category || itilcategory_label || "Uncategorized";
+  const ticketPriority = priority || priority_label || "Medium";
+  const ticketCreatedAt = created_at || date;
+  const ticketUpdatedAt = updated_at;
+  const ticketRequester =
+    requester || users?.full_name || users?.email || "Unknown";
+
+  const statusBadge = getStatusBadgeClass(ticketStatus);
   const priorityBadge = getPriorityBadgeClass(priority || 3);
-  
+
   // Check if ticket is already resolved (use local status if updated)
-  const currentStatus = ticketStatus || status || status_label;
+  const currentStatus = ticketStatus;
   const isResolved =
     currentStatus?.toLowerCase().includes("solved") ||
     currentStatus?.toLowerCase().includes("resolved") ||
@@ -119,7 +168,7 @@ export default function EnhancedTicketDetail({
   // Check if current user can resolve this ticket
   const user = getUser();
   const canResolve = canUserResolveTicket(user, ticket);
-  
+
   // Debug logging to help diagnose button visibility
   useEffect(() => {
     const isAssigned = ticket._users_id_assign || ticket.assigned_to_user_id;
@@ -145,7 +194,6 @@ export default function EnhancedTicketDetail({
       willShowResolveButton: !isResolved && canResolve,
     });
   }, [id, currentStatus, isResolved, canResolve, user, ticket]);
-  
 
   const handleResolveClick = (e) => {
     e.preventDefault();
@@ -154,10 +202,9 @@ export default function EnhancedTicketDetail({
     setShowResolutionModal(true);
   };
 
-
   const handleResolutionSuccess = (updatedTicket) => {
     setShowResolutionModal(false);
-    
+
     // Update ticket state via callback so resolve button disappears
     if (onTicketUpdated) {
       const resolvedTicket = {
@@ -170,28 +217,37 @@ export default function EnhancedTicketDetail({
   };
 
   const handleCreateKB = (resolvedTicket, resolutionSteps) => {
-    console.log("handleCreateKB called with:", { resolvedTicket, resolutionSteps });
-    
+    console.log("handleCreateKB called with:", {
+      resolvedTicket,
+      resolutionSteps,
+    });
+
     // Store ticket with resolution steps for KB creation FIRST
     const ticketWithResolution = {
       ...resolvedTicket,
-      resolution_notes: resolutionSteps || resolvedTicket.resolution_notes || resolvedTicket.resolution,
-      resolution: resolutionSteps || resolvedTicket.resolution || resolvedTicket.resolution_notes,
+      resolution_notes:
+        resolutionSteps ||
+        resolvedTicket.resolution_notes ||
+        resolvedTicket.resolution,
+      resolution:
+        resolutionSteps ||
+        resolvedTicket.resolution ||
+        resolvedTicket.resolution_notes,
       status: resolvedTicket.status || resolvedTicket.status_label || "Solved",
     };
-    
+
     console.log("handleCreateKB: Setting kbTicket to:", ticketWithResolution);
-    
+
     // Set kbTicket FIRST - this will trigger the useEffect to open the modal
     setKbTicket(ticketWithResolution);
-    
+
     // Update local ticket status to hide resolve button (without calling onTicketUpdated)
     // This prevents the modal from closing
-    setTicketStatus("Solved");
-    
+    setLocalTicketStatus("Solved");
+
     // DON'T call onTicketUpdated here - it would close the modal
     // We'll update it after KB article is successfully created
-    
+
     // Close the resolution modal if it's still open
     setShowResolutionModal(false);
   };
@@ -200,7 +256,7 @@ export default function EnhancedTicketDetail({
     setShowKBModal(false);
     setKbTicket(null);
     console.log("KB Article created:", article);
-    
+
     // Update parent component with resolved ticket status
     if (onTicketUpdated) {
       const resolvedTicket = {
@@ -210,7 +266,7 @@ export default function EnhancedTicketDetail({
       };
       onTicketUpdated(resolvedTicket);
     }
-    
+
     // Close the ticket details window after a short delay to allow state updates
     setTimeout(() => {
       onClose();
@@ -231,21 +287,23 @@ export default function EnhancedTicketDetail({
     {
       label: "Ticket created",
       detail: `Submitted by ${
-        requester?.split("@")[0]?.replace(/\./g, " ") || requester || "Unknown"
+        ticketRequester?.split("@")[0]?.replace(/\./g, " ") ||
+        ticketRequester ||
+        "Unknown"
       }`,
-      timestamp: date,
+      timestamp: ticketCreatedAt,
       icon: "📝",
     },
     {
-      label: `Status: ${status}`,
+      label: `Status: ${ticketStatus}`,
       detail: "Current ticket status",
-      timestamp: date,
+      timestamp: ticketCreatedAt,
       icon: "🔄",
     },
     {
-      label: `Category: ${category || "Uncategorized"}`,
+      label: `Category: ${ticketCategory}`,
       detail: "Ticket category assigned",
-      timestamp: date,
+      timestamp: ticketCreatedAt,
       icon: "🏷️",
     },
   ];
@@ -299,10 +357,12 @@ export default function EnhancedTicketDetail({
               <div className="flex items-start gap-4">
                 <div className="flex-1 min-w-0">
                   <h1 className="text-2xl font-bold text-gray-900 truncate pr-4">
-                    {title}
+                    {title || name}
                   </h1>
-                  {category && (
-                    <p className="text-gray-600 text-sm mt-2">{category}</p>
+                  {ticketCategory && (
+                    <p className="text-gray-600 text-sm mt-2">
+                      {ticketCategory}
+                    </p>
                   )}
                 </div>
 
@@ -353,11 +413,11 @@ export default function EnhancedTicketDetail({
                   </h3>
                   <div className="space-y-1">
                     <InfoRow label="Ticket ID" value={`#${id}`} />
-                    <InfoRow label="Status" value={status} />
-                    {priority && (
-                      <InfoRow label="Priority" value={`Level ${priority}`} />
+                    <InfoRow label="Status" value={ticketStatus} />
+                    {ticketPriority && (
+                      <InfoRow label="Priority" value={ticketPriority} />
                     )}
-                    <InfoRow label="Category" value={category} />
+                    <InfoRow label="Category" value={ticketCategory} />
                     <InfoRow label="Source" value={source} />
                   </div>
                 </div>
@@ -398,7 +458,7 @@ export default function EnhancedTicketDetail({
                     <div>
                       <p className="text-xs text-gray-500 mb-1">Created</p>
                       <p className="text-sm font-semibold text-gray-900">
-                        {formatDate(date)}
+                        {formatDate(ticketCreatedAt)}
                       </p>
                     </div>
                   </div>
@@ -422,7 +482,8 @@ export default function EnhancedTicketDetail({
                     className="bg-white/35 backdrop-blur-3xl border border-white/60 rounded-2xl p-4 shadow-xl ring-2 ring-white/30"
                     style={{ backdropFilter: "blur(40px)" }}
                   >
-                    {description ? (
+                    {ticketDescription &&
+                    ticketDescription !== "No description provided" ? (
                       <div className="prose prose-sm max-w-none text-gray-700">
                         <ReactMarkdown
                           components={{
@@ -449,7 +510,7 @@ export default function EnhancedTicketDetail({
                             ),
                           }}
                         >
-                          {description}
+                          {ticketDescription}
                         </ReactMarkdown>
                       </div>
                     ) : (
@@ -516,7 +577,7 @@ export default function EnhancedTicketDetail({
           style={{ backdropFilter: "blur(40px)" }}
         >
           <p className="text-xs text-gray-600">
-            Last updated: {formatDate(date)}
+            Last updated: {formatDate(ticketUpdatedAt)}
           </p>
           <div className="flex items-center gap-3">
             {!isResolved && canResolve && (
@@ -537,7 +598,7 @@ export default function EnhancedTicketDetail({
           </div>
         </div>
       </motion.div>
-      
+
       {/* Resolution Form Modal */}
       {showResolutionModal && (
         <ResolutionFormModal

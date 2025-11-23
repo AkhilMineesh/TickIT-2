@@ -140,13 +140,28 @@ class TicketAssignmentService {
 
       const previousAssignee = ticket._users_id_assign;
 
+      // When reassigning a ticket, always set status to "Pending" (status_id: 4)
+      // This indicates the ticket is awaiting action from the new assignee
+      // For normal assignments (not reassignments), set to "Processing (assigned)" (status_id: 2)
+      let newStatusId = 2; // Default: Processing (assigned)
+      let newStatusLabel = "Processing (assigned)";
+
+      if (escalationType === "reassign") {
+        // All reassignments should be set to "Pending" - ticket is awaiting new assignee's attention
+        newStatusId = 4;
+        newStatusLabel = "Pending";
+        console.log(
+          `📋 Ticket ${ticketId} reassigned - setting status to "Pending" (awaiting new assignee)`
+        );
+      }
+
       // Update ticket assignment
       const { data: updatedTicket, error: updateError } = await supabase
         .from(TICKET_TABLE)
         .update({
           _users_id_assign: userId,
-          status_id: 2, // Processing (assigned)
-          status_label: "Processing (assigned)",
+          status_id: newStatusId,
+          status_label: newStatusLabel,
           updated_at: new Date().toISOString(),
         })
         .eq("id", ticketId)

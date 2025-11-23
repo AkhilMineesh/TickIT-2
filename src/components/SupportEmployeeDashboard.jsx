@@ -15,6 +15,7 @@ import {
   Filter,
   X,
   BookCopy,
+  RefreshCw,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
@@ -31,6 +32,7 @@ export default function SupportEmployeeDashboard() {
   const [filterSource, setFilterSource] = useState("all"); // all, chat, email, glpi
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [mounted, setMounted] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Handle client-side only operations
   useEffect(() => {
@@ -53,25 +55,27 @@ export default function SupportEmployeeDashboard() {
     setUser(currentUser);
   }, [router]);
 
-  // Fetch my assigned tickets
-  useEffect(() => {
-    if (!mounted || !user) {
-      return;
-    }
+  // Fetch my assigned tickets - made available as a function for manual refresh
+  const fetchTickets = useCallback(async () => {
+    if (!user) return;
 
-    const fetchTickets = async () => {
-      try {
-        setLoading(true);
+    try {
+      setLoading(true);
+      setRefreshing(true);
 
-        const userId = user.user_id;
+      const userId = user.user_id;
 
-        console.log(
-          "SupportEmployeeDashboard: Fetching tickets for user:",
-          userId
-        );
+      console.log(
+        "SupportEmployeeDashboard: Fetching tickets for user:",
+        userId
+      );
 
-        // Fetch ALL tickets assigned to this user (regardless of status)
-        const { data: myAssignedTickets, error: ticketsError } = await supabase
+      // Support Dashboard fetches from BOTH ticket_details AND solman_tickets tables
+      // Support employees can view ALL their assigned tickets (regular + SAP)
+
+      // Fetch from ticket_details (regular tickets)
+      const { data: ticketDetailsTickets, error: ticketDetailsError } =
+        await supabase
           .from("ticket_details")
           .select(
             `
@@ -82,44 +86,193 @@ export default function SupportEmployeeDashboard() {
           .eq("_users_id_assign", userId)
           .order("created_at", { ascending: false });
 
-        if (ticketsError) {
-          console.error("Error fetching my tickets:", ticketsError);
+      // Fetch from solman_tickets (SAP tickets - assigned_to is text field containing user_id)
+      const { data: solmanTickets, error: solmanError } = await supabase
+        .from("solman_tickets")
+        .select("*")
+        .eq("assigned_to", userId) // assigned_to is text field with user_id
+        .order("created_at", { ascending: false });
+
+      // Combine and normalize tickets from both tables
+      let myAssignedTickets = [];
+
+      // Add regular tickets from ticket_details
+      if (ticketDetailsTickets) {
+        myAssignedTickets.push(
+          ...ticketDetailsTickets.map((t) => ({
+            ...t,
+            _source: "ticket_details",
+          }))
+        );
+      }
+
+      // Add and normalize SAP tickets from solman_tickets
+      if (solmanTickets) {
+        const normalizedSolman = solmanTickets.map((ticket) => ({
+          ...ticket,
+          id: ticket.id,
+          name: ticket.title,
+          content: ticket.description,
+          status_id:
+            ticket.status === "New"
+              ? 1
+              : ticket.status === "Processing"
+              ? 2
+              : ticket.status === "Planned"
+              ? 3
+              : ticket.status === "Pending"
+              ? 4
+              : ticket.status === "Solved"
+              ? 5
+              : ticket.status === "Closed"
+              ? 6
+              : 1,
+          status_label: ticket.status,
+          priority_label: ticket.priority,
+          itilcategory_label: ticket.incident_type || ticket.category,
+          _users_id_assign: ticket.assigned_to, // Map assigned_to to _users_id_assign for consistency
+          _users_requester_id: ticket.requester_email, // Map requester_email
+          requesttypes_id: 7, // Chat (SAP tickets from chatbot)
+          requesttypes_label: "Chat",
+          created_at: ticket.created_at,
+          updated_at: ticket.updated_at,
+          _source: "solman_tickets", // Mark as solman ticket
+        }));
+        myAssignedTickets.push(...normalizedSolman);
+      }
+
+      // Sort by created_at (most recent first)
+      myAssignedTickets.sort((a, b) => {
+        const dateA = new Date(a.created_at);
+        const dateB = new Date(b.created_at);
+        return dateB - dateA;
+      });
+
+      const ticketsError = ticketDetailsError || solmanError;
+
+      if (ticketsError) {
+        console.error("Error fetching my tickets:", ticketsError);
+        // Don't fail completely if one table has error
+        if (ticketDetailsError && solmanError) {
           setMyTickets([]);
         } else {
           setMyTickets(myAssignedTickets || []);
-          console.log(
-            `SupportEmployeeDashboard: Loaded ${
-              myAssignedTickets?.length || 0
-            } assigned tickets`
-          );
         }
-      } catch (error) {
-        console.error("Error:", error);
-        setMyTickets([]);
-      } finally {
-        setLoading(false);
+      } else {
+        setMyTickets(myAssignedTickets || []);
+        console.log(
+          `SupportEmployeeDashboard: Loaded ${
+            myAssignedTickets?.length || 0
+          } assigned tickets (${
+            ticketDetailsTickets?.length || 0
+          } from ticket_details, ${
+            solmanTickets?.length || 0
+          } from solman_tickets)`
+        );
       }
-    };
+    } catch (error) {
+      console.error("Error:", error);
+      setMyTickets([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [user]);
 
+  // Set up auto-refresh and real-time subscriptions
+  useEffect(() => {
+    if (!mounted || !user) {
+      return;
+    }
+
+    // Initial fetch
     fetchTickets();
 
-    // Auto-refresh every 30 seconds
-    const interval = setInterval(fetchTickets, 30000);
+    // Auto-refresh every 15 seconds (more frequent for better updates)
+    const interval = setInterval(fetchTickets, 15000);
 
-    // Real-time subscription for ticket updates
+    // Real-time subscription for ALL tickets (both ticket_details and solman_tickets)
+    // Support Dashboard shows all assigned tickets, so we listen to both tables
     const ticketSubscription = supabase
       .channel(`ticket-updates-${user.user_id}`)
+      // Listen to ticket_details table (regular tickets)
       .on(
         "postgres_changes",
         {
-          event: "*",
+          event: "INSERT",
           schema: "public",
           table: "ticket_details",
           filter: `_users_id_assign=eq.${user.user_id}`,
         },
         (payload) => {
-          console.log("Ticket updated (real-time):", payload);
+          console.log(
+            "🆕 New ticket assigned (ticket_details INSERT):",
+            payload
+          );
           fetchTickets();
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "ticket_details",
+        },
+        (payload) => {
+          const newAssignee = payload.new?._users_id_assign;
+          const oldAssignee = payload.old?._users_id_assign;
+
+          if (newAssignee === user.user_id && oldAssignee !== user.user_id) {
+            console.log(
+              "✅ Ticket assigned/reassigned to me (ticket_details):",
+              payload
+            );
+            fetchTickets();
+          } else if (newAssignee === user.user_id) {
+            console.log("🔄 My ticket updated (ticket_details):", payload);
+            fetchTickets();
+          }
+        }
+      )
+      // Listen to solman_tickets table (SAP tickets)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "solman_tickets",
+          filter: `assigned_to=eq.${user.user_id}`,
+        },
+        (payload) => {
+          console.log(
+            "🆕 New SAP ticket assigned (solman_tickets INSERT):",
+            payload
+          );
+          fetchTickets();
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "solman_tickets",
+        },
+        (payload) => {
+          const newAssignee = payload.new?.assigned_to;
+          const oldAssignee = payload.old?.assigned_to;
+
+          if (newAssignee === user.user_id && oldAssignee !== user.user_id) {
+            console.log(
+              "✅ SAP ticket assigned/reassigned to me (solman_tickets):",
+              payload
+            );
+            fetchTickets();
+          } else if (newAssignee === user.user_id) {
+            console.log("🔄 My SAP ticket updated (solman_tickets):", payload);
+            fetchTickets();
+          }
         }
       )
       .subscribe();
@@ -128,7 +281,7 @@ export default function SupportEmployeeDashboard() {
       clearInterval(interval);
       ticketSubscription.unsubscribe();
     };
-  }, [mounted, user]);
+  }, [mounted, user, fetchTickets]);
 
   // Filter tickets
   const filteredTickets = useMemo(() => {
@@ -245,7 +398,8 @@ export default function SupportEmployeeDashboard() {
                 Support Dashboard
               </h1>
               <p className="text-sm text-gray-600 mt-1">
-                Welcome, {user?.full_name || user?.email || "User"}
+                Welcome, {user?.full_name || user?.email || "User"} | Viewing
+                all assigned tickets (Regular + SAP)
               </p>
             </div>
             <div className="flex items-center gap-4">
@@ -393,6 +547,19 @@ export default function SupportEmployeeDashboard() {
                 />
               </div>
             </div>
+
+            {/* Manual Refresh Button */}
+            <button
+              onClick={fetchTickets}
+              disabled={refreshing}
+              className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-black"
+              title="Refresh tickets"
+            >
+              <RefreshCw
+                className={`w-5 h-5 ${refreshing ? "animate-spin" : ""}`}
+              />
+              {refreshing ? "Refreshing..." : "Refresh"}
+            </button>
 
             {/* Status Filter */}
             <div className="flex gap-2">
