@@ -96,6 +96,7 @@ export default function AdminDashboard() {
   // Use ref to track last loaded user to prevent infinite loops
   const lastLoadedUserRef = useRef(null);
   const lastLoadedTeamRef = useRef(null); // Track last loaded team data
+  const lastTicketsKeyRef = useRef(null); // Track last tickets key to prevent unnecessary updates
 
   const user = getUser();
 
@@ -130,6 +131,69 @@ export default function AdminDashboard() {
   const userRole = useMemo(() => user?.role, [user?.role]);
   const userId = useMemo(() => user?.user_id, [user?.user_id]);
 
+  // Ref to track if fetch is in progress to prevent multiple simultaneous calls
+  const isFetchingRef = useRef(false);
+
+  // Fetch SLA tracking data for tickets (memoized to prevent recreation)
+  // Defined before fetchTickets so it can be used in fetchTickets dependencies
+  const fetchSlaTrackingData = useCallback(async (ticketIds) => {
+    if (!supabase || !ticketIds || ticketIds.length === 0) return;
+
+    try {
+      // Fetch in batches to avoid query size limits (Supabase has a limit of ~1000 items in .in())
+      const batchSize = 100;
+      const trackingMap = {};
+
+      for (let i = 0; i < ticketIds.length; i += batchSize) {
+        const batch = ticketIds.slice(i, i + batchSize);
+        const { data, error } = await supabase
+          .from("sla_tracking")
+          .select("ticket_id, response_deadline, response_status, responded_at")
+          .in("ticket_id", batch);
+
+        if (error) {
+          console.error(
+            `Error fetching SLA tracking data for batch ${i}:`,
+            error
+          );
+          continue;
+        }
+
+        if (data) {
+          data.forEach((tracking) => {
+            trackingMap[tracking.ticket_id] = tracking;
+          });
+        }
+      }
+
+      console.log(
+        `Fetched SLA tracking for ${
+          Object.keys(trackingMap).length
+        } tickets out of ${ticketIds.length} requested`
+      );
+      
+      // Only update if data actually changed
+      setSlaTrackingMap(prev => {
+        const prevKeys = Object.keys(prev).sort().join(',');
+        const newKeys = Object.keys(trackingMap).sort().join(',');
+        if (prevKeys === newKeys) {
+          // Check if any values changed
+          let hasChanges = false;
+          for (const key in trackingMap) {
+            if (JSON.stringify(prev[key]) !== JSON.stringify(trackingMap[key])) {
+              hasChanges = true;
+              break;
+            }
+          }
+          return hasChanges ? trackingMap : prev;
+        }
+        return trackingMap;
+      });
+    } catch (err) {
+      console.error("Error fetching SLA tracking:", err);
+    }
+  }, [supabase]);
+
   // Fetch tickets function (reusable)
   const fetchTickets = useCallback(
     async (forceRefresh = false) => {
@@ -138,16 +202,26 @@ export default function AdminDashboard() {
         return;
       }
 
+      // Prevent multiple simultaneous calls
+      if (isFetchingRef.current) {
+        console.log("AdminDashboard: fetchTickets already in progress, skipping...");
+        return;
+      }
+
+      isFetchingRef.current = true;
       setLoading(true);
 
       if (!supabase) {
         setLoading(false);
+        isFetchingRef.current = false;
         return;
       }
 
-      // Only load tickets if user is authenticated
-      if (!user || !userKey) {
+      // Get fresh user data inside the function to avoid stale closures
+      const currentUser = getUser();
+      if (!currentUser || !userKey) {
         setLoading(false);
+        isFetchingRef.current = false;
         return;
       }
 
@@ -169,7 +243,7 @@ export default function AdminDashboard() {
         let ticketDetailsQuery = supabase.from("ticket_details").select(
           `
           *,
-          users: _users_requester_id ( full_name )
+          users: _users_requester_id ( full_name, email )
         `
         );
 
@@ -275,7 +349,7 @@ export default function AdminDashboard() {
         // Additional client-side filtering by team (for category-based matching)
         if (shouldFilterByTeam) {
           allTicketsData = allTicketsData.filter((ticket) =>
-            canUserViewTicket(user, ticket)
+            canUserViewTicket(currentUser, ticket)
           );
           console.log(
             "AdminDashboard: After team filtering:",
@@ -291,7 +365,15 @@ export default function AdminDashboard() {
           return dateB - dateA;
         });
 
-        setAllTickets(allTicketsData);
+        // Only update state if data actually changed (prevent unnecessary re-renders)
+        const ticketsKey = allTicketsData.length > 0 
+          ? `${allTicketsData.length}-${allTicketsData[0]?.id}-${allTicketsData[allTicketsData.length - 1]?.id}`
+          : 'empty';
+        
+        if (ticketsKey !== lastTicketsKeyRef.current) {
+          setAllTickets(allTicketsData);
+          lastTicketsKeyRef.current = ticketsKey;
+        }
         lastLoadedUserRef.current = userKey;
 
         // Fetch reassignment data
@@ -372,9 +454,10 @@ export default function AdminDashboard() {
         console.error("Error loading tickets:", err);
       } finally {
         setLoading(false);
+        isFetchingRef.current = false;
       }
     },
-    [user, userKey, userTeamId, userGroupId, userRole, supabase]
+    [userKey, userTeamId, userGroupId, userRole, supabase, fetchSlaTrackingData]
   );
 
   // Load all tickets once (30 days) and filter client-side
@@ -383,48 +466,6 @@ export default function AdminDashboard() {
     fetchTickets();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userKey, userTeamId]); // Only reload when user key or team ID changes
-
-  // Fetch SLA tracking data for tickets
-  const fetchSlaTrackingData = async (ticketIds) => {
-    if (!supabase || !ticketIds || ticketIds.length === 0) return;
-
-    try {
-      // Fetch in batches to avoid query size limits (Supabase has a limit of ~1000 items in .in())
-      const batchSize = 100;
-      const trackingMap = {};
-
-      for (let i = 0; i < ticketIds.length; i += batchSize) {
-        const batch = ticketIds.slice(i, i + batchSize);
-        const { data, error } = await supabase
-          .from("sla_tracking")
-          .select("ticket_id, response_deadline, response_status, responded_at")
-          .in("ticket_id", batch);
-
-        if (error) {
-          console.error(
-            `Error fetching SLA tracking data for batch ${i}:`,
-            error
-          );
-          continue;
-        }
-
-        if (data) {
-          data.forEach((tracking) => {
-            trackingMap[tracking.ticket_id] = tracking;
-          });
-        }
-      }
-
-      console.log(
-        `Fetched SLA tracking for ${
-          Object.keys(trackingMap).length
-        } tickets out of ${ticketIds.length} requested`
-      );
-      setSlaTrackingMap(trackingMap);
-    } catch (err) {
-      console.error("Error fetching SLA tracking:", err);
-    }
-  };
 
   // Helper function to check if response SLA is breached
   const isResponseSlaBreached = (ticket) => {
@@ -1445,8 +1486,12 @@ export default function AdminDashboard() {
   };
 
   // Transform database ticket to EnhancedTicketDetail format
+  // Preserve all original fields for EnhancedTicketDetail while adding transformed fields
   const transformTicketForDetail = (ticket) => {
     return {
+      // Preserve all original ticket fields for EnhancedTicketDetail
+      ...ticket,
+      // Add transformed fields for backward compatibility
       id: ticket.id,
       title: ticket.name,
       description: ticket.content || ticket.name,
@@ -1538,9 +1583,7 @@ export default function AdminDashboard() {
     if (!user) return false;
     const role = user.role?.toLowerCase() || "";
     return role === "admin" || role === "super admin" || role === "super_admin";
-  }, [user]);
-
-  console.log(tickets);
+  }, [userRole]); // Use userRole instead of user object
   // Render different content based on active tab
   const renderContent = () => {
     switch (activeTab) {
@@ -1951,6 +1994,54 @@ export default function AdminDashboard() {
       case "tickets":
         return (
           <>
+            {/* Total Ticket Count Display */}
+            <div className="mb-4 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex flex-row items-center gap-2">
+                    <p className="text-2xl text-gray-600 font-medium">Total Tickets:</p>
+                    <p className="text-2xl text-black font-medium">
+                      {displayTickets.length}
+                    </p>
+                  </div>
+                  
+                  <p className="text-xs text-gray-500 mt-1">
+                    {displayTickets.length === filteredTickets.length
+                      ? "Showing all tickets"
+                      : `Filtered from ${filteredTickets.length} tickets`}
+                  </p>
+                </div>
+                <div className="text-right">
+                  {filterSource !== "all" ||
+                  filterStatus !== "all" ||
+                  searchTerm ? (
+                    <div className="space-y-1">
+                      <p className="text-xs text-gray-600 font-medium">Active Filters:</p>
+                      <div className="flex flex-wrap gap-1 justify-end">
+                        {filterSource !== "all" && (
+                          <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
+                            Source: {filterSource}
+                          </span>
+                        )}
+                        {filterStatus !== "all" && (
+                          <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                            Status: {filterStatus}
+                          </span>
+                        )}
+                        {searchTerm && (
+                          <span className="px-2 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-medium">
+                            Search: "{searchTerm}"
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-500">No filters applied</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
             {/* Filters Section */}
             <div className="mb-4 space-y-3">
               {/* Source Filter Buttons */}
@@ -2718,14 +2809,7 @@ export default function AdminDashboard() {
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             All systems operational
           </span>
-          <button
-            onClick={() => router.push("/kb")}
-            className="flex items-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg sm:rounded-xl hover:bg-gray-50 transition-colors"
-          >
-            <BookCopy className="w-4 h-4" />
-            <span className="hidden sm:inline">Knowledge Base</span>
-            <span className="sm:hidden">KB</span>
-          </button>
+          
           <NotificationBell userId={null} />
           <button
             onClick={handleLogout}
@@ -2819,12 +2903,7 @@ export default function AdminDashboard() {
                     label="Teams & Agents"
                     isActive={activeTab === "teams"}
                   />
-                  <SidebarButton
-                    tab="reports"
-                    icon={<ChartNoAxesCombined size={20} />}
-                    label="Reports & Analytics"
-                    isActive={activeTab === "reports"}
-                  />
+                  
                   <motion.button
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}

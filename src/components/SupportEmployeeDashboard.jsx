@@ -29,6 +29,7 @@ export default function SupportEmployeeDashboard() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all"); // all, new, processing, pending, solved, closed
   const [filterSource, setFilterSource] = useState("all"); // all, chat, email, glpi
+  const [filterDateRange, setFilterDateRange] = useState("all"); // all, 24h, 7days, 30days
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [mounted, setMounted] = useState(false);
 
@@ -102,7 +103,7 @@ export default function SupportEmployeeDashboard() {
     };
 
     fetchTickets();
-
+    
     // Auto-refresh every 30 seconds
     const interval = setInterval(fetchTickets, 30000);
 
@@ -133,6 +134,31 @@ export default function SupportEmployeeDashboard() {
   // Filter tickets
   const filteredTickets = useMemo(() => {
     let filtered = myTickets;
+
+    // Filter by date range
+    if (filterDateRange !== "all") {
+      const now = new Date();
+      let startDate = new Date();
+
+      switch (filterDateRange) {
+        case "24h":
+          startDate.setHours(now.getHours() - 24);
+          break;
+        case "7days":
+          startDate.setDate(now.getDate() - 7);
+          break;
+        case "30days":
+          startDate.setDate(now.getDate() - 30);
+          break;
+        default:
+          startDate.setDate(now.getDate() - 7);
+      }
+
+      filtered = filtered.filter((ticket) => {
+        const ticketDate = new Date(ticket.created_at);
+        return ticketDate >= startDate;
+      });
+    }
 
     // Filter by status
     if (filterStatus !== "all") {
@@ -176,7 +202,7 @@ export default function SupportEmployeeDashboard() {
     }
 
     return filtered;
-  }, [myTickets, filterStatus, filterSource, searchTerm]);
+  }, [myTickets, filterStatus, filterSource, filterDateRange, searchTerm]);
 
   // Calculate stats
   const stats = useMemo(() => {
@@ -233,7 +259,7 @@ export default function SupportEmployeeDashboard() {
       </div>
     );
   }
-
+  console.log(myTickets);
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
       {/* Header */}
@@ -394,8 +420,21 @@ export default function SupportEmployeeDashboard() {
               </div>
             </div>
 
-            {/* Status Filter */}
+            {/* Filters */}
             <div className="flex gap-2">
+              {/* Date Range Filter */}
+              <select
+                value={filterDateRange}
+                onChange={(e) => setFilterDateRange(e.target.value)}
+                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
+              >
+                <option value="all">All Time</option>
+                <option value="24h">Last 24 hours</option>
+                <option value="7days">Last 7 days</option>
+                <option value="30days">Last 30 days</option>
+              </select>
+
+              {/* Status Filter */}
               <select
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
@@ -499,6 +538,7 @@ export default function SupportEmployeeDashboard() {
             ticket={selectedTicket}
             onClose={handleCloseOverlay}
           />
+          
         )}
       </AnimatePresence>
     </div>
