@@ -1,7 +1,12 @@
 // Create a test ticket for SLA testing
-require("dotenv").config({ path: "C:/HackOps/TickIT/.env" });
+import { fileURLToPath } from "url";
+import { dirname, join } from "path";
+import dotenv from "dotenv";
+import { createClient } from "@supabase/supabase-js";
 
-const { createClient } = require("@supabase/supabase-js");
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+dotenv.config({ path: join(__dirname, "../../.env") });
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
