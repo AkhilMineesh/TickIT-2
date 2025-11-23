@@ -297,15 +297,45 @@ export default function SuperAdminDashboard() {
         }
 
         // Normalize solman tickets to match ticket_details structure
-        const normalizedSolmanTickets = solmanTicketsData.map((ticket) => ({
+        // Fetch all groups to populate _groups_assign_label
+        let groupsMap = {};
+        try {
+          const { data: allGroupsData } = await supabase
+            .from("groups")
+            .select("group_id, group_label");
+          if (allGroupsData) {
+            allGroupsData.forEach((group) => {
+              groupsMap[group.group_id] = group.group_label;
+            });
+          }
+        } catch (err) {
+          console.error("Error fetching groups for normalization:", err);
+        }
+
+        const normalizedSolmanTickets = solmanTicketsData.map((ticket) => {
+          const normalized = normalizeSolmanTicket(ticket);
+          // Populate group label if available
+          if (normalized._groups_assign_id && groupsMap[normalized._groups_assign_id]) {
+            normalized._groups_assign_label = groupsMap[normalized._groups_assign_id];
+          }
+          return normalized;
+        });
+
+        // Add source identifiers to ticket_details tickets
+        const sourceMapForId = {
+          1: "helpdesk",
+          2: "email",
+          7: "chat",
+          8: "glpi",
+        };
+        const ticketDetailsWithSource = ticketDetailsData.map((ticket) => ({
           ...ticket,
-          id: ticket.ticket_id || ticket.id,
-          name: ticket.title || ticket.name,
-          requesttypes_id: 8, // GLPI
+          _source: sourceMapForId[ticket.requesttypes_id] || "glpi",
+          _is_solman: false,
         }));
 
         // Merge both ticket sources
-        let allTicketsData = [...ticketDetailsData, ...normalizedSolmanTickets];
+        let allTicketsData = [...ticketDetailsWithSource, ...normalizedSolmanTickets];
 
         // Additional client-side filtering by team (for category-based matching)
         if (shouldFilterByTeam) {
@@ -682,16 +712,17 @@ export default function SuperAdminDashboard() {
       };
 
       if (filterSource === "solman") {
-        // Filter Solman tickets by name pattern
+        // Filter Solman tickets by source identifier
         filtered = filtered.filter(
-          (ticket) =>
-            ticket.name?.toLowerCase().includes("solman") ||
-            ticket.name?.toLowerCase().includes("sap") ||
-            ticket.content?.toLowerCase().includes("solman")
+          (ticket) => ticket._source === "solman" || ticket._is_solman === true
         );
       } else if (sourceMap[filterSource]) {
+        // Filter by requesttypes_id, but exclude solman tickets
         filtered = filtered.filter(
-          (ticket) => ticket.requesttypes_id === sourceMap[filterSource]
+          (ticket) =>
+            ticket.requesttypes_id === sourceMap[filterSource] &&
+            ticket._source !== "solman" &&
+            ticket._is_solman !== true
         );
       }
     }
@@ -1285,6 +1316,7 @@ export default function SuperAdminDashboard() {
     priority = "normal",
     badge,
     showProgress = true,
+    primaryMetric = false,
   }) => {
     const percentage =
       total > 0 && typeof value === "number"
@@ -1306,6 +1338,20 @@ export default function SuperAdminDashboard() {
       if (color.includes("rose")) return "bg-rose-500";
       return "bg-gray-500";
     };
+
+    // Get border and ring colors based on card color for primary metrics
+    const getBorderAndRingColors = () => {
+      if (color.includes("indigo")) return { border: "border-indigo-300", ring: "ring-indigo-100" };
+      if (color.includes("amber")) return { border: "border-amber-300", ring: "ring-amber-100" };
+      if (color.includes("blue")) return { border: "border-blue-300", ring: "ring-blue-100" };
+      if (color.includes("emerald")) return { border: "border-emerald-300", ring: "ring-emerald-100" };
+      if (color.includes("sky")) return { border: "border-sky-300", ring: "ring-sky-100" };
+      if (color.includes("green")) return { border: "border-green-300", ring: "ring-green-100" };
+      if (color.includes("purple")) return { border: "border-purple-300", ring: "ring-purple-100" };
+      if (color.includes("red")) return { border: "border-red-300", ring: "ring-red-100" };
+      if (color.includes("rose")) return { border: "border-rose-300", ring: "ring-rose-100" };
+      return { border: "border-gray-300", ring: "ring-gray-100" };
+    };
     
     return (
       <motion.div
@@ -1313,8 +1359,11 @@ export default function SuperAdminDashboard() {
         animate={{ opacity: 1, y: 0 }}
         whileHover={{ y: -2, scale: 1.01 }}
         className={`bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border ${
-          isHighlight
-            ? "border-indigo-300 shadow-xl ring-2 ring-indigo-100"
+          isHighlight || primaryMetric
+            ? (() => {
+                const colors = getBorderAndRingColors();
+                return `${colors.border} shadow-xl ring-2 ${colors.ring}`;
+              })()
             : isLarge
             ? "border-blue-200 shadow-lg"
             : "border-gray-200/60 shadow-md"
@@ -1329,12 +1378,12 @@ export default function SuperAdminDashboard() {
           {/* Header with icon and badge - OPTIMIZED: Reduced icon size and padding */}
           <div className="flex items-start justify-between mb-2">
             <div
-              className={`p-2 sm:p-2.5 rounded-lg ${color} ${
+              className={`p-1.5 sm:p-2 lg:p-2.5 rounded-lg ${color} ${
                 isHighlight ? "ring-2 ring-indigo-200" : ""
               } transition-transform group-hover:scale-110 group-hover:rotate-3`}
             >
               {IconComponent && (
-                <IconComponent className="w-4 h-4 sm:w-5 sm:h-5" />
+                <IconComponent className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-5 lg:h-5" />
               )}
             </div>
             <div className="flex flex-col items-end gap-0.5">
@@ -1369,19 +1418,19 @@ export default function SuperAdminDashboard() {
             <p
               className={`${
                 isHighlight
-                  ? "text-2xl sm:text-3xl"
+                  ? "text-xl sm:text-2xl lg:text-3xl"
                   : isLarge
-                  ? "text-xl sm:text-2xl"
-                  : "text-xl sm:text-2xl"
+                  ? "text-lg sm:text-xl lg:text-2xl"
+                  : "text-lg sm:text-xl lg:text-2xl"
               } font-bold text-gray-900 leading-tight`}
             >
               {typeof value === "number" ? value.toLocaleString() : value}
             </p>
-            <p className="text-xs text-gray-600 font-medium mt-0.5 leading-tight">
+            <p className="text-[10px] sm:text-xs text-gray-600 font-medium mt-0.5 leading-tight">
               {title}
             </p>
             {subtitle && (
-              <p className="text-xs text-gray-500 mt-0.5 leading-tight">
+              <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5 leading-tight">
                 {subtitle}
               </p>
             )}
@@ -1536,6 +1585,100 @@ export default function SuperAdminDashboard() {
     return sourceMap[requesttypesId] || "GLPI";
   };
 
+  // Normalize solman ticket to match ticket_details structure
+  const normalizeSolmanTicket = (ticket) => {
+    // Map status text to status_id and status_label
+    const statusMap = {
+      "New": { id: 1, label: "New" },
+      "new": { id: 1, label: "New" },
+      "Processing": { id: 2, label: "Processing (assigned)" },
+      "processing": { id: 2, label: "Processing (assigned)" },
+      "In Progress": { id: 2, label: "Processing (assigned)" },
+      "in progress": { id: 2, label: "Processing (assigned)" },
+      "Pending": { id: 4, label: "Pending" },
+      "pending": { id: 4, label: "Pending" },
+      "Solved": { id: 5, label: "Solved" },
+      "solved": { id: 5, label: "Solved" },
+      "Resolved": { id: 5, label: "Solved" },
+      "resolved": { id: 5, label: "Solved" },
+      "Closed": { id: 6, label: "Closed" },
+      "closed": { id: 6, label: "Closed" },
+    };
+    const statusInfo = statusMap[ticket.status] || { id: 1, label: "New" };
+
+    // Map priority text to priority_id and priority_label
+    const priorityMap = {
+      "Very High": { id: 5, label: "Very High" },
+      "very high": { id: 5, label: "Very High" },
+      "High": { id: 4, label: "High" },
+      "high": { id: 4, label: "High" },
+      "Medium": { id: 3, label: "Medium" },
+      "medium": { id: 3, label: "Medium" },
+      "Low": { id: 2, label: "Low" },
+      "low": { id: 2, label: "Low" },
+      "Very Low": { id: 1, label: "Very Low" },
+      "very low": { id: 1, label: "Very Low" },
+    };
+    const priorityInfo = priorityMap[ticket.priority] || { id: 3, label: "Medium" };
+
+    // Map category to itilcategory (default to "Uncategorized" if not found)
+    const categoryLabel = ticket.category || ticket.incident_type || "Uncategorized";
+    // Default itilcategory_id to 12 (General IT) if category doesn't match known categories
+    const itilcategoryId = 12; // General IT as default
+
+    // Map requester info
+    const requesterLabel = ticket.requester_name || ticket.requester_email || "Unknown";
+
+    return {
+      // Preserve original ticket data
+      ...ticket,
+      // Map core fields
+      id: ticket.id,
+      name: ticket.title || ticket.name || `Solman Ticket #${ticket.id}`,
+      content: ticket.description || ticket.content || ticket.title || "",
+      // Status mapping
+      status_id: statusInfo.id,
+      status_label: statusInfo.label,
+      // Request type (Solman tickets are GLPI)
+      requesttypes_id: 8,
+      requesttypes_label: "GLPI Website",
+      // Urgency (default to Medium)
+      urgency_id: 3,
+      urgency_label: "Medium",
+      // Impact (default to Medium)
+      impact_id: 3,
+      impact_label: "Medium",
+      // Priority mapping
+      priority_id: priorityInfo.id,
+      priority_label: priorityInfo.label,
+      // Category mapping
+      itilcategory_id: itilcategoryId,
+      itilcategory_label: categoryLabel,
+      // Requester mapping
+      _users_requester_id: null, // Solman doesn't have GLPI user ID
+      _users_requester_label: requesterLabel,
+      // Group assignment
+      _groups_assign_id: ticket.group_assigned_id || null,
+      _groups_assign_label: null, // Will be populated if needed
+      // Type (default to Incident)
+      type_id: 1,
+      type_label: "Incident",
+      // Timestamps
+      created_at: ticket.created_at || new Date().toISOString(),
+      updated_at: ticket.updated_at || ticket.created_at || new Date().toISOString(),
+      // Assignment
+      _users_id_assign: ticket.assigned_to || null,
+      // Users object for requester (for compatibility)
+      users: ticket.requester_name || ticket.requester_email ? {
+        full_name: ticket.requester_name || ticket.requester_email,
+        email: ticket.requester_email || null
+      } : null,
+      // Source identifier for filtering
+      _source: "solman",
+      _is_solman: true, // Additional flag for easy identification
+    };
+  };
+
   // Transform database ticket to EnhancedTicketDetail format
   // Preserve all original fields for EnhancedTicketDetail while adding transformed fields
   const transformTicketForDetail = (ticket) => {
@@ -1687,7 +1830,7 @@ export default function SuperAdminDashboard() {
             {/* Enhanced Stats Overview - OPTIMIZED: Reduced spacing between sections */}
             <div className="space-y-4">
               {/* Primary Metrics Row - OPTIMIZED: Improved grid with 5 columns on xl screens, reduced gap */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
                 <StatCard
                   title="Total Tickets"
                   value={stats.totalTickets}
@@ -1723,6 +1866,7 @@ export default function SuperAdminDashboard() {
                       ? `${stats.highPriorityTickets} high priority`
                       : undefined
                   }
+                  primaryMetric={true}
                 />
                 <StatCard
                   title="In Progress"
@@ -1732,6 +1876,7 @@ export default function SuperAdminDashboard() {
                   total={stats.totalTickets}
                   subtitle="Being worked on"
                   metadata={`${stats.assignedTickets} assigned, ${stats.plannedTickets} planned`}
+                  primaryMetric={true}
                 />
                 <StatCard
                   title="Resolution Rate"
@@ -1747,6 +1892,7 @@ export default function SuperAdminDashboard() {
                       : "No resolved tickets"
                   }
                   showProgress={false}
+                  primaryMetric={true}
                 />
               </div>
 
@@ -2944,7 +3090,7 @@ export default function SuperAdminDashboard() {
             {/* <p className="text-xs text-gray-500 hidden sm:block">Orchestrating enterprise support</p> */}
           </div>
         </div>
-        <div className="flex items-center gap-2 sm:gap-4 text-sm text-gray-600">
+        <div className="absolute right-2 flex items-center gap-2 sm:gap-4 text-sm text-gray-600">
           <span className="hidden lg:inline-flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             All systems operational
