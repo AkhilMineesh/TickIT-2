@@ -2946,7 +2946,7 @@ export default function AdminDashboard() {
           </div>
           <div>
             <p className="text-xs sm:text-lg font-semibold text-gray-900">
-              PowerGrid {user?.group_label?.charAt(0).toUpperCase() + user?.group_label?.slice(1)} Admin
+              {user?.group_label?.charAt(0).toUpperCase() + user?.group_label?.slice(1)} Admin
             </p>
             {/* <p className="text-xs text-gray-500 hidden sm:block">Orchestrating enterprise support</p> */}
           </div>

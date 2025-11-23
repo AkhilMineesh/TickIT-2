@@ -3085,7 +3085,7 @@ export default function SuperAdminDashboard() {
           </div>
           <div>
             <p className="text-xs sm:text-lg font-semibold text-gray-900">
-              PowerGrid Super Admin
+              Super Admin
             </p>
             {/* <p className="text-xs text-gray-500 hidden sm:block">Orchestrating enterprise support</p> */}
           </div>
@@ -3234,7 +3234,7 @@ export default function SuperAdminDashboard() {
                         {user?.full_name || "User"}
                       </p>
                       <p className="text-xs text-gray-500">
-                        {user?.role == "admin" ? "Administrator" : "Employee"}
+                        Super Admin
                       </p>
                     </div>
                   </div>
