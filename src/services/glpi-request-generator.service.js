@@ -105,11 +105,20 @@ async function generateCreateRequestWithAI(
     1=VPN Access, 2=Network Issues, 3=Software Installation, 4=Hardware Repair,
     5=Phone/Telecom, 6=Permissions & Access, 7=Database Issues, 8=Server Issues,
     9=Security Incidents, 10=Application Access/Onboarding, 11=System Integration, 12=General IT
+    
+    ### CATEGORY FOR SAP/SOLMAN:
+    - SAP/SolMan issues should use itilcategories_id: 3 (Software Installation) or 10 (Application Access/Onboarding) depending on context
+    - For SAP access/login issues: use 10 (Application Access/Onboarding)
+    - For SAP functionality/error issues: use 3 (Software Installation) or 11 (System Integration)
 
     ### GROUP MAPPING (_groups_id_assign):
     1=Network Team (VPN, Network, Internet, WiFi, Servers, Telecom)
-    2=Software Team (Software, Applications, Permissions, Database, Security, Integration)
+    2=Software Team (Software, Applications, Permissions, Database, Security, Integration, SAP, SolMan, ERP systems, Business software, Enterprise applications)
     3=Hardware Team (Laptops, Printers, Monitors, Peripherals, Hardware Repair)
+    
+    ### IMPORTANT: SAP/SOLMAN DETECTION:
+    - If the request mentions SAP, SolMan, SolMan Solution Manager, ERP, business software, enterprise applications, or any SAP-related issues (transactions, modules, reports, workflows, etc.), ALWAYS assign to Software Team (_groups_id_assign: 2)
+    - SAP-related keywords: "SAP", "SolMan", "Solution Manager", "ERP", "SAP FICO", "SAP MM", "SAP SD", "SAP HCM", "SAP BW", "SAP Basis", "SAP transaction", "SAP module", "SAP report", "SAP workflow", "SAP system", "SAP access", "SAP login", "SAP error", "SAP issue"
 
     ### URGENCY/IMPACT/PRIORITY LOGIC:
     - urgency: Analyze time sensitivity carefully:

@@ -409,52 +409,96 @@ class SLAEngineService {
         ? new Date(tracking.resolution_deadline)
         : null;
 
-      // Check if ticket was recently reassigned (within last 5 minutes)
+      // Check if ticket was recently reassigned (within last 30 minutes)
       // If reassigned and response wasn't met, reset response deadline for new assignee
-      const fiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
+      // Extended window to catch reassignments that happened a bit ago
+      const thirtyMinutesAgo = new Date(now.getTime() - 30 * 60 * 1000);
       const { data: recentReassignment } = await supabase
         .from("escalation_history")
         .select("created_at, to_user_id")
         .eq("ticket_id", ticketId)
         .eq("escalation_type", "reassign")
-        .gte("created_at", fiveMinutesAgo.toISOString())
+        .gte("created_at", thirtyMinutesAgo.toISOString())
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
 
       const wasRecentlyReassigned = recentReassignment !== null;
-      const responseWasNotMet =
-        !tracking.responded_at || tracking.response_status !== "met";
+      const resolutionWasNotMet =
+        !tracking.resolved_at || tracking.resolution_status !== "met";
 
-      // If ticket was recently reassigned and response wasn't met, reset response deadline
-      if (wasRecentlyReassigned && responseWasNotMet && currentSlaDefinition) {
+      // If ticket was recently reassigned and resolution wasn't met, reset resolution deadline
+      // Note: Response time is now same as resolution time (tickets are auto-assigned)
+      if (
+        wasRecentlyReassigned &&
+        resolutionWasNotMet &&
+        currentSlaDefinition
+      ) {
         const reassignmentTime = new Date(recentReassignment.created_at);
         console.log(
-          `Ticket ${ticketId} was reassigned at ${reassignmentTime.toISOString()}, resetting response deadline for new assignee`
+          `Ticket ${ticketId} was reassigned at ${reassignmentTime.toISOString()}, resetting resolution deadline for new assignee`
         );
 
-        // Calculate new response deadline from reassignment time
-        responseDeadline = this.calculateDeadline(
+        // Calculate new resolution deadline from reassignment time
+        let calculatedDeadline = this.calculateDeadline(
           reassignmentTime,
-          currentSlaDefinition.response_time,
+          currentSlaDefinition.resolution_time,
           currentSlaDefinition.business_hours_start || 9,
           currentSlaDefinition.business_hours_end || 17,
           currentSlaDefinition.business_days || [1, 2, 3, 4, 5]
         );
 
-        // Reset response status to pending (new assignee gets fresh start)
-        // Clear responded_at if it was set (since we're resetting)
+        // If the calculated deadline is in the past, recalculate from current time
+        // This ensures the new assignee gets a full SLA window
+        if (calculatedDeadline && new Date(calculatedDeadline) < now) {
+          console.log(
+            `⚠️  Calculated deadline (${calculatedDeadline?.toISOString()}) is in the past, recalculating from current time`
+          );
+          calculatedDeadline = this.calculateDeadline(
+            now,
+            currentSlaDefinition.resolution_time,
+            currentSlaDefinition.business_hours_start || 9,
+            currentSlaDefinition.business_hours_end || 17,
+            currentSlaDefinition.business_days || [1, 2, 3, 4, 5]
+          );
+        }
+
+        resolutionDeadline = calculatedDeadline;
+
+        // Also reset response deadline (since response_time = resolution_time now)
+        responseDeadline = this.calculateDeadline(
+          reassignmentTime,
+          currentSlaDefinition.resolution_time,
+          currentSlaDefinition.business_hours_start || 9,
+          currentSlaDefinition.business_hours_end || 17,
+          currentSlaDefinition.business_days || [1, 2, 3, 4, 5]
+        );
+
+        // If response deadline is also in the past, recalculate from current time
+        if (responseDeadline && new Date(responseDeadline) < now) {
+          responseDeadline = this.calculateDeadline(
+            now,
+            currentSlaDefinition.response_time,
+            currentSlaDefinition.business_hours_start || 9,
+            currentSlaDefinition.business_hours_end || 17,
+            currentSlaDefinition.business_days || [1, 2, 3, 4, 5]
+          );
+        }
+
+        // Reset resolution status to pending (new assignee gets fresh start)
+        // Clear resolved_at if it was set (since we're resetting)
         await supabase
           .from(SLA_TRACKING_TABLE)
           .update({
-            response_deadline: responseDeadline?.toISOString(),
-            response_status: "pending",
-            responded_at: null, // Clear previous response since we're resetting
+            resolution_deadline: resolutionDeadline?.toISOString(),
+            response_deadline: responseDeadline?.toISOString(), // Also reset response (they're equal now)
+            resolution_status: "pending",
+            resolved_at: null, // Clear previous resolution since we're resetting
           })
           .eq("ticket_id", ticketId);
 
         console.log(
-          `✅ Response deadline reset for reassigned ticket ${ticketId}. New deadline: ${responseDeadline?.toISOString()}`
+          `✅ Resolution deadline reset for reassigned ticket ${ticketId}. New deadline: ${resolutionDeadline?.toISOString()}`
         );
       }
 
@@ -518,16 +562,18 @@ class SLAEngineService {
 
       // Check if ticket has been responded to
       // If we just reset the deadline due to reassignment, responded_at should be null
+      // Note: Since tickets are auto-assigned, response is always instant, but we still track it
       let respondedAt =
-        wasRecentlyReassigned && responseWasNotMet
+        wasRecentlyReassigned && resolutionWasNotMet
           ? null // Reset responded_at if we just reset the deadline
           : tracking.responded_at
           ? new Date(tracking.responded_at)
           : null;
 
       // If we reset the deadline, start with pending status
+      // Response will be set to "met" immediately since ticket is auto-assigned
       let responseStatus =
-        wasRecentlyReassigned && responseWasNotMet
+        wasRecentlyReassigned && resolutionWasNotMet
           ? "pending"
           : tracking.response_status;
 
@@ -544,8 +590,8 @@ class SLAEngineService {
         ticket._users_id_assign && ticket._users_id_assign !== null;
 
       // If we just reset the deadline due to reassignment, don't mark as responded yet
-      // Give the new assignee time to respond
-      if (wasRecentlyReassigned && responseWasNotMet) {
+      // Give the new assignee time to respond (though response is instant due to auto-assignment)
+      if (wasRecentlyReassigned && resolutionWasNotMet) {
         // After reassignment, check if new assignee has responded
         // Only mark as responded if it's been assigned AND status is Processing+
         // AND it's been at least a few seconds since reassignment (to avoid immediate marking)
@@ -705,77 +751,10 @@ class SLAEngineService {
         ? new Date(tracking.resolution_deadline)
         : null;
 
-      // Check response deadline alerts
-      if (responseDeadline) {
-        const responseTimeRemaining = tracking.time_remaining_response || 0;
-        const responseTotal = slaDef.response_time || 0;
-        const responsePercentRemaining =
-          responseTotal > 0 ? (responseTimeRemaining / responseTotal) * 100 : 0;
-
-        // Check for breach first (regardless of status - we want to alert when breach happens)
-        if (now > responseDeadline && !tracking.responded_at) {
-          // Send alert to assigned user (if ticket is assigned)
-          if (assignedUserId) {
-            await this.sendAlert(
-              ticketId,
-              tracking.id,
-              "breached",
-              "response",
-              `Response SLA breached! Deadline was ${responseDeadline.toLocaleString()}`,
-              responseDeadline, // Pass the actual breach time (deadline)
-              assignedUserId // Send to assigned team member
-            );
-          }
-          // Also send alert to admins (assignedUserId = null means admin alert)
-          await this.sendAlert(
-            ticketId,
-            tracking.id,
-            "breached",
-            "response",
-            `Response SLA breached! Deadline was ${responseDeadline.toLocaleString()}`,
-            responseDeadline, // Pass the actual breach time (deadline)
-            null // Admin alert
-          );
-        }
-        // Check for warning/critical thresholds only if status is pending
-        else if (tracking.response_status === "pending") {
-          // Check for warning threshold
-          if (
-            responsePercentRemaining <= slaDef.warning_threshold &&
-            responsePercentRemaining > slaDef.critical_threshold
-          ) {
-            await this.sendAlert(
-              ticketId,
-              tracking.id,
-              "warning",
-              "response",
-              `Response SLA warning: ${Math.round(
-                responseTimeRemaining
-              )} minutes remaining`,
-              null,
-              assignedUserId // Send to assigned team member
-            );
-          }
-
-          // Check for critical threshold
-          if (
-            responsePercentRemaining <= slaDef.critical_threshold &&
-            responsePercentRemaining > 0
-          ) {
-            await this.sendAlert(
-              ticketId,
-              tracking.id,
-              "critical",
-              "response",
-              `Response SLA critical: ${Math.round(
-                responseTimeRemaining
-              )} minutes remaining`,
-              null,
-              assignedUserId // Send to assigned team member
-            );
-          }
-        }
-      }
+      // Response deadline alerts DISABLED
+      // Since tickets are auto-assigned, response is always instant (response_time = resolution_time)
+      // We only track resolution time now - no need for response time alerts
+      // if (responseDeadline) { ... }
 
       // Check resolution deadline alerts
       if (resolutionDeadline) {
@@ -788,19 +767,9 @@ class SLAEngineService {
 
         // Check for breach first (regardless of status - we want to alert when breach happens)
         if (now > resolutionDeadline && !tracking.resolved_at) {
-          // Send alert to assigned user (if ticket is assigned)
-          if (assignedUserId) {
-            await this.sendAlert(
-              ticketId,
-              tracking.id,
-              "breached",
-              "resolution",
-              `Resolution SLA breached! Deadline was ${resolutionDeadline.toLocaleString()}`,
-              resolutionDeadline, // Pass the actual breach time (deadline)
-              assignedUserId // Send to assigned team member
-            );
-          }
-          // Also send alert to admins (assignedUserId = null means admin alert)
+          // Send ONLY ONE breach alert per ticket (to admin)
+          // The deduplication in sendAlert will prevent duplicates
+          // If ticket is assigned, we can optionally send to assigned user too, but for now just send to admin
           await this.sendAlert(
             ticketId,
             tracking.id,
@@ -808,7 +777,7 @@ class SLAEngineService {
             "resolution",
             `Resolution SLA breached! Deadline was ${resolutionDeadline.toLocaleString()}`,
             resolutionDeadline, // Pass the actual breach time (deadline)
-            null // Admin alert
+            null // Admin alert (single alert per ticket)
           );
         }
         // Check for warning/critical thresholds only if status is pending
@@ -875,23 +844,45 @@ class SLAEngineService {
     assignedUserId = null
   ) {
     try {
-      // Check if similar alert was sent recently (within last hour) to the same recipient
-      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
-      const recentAlertsQuery = supabase
-        .from(SLA_ALERTS_TABLE)
-        .select("id")
-        .eq("ticket_id", ticketId)
-        .eq("alert_type", alertType)
-        .eq("alert_category", category)
-        .eq("assigned_user_id", assignedUserId) // Check for same recipient
-        .gte("sent_at", oneHourAgo.toISOString())
-        .limit(1);
+      // Check for duplicate alerts
+      // For breach alerts: Only send ONCE ever per ticket (regardless of recipient)
+      // For warning/critical alerts: Only send once per hour per recipient (to avoid spam)
+      if (alertType === "breached") {
+        // For breach alerts, check if ANY breach alert exists for this ticket (ever, any recipient)
+        // This ensures only ONE breach alert is created per ticket total
+        const { data: existingBreachAlerts } = await supabase
+          .from(SLA_ALERTS_TABLE)
+          .select("id")
+          .eq("ticket_id", ticketId)
+          .eq("alert_type", "breached")
+          .eq("alert_category", category)
+          .limit(1);
 
-      const { data: recentAlerts } = await recentAlertsQuery;
+        if (existingBreachAlerts && existingBreachAlerts.length > 0) {
+          console.log(
+            `⏭️  Skipping breach alert for ticket ${ticketId} - breach alert already exists for this ticket`
+          );
+          return;
+        }
+      } else {
+        // For warning/critical alerts, check per recipient (once per hour)
+        const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+        const { data: recentAlerts } = await supabase
+          .from(SLA_ALERTS_TABLE)
+          .select("id")
+          .eq("ticket_id", ticketId)
+          .eq("alert_type", alertType)
+          .eq("alert_category", category)
+          .eq("assigned_user_id", assignedUserId) // Check for same recipient
+          .gte("sent_at", oneHourAgo.toISOString())
+          .limit(1);
 
-      if (recentAlerts && recentAlerts.length > 0) {
-        // Don't send duplicate alerts to the same recipient
-        return;
+        if (recentAlerts && recentAlerts.length > 0) {
+          console.log(
+            `⏭️  Skipping ${alertType} alert for ticket ${ticketId} - alert sent recently (within 1 hour)`
+          );
+          return;
+        }
       }
 
       // For breach alerts, store the actual breach time (deadline) in metadata
@@ -1111,7 +1102,23 @@ class SLAEngineService {
    */
   async processTicketSla(ticketId) {
     try {
-      // Get ticket data
+      // Check if this ticket is in solman_tickets (SAP tickets)
+      // SAP tickets don't use SLA tracking - they're in a different table
+      const { data: solmanTicket } = await supabase
+        .from("solman_tickets")
+        .select("id")
+        .eq("id", ticketId)
+        .maybeSingle();
+
+      if (solmanTicket) {
+        // This is a SAP ticket - skip SLA processing
+        console.log(
+          `ℹ️  Skipping SLA processing for SAP ticket ${ticketId} (solman_tickets table)`
+        );
+        return null;
+      }
+
+      // Get ticket data from ticket_details table
       const { data: ticket, error: ticketError } = await supabase
         .from(TICKET_TABLE)
         .select("*")
@@ -1119,7 +1126,7 @@ class SLAEngineService {
         .single();
 
       if (ticketError || !ticket) {
-        console.error(`Ticket ${ticketId} not found`);
+        console.error(`Ticket ${ticketId} not found in ticket_details`);
         return null;
       }
 

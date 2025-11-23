@@ -889,6 +889,52 @@ export default function ChatInterface() {
           );
           console.log("📝 Formatted KB response length:", formatted.length);
         }
+        // Check if ticket was created (and no KB found)
+        else if (
+          (data.pipeline?.result?.action === "create" ||
+            data.pipeline?.result?.ticket_created) &&
+          !data.pipeline?.prevent_ticket_creation
+        ) {
+          console.log(
+            "✅ Ticket creation detected, formatting ticket response..."
+          );
+          const ticketId =
+            data.pipeline?.result?.ticket_id ||
+            data.pipeline?.result?.data?.id ||
+            data.pipeline?.result?.glpi_response?.id ||
+            "Pending";
+          const assignedToName =
+            data.pipeline?.result?.assigned_to_name ||
+            data.pipeline?.result?.assignedToName ||
+            null;
+
+          formatted = `## ✅ Ticket Created Successfully
+
+Your support ticket has been created:
+
+**Ticket ID:** #${ticketId}  
+**Status:** New  
+${
+  assignedToName
+    ? `**Assigned To:** ${assignedToName} (automatically assigned based on workload)`
+    : "**Assigned To:** Will be assigned shortly"
+}
+
+### What Happens Next?
+1. You'll receive a confirmation email within 5 minutes
+2. ${
+            assignedToName
+              ? `Support team member **${assignedToName}** has been automatically assigned`
+              : "A support team member will be assigned"
+          } based on workload
+3. You'll get your first update within 2 business hours
+
+### Need Immediate Help?
+- 📧 Email: helpdesk@powergrid.com
+- 📞 Phone: x5555
+
+We'll keep you updated on the progress of your ticket.`;
+        }
         // Check if this is a general query response (from self-service)
         else if (
           data.pipeline?.result?.action === "general" &&
