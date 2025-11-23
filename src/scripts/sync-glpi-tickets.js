@@ -9,7 +9,6 @@
  *   node src/scripts/sync-glpi-tickets.js --since-minutes 60
  *   node src/scripts/sync-glpi-tickets.js --max-tickets 500
  *   node src/scripts/sync-glpi-tickets.js --batch-size 50
- *   node src/scripts/sync-glpi-tickets.js --ticket-id 81
  *
  * Legacy options (for backward compatibility):
  *   node src/scripts/sync-glpi-tickets.js --since "2024-01-01T00:00:00Z"
@@ -46,7 +45,6 @@ async function main() {
   const args = process.argv.slice(2);
 
   // Parse arguments
-  const ticketIdArg = args.find((arg) => arg.startsWith("--ticket-id="));
   const sinceMinutesArg = args.find((arg) => arg.startsWith("--since-minutes="));
   const maxTicketsArg = args.find((arg) => arg.startsWith("--max-tickets="));
   const batchSizeArg = args.find((arg) => arg.startsWith("--batch-size="));
@@ -54,46 +52,6 @@ async function main() {
   // Legacy arguments (for backward compatibility)
   const sinceArg = args.find((arg) => arg.startsWith("--since="));
   const limitArg = args.find((arg) => arg.startsWith("--limit="));
-
-  // If ticket ID is specified, sync only that ticket
-  if (ticketIdArg) {
-    const ticketId = parseInt(ticketIdArg.split("=")[1]);
-    
-    if (isNaN(ticketId)) {
-      console.error("❌ Invalid ticket ID. Please provide a valid number.");
-      process.exit(1);
-    }
-
-    console.log(`🎫 Syncing single ticket: ${ticketId}`);
-    console.log("");
-
-    try {
-      const result = await glpiPollingService.syncTicketById(ticketId);
-      
-      if (result.success) {
-        console.log("");
-        console.log("✅ Ticket synced successfully!");
-        console.log(`   Ticket ID: ${result.ticket_id}`);
-        console.log(`   Action: ${result.action}`);
-        process.exit(0);
-      } else {
-        console.log("");
-        console.error("❌ Failed to sync ticket:");
-        console.error(`   Ticket ID: ${result.ticket_id}`);
-        console.error(`   Error: ${result.error}`);
-        process.exit(1);
-      }
-    } catch (error) {
-      console.error("❌ Sync failed:", error);
-      console.error("Error details:", error.message);
-      if (error.stack) {
-        console.error("Stack trace:", error.stack);
-      }
-      process.exit(1);
-    }
-    
-    return; // Exit early for single ticket sync
-  }
 
   // Convert legacy --since to --since-minutes if needed
   let sinceMinutes = sinceMinutesArg
