@@ -141,8 +141,8 @@ export default function SupportEmployeeDashboard() {
             ? 6
             : 1,
         status_label: ticket.status || "New",
-        requesttypes_id: 8, // GLPI
-        requesttypes_label: "GLPI Website",
+        requesttypes_id: 9, 
+        requesttypes_label: "Solman",
         priority_id:
           ticket.priority === "Very High"
             ? 5
@@ -306,6 +306,7 @@ export default function SupportEmployeeDashboard() {
         chat: 7,
         email: 2,
         glpi: 8,
+        solman: 9,
       };
       if (sourceMap[filterSource]) {
         filtered = filtered.filter(
@@ -365,10 +366,12 @@ export default function SupportEmployeeDashboard() {
   };
 
   const getSourceLabel = (requesttypesId) => {
+    // Check if this is a Solman ticket first
     const sources = {
       2: "Email",
       7: "Chat",
       8: "GLPI",
+      9: "Solman",
     };
     return sources[requesttypesId] || "Unknown";
   };
@@ -607,6 +610,7 @@ export default function SupportEmployeeDashboard() {
           ) : (
             <div className="divide-y divide-gray-200">
               {filteredTickets.map((ticket) => (
+                console.log(ticket),
                 <motion.div
                   key={ticket.id}
                   initial={{ opacity: 0, y: 10 }}
@@ -628,7 +632,7 @@ export default function SupportEmployeeDashboard() {
                           {ticket.status_label || "Unknown"}
                         </span>
                         <span className="px-2 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-700">
-                          {getSourceLabel(ticket.requesttypes_id)}
+                          {getSourceLabel(ticket.requesttypes_id, ticket)}
                         </span>
                       </div>
                       <p className="text-sm text-gray-600 line-clamp-2">
@@ -662,6 +666,9 @@ export default function SupportEmployeeDashboard() {
           <EnhancedTicketDetail
             ticket={selectedTicket}
             onClose={handleCloseOverlay}
+            source={
+              selectedTicket?.requesttypes_label
+            }
           />
         )}
       </AnimatePresence>

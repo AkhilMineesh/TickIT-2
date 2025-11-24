@@ -80,25 +80,46 @@ const canUserResolveTicket = (user, ticket) => {
 
   // Admins and super admins can always resolve
   const userRole = user.role?.toLowerCase();
-  if (
-    userRole === "admin" ||
-    userRole === "super admin" ||
-    userRole === "super_admin"
-  ) {
-    return true;
-  }
 
   // Support employees can resolve tickets assigned to them
-  if (userRole === "support employee" || userRole === "support_employee") {
+  if (userRole === "support employee") {
     const assignedUserId =
       ticket._users_id_assign ||
       ticket.assigned_to_user_id ||
       ticket.assigned_to;
-    return (
-      assignedUserId === user.user_id ||
-      assignedUserId === user.email ||
-      assignedUserId === user.username
-    );
+    
+    // For Solman tickets, assigned_to is a text field that might contain user_id, email, or username
+    // Convert all to strings for reliable comparison
+    const assignedUserIdStr = assignedUserId ? String(assignedUserId).trim() : null;
+    const userUserIdStr = user.user_id ? String(user.user_id).trim() : null;
+    const userEmailStr = user.email ? String(user.email).trim().toLowerCase() : null;
+    const userUsernameStr = user.username ? String(user.username).trim() : null;
+    
+    // Also check the original values in case they match without conversion
+    const matches = 
+      (assignedUserIdStr && userUserIdStr  === userUserIdStr) ||
+      (assignedUserIdStr && userEmailStr && assignedUserIdStr.toLowerCase() === userEmailStr) ||
+      (assignedUserIdStr && userUsernameStr && assignedUserIdStr.toLowerCase() === userUsernameStr.toLowerCase()) ||
+      (assignedUserId && user.user_id && String(assignedUserId) === String(user.user_id)) ||
+      (assignedUserId && user.email && String(assignedUserId).toLowerCase() === String(user.email).toLowerCase()) ||
+      (assignedUserId && user.username && String(assignedUserId).toLowerCase() === String(user.username).toLowerCase());
+    
+    console.log("canUserResolveTicket - Assignment check:", {
+      isSolman: ticket._is_solman || ticket._source === "solman",
+      assignedUserId,
+      assignedUserIdStr,
+      user: {
+        user_id: user.user_id,
+        user_id_str: userUserIdStr,
+        email: user.email,
+        email_str: userEmailStr,
+        username: user.username,
+        username_str: userUsernameStr,
+      },
+      matches,
+    });
+    
+    return matches;
   }
 
   return false;
@@ -204,16 +225,19 @@ export default function EnhancedTicketDetail({
 
   // Debug logging to help diagnose button visibility
   useEffect(() => {
-    const isAssigned = ticket._users_id_assign || ticket.assigned_to_user_id;
+    const isAssigned = ticket._users_id_assign || ticket.assigned_to_user_id || ticket.assigned_to;
     console.log("EnhancedTicketDetail - Button visibility check:", {
       ticketId: id,
       status: currentStatus,
       isResolved,
       canResolve,
+      isSolman: ticket._is_solman || ticket._source === "solman",
       user: {
         user_id: user?.user_id,
         role: user?.role,
         team_id: user?.team_id,
+        email: user?.email,
+        username: user?.username,
       },
       ticket: {
         _groups_assign_id: ticket._groups_assign_id,
@@ -222,6 +246,7 @@ export default function EnhancedTicketDetail({
         itilcategory_id: ticket.itilcategory_id,
         _users_id_assign: ticket._users_id_assign,
         assigned_to_user_id: ticket.assigned_to_user_id,
+        assigned_to: ticket.assigned_to,
         isAssigned: isAssigned,
       },
       willShowResolveButton: !isResolved && canResolve,
