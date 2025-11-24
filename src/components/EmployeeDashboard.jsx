@@ -272,7 +272,7 @@ export default function EmployeeDashboard() {
               : 1,
           status_label: ticket.status || "New",
           requesttypes_id: 8, // GLPI
-          requesttypes_label: "GLPI Website",
+          requesttypes_label: "Solman",
           priority_id:
             ticket.priority === "Very High" || ticket.priority === "Critical"
               ? 5

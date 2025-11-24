@@ -1782,7 +1782,7 @@ export default function AdminDashboard() {
       status_label: statusInfo.label,
       // Request type (Solman tickets are GLPI)
       requesttypes_id: 8,
-      requesttypes_label: "GLPI Website",
+      requesttypes_label: "Solman",
       // Urgency (default to Medium)
       urgency_id: 3,
       urgency_label: "Medium",
