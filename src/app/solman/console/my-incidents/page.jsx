@@ -28,17 +28,9 @@ function MyIncidentsContent() {
   useEffect(() => {
     fetchTickets();
 
-    // Get current user for filtering
-    const userStr =
-      typeof window !== "undefined"
-        ? localStorage.getItem("tickit_user")
-        : null;
-    const user = userStr ? JSON.parse(userStr) : null;
-    const userId = user?.user_id ? String(user.user_id) : null;
-
-    if (!userId || !supabase) {
+    if (!supabase) {
       console.warn(
-        "My Incidents: User or Supabase client not available for realtime subscription"
+        "My Incidents: Supabase client not available for realtime subscription"
       );
       // Fallback to polling if realtime is not available
       const interval = setInterval(fetchTickets, 15000);
@@ -46,21 +38,20 @@ function MyIncidentsContent() {
     }
 
     console.log(
-      "My Incidents: Setting up Realtime subscription for user:",
-      userId
+      "My Incidents: Setting up Realtime subscription for all Solman tickets"
     );
 
     // Set up Supabase Realtime subscription for solman_tickets table
-    // Listen for INSERT, UPDATE, and DELETE events
+    // Listen for INSERT, UPDATE, and DELETE events for ALL tickets (no filtering)
     const channel = supabase
-      .channel(`solman_tickets_${userId}`)
+      .channel(`solman_tickets_all`)
       .on(
         "postgres_changes",
         {
           event: "*", // Listen to all events (INSERT, UPDATE, DELETE)
           schema: "public",
           table: "solman_tickets",
-          filter: `assigned_to=eq.${userId}`, // Only listen to tickets assigned to this user
+          // No filter - listen to all Solman ticket changes
         },
         (payload) => {
           console.log(
@@ -138,54 +129,17 @@ function MyIncidentsContent() {
       console.log("My Incidents: Fetching tickets for user_id:", user.user_id);
       console.log("My Incidents: User object:", user);
 
-      // Fetch ONLY tickets assigned to the logged-in user from solman_tickets table
-      // Try both string and number formats for user_id
-      const userId = String(user.user_id); // Ensure it's a string for comparison
-      const response = await fetch(`/api/solman/tickets?assigned_to=${userId}`);
+      // Fetch ALL tickets from solman_tickets table (no filtering by assigned_to)
+      // All users can view all Solman tickets in the organization
+      const response = await fetch("/api/solman/tickets");
       const result = await response.json();
 
       console.log("My Incidents: API response:", result);
-      console.log("My Incidents: Filter used - assigned_to:", userId);
+      console.log("My Incidents: Fetching all Solman tickets (no assigned_to filter)");
 
       if (response.ok) {
         const tickets = result.tickets || [];
         console.log(`My Incidents: Found ${tickets.length} tickets`);
-
-        // Log ticket details for debugging
-        if (tickets.length > 0) {
-          console.log("My Incidents: Sample ticket:", tickets[0]);
-          console.log(
-            "My Incidents: Ticket assigned_to values:",
-            tickets.map((t) => t.assigned_to)
-          );
-        } else {
-          console.log(
-            "My Incidents: No tickets found. Checking if any tickets exist..."
-          );
-          // Fetch all tickets to see if any exist
-          const allTicketsResponse = await fetch("/api/solman/tickets");
-          const allTicketsResult = await allTicketsResponse.json();
-          if (allTicketsResponse.ok) {
-            console.log(
-              `My Incidents: Total tickets in database: ${
-                allTicketsResult.tickets?.length || 0
-              }`
-            );
-            if (
-              allTicketsResult.tickets &&
-              allTicketsResult.tickets.length > 0
-            ) {
-              console.log(
-                "My Incidents: Sample unassigned ticket:",
-                allTicketsResult.tickets[0]
-              );
-              console.log(
-                "My Incidents: All assigned_to values:",
-                allTicketsResult.tickets.map((t) => t.assigned_to)
-              );
-            }
-          }
-        }
 
         setTickets(tickets);
       } else {
