@@ -207,7 +207,19 @@ export default function EmployeeDashboard() {
           return;
         }
 
-        // Fetch tickets from ticket_details table
+        // Get user's glpi_id for filtering
+        const userGlpiId = currentUser.glpi_id;
+        
+        if (!userGlpiId) {
+          console.warn("User glpi_id not available, skipping ticket fetch");
+          setTickets([]);
+          setSearchResults([]);
+          setError(null);
+          setLoading(false);
+          return;
+        }
+
+        // Fetch tickets from ticket_details table - only tickets requested by this user
         const { data: ticketDetailsData, error: fetchError } = await supabase
           .from("ticket_details")
           .select(
@@ -221,6 +233,7 @@ export default function EmployeeDashboard() {
             )
           `
           )
+          .eq("_users_requester_id", userGlpiId)
           .order("created_at", { ascending: false });
 
         if (fetchError) {
@@ -317,7 +330,7 @@ export default function EmployeeDashboard() {
           "EmployeeDashboard: Loading tickets for employee (all time)"
         );
         console.log(
-          `EmployeeDashboard: Found ${ticketDetailsData?.length || 0} ticket_details and ${normalizedSolmanTickets.length} solman_tickets (total: ${allTickets.length} tickets)`
+          `EmployeeDashboard: Found ${ticketDetailsData?.length || 0} ticket_details (filtered by requester glpi_id: ${userGlpiId}) and ${normalizedSolmanTickets.length} solman_tickets (total: ${allTickets.length} tickets)`
         );
         setTickets(allTickets);
 
