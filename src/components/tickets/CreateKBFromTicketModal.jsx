@@ -159,7 +159,8 @@ Add any additional context, related articles, or helpful resources here.
         .map((tag) => tag.trim())
         .filter((tag) => tag.length > 0);
 
-      const response = await fetch("/api/knowledge-base/articles", {
+      // Use the from-ticket endpoint which allows employees to create KB articles
+      const response = await fetch("/api/knowledge-base/articles/from-ticket", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -216,7 +217,7 @@ Add any additional context, related articles, or helpful resources here.
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black bg-opacity-10 p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-transparent p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}

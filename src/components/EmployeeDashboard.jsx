@@ -207,9 +207,8 @@ export default function EmployeeDashboard() {
           return;
         }
 
-        // Fetch all tickets from Supabase (no glpi_id required)
-        // Employee Dashboard shows all tickets - no filtering by requester
-        const { data, error: fetchError } = await supabase
+        // Fetch tickets from ticket_details table
+        const { data: ticketDetailsData, error: fetchError } = await supabase
           .from("ticket_details")
           .select(
             `
@@ -224,43 +223,127 @@ export default function EmployeeDashboard() {
           )
           .order("created_at", { ascending: false });
 
-        const fetchedTickets = data || [];
-
         if (fetchError) {
-          console.error("Supabase error:", fetchError);
+          console.error("Supabase error fetching ticket_details:", fetchError);
           throw fetchError;
         }
+
+        // Fetch Solman tickets raised by this user
+        // Match by requester_email or requester_name
+        const userEmail = currentUser.email?.toLowerCase() || '';
+        const userName = currentUser.full_name || currentUser.username || '';
+        
+        const { data: solmanTicketsData, error: solmanError } = await supabase
+          .from("solman_tickets")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (solmanError) {
+          console.error("Error fetching solman_tickets:", solmanError);
+        }
+
+        // Filter Solman tickets by requester (email or name matching current user)
+        const userSolmanTickets = (solmanTicketsData || []).filter((ticket) => {
+          const ticketRequesterEmail = (ticket.requester_email || '').toLowerCase();
+          const ticketRequesterName = (ticket.requester_name || '').toLowerCase();
+          return (
+            (userEmail && ticketRequesterEmail === userEmail) ||
+            (userName && ticketRequesterName === userName.toLowerCase())
+          );
+        });
+
+        // Normalize Solman tickets to match ticket_details structure
+        const normalizedSolmanTickets = userSolmanTickets.map((ticket) => ({
+          ...ticket,
+          id: ticket.id,
+          name: ticket.title || ticket.name,
+          content: ticket.description || ticket.content || ticket.title,
+          status_id:
+            ticket.status === "New"
+              ? 1
+              : ticket.status === "Processing"
+              ? 2
+              : ticket.status === "Pending"
+              ? 4
+              : ticket.status === "Solved"
+              ? 5
+              : ticket.status === "Closed"
+              ? 6
+              : 1,
+          status_label: ticket.status || "New",
+          requesttypes_id: 8, // GLPI
+          requesttypes_label: "GLPI Website",
+          priority_id:
+            ticket.priority === "Very High" || ticket.priority === "Critical"
+              ? 5
+              : ticket.priority === "High"
+              ? 4
+              : ticket.priority === "Medium"
+              ? 3
+              : ticket.priority === "Low"
+              ? 2
+              : ticket.priority === "Very Low"
+              ? 1
+              : 3,
+          priority_label: ticket.priority || "Medium",
+          itilcategory_label: ticket.category || ticket.incident_type || "Uncategorized",
+          _users_id_assign: ticket.assigned_to,
+          _users_requester_id: null, // Solman tickets don't have this field
+          _users_requester_label: ticket.requester_name || ticket.requester_email || "Unknown",
+          users: ticket.requester_name || ticket.requester_email
+            ? {
+                full_name: ticket.requester_name || ticket.requester_email,
+                email: ticket.requester_email || null,
+              }
+            : null,
+          _source: "solman",
+          _is_solman: true,
+        }));
+
+        // Merge both ticket sources
+        const allTickets = [
+          ...(ticketDetailsData || []),
+          ...normalizedSolmanTickets,
+        ];
+
+        // Sort by created_at (most recent first)
+        allTickets.sort((a, b) => {
+          const dateA = new Date(a.created_at);
+          const dateB = new Date(b.created_at);
+          return dateB - dateA;
+        });
+
         console.log(
-          "EmployeeDashboard: Loading ticket_details for employee (all time)"
+          "EmployeeDashboard: Loading tickets for employee (all time)"
         );
         console.log(
-          `EmployeeDashboard: Found ${fetchedTickets.length} tickets`
+          `EmployeeDashboard: Found ${ticketDetailsData?.length || 0} ticket_details and ${normalizedSolmanTickets.length} solman_tickets (total: ${allTickets.length} tickets)`
         );
-        setTickets(fetchedTickets);
+        setTickets(allTickets);
 
         // Log ticket assignments for debugging
-        if (fetchedTickets.length > 0) {
+        if (allTickets.length > 0) {
           console.log("EmployeeDashboard: Ticket assignments:");
-          fetchedTickets.forEach((t) => {
-            console.log(`  Ticket #${t.id}: ${t.name}`);
-            console.log(`    Requester ID: ${t._users_requester_id}`);
+          allTickets.forEach((t) => {
+            console.log(`  Ticket #${t.id}: ${t.name} (${t._source || 'ticket_details'})`);
+            console.log(`    Requester ID: ${t._users_requester_id || t._users_requester_label || 'N/A'}`);
             console.log(
               `    Assigned to: ${t._users_id_assign || "Unassigned"}`
             );
             console.log(`    Status: ${t.status_label || t.status_id}`);
-            console.log(`    Updated: ${t.updated_at}`);
+            console.log(`    Updated: ${t.updated_at || t.created_at}`);
           });
         } else {
           console.log("EmployeeDashboard: No tickets found");
         }
         // Initialize search results with time filter applied
         const filteredForSearch = filterTicketsByTimeRange(
-          fetchedTickets,
+          allTickets,
           searchTimeRange
         );
         setSearchResults(filteredForSearch);
 
-        if (fetchedTickets.length === 0) {
+        if (allTickets.length === 0) {
           setError(null); // No error, just no data
         }
       } catch (err) {
@@ -302,8 +385,7 @@ export default function EmployeeDashboard() {
     // Auto-refresh every 30 seconds to catch reassignments and status updates
     interval = setInterval(fetchTickets, 30000);
 
-    // Real-time subscription for ticket updates (reassignments, status changes)
-    // Listen to all ticket updates - fetchTickets will filter appropriately
+    // Real-time subscription for ticket_details updates
     ticketSubscription = supabase
       .channel(`employee-ticket-updates`)
       .on(
@@ -314,7 +396,7 @@ export default function EmployeeDashboard() {
           table: "ticket_details",
         },
         (payload) => {
-          console.log("EmployeeDashboard: Real-time ticket update detected:", {
+          console.log("EmployeeDashboard: Real-time ticket_details update detected:", {
             event: payload.eventType,
             ticketId: payload.new?.id || payload.old?.id,
           });
@@ -322,6 +404,31 @@ export default function EmployeeDashboard() {
           // Force immediate refresh when any change is detected
           console.log(
             "EmployeeDashboard: Refreshing tickets due to real-time update..."
+          );
+          fetchTickets();
+        }
+      )
+      .subscribe();
+
+    // Real-time subscription for solman_tickets updates
+    const solmanSubscription = supabase
+      .channel(`employee-solman-ticket-updates`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*", // Listen to ALL events (INSERT, UPDATE, DELETE)
+          schema: "public",
+          table: "solman_tickets",
+        },
+        (payload) => {
+          console.log("EmployeeDashboard: Real-time solman_tickets update detected:", {
+            event: payload.eventType,
+            ticketId: payload.new?.id || payload.old?.id,
+          });
+
+          // Force immediate refresh when any change is detected
+          console.log(
+            "EmployeeDashboard: Refreshing tickets due to Solman ticket update..."
           );
           fetchTickets();
         }

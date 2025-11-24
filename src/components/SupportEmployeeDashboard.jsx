@@ -73,15 +73,21 @@ export default function SupportEmployeeDashboard() {
       // Fetch tickets from ticket_details table assigned to this user
       // Note: _users_id_assign might be bigint (GLPI ID) or text (user_id)
       // To avoid glpi_id dependency, fetch all tickets and filter client-side
-      const { data: allTicketDetails, error: ticketsError } = await supabase
-        .from("ticket_details")
-        .select(
-          `
-            *,
-            users: _users_requester_id ( full_name, email )
-          `
-        )
-        .order("created_at", { ascending: false });
+      let allTicketDetails = [];
+      let ticketsError = null;
+      
+      try {
+        const result = await supabase
+          .from("ticket_details")
+          .select("*")
+          .order("created_at", { ascending: false });
+        
+        allTicketDetails = result.data || [];
+        ticketsError = result.error;
+      } catch (err) {
+        console.error("Error fetching ticket_details:", err);
+        ticketsError = err;
+      }
 
       // Filter tickets client-side to match user_id, email, or username
       // This avoids glpi_id dependency and works with both bigint and text assignments
@@ -99,24 +105,18 @@ export default function SupportEmployeeDashboard() {
 
       if (ticketsError) {
         console.error("Error fetching ticket_details:", ticketsError);
+        // Continue execution even if there's an error - we'll just have an empty array
       }
 
-      // Fetch tickets from solman_tickets table assigned to this user
-      // assigned_to is a text field, so we'll fetch all and filter client-side
-      // to match user_id, email, or username
+      // Fetch all tickets from solman_tickets table (no filtering by assigned_to)
+      // All users can view all Solman tickets in the organization
       const { data: allSolmanTickets, error: solmanError } = await supabase
         .from("solman_tickets")
         .select("*")
-        .not("assigned_to", "is", null)
         .order("created_at", { ascending: false });
 
-      // Filter solman tickets where assigned_to matches user_id, email, or username
-      const solmanTickets = (allSolmanTickets || []).filter(
-        (ticket) =>
-          ticket.assigned_to === userId ||
-          ticket.assigned_to === userEmail ||
-          ticket.assigned_to === username
-      );
+      // Use all Solman tickets (no filtering)
+      const solmanTickets = allSolmanTickets || [];
 
       if (solmanError) {
         console.error("Error fetching solman_tickets:", solmanError);
@@ -188,7 +188,7 @@ export default function SupportEmployeeDashboard() {
           myAssignedTickets?.length || 0
         } ticket_details and ${
           normalizedSolmanTickets.length
-        } solman_tickets (total: ${allTickets.length} assigned tickets)`
+        } solman_tickets (total: ${allTickets.length} tickets)`
       );
     } catch (error) {
       console.error("Error:", error);
@@ -241,17 +241,9 @@ export default function SupportEmployeeDashboard() {
           table: "solman_tickets",
         },
         (payload) => {
-          // Check if the assigned_to matches the user
-          const assignedTo =
-            payload.new?.assigned_to || payload.old?.assigned_to;
-          if (
-            assignedTo === user.user_id ||
-            assignedTo === user.email ||
-            assignedTo === user.username
-          ) {
-            console.log("Solman ticket updated (real-time):", payload);
-            fetchTickets();
-          }
+          // Listen to all Solman ticket changes (no filtering)
+          console.log("Solman ticket updated (real-time):", payload);
+          fetchTickets();
         }
       )
       .subscribe();

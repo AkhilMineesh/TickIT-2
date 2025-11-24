@@ -97,7 +97,7 @@ export default function AdminDashboard() {
   // Use ref to track last loaded user to prevent infinite loops
   const lastLoadedUserRef = useRef(null);
   const lastLoadedTeamRef = useRef(null); // Track last loaded team data
-  const lastTicketsKeyRef = useRef(null); // Track last tickets key to prevent unnecessary updates
+  const lastTicketsKeyRef = useRef(null); // Track last tickets key and data to prevent unnecessary updates
 
   const user = getUser();
 
@@ -202,6 +202,64 @@ export default function AdminDashboard() {
     [supabase]
   );
 
+  // Fetch breach alerts to determine which tickets are breached
+  // Defined before fetchTickets so it can be used in fetchTickets dependencies
+  const fetchBreachAlerts = useCallback(
+    async (ticketIds) => {
+      if (!supabase || !ticketIds || ticketIds.length === 0) return;
+
+      try {
+        const batchSize = 100;
+        const breachMap = {};
+
+        for (let i = 0; i < ticketIds.length; i += batchSize) {
+          const batch = ticketIds.slice(i, i + batchSize);
+          const { data, error } = await supabase
+            .from("sla_alerts")
+            .select("ticket_id")
+            .eq("alert_type", "breached")
+            .eq("alert_category", "resolution")
+            .in("ticket_id", batch);
+
+          if (error) {
+            console.error(
+              `Error fetching breach alerts for batch ${i}:`,
+              error
+            );
+            continue;
+          }
+
+          if (data) {
+            data.forEach((alert) => {
+              breachMap[alert.ticket_id] = true;
+            });
+          }
+        }
+
+        // Only update if data actually changed (prevent unnecessary re-renders)
+        setBreachAlertsMap((prev) => {
+          const prevKeys = Object.keys(prev).sort().join(",");
+          const newKeys = Object.keys(breachMap).sort().join(",");
+          if (prevKeys === newKeys) {
+            // Check if any values changed
+            let hasChanges = false;
+            for (const key in breachMap) {
+              if (prev[key] !== breachMap[key]) {
+                hasChanges = true;
+                break;
+              }
+            }
+            return hasChanges ? breachMap : prev;
+          }
+          return breachMap;
+        });
+      } catch (err) {
+        console.error("Error fetching breach alerts:", err);
+      }
+    },
+    [supabase]
+  );
+
   // Fetch tickets function (reusable)
   const fetchTickets = useCallback(
     async (forceRefresh = false) => {
@@ -219,7 +277,13 @@ export default function AdminDashboard() {
       }
 
       isFetchingRef.current = true;
-      setLoading(true);
+      // Only set loading if not already loading to prevent unnecessary re-renders
+      setLoading((prevLoading) => {
+        if (prevLoading) {
+          return prevLoading; // Already loading, don't trigger re-render
+        }
+        return true;
+      });
 
       if (!supabase) {
         setLoading(false);
@@ -281,31 +345,18 @@ export default function AdminDashboard() {
           );
         }
 
-        // Fetch tickets from solman_tickets table
+        // Fetch all tickets from solman_tickets table (no filtering)
+        // All admins can view all Solman tickets in the organization
         let solmanTicketsQuery = supabase.from("solman_tickets").select("*");
 
-        // Filter solman_tickets by admin's group_id matching solman_tickets.group_assigned_id
-        if (shouldFilterByGroup) {
-          // When filtering by group, fetch ALL tickets for that group (no date restriction)
-          solmanTicketsQuery = solmanTicketsQuery.eq(
-            "group_assigned_id",
-            userGroupId
-          );
-          console.log(
-            "AdminDashboard: Filtering solman_tickets by group_assigned_id:",
-            userGroupId,
-            "(all time, no date filter)"
-          );
-        } else {
-          // For super admins, limit to last 30 days
-          solmanTicketsQuery = solmanTicketsQuery.gte(
-            "created_at",
-            startDate.toISOString()
-          );
-          console.log(
-            "AdminDashboard: Loading solman_tickets for super admin (last 30 days)"
-          );
-        }
+        // For all admins, limit to last 30 days for performance
+        solmanTicketsQuery = solmanTicketsQuery.gte(
+          "created_at",
+          startDate.toISOString()
+        );
+        console.log(
+          "AdminDashboard: Loading all solman_tickets (last 30 days, no group filter)"
+        );
 
         // Execute both queries in parallel
         const [ticketDetailsResult, solmanTicketsResult] = await Promise.all([
@@ -393,7 +444,6 @@ export default function AdminDashboard() {
           ...normalizedSolmanTickets,
         ];
 
-        console.log("All tickets data:", allTicketsData);
         // Additional client-side filtering by team (for category-based matching)
         if (shouldFilterByTeam) {
           allTicketsData = allTicketsData.filter((ticket) =>
@@ -421,9 +471,24 @@ export default function AdminDashboard() {
               }`
             : "empty";
 
-        if (ticketsKey !== lastTicketsKeyRef.current) {
+        // Use JSON.stringify to compare actual content, not just length/IDs
+        const dataString = JSON.stringify(
+          allTicketsData.map((t) => ({
+            id: t.id,
+            status_id: t.status_id,
+            updated_at: t.updated_at,
+          }))
+        );
+        const lastDataString = lastTicketsKeyRef.current?.dataString;
+
+        if (dataString !== lastDataString) {
           setAllTickets(allTicketsData);
-          lastTicketsKeyRef.current = ticketsKey;
+          lastTicketsKeyRef.current = { ticketsKey, dataString };
+        } else {
+          // Data hasn't changed, skip state update to prevent re-render
+          console.log(
+            "AdminDashboard: Ticket data unchanged, skipping state update"
+          );
         }
         lastLoadedUserRef.current = userKey;
 
@@ -493,7 +558,26 @@ export default function AdminDashboard() {
                 Object.keys(reassignmentMap).length
               } tickets that have been reassigned`
             );
-            setReassignmentMap(reassignmentMap);
+            // Only update if data actually changed (prevent unnecessary re-renders)
+            setReassignmentMap((prev) => {
+              const prevKeys = Object.keys(prev).sort().join(",");
+              const newKeys = Object.keys(reassignmentMap).sort().join(",");
+              if (prevKeys === newKeys) {
+                // Check if any values changed
+                let hasChanges = false;
+                for (const key in reassignmentMap) {
+                  if (
+                    JSON.stringify(prev[key]) !==
+                    JSON.stringify(reassignmentMap[key])
+                  ) {
+                    hasChanges = true;
+                    break;
+                  }
+                }
+                return hasChanges ? reassignmentMap : prev;
+              }
+              return reassignmentMap;
+            });
           }
         }
 
@@ -509,60 +593,62 @@ export default function AdminDashboard() {
         isFetchingRef.current = false;
       }
     },
-    [userKey, userTeamId, userGroupId, userRole, supabase, fetchSlaTrackingData]
+    [
+      userKey,
+      userTeamId,
+      userGroupId,
+      userRole,
+      fetchSlaTrackingData,
+      fetchBreachAlerts,
+    ]
   );
 
   // Load all tickets once (30 days) and filter client-side
   // Fetches from both ticket_details and solman_tickets tables
   useEffect(() => {
-    fetchTickets();
+    // Only fetch if userKey exists and hasn't been loaded yet
+    if (
+      userKey &&
+      lastLoadedUserRef.current !== userKey &&
+      !isFetchingRef.current
+    ) {
+      fetchTickets();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userKey, userTeamId]); // Only reload when user key or team ID changes
-
-  // Fetch breach alerts to determine which tickets are breached
-  const fetchBreachAlerts = useCallback(
-    async (ticketIds) => {
-      if (!supabase || !ticketIds || ticketIds.length === 0) return;
-
-      try {
-        const batchSize = 100;
-        const breachMap = {};
-
-        for (let i = 0; i < ticketIds.length; i += batchSize) {
-          const batch = ticketIds.slice(i, i + batchSize);
-          const { data, error } = await supabase
-            .from("sla_alerts")
-            .select("ticket_id")
-            .eq("alert_type", "breached")
-            .eq("alert_category", "resolution")
-            .in("ticket_id", batch);
-
-          if (error) {
-            console.error(
-              `Error fetching breach alerts for batch ${i}:`,
-              error
-            );
-            continue;
-          }
-
-          if (data) {
-            data.forEach((alert) => {
-              breachMap[alert.ticket_id] = true;
-            });
-          }
-        }
-
-        setBreachAlertsMap(breachMap);
-      } catch (err) {
-        console.error("Error fetching breach alerts:", err);
-      }
-    },
-    [supabase]
-  );
+  }, [userKey, userTeamId]); // Only depend on userKey and userTeamId - fetchTickets is stable via useCallback
 
   // Periodically refresh SLA tracking data and process SLA to catch breaches in real-time
+  // Use ref to track if we've set up the interval to prevent multiple setups
+  const slaIntervalRef = useRef(null);
+  const ticketsLengthRef = useRef(0);
+  const slaSetupRef = useRef(false);
+
   useEffect(() => {
-    if (!allTickets || allTickets.length === 0) return;
+    // Only re-run if tickets length actually changed AND we haven't set up the interval yet
+    if (allTickets.length === ticketsLengthRef.current && slaSetupRef.current) {
+      return; // Already set up with same ticket count, skip
+    }
+
+    ticketsLengthRef.current = allTickets.length;
+
+    if (!allTickets || allTickets.length === 0) {
+      // Clear interval if no tickets
+      if (slaIntervalRef.current) {
+        clearInterval(slaIntervalRef.current);
+        slaIntervalRef.current = null;
+        slaSetupRef.current = false;
+      }
+      return;
+    }
+
+    // Clear any existing interval before setting up a new one
+    if (slaIntervalRef.current) {
+      clearInterval(slaIntervalRef.current);
+      slaIntervalRef.current = null;
+    }
+
+    // Mark as set up to prevent multiple setups
+    slaSetupRef.current = true;
 
     // Refresh SLA tracking and process SLA for all active tickets
     const refreshAndProcessSLA = async () => {
@@ -572,10 +658,6 @@ export default function AdminDashboard() {
       const ticketIds = activeTickets.map((t) => t.id).filter(Boolean);
 
       if (ticketIds.length > 0) {
-        console.log(
-          `🔄 Processing SLA for ${ticketIds.length} active tickets...`
-        );
-
         // Process SLA for all active tickets (updates breach status)
         try {
           const response = await fetch("/api/sla/cron", {
@@ -583,7 +665,7 @@ export default function AdminDashboard() {
             headers: { "Content-Type": "application/json" },
           });
           if (response.ok) {
-            console.log("✅ SLA processing completed");
+            // Silently process - no console logs to reduce noise
           }
         } catch (error) {
           console.error("Error processing SLA:", error);
@@ -599,13 +681,17 @@ export default function AdminDashboard() {
     const initialTimeout = setTimeout(refreshAndProcessSLA, 3000);
 
     // Then refresh every 30 seconds
-    const interval = setInterval(refreshAndProcessSLA, 30000);
+    slaIntervalRef.current = setInterval(refreshAndProcessSLA, 30000);
 
     return () => {
       clearTimeout(initialTimeout);
-      clearInterval(interval);
+      if (slaIntervalRef.current) {
+        clearInterval(slaIntervalRef.current);
+        slaIntervalRef.current = null;
+        slaSetupRef.current = false;
+      }
     };
-  }, [allTickets, fetchSlaTrackingData, fetchBreachAlerts]); // Refresh when tickets change
+  }, [allTickets.length]); // Only depend on tickets length - fetchSlaTrackingData and fetchBreachAlerts are stable via useCallback
 
   // Helper function to check if response SLA is breached
   // Check if resolution SLA is NOT met (breached only)
@@ -708,7 +794,7 @@ export default function AdminDashboard() {
       loadTeamData();
     }
   }, [userGroupId, userId]); // Removed 'user' from dependencies to prevent infinite loop
-  console.log("All tickets:", allTickets);
+
   // Filter tickets client-side based on timeRange for stats
   // Use ref to cache previous result and avoid unnecessary recalculations when chartTimeRange changes
   const filteredTicketsRef = useRef(null);
@@ -1565,12 +1651,6 @@ export default function AdminDashboard() {
           className="p-2 bg-green-50 hover:bg-green-100 rounded-lg transition-colors text-green-700 font-medium text-xs cursor-pointer"
         >
           Generate Report
-        </button>
-        <button className="p-2 bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors text-purple-700 font-medium text-xs">
-          AI Analysis
-        </button>
-        <button className="p-2 bg-orange-50 hover:bg-orange-100 rounded-lg transition-colors text-orange-700 font-medium text-xs">
-          Team Assign
         </button>
       </div>
     </motion.div>
@@ -3230,11 +3310,11 @@ export default function AdminDashboard() {
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={() => {
-                      router.push("/kb");
+                      router.push("/admin/knowledge-base");
                       setSidebarOpen(false);
                     }}
                     className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${
-                      pathname === "/kb"
+                      pathname === "/admin/knowledge-base"
                         ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
                         : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
                     }`}

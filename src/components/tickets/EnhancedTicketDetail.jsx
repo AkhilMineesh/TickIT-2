@@ -238,12 +238,18 @@ export default function EnhancedTicketDetail({
   const handleResolutionSuccess = (updatedTicket) => {
     setShowResolutionModal(false);
 
-    // Update ticket state via callback so resolve button disappears
+    // Update local status immediately so resolve button disappears right away
+    const resolvedStatus =
+      updatedTicket.status || updatedTicket.status_label || "Solved";
+    setLocalTicketStatus(resolvedStatus);
+
+    // Update ticket state via callback so parent component is notified
     if (onTicketUpdated) {
       const resolvedTicket = {
         ...ticket,
         ...updatedTicket,
-        status: updatedTicket.status || updatedTicket.status_label || "Solved",
+        status: resolvedStatus,
+        status_label: resolvedStatus,
       };
       onTicketUpdated(resolvedTicket);
     }
