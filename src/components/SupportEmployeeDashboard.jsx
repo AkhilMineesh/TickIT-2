@@ -108,19 +108,31 @@ export default function SupportEmployeeDashboard() {
         // Continue execution even if there's an error - we'll just have an empty array
       }
 
-      // Fetch all tickets from solman_tickets table (no filtering by assigned_to)
-      // All users can view all Solman tickets in the organization
+      // Fetch all tickets from solman_tickets table
       const { data: allSolmanTickets, error: solmanError } = await supabase
         .from("solman_tickets")
         .select("*")
         .order("created_at", { ascending: false });
 
-      // Use all Solman tickets (no filtering)
-      const solmanTickets = allSolmanTickets || [];
-
       if (solmanError) {
         console.error("Error fetching solman_tickets:", solmanError);
       }
+
+      // Filter Solman tickets by assigned_to matching current user
+      // assigned_to is text, so match against user_id, email, username, or glpi_id
+      const userGlpiId = user.glpi_id ? String(user.glpi_id) : null;
+      const solmanTickets = (allSolmanTickets || []).filter((ticket) => {
+        const assignedTo = ticket.assigned_to;
+        if (!assignedTo) return false; // Skip unassigned tickets
+        
+        const assignedToStr = String(assignedTo).toLowerCase();
+        return (
+          assignedToStr === String(userId).toLowerCase() ||
+          assignedToStr === String(userEmail).toLowerCase() ||
+          assignedToStr === String(username).toLowerCase() ||
+          (userGlpiId && assignedToStr === userGlpiId.toLowerCase())
+        );
+      });
 
       // Normalize solman tickets to match ticket_details structure
       const normalizedSolmanTickets = (solmanTickets || []).map((ticket) => ({
@@ -186,9 +198,9 @@ export default function SupportEmployeeDashboard() {
       console.log(
         `SupportEmployeeDashboard: Loaded ${
           myAssignedTickets?.length || 0
-        } ticket_details and ${
+        } ticket_details (assigned to user) and ${
           normalizedSolmanTickets.length
-        } solman_tickets (total: ${allTickets.length} tickets)`
+        } solman_tickets (assigned to user, filtered from ${allSolmanTickets?.length || 0} total) (total: ${allTickets.length} tickets)`
       );
     } catch (error) {
       console.error("Error:", error);
@@ -230,7 +242,8 @@ export default function SupportEmployeeDashboard() {
       .subscribe();
 
     // Real-time subscription for solman_tickets updates
-    // Since assigned_to is text, we need to check if it matches user_id, email, or username
+    // Since assigned_to is text and might match user_id, email, username, or glpi_id,
+    // we listen to all changes and filter client-side in fetchTickets
     const solmanSubscription = supabase
       .channel(`solman-tickets-updates-${user.user_id}`)
       .on(
@@ -241,7 +254,7 @@ export default function SupportEmployeeDashboard() {
           table: "solman_tickets",
         },
         (payload) => {
-          // Listen to all Solman ticket changes (no filtering)
+          // Listen to all Solman ticket changes and refresh (fetchTickets will filter by assignment)
           console.log("Solman ticket updated (real-time):", payload);
           fetchTickets();
         }
@@ -610,7 +623,6 @@ export default function SupportEmployeeDashboard() {
           ) : (
             <div className="divide-y divide-gray-200">
               {filteredTickets.map((ticket) => (
-                console.log(ticket),
                 <motion.div
                   key={ticket.id}
                   initial={{ opacity: 0, y: 10 }}

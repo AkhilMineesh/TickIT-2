@@ -11,7 +11,7 @@ export const metadata = {
   title: "POWERGRID TickIT: Next Generation IT Support",
   description: "IT Support Platform for POWERGRID",
   icons: {
-    icon: "/profile.png", // Use existing profile.png as favicon temporarily
+    icon: "/image.png", // Use existing profile.png as favicon temporarily
   },
 };
 
