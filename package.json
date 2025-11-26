@@ -18,6 +18,8 @@
     "@fortawesome/react-fontawesome": "^3.0.2",
     "@google/generative-ai": "^0.24.1",
     "@supabase/supabase-js": "^2.57.4",
+    "clsx": "^2.1.1",
+    "cobe": "^0.6.5",
     "dotenv": "^17.2.3",
     "framer-motion": "^12.23.22",
     "googleapis": "^160.0.0",
@@ -31,7 +33,9 @@
     "react-chartjs-2": "^5.3.0",
     "react-dom": "19.1.0",
     "react-markdown": "^10.1.0",
+    "recharts": "^3.5.0",
     "supabase": "^2.58.5",
+    "tailwind-merge": "^3.4.0",
     "tailwindcss": "^4.1.14"
   },
   "devDependencies": {

@@ -40,7 +40,6 @@ import {
   getTeamFilterForUser,
 } from "@/utils/team-filtering";
 import TicketStats from "./dashboard/TicketStats";
-import EnhancedTicketDetail from "./tickets/EnhancedTicketDetail";
 import NotificationBell from "./NotificationBell";
 import ReassignModal from "./tickets/ReassignModal";
 import {
@@ -85,7 +84,6 @@ export default function SuperAdminDashboard() {
   const [chartTimeRange, setChartTimeRange] = useState("all"); // Separate filter for charts
   const [loading, setLoading] = useState(false);
   const [allTickets, setAllTickets] = useState([]); // Store all loaded tickets (30 days)
-  const [selectedTicket, setSelectedTicket] = useState(null); // Selected ticket for detail view
   const [teamMembers, setTeamMembers] = useState([]); // Store team members
   const [allAgents, setAllAgents] = useState([]); // Store all agents from all groups
   const [groupInfo, setGroupInfo] = useState(null); // Store group information
@@ -1679,33 +1677,9 @@ export default function SuperAdminDashboard() {
     };
   };
 
-  // Transform database ticket to EnhancedTicketDetail format
-  // Preserve all original fields for EnhancedTicketDetail while adding transformed fields
-  const transformTicketForDetail = (ticket) => {
-    return {
-      // Preserve all original ticket fields for EnhancedTicketDetail
-      ...ticket,
-      // Add transformed fields for backward compatibility
-      id: ticket.id,
-      title: ticket.name,
-      description: ticket.content || ticket.name,
-      status: ticket.status_label || "New",
-      category: ticket.itilcategory_label || "Uncategorized",
-      priority: ticket.priority_id || ticket.priority || 3,
-      date: ticket.created_at || new Date().toISOString(),
-      requester:
-        ticket.users?.full_name || ticket._users_requester_label || "Unknown",
-      // Preserve original ticket data for source detection
-      _originalTicket: ticket,
-    };
-  };
-
-  // Handle ticket click
+  // Handle ticket click - navigate to ticket detail page
   const handleTicketClick = (ticket) => {
-    const transformedTicket = transformTicketForDetail(ticket);
-    // Store original ticket data for source detection
-    transformedTicket._originalTicket = ticket;
-    setSelectedTicket(transformedTicket);
+    router.push(`/tickets/${ticket.id}`);
   };
 
   // Handle reassign button click
@@ -2201,500 +2175,9 @@ export default function SuperAdminDashboard() {
         break;
 
         case "tickets":
-          return (
-            <>
-            {/* Total Ticket Count Display */}
-            <div className="mb-4 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="flex flex-row items-center gap-2">
-                    <p className="text-2xl text-gray-600 font-medium">Total Tickets:</p>
-                    <p className="text-2xl text-black font-medium">
-                      {displayTickets.length}
-                    </p>
-                  </div>
-                  
-                  <p className="text-xs text-gray-500 mt-1">
-                    {displayTickets.length === filteredTickets.length
-                      ? "Showing all tickets"
-                      : `Filtered from ${filteredTickets.length} tickets`}
-                  </p>
-                </div>
-                <div className="text-right">
-                  {filterSource !== "all" ||
-                  filterStatus !== "all" ||
-                  filterGroup !== "all" ||
-                  searchTerm ? (
-                    <div className="space-y-1">
-                      <p className="text-xs text-gray-600 font-medium">Active Filters:</p>
-                      <div className="flex flex-wrap gap-1 justify-end">
-                        {filterSource !== "all" && (
-                          <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
-                            Source: {filterSource}
-                          </span>
-                        )}
-                        {filterStatus !== "all" && (
-                          <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
-                            Status: {filterStatus}
-                          </span>
-                        )}
-                        {filterGroup !== "all" && (
-                          <span className="px-2 py-1 bg-purple-100 text-purple-700 rounded-full text-xs font-medium">
-                            Group: {groups.find(g => g.group_id === Number(filterGroup))?.group_label || filterGroup}
-                          </span>
-                        )}
-                        {searchTerm && (
-                          <span className="px-2 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-medium">
-                            Search: "{searchTerm}"
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-gray-500">No filters applied</p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Filters Section */}
-            <div className="mb-4 space-y-3">
-              {/* Source Filter Buttons */}
-              <div className="flex flex-wrap gap-2 sm:gap-3 items-center">
-                <span className="text-sm font-medium text-gray-700">
-                  Source:
-                </span>
-                  <button
-                  onClick={() => setFilterSource("all")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "all"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  All
-                  </button>
-                  <button
-                  onClick={() => setFilterSource("glpi")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "glpi"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  GLPI
-                  </button>
-                <button
-                  onClick={() => setFilterSource("email")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "email"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  Email
-                </button>
-                <button
-                  onClick={() => setFilterSource("chat")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "chat"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  Chat
-                </button>
-                <button
-                  onClick={() => setFilterSource("solman")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "solman"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  Solman
-                </button>
-              </div>
-
-              {/* Search, Status, and Group Filters */}
-              <div className="flex flex-wrap gap-2 sm:gap-3 items-center">
-                <input
-                  type="text"
-                  placeholder="Search tickets..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="flex-1 min-w-[200px] px-3 sm:px-4 py-2 border border-gray-200 rounded-lg sm:rounded-xl text-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
-                />
-                <select
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                  className="px-3 sm:px-4 py-2 border border-gray-200 rounded-lg sm:rounded-xl text-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="all">All Status</option>
-                  <option value="new">New</option>
-                  <option value="processing">Processing</option>
-                  <option value="pending">Pending</option>
-                  <option value="solved">Solved</option>
-                  <option value="closed">Closed</option>
-                </select>
-                <select
-                  value={filterGroup}
-                  onChange={(e) => setFilterGroup(e.target.value)}
-                  className="px-3 sm:px-4 py-2 border border-gray-200 rounded-lg sm:rounded-xl text-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="all">All Groups</option>
-                  {groups.map((group) => (
-                    <option key={group.group_id} value={group.group_id}>
-                      {group.group_label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Loading State */}
-            {loading && displayTickets.length === 0 && (
-              <div className="text-center py-12">
-                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-                <p className="mt-2 text-gray-500">Loading tickets...</p>
-              </div>
-            )}
-
-            {/* Success Message - Persistent until manually dismissed or next reassignment */}
-            {reassignSuccessMessage && (
-              <motion.div
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <p className="text-green-800 font-medium">
-                    {reassignSuccessMessage}
-                  </p>
-                </div>
-                  <button
-                  onClick={() => setReassignSuccessMessage(null)}
-                  className="text-green-600 hover:text-green-800 transition-colors"
-                  title="Dismiss"
-                  >
-                  <X className="w-4 h-4" />
-                  </button>
-              </motion.div>
-            )}
-
-            {/* No Tickets Message */}
-            {!loading && displayTickets.length === 0 && (
-              <div className="text-center py-12 bg-white/70 backdrop-blur rounded-xl border border-gray-200">
-                <p className="text-gray-500">No tickets found</p>
-                <p className="text-sm text-gray-400 mt-1">
-                  {filterSource !== "all" ||
-                  filterStatus !== "all" ||
-                  searchTerm
-                    ? `No tickets match your filters${
-                        searchTerm ? ` (search: "${searchTerm}")` : ""
-                      }`
-                    : "Try adjusting your filters"}
-                </p>
-                </div>
-            )}
-              {/* Desktop Table View */}
-              <div className="hidden md:block overflow-x-auto w-full rounded-xl border border-gray-200 shadow-md bg-white/70 backdrop-blur">
-                <table className="w-full border-collapse">
-                  <thead className="bg-gray-50 text-gray-700 text-sm">
-                    <tr>
-                    {[
-                      "ID",
-                      "Name",
-                      "Status",
-                      "Priority",
-                      "Category",
-                      "Requester",
-                    ].map((h) => (
-                        <th
-                          key={h}
-                          className="py-3 px-4 font-semibold border-b border-gray-200 text-left"
-                        >
-                          {h}
-                        </th>
-                      ))}
-                    {/* Actions column header (Admin only) */}
-                    {isAdmin && (
-                      <th className="py-3 px-4 font-semibold border-b border-gray-200 text-left">
-                        Actions
-                      </th>
-                    )}
-                    </tr>
-                  </thead>
-
-                  <tbody className="text-sm text-gray-800">
-                  {displayTickets.map((t, idx) => (
-                      <tr
-                        key={t.id}
-                      onClick={() => handleTicketClick(t)}
-                        className={`transition-all ${
-                          idx % 2 === 0 ? "bg-white/50" : "bg-white"
-                        } hover:bg-blue-50 cursor-pointer`}
-                      >
-                        {/* ID */}
-                        <td className="py-3 px-4 border-b border-gray-200 font-medium text-gray-900">
-                          #{t.id}
-                        </td>
-
-                        {/* Name */}
-                        <td className="py-3 px-4 border-b border-gray-200 max-w-[260px] truncate">
-                          {t.name}
-                        </td>
-
-                        {/* Status Label Badge */}
-                        <td className="py-3 px-2 border-b border-gray-200">
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-semibold
-                              ${
-                                {
-                                  New: "bg-blue-100 text-blue-700",
-                                  "Processing (assigned)":
-                                    "bg-yellow-100 text-yellow-700",
-                                  "Processing (planned)":
-                                    "bg-yellow-100 text-yellow-700",
-                                  Solved: "bg-green-100 text-green-700",
-                                  Closed: "bg-gray-200 text-gray-700",
-                                }[t.status_label] || "bg-gray-100 text-gray-700"
-                              }
-                            `}
-                          >
-                            {t.status_label}
-                          </span>
-                        </td>
-
-                        {/* Priority Badge */}
-                        <td className="py-3 px-2 border-b border-gray-200">
-                          <span
-                            className={`px-3 py-1 rounded-full text-xs font-semibold
-                              ${
-                                {
-                                  "Very High": "bg-red-100 text-red-700",
-                                  High: "bg-orange-100 text-orange-700",
-                                  Medium: "bg-yellow-100 text-yellow-700",
-                                  Low: "bg-green-100 text-green-700",
-                                  "Very Low": "bg-gray-100 text-gray-600",
-                                }[t.priority_label] ||
-                                "bg-gray-100 text-gray-700"
-                              }
-                            `}
-                          >
-                            {t.priority_label}
-                          </span>
-                        </td>
-
-                        {/* Category */}
-                        <td className="py-1 px-2 border-b border-gray-200">
-                          <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
-                            {t.itilcategory_label}
-                          </span>
-                        </td>
-
-                        {/* Requester */}
-                        <td className="py-3 px-2 border-b border-gray-200">
-                          {t.users?.full_name}
-                        </td>
-
-                      {/* Actions - Reassign (Admin only, only if response SLA breached, not solved/closed, and not already reassigned) */}
-                      <td className="py-3 px-2 border-b border-gray-200">
-                        {isAdmin && t._users_id_assign && (
-                          <>
-                            {/* Show "Reassigned to [member]" if already reassigned */}
-                            {reassignmentMap[t.id] ? (
-                              <div className="px-3 py-1.5 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center gap-1">
-                                <CheckCircle2 className="w-3 h-3" />
-                                Reassigned to{" "}
-                                {reassignmentMap[t.id].to_user_name ||
-                                  "team member"}
-                              </div>
-                            ) : (
-                              /* Show Reassign button only if:
-                                 1. Status is NOT Solved (status_id !== 5) and NOT Closed (status_id !== 6)
-                                 2. Response SLA is breached
-                              */
-                              t.status_id !== 5 &&
-                              t.status_id !== 6 &&
-                              isResponseSlaBreached(t) && (
-                                <button
-                                  onClick={(e) => handleReassignClick(e, t)}
-                                  className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center gap-1"
-                                  title="Reassign ticket (Response SLA breached)"
-                                >
-                                  <Users className="w-3 h-3" />
-                                  Reassign
-                                </button>
-                              )
-                            )}
-                          </>
-                        )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile Card View */}
-              <div className="md:hidden space-y-3">
-              {displayTickets.map((t) => (
-                  <div
-                    key={t.id}
-                  onClick={() => handleTicketClick(t)}
-                  className="bg-white/70 backdrop-blur rounded-xl border border-gray-200 shadow-md p-4 cursor-pointer hover:shadow-lg transition-shadow"
-                  >
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs text-gray-500 mb-1">#{t.id}</div>
-                        <div className="font-medium text-gray-900 text-sm mb-2 line-clamp-2">
-                          {t.name}
-                        </div>
-                      </div>
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap flex-shrink-0
-                          ${
-                            {
-                              New: "bg-blue-100 text-blue-700",
-                              "Processing (assigned)":
-                                "bg-yellow-100 text-yellow-700",
-                              "Processing (planned)":
-                                "bg-yellow-100 text-yellow-700",
-                              Solved: "bg-green-100 text-green-700",
-                              Closed: "bg-gray-200 text-gray-700",
-                            }[t.status_label] || "bg-gray-100 text-gray-700"
-                          }
-                        `}
-                      >
-                        {t.status_label}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-semibold
-                          ${
-                            {
-                              "Very High": "bg-red-100 text-red-700",
-                              High: "bg-orange-100 text-orange-700",
-                              Medium: "bg-yellow-100 text-yellow-700",
-                              Low: "bg-green-100 text-green-700",
-                              "Very Low": "bg-gray-100 text-gray-600",
-                            }[t.priority_label] || "bg-gray-100 text-gray-700"
-                          }
-                        `}
-                      >
-                        {t.priority_label}
-                      </span>
-                      <span className="px-2 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
-                        {t.itilcategory_label}
-                      </span>
-                      {t.users?.full_name && (
-                        <span className="px-2 py-1 rounded-full bg-gray-100 text-gray-700 text-xs">
-                          {t.users.full_name}
-                        </span>
-                      )}
-                    </div>
-                  {/* Reassign button (Admin only, mobile view) */}
-                  {isAdmin && t._users_id_assign && (
-                    <>
-                      {/* Show "Reassigned to [member]" if already reassigned */}
-                      {reassignmentMap[t.id] ? (
-                        <div className="mt-3 w-full px-3 py-2 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center justify-center gap-2">
-                          <CheckCircle2 className="w-3 h-3" />
-                          Reassigned to{" "}
-                          {reassignmentMap[t.id].to_user_name || "team member"}
-                        </div>
-                      ) : (
-                        /* Show Reassign button only if:
-                           1. Status is NOT Solved (status_id !== 5) and NOT Closed (status_id !== 6)
-                           2. Response SLA is breached
-                        */
-                        t.status_id !== 5 &&
-                        t.status_id !== 6 &&
-                        isResponseSlaBreached(t) && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleReassignClick(e, t);
-                            }}
-                            className="mt-3 w-full px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-2"
-                          >
-                            <Users className="w-3 h-3" />
-                            Reassign Ticket
-                          </button>
-                        )
-                      )}
-                    </>
-                  )}
-                  </div>
-                ))}
-              </div>
-
-            {/* Enhanced Ticket Detail Overlay */}
-            <AnimatePresence>
-              {selectedTicket && (
-                <EnhancedTicketDetail
-                  ticket={selectedTicket}
-                  onClose={() => setSelectedTicket(null)}
-                  onTicketUpdated={(updatedTicket) => {
-                    // Update the ticket in the local state instead of reloading
-                    setAllTickets((prevTickets) => {
-                      return prevTickets.map((t) => {
-                        // Check both id and _originalTicket.id
-                        if (
-                          t.id === updatedTicket?.id ||
-                          t.id === updatedTicket?._originalTicket?.id ||
-                          (t._originalTicket &&
-                            t._originalTicket.id === updatedTicket?.id)
-                        ) {
-                          // Update the ticket with new status
-                          return {
-                            ...t,
-                            ...updatedTicket,
-                            status_label:
-                              updatedTicket.status ||
-                              updatedTicket.status_label ||
-                              t.status_label,
-                            status:
-                              updatedTicket.status ||
-                              updatedTicket.status_label ||
-                              t.status,
-                          };
-                        }
-                        return t;
-                      });
-                    });
-
-                    // Close the detail modal
-                    setSelectedTicket(null);
-                  }}
-                  source={
-                    selectedTicket._originalTicket
-                      ? getSourceFromRequestType(
-                          selectedTicket._originalTicket.requesttypes_id
-                        )
-                      : "GLPI"
-                  }
-                />
-              )}
-            </AnimatePresence>
-
-            {/* Reassign Modal */}
-            <ReassignModal
-              ticket={ticketToReassign}
-              isOpen={reassignModalOpen}
-              onClose={() => {
-                setReassignModalOpen(false);
-                setTicketToReassign(null);
-              }}
-              onSuccess={handleReassignSuccess}
-            />
-            </>
-          );
-        break;
+          // Redirect to tickets page
+          router.push("/tickets");
+          return null;
 
       case "teams":
         return (
@@ -3177,12 +2660,24 @@ export default function SuperAdminDashboard() {
                 label="Dashboard"
                 isActive={activeTab === "dashboard"}
               />
-              <SidebarButton
-                tab="tickets"
-                    icon={<Tags size={20} />}
-                label="Tickets"
-                isActive={activeTab === "tickets"}
-              />
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => {
+                  router.push("/tickets");
+                  setSidebarOpen(false);
+                }}
+                className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${
+                  pathname === "/tickets"
+                    ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
+                    : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                }`}
+              >
+                <span className="mr-2 sm:mr-3 text-base sm:text-lg">
+                  <Tags size={20} />
+                </span>
+                Tickets
+              </motion.button>
               <SidebarButton
                 tab="teams"
                     icon={<Users size={20} />}

@@ -78,11 +78,10 @@ const InfoRow = ({ label, value, className = "" }) => (
 const canUserResolveTicket = (user, ticket) => {
   if (!user || !ticket) return false;
 
-  // Admins and super admins can always resolve
   const userRole = user.role?.toLowerCase();
 
-  // Support employees can resolve tickets assigned to them
-  if (userRole === "support employee") {
+  // Only support employees can resolve tickets
+  if (userRole === "support employee" || userRole === "support_employee") {
     const assignedUserId =
       ticket._users_id_assign ||
       ticket.assigned_to_user_id ||

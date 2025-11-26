@@ -40,9 +40,7 @@ import {
   getTeamFilterForUser,
 } from "@/utils/team-filtering";
 import TicketStats from "./dashboard/TicketStats";
-import EnhancedTicketDetail from "./tickets/EnhancedTicketDetail";
 import NotificationBell from "./NotificationBell";
-import ReassignModal from "./tickets/ReassignModal";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -74,25 +72,14 @@ export default function AdminDashboard() {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("dashboard");
-  const [filterStatus, setFilterStatus] = useState("all");
-  const [filterCategory, setFilterCategory] = useState("all");
-  const [filterSource, setFilterSource] = useState("all"); // all, glpi, email, chat, solman
-  const [searchTerm, setSearchTerm] = useState("");
   // Default to "all" for all users
   const [timeRange, setTimeRange] = useState("all"); // For stats cards
   const [chartTimeRange, setChartTimeRange] = useState("all"); // Separate filter for charts
   const [loading, setLoading] = useState(false);
   const [allTickets, setAllTickets] = useState([]); // Store all loaded tickets (30 days)
-  const [selectedTicket, setSelectedTicket] = useState(null); // Selected ticket for detail view
   const [teamMembers, setTeamMembers] = useState([]); // Store team members
   const [groupInfo, setGroupInfo] = useState(null); // Store group information
   const [loadingTeam, setLoadingTeam] = useState(false); // Loading state for team data
-  const [reassignModalOpen, setReassignModalOpen] = useState(false);
-  const [ticketToReassign, setTicketToReassign] = useState(null);
-  const [slaTrackingMap, setSlaTrackingMap] = useState({}); // Map ticket_id -> SLA tracking data
-  const [breachAlertsMap, setBreachAlertsMap] = useState({}); // Map ticket_id -> has resolution breach alert
-  const [reassignSuccessMessage, setReassignSuccessMessage] = useState(null);
-  const [reassignmentMap, setReassignmentMap] = useState({}); // Map ticket_id -> has been reassigned
 
   // Use ref to track last loaded user to prevent infinite loops
   const lastLoadedUserRef = useRef(null);
@@ -140,64 +127,8 @@ export default function AdminDashboard() {
   const fetchSlaTrackingData = useCallback(
     async (ticketIds) => {
       if (!supabase || !ticketIds || ticketIds.length === 0) return;
-
-      try {
-        // Fetch in batches to avoid query size limits (Supabase has a limit of ~1000 items in .in())
-        const batchSize = 100;
-        const trackingMap = {};
-
-        for (let i = 0; i < ticketIds.length; i += batchSize) {
-          const batch = ticketIds.slice(i, i + batchSize);
-          const { data, error } = await supabase
-            .from("sla_tracking")
-            .select(
-              "ticket_id, response_deadline, response_status, responded_at, resolution_deadline, resolution_status, resolved_at"
-            )
-            .in("ticket_id", batch);
-
-          if (error) {
-            console.error(
-              `Error fetching SLA tracking data for batch ${i}:`,
-              error
-            );
-            continue;
-          }
-
-          if (data) {
-            data.forEach((tracking) => {
-              trackingMap[tracking.ticket_id] = tracking;
-            });
-          }
-        }
-
-        console.log(
-          `Fetched SLA tracking for ${
-            Object.keys(trackingMap).length
-          } tickets out of ${ticketIds.length} requested`
-        );
-
-        // Only update if data actually changed
-        setSlaTrackingMap((prev) => {
-          const prevKeys = Object.keys(prev).sort().join(",");
-          const newKeys = Object.keys(trackingMap).sort().join(",");
-          if (prevKeys === newKeys) {
-            // Check if any values changed
-            let hasChanges = false;
-            for (const key in trackingMap) {
-              if (
-                JSON.stringify(prev[key]) !== JSON.stringify(trackingMap[key])
-              ) {
-                hasChanges = true;
-                break;
-              }
-            }
-            return hasChanges ? trackingMap : prev;
-          }
-          return trackingMap;
-        });
-      } catch (err) {
-        console.error("Error fetching SLA tracking:", err);
-      }
+      // This function is kept for potential future use but state is not needed for dashboard
+      return;
     },
     [supabase]
   );
@@ -207,55 +138,8 @@ export default function AdminDashboard() {
   const fetchBreachAlerts = useCallback(
     async (ticketIds) => {
       if (!supabase || !ticketIds || ticketIds.length === 0) return;
-
-      try {
-        const batchSize = 100;
-        const breachMap = {};
-
-        for (let i = 0; i < ticketIds.length; i += batchSize) {
-          const batch = ticketIds.slice(i, i + batchSize);
-          const { data, error } = await supabase
-            .from("sla_alerts")
-            .select("ticket_id")
-            .eq("alert_type", "breached")
-            .eq("alert_category", "resolution")
-            .in("ticket_id", batch);
-
-          if (error) {
-            console.error(
-              `Error fetching breach alerts for batch ${i}:`,
-              error
-            );
-            continue;
-          }
-
-          if (data) {
-            data.forEach((alert) => {
-              breachMap[alert.ticket_id] = true;
-            });
-          }
-        }
-
-        // Only update if data actually changed (prevent unnecessary re-renders)
-        setBreachAlertsMap((prev) => {
-          const prevKeys = Object.keys(prev).sort().join(",");
-          const newKeys = Object.keys(breachMap).sort().join(",");
-          if (prevKeys === newKeys) {
-            // Check if any values changed
-            let hasChanges = false;
-            for (const key in breachMap) {
-              if (prev[key] !== breachMap[key]) {
-                hasChanges = true;
-                break;
-              }
-            }
-            return hasChanges ? breachMap : prev;
-          }
-          return breachMap;
-        });
-      } catch (err) {
-        console.error("Error fetching breach alerts:", err);
-      }
+      // This function is kept for potential future use but state is not needed for dashboard
+      return;
     },
     [supabase]
   );
@@ -572,11 +456,7 @@ export default function AdminDashboard() {
           }
         }
 
-        // Fetch SLA tracking data
-        if (ticketIds.length > 0) {
-          await fetchSlaTrackingData(ticketIds);
-          await fetchBreachAlerts(ticketIds);
-        }
+        // Note: SLA tracking data fetching removed as it's only needed for tickets list view
       } catch (err) {
         console.error("Error loading tickets:", err);
       } finally {
@@ -650,10 +530,6 @@ export default function AdminDashboard() {
         } catch (error) {
           console.error("Error processing SLA:", error);
         }
-
-        // Then refresh tracking data to get updated status
-        await fetchSlaTrackingData(ticketIds);
-        await fetchBreachAlerts(ticketIds);
       }
     };
 
@@ -671,49 +547,7 @@ export default function AdminDashboard() {
         slaSetupRef.current = false;
       }
     };
-  }, [allTickets.length]); // Only depend on tickets length - fetchSlaTrackingData and fetchBreachAlerts are stable via useCallback
-
-  // Helper function to check if response SLA is breached
-  // Check if resolution SLA is NOT met (breached only)
-  // Changed from response to resolution since tickets are auto-assigned (response is instant)
-  const isResolutionSlaNotMet = (ticket) => {
-    const tracking = slaTrackingMap[ticket.id];
-    const hasBreachAlert = breachAlertsMap[ticket.id];
-
-    // If we have tracking data, use it (most reliable)
-    if (tracking) {
-      // Show reassign button ONLY when resolution_status is "breached" (NOT "pending" or "met")
-      // "Pending" means SLA is still active and hasn't been breached yet - no need to reassign
-      // "Breached" means deadline passed - this is when reassignment makes sense
-      if (tracking.resolution_status === "breached") {
-        return true;
-      }
-      // If resolution_status is "pending" or "met", don't show reassign button
-      return false;
-    }
-
-    // Fallback 1: Check if there's a breach alert for this ticket
-    // This is reliable because breach alerts are only created when actually breached
-    if (hasBreachAlert) {
-      return true;
-    }
-
-    // Fallback 2: If no tracking data and no breach alert, check if ticket is old enough
-    // This handles cases where SLA tracking data hasn't loaded yet
-    if (ticket.status_id !== 5 && ticket.status_id !== 6) {
-      const created = new Date(ticket.created_at);
-      const now = new Date();
-      const minutesSinceCreation = (now - created) / (1000 * 60);
-
-      // If ticket is older than 10 minutes and not resolved, likely breached
-      // This is a conservative fallback - ideally tracking data should be loaded
-      if (minutesSinceCreation > 10) {
-        return true;
-      }
-    }
-
-    return false;
-  };
+  }, [allTickets.length]);
 
   // Load team members and group info
   useEffect(() => {
@@ -800,24 +634,24 @@ export default function AdminDashboard() {
       filteredTicketsRef.current = allTickets;
       filteredTicketsKeyRef.current = key;
       return allTickets;
-    }
+      }
 
-    const now = new Date();
-    let startDate = new Date();
+      const now = new Date();
+      let startDate = new Date();
 
-    switch (timeRange) {
-      case "24h":
-        startDate.setHours(now.getHours() - 24);
-        break;
-      case "7days":
-        startDate.setDate(now.getDate() - 7);
-        break;
-      case "30days":
-        startDate.setDate(now.getDate() - 30);
-        break;
-      default:
-        startDate.setDate(now.getDate() - 7);
-    }
+      switch (timeRange) {
+        case "24h":
+          startDate.setHours(now.getHours() - 24);
+          break;
+        case "7days":
+          startDate.setDate(now.getDate() - 7);
+          break;
+        case "30days":
+          startDate.setDate(now.getDate() - 30);
+          break;
+        default:
+          startDate.setDate(now.getDate() - 7);
+      }
 
     const filtered = allTickets.filter((ticket) => {
       const ticketDate = new Date(ticket.created_at);
@@ -861,71 +695,8 @@ export default function AdminDashboard() {
     });
   }, [allTickets, chartTimeRange]);
 
-  // Apply search, status, and source filters to tickets
-  const displayTickets = useMemo(() => {
-    let filtered = filteredTickets;
 
-    // Apply source filter
-    if (filterSource !== "all") {
-      const sourceMap = {
-        glpi: 8,
-        email: 2,
-        chat: 7,
-        solman: null, // Solman is filtered by name pattern
-      };
-
-      if (filterSource === "solman") {
-        // Filter Solman tickets by source identifier
-        filtered = filtered.filter(
-          (ticket) => ticket._source === "solman" || ticket._is_solman === true
-        );
-      } else if (sourceMap[filterSource]) {
-        // Filter by requesttypes_id, but exclude solman tickets
-        filtered = filtered.filter(
-          (ticket) =>
-            ticket.requesttypes_id === sourceMap[filterSource] &&
-            ticket._source !== "solman" &&
-            ticket._is_solman !== true
-        );
-      }
-    }
-
-    // Apply status filter
-    if (filterStatus !== "all") {
-      const statusMap = {
-        new: "New",
-        processing: "Processing (assigned)",
-        pending: "Pending",
-        solved: "Solved",
-        closed: "Closed",
-      };
-
-      if (statusMap[filterStatus]) {
-        filtered = filtered.filter(
-          (ticket) => ticket.status_label === statusMap[filterStatus]
-        );
-      }
-    }
-
-    // Apply search filter
-    if (searchTerm.trim()) {
-      const searchLower = searchTerm.toLowerCase().trim();
-      filtered = filtered.filter(
-        (ticket) =>
-          ticket.name?.toLowerCase().includes(searchLower) ||
-          ticket.id?.toString().includes(searchLower) ||
-          ticket.content?.toLowerCase().includes(searchLower) ||
-          ticket.priority_label?.toLowerCase().includes(searchLower) ||
-          ticket.status_label?.toLowerCase().includes(searchLower) ||
-          ticket.itilcategory_label?.toLowerCase().includes(searchLower) ||
-          ticket.users?.full_name?.toLowerCase().includes(searchLower)
-      );
-    }
-
-    return filtered;
-  }, [filteredTickets, filterSource, filterStatus, searchTerm]);
-
-  // Use filteredTickets for stats calculations (before search/filter)
+  // Use filteredTickets for stats calculations
   const tickets = filteredTickets;
   const stats = useMemo(() => {
     // Use filteredTickets directly to avoid unnecessary recalculations
@@ -1034,7 +805,7 @@ export default function AdminDashboard() {
     const lowPriority = ticketList.filter(
       (t) => t.priority_label === "Low" || t.priority_label === "Very Low"
     ).length;
-
+    
     return {
       totalTickets: total,
       NewTickets: newTickets,
@@ -1387,23 +1158,23 @@ export default function AdminDashboard() {
     try {
       const transformedTickets = tickets.map((ticket) => ({
         id: ticket.id,
-
+  
         // Name (PDF uses ticket.name)
         name: ticket.name,
-
+  
         // PDF uses status_label, not status
         status_label: ticket.status_label,
-
+  
         // priority_label must match GLPI field
         priority_label: ticket.priority_label,
-
+  
         // requester label expected in PDF
         _users_requester_label: ticket._users_requester_label,
-
+  
         // created_at expected in PDF
         created_at: ticket.created_at,
       }));
-
+  
       const res = await fetch("/api/export/pdf", {
         method: "POST",
         headers: {
@@ -1414,36 +1185,36 @@ export default function AdminDashboard() {
           title: "PowerGrid Hub - Admin Ticket Report",
         }),
       });
-
+  
       if (!res.ok) {
         console.error("PDF export failed!");
         return;
       }
-
+  
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
-
+  
       const a = document.createElement("a");
       a.href = url;
       a.download = "admin-ticket-report.pdf";
       a.click();
-
+  
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.log("PDF error: ", err);
     }
   };
-
+  
   // Enhanced Informative StatCard Component with Lucide Icons
   // OPTIMIZED: Reduced padding, icon sizes, and spacing for better density
-  const StatCard = ({
-    title,
-    value,
-    color,
+  const StatCard = ({ 
+    title, 
+    value, 
+    color, 
     icon: IconComponent,
-    total,
-    subtitle,
-    trend,
+    total, 
+    subtitle, 
+    trend, 
     trendValue,
     metadata,
     priority = "normal",
@@ -1457,7 +1228,7 @@ export default function AdminDashboard() {
         : 0;
     const isHighlight = priority === "highlight";
     const isLarge = priority === "large";
-
+    
     // Extract base color for progress bar
     const getProgressColor = () => {
       if (color.includes("indigo")) return "bg-indigo-500";
@@ -1494,7 +1265,7 @@ export default function AdminDashboard() {
         return { border: "border-rose-300", ring: "ring-rose-100" };
       return { border: "border-gray-300", ring: "ring-gray-100" };
     };
-
+    
     return (
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -1515,7 +1286,7 @@ export default function AdminDashboard() {
         {isHighlight && (
           <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-indigo-100/20 to-transparent rounded-bl-full pointer-events-none" />
         )}
-
+        
         <div className="relative">
           {/* Header with icon and badge - OPTIMIZED: Reduced icon size and padding */}
           <div className="flex items-start justify-between mb-2">
@@ -1554,7 +1325,7 @@ export default function AdminDashboard() {
               )}
             </div>
           </div>
-
+          
           {/* Main value - OPTIMIZED: Reduced font sizes and margins */}
           <div className="mb-1.5">
             <p
@@ -1577,7 +1348,7 @@ export default function AdminDashboard() {
               </p>
             )}
           </div>
-
+          
           {/* Progress bar and percentage - OPTIMIZED: Reduced spacing */}
           {showProgress && total > 0 && typeof value === "number" && (
             <div className="mt-2 space-y-1">
@@ -1588,7 +1359,7 @@ export default function AdminDashboard() {
                 </span>
               </div>
               <div className="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                <motion.div
+                <motion.div 
                   initial={{ width: 0 }}
                   animate={{ width: `${Math.min(percentage, 100)}%` }}
                   transition={{ duration: 0.8, ease: "easeOut" }}
@@ -1597,7 +1368,7 @@ export default function AdminDashboard() {
               </div>
             </div>
           )}
-
+          
           {/* Metadata/Additional info - OPTIMIZED: Reduced spacing */}
           {metadata && (
             <div className="mt-2 pt-2 border-t border-gray-200">
@@ -1608,6 +1379,57 @@ export default function AdminDashboard() {
       </motion.div>
     );
   };
+
+  const InsightCard = ({
+    title,
+    value,
+    trend,
+    trendLabel,
+    icon: IconComponent,
+    description,
+    accent = "from-blue-500/10 to-indigo-500/10",
+  }) => (
+    <motion.div
+      whileHover={{ y: -3, scale: 1.01 }}
+      className={`relative overflow-hidden rounded-2xl border border-white/30 bg-gradient-to-br ${accent} backdrop-blur-xl p-4 shadow-sm`}
+    >
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-xs uppercase tracking-wide text-gray-500">
+            {title}
+          </p>
+          <p className="mt-1 text-xl font-semibold text-gray-900">{value}</p>
+        </div>
+        {IconComponent && (
+          <span className="rounded-xl bg-white/80 p-2 shadow-inner">
+            <IconComponent className="h-4 w-4 text-gray-700" />
+          </span>
+        )}
+      </div>
+      <div className="mt-3 flex items-center gap-2 text-xs">
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
+            trend >= 0
+              ? "bg-emerald-50 text-emerald-700"
+              : "bg-rose-50 text-rose-700"
+          }`}
+        >
+          {trend >= 0 ? (
+            <ArrowUpRight className="h-3 w-3" />
+          ) : (
+            <ArrowDownRight className="h-3 w-3" />
+          )}
+          {Math.abs(trend)}%
+        </span>
+        <span className="text-gray-500">{trendLabel}</span>
+      </div>
+      {description && (
+        <p className="mt-2 text-xs text-gray-500 leading-relaxed">
+          {description}
+        </p>
+      )}
+    </motion.div>
+  );
 
   // Quick Actions Component - OPTIMIZED: Reduced padding and spacing
   const QuickActions = () => (
@@ -1709,17 +1531,6 @@ export default function AdminDashboard() {
       </div>
     </motion.div>
   );
-
-  // Get source label from requesttypes_id
-  const getSourceFromRequestType = (requesttypesId) => {
-    const sourceMap = {
-      1: "Helpdesk",
-      2: "Email",
-      7: "Chat",
-      8: "GLPI",
-    };
-    return sourceMap[requesttypesId] || "GLPI";
-  };
 
   // Normalize solman ticket to match ticket_details structure
   const normalizeSolmanTicket = (ticket) => {
@@ -1824,132 +1635,6 @@ export default function AdminDashboard() {
     };
   };
 
-  // Transform database ticket to EnhancedTicketDetail format
-  // Preserve all original fields for EnhancedTicketDetail while adding transformed fields
-  const transformTicketForDetail = (ticket) => {
-    return {
-      // Preserve all original ticket fields for EnhancedTicketDetail
-      ...ticket,
-      // Add transformed fields for backward compatibility
-      id: ticket.id,
-      title: ticket.name,
-      description: ticket.content || ticket.name,
-      status: ticket.status_label || "New",
-      category: ticket.itilcategory_label || "Uncategorized",
-      priority: ticket.priority_id || ticket.priority || 3,
-      date: ticket.created_at || new Date().toISOString(),
-      requester:
-        ticket.users?.full_name || ticket._users_requester_label || "Unknown",
-      // Preserve original ticket data for source detection
-      _originalTicket: ticket,
-    };
-  };
-
-  // Handle ticket click
-  const handleTicketClick = (ticket) => {
-    const transformedTicket = transformTicketForDetail(ticket);
-    // Store original ticket data for source detection
-    transformedTicket._originalTicket = ticket;
-    setSelectedTicket(transformedTicket);
-  };
-
-  // Handle reassign button click
-  const handleReassignClick = (e, ticket) => {
-    e.stopPropagation(); // Prevent ticket click
-    setTicketToReassign(ticket);
-    setReassignModalOpen(true);
-  };
-
-  // Handle successful reassignment
-  const handleReassignSuccess = async (responseData) => {
-    const ticketId = ticketToReassign?.id;
-    const assignedToUserId =
-      responseData?.assigned_to || responseData?.to_user_id;
-
-    // Fetch member name
-    let memberName = "team member";
-    if (assignedToUserId) {
-      try {
-        const { data: memberData } = await supabase
-          .from("users")
-          .select("full_name, email")
-          .eq("user_id", assignedToUserId)
-          .maybeSingle();
-
-        if (memberData) {
-          memberName =
-            memberData.full_name || memberData.email || "team member";
-        }
-      } catch (err) {
-        console.error("Error fetching member name:", err);
-      }
-    }
-
-    // Show success message with member name - message stays visible until dismissed
-    if (ticketId && assignedToUserId) {
-      setReassignSuccessMessage(
-        `Ticket #${ticketId} has been reassigned to ${memberName}`
-      );
-    } else if (ticketId) {
-      setReassignSuccessMessage(
-        `Ticket #${ticketId} has been reassigned successfully`
-      );
-    } else {
-      setReassignSuccessMessage("Ticket reassigned successfully");
-    }
-
-    // Update reassignmentMap immediately for this ticket
-    if (ticketId && assignedToUserId) {
-      setReassignmentMap((prevMap) => ({
-        ...prevMap,
-        [ticketId]: {
-          to_user_id: assignedToUserId,
-          to_user_name: memberName,
-          created_at: new Date().toISOString(),
-        },
-      }));
-    }
-
-    // Optimistically update the ticket status in allTickets immediately
-    // This ensures the UI updates instantly (especially the Pending count)
-    // All reassignments should show as "Pending" - ticket is awaiting new assignee's attention
-    if (ticketId) {
-      setAllTickets((prevTickets) => {
-        return prevTickets.map((ticket) => {
-          if (ticket.id === ticketId) {
-            return {
-              ...ticket,
-              _users_id_assign: assignedToUserId,
-              status_id: 4, // Always "Pending" after reassignment
-              status_label: "Pending",
-              updated_at: new Date().toISOString(),
-            };
-          }
-          return ticket;
-        });
-      });
-    }
-
-    // Refresh tickets and SLA tracking data from database after a short delay
-    // This ensures we get the latest data from the database
-    const refreshData = async () => {
-      // Small delay to ensure database update has propagated
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      // Force refresh tickets from database
-      await fetchTickets(true);
-
-      // Also refresh SLA tracking for this specific ticket
-      if (ticketId) {
-        await fetchSlaTrackingData([ticketId]);
-        await fetchBreachAlerts([ticketId]);
-      }
-    };
-    refreshData();
-
-    setReassignModalOpen(false);
-    setTicketToReassign(null);
-  };
 
   // Check if user is admin
   const isAdmin = useMemo(() => {
@@ -1964,55 +1649,228 @@ export default function AdminDashboard() {
         if (loading && tickets.length === 0) {
           return <DashboardLoading />;
         }
+        const heroHighlights = [
+          {
+            label: "Response SLA",
+            value: `${Math.max(
+              0,
+              Math.min(99, Math.round(100 - stats.PendingTickets))
+            )}%`,
+            detail: "met this window",
+          },
+          {
+            label: "Avg Ticket Age",
+            value: `${stats.avgTicketAge || 0}h`,
+            detail: "across open items",
+          },
+          {
+            label: "Resolution Rate",
+            value: `${stats.resolutionRate}%`,
+            detail: `${stats.completedTickets} closed`,
+          },
+        ];
 
+        const glpiTickets = chartTickets.filter(
+          (t) => (t._source || "").toLowerCase() === "glpi"
+        ).length;
+        const emailTickets = chartTickets.filter(
+          (t) => (t._source || "").toLowerCase() === "email"
+        ).length;
+        const chatTickets = chartTickets.filter(
+          (t) => (t._source || "").toLowerCase() === "chat"
+        ).length;
+        const solmanTickets = chartTickets.filter(
+          (t) => t._is_solman || (t._source || "").toLowerCase() === "solman"
+        ).length;
+        const sourceMetrics = [
+          { label: "GLPI", value: glpiTickets, color: "bg-indigo-500" },
+          { label: "Email", value: emailTickets, color: "bg-sky-500" },
+          { label: "Chat", value: chatTickets, color: "bg-emerald-500" },
+          { label: "Solman", value: solmanTickets, color: "bg-rose-500" },
+        ];
+        const totalSourceCount = Math.max(
+          sourceMetrics.reduce((sum, item) => sum + item.value, 0),
+          1
+        );
+        const supportEmployees = teamMembers.filter(
+          (member) => (member.role || "").toLowerCase() === "support employee"
+        ).length;
+
+        const backlogPressure =
+          stats.completedTickets > 0
+            ? Math.round(
+                (stats.activeTickets / Math.max(stats.completedTickets, 1)) * 100
+              )
+            : stats.activeTickets;
+        const escalationRisk = stats.activeTickets
+          ? Math.round(
+              (stats.highPriorityTickets / Math.max(stats.activeTickets, 1)) *
+                100
+            )
+          : 0;
+        const insightData = [
+          {
+            title: "Backlog Pressure",
+            value: `${backlogPressure}%`,
+            trend: backlogPressure - 50,
+            trendLabel: "vs resolution capacity",
+            icon: Activity,
+            description: `${stats.activeTickets} active vs ${stats.completedTickets} completed tickets.`,
+            accent: "from-amber-100/80 to-orange-100/40",
+          },
+          {
+            title: "Escalation Risk",
+            value: `${escalationRisk}%`,
+            trend: stats.highPriorityTickets,
+            trendLabel: "high severity tickets",
+            icon: AlertCircle,
+            description: `${stats.highPriorityTickets} high / very high tickets currently open.`,
+            accent: "from-rose-100/70 to-rose-50/50",
+          },
+          {
+            title: "Team Coverage",
+            value: `${supportEmployees}/${teamMembers.length}`,
+            trend: supportEmployees ? Math.round((supportEmployees / Math.max(teamMembers.length, 1)) * 100) - 50 : -20,
+            trendLabel: "support employees online",
+            icon: Users,
+            description: `${teamMembers.length} teammates in group ${groupInfo?.group_label || ""}.`,
+            accent: "from-emerald-100/60 to-teal-50/40",
+          },
+        ];
+
+        const miniMetrics = [
+          {
+            label: "Tickets today",
+            value: stats.ticketsToday,
+            tone: "from-emerald-500/10 to-emerald-500/30",
+          },
+          {
+            label: "High priority open",
+            value: stats.highPriorityTickets,
+            tone: "from-rose-500/10 to-rose-500/30",
+          },
+          {
+            label: "Very high severity",
+            value: stats.veryHighPriority,
+            tone: "from-red-500/10 to-red-500/30",
+          },
+          {
+            label: "Solman escalations",
+            value: solmanTickets,
+            tone: "from-indigo-500/10 to-indigo-500/30",
+          },
+          {
+            label: "Team members",
+            value: teamMembers.length,
+            tone: "from-sky-500/10 to-sky-500/30",
+          },
+        ];
+        
         return (
-          <div className="space-y-4">
-            {/* Header with Time Filter - OPTIMIZED: Reduced vertical spacing */}
+          <div className="space-y-6">
             <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3"
+              className="grid gap-4 rounded-3xl border border-white/30 bg-white/80 p-5 backdrop-blur-xl shadow-sm lg:grid-cols-2"
             >
-              <div className="flex items-center gap-4">
-                <div>
-                  <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                    Welcome, {user?.full_name || "User"}.
-                  </h1>
+              <div className="space-y-4">
+                <div className="flex items-center gap-3 text-xs uppercase tracking-[0.3em] text-gray-400">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-inner shadow-emerald-200" />
+                  Live Ops Overview
                 </div>
+              <div>
+                  <h1 className="text-2xl font-semibold text-gray-900 sm:text-3xl">
+                    Welcome back, {user?.full_name || "Admin"}
+                </h1>
+                  <p className="mt-1 text-sm text-gray-500">
+                    Monitor performance, unblock teams, and keep SLAs on track.
+                  </p>
               </div>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                <div className="flex flex-wrap gap-2">
                 <select
                   id="timeRange"
                   name="timeRange"
                   value={timeRange}
                   onChange={(e) => setTimeRange(e.target.value)}
-                  className="w-full sm:w-auto border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="rounded-2xl border border-gray-200 bg-white/80 px-3 py-2 text-xs font-medium text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="all">All Time</option>
                   <option value="24h">Last 24 hours</option>
                   <option value="7days">Last 7 days</option>
                   <option value="30days">Last 30 days</option>
                 </select>
+                  <select
+                    id="chartTimeRange"
+                    name="chartTimeRange"
+                    value={chartTimeRange}
+                    onChange={(e) => setChartTimeRange(e.target.value)}
+                    className="rounded-2xl border border-gray-200 bg-white/80 px-3 py-2 text-xs font-medium text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="all">All Charts</option>
+                    <option value="24h">24h</option>
+                    <option value="7days">7 days</option>
+                    <option value="30days">30 days</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {heroHighlights.map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-2xl border border-white/40 bg-gradient-to-br from-slate-50 to-slate-100/40 p-4 text-sm shadow-inner"
+                  >
+                    <p className="text-xs uppercase tracking-wide text-gray-500">
+                      {item.label}
+                    </p>
+                    <p className="mt-2 text-2xl font-semibold text-gray-900">
+                      {item.value}
+                    </p>
+                    <p className="text-xs text-gray-500">{item.detail}</p>
+                  </div>
+                ))}
               </div>
             </motion.div>
 
-            {/* Enhanced Stats Overview - OPTIMIZED: Reduced spacing between sections */}
-            <div className="space-y-4">
-              {/* Primary Metrics Row - OPTIMIZED: Improved grid with 5 columns on xl screens, reduced gap */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+            {/* Compact secondary metrics strip */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.08 }}
+              className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
+            >
+              {miniMetrics.map((metric) => (
+                <div
+                  key={metric.label}
+                  className={`group rounded-2xl border border-white/40 bg-gradient-to-br ${metric.tone} px-3 py-2 text-xs sm:text-sm shadow-sm flex flex-col gap-0.5`}
+                >
+                  <span className="text-[10px] uppercase tracking-wide text-gray-500">
+                    {metric.label}
+                  </span>
+                  <span className="text-base sm:text-lg font-semibold text-gray-900">
+                    {metric.value ?? 0}
+                  </span>
+                </div>
+              ))}
+            </motion.div>
+
+            <div className="grid xl:grid-cols-3">
+              <div className="space-y-6 xl:col-span-2 w-full">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 w-full">
                 <StatCard
                   title="Total Tickets"
                   value={stats.totalTickets}
                   color="bg-indigo-500/10 text-indigo-600"
                   icon={Ticket}
                   total={stats.totalTickets}
-                  subtitle={`${
+                    subtitle={
                     timeRange === "24h"
-                      ? "Last 24 hours"
+                        ? "Last 24h"
                       : timeRange === "7days"
                       ? "Last 7 days"
-                      : "Last 30 days"
-                  }`}
+                        : timeRange === "30days"
+                        ? "Last 30 days"
+                        : "All time"
+                    }
                   priority="highlight"
                   metadata={
                     stats.ticketsToday > 0
@@ -2027,7 +1885,7 @@ export default function AdminDashboard() {
                   icon={Activity}
                   total={stats.totalTickets}
                   subtitle="Requiring attention"
-                  metadata={`${stats.NewTickets} new, ${stats.PendingTickets} pending`}
+                    metadata={`${stats.NewTickets} new · ${stats.PendingTickets} pending`}
                   badge={
                     stats.highPriorityTickets > 0
                       ? `${stats.highPriorityTickets} high priority`
@@ -2042,7 +1900,7 @@ export default function AdminDashboard() {
                   icon={Zap}
                   total={stats.totalTickets}
                   subtitle="Being worked on"
-                  metadata={`${stats.assignedTickets} assigned, ${stats.plannedTickets} planned`}
+                    metadata={`${stats.assignedTickets} assigned · ${stats.plannedTickets} planned`}
                   primaryMetric={true}
                 />
                 <StatCard
@@ -2063,23 +1921,27 @@ export default function AdminDashboard() {
                 />
               </div>
 
-              {/* Detailed Status Breakdown - OPTIMIZED: Reduced header margin and grid gap */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xs sm:text-sm font-semibold text-gray-700 flex items-center gap-1.5">
-                    <BarChart3 className="w-3.5 h-3.5 text-indigo-600" />
-                    Status Breakdown
-                  </h3>
+                <div className="grid gap-4 md:grid-cols-3">
+                  {insightData.map((insight) => (
+                    <InsightCard key={insight.title} {...insight} />
+                  ))}
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div className="rounded-3xl border border-white/40 bg-white/80 p-4 shadow-sm">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+                        <BarChart3 className="h-4 w-4 text-indigo-500" />
+                  Status Breakdown
+                </h3>
                   {stats.avgTicketAge > 0 && (
-                    <div className="flex items-center gap-1 text-xs text-gray-500">
-                      <Timer className="w-3 h-3" />
-                      <span>
-                        Avg age: {parseFloat(stats.avgTicketAge).toFixed(1)}h
+                        <span className="flex items-center gap-1 text-xs text-gray-500">
+                          <Timer className="h-3 w-3" />
+                          Avg age {parseFloat(stats.avgTicketAge).toFixed(1)}h
                       </span>
-                    </div>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                    <div className="grid grid-cols-2 gap-3">
                   <StatCard
                     title="New Tickets"
                     value={stats.NewTickets}
@@ -2088,10 +1950,8 @@ export default function AdminDashboard() {
                     total={stats.totalTickets}
                     subtitle="Awaiting assignment"
                     metadata={
-                      stats.veryHighPriority > 0 || stats.highPriority > 0
-                        ? `${
-                            stats.veryHighPriority + stats.highPriority
-                          } high priority`
+                          stats.veryHighPriority + stats.highPriority > 0
+                            ? `${stats.veryHighPriority + stats.highPriority} high priority`
                         : "All normal priority"
                     }
                     badge={stats.NewTickets > 0 ? "Urgent" : undefined}
@@ -2105,9 +1965,9 @@ export default function AdminDashboard() {
                     subtitle="Awaiting response"
                     metadata={
                       stats.avgTicketAge > 0
-                        ? `Avg wait: ${parseFloat(stats.avgTicketAge).toFixed(
-                            1
-                          )}h`
+                            ? `Avg wait ${parseFloat(
+                                stats.avgTicketAge
+                              ).toFixed(1)}h`
                         : "No pending tickets"
                     }
                   />
@@ -2137,47 +1997,20 @@ export default function AdminDashboard() {
                         : "No planned tickets"
                     }
                   />
-                  <StatCard
-                    title="Resolved"
-                    value={stats.ResolvedTickets}
-                    color="bg-emerald-500/10 text-emerald-600"
-                    icon={CheckCircle2}
-                    total={stats.totalTickets}
-                    subtitle="Successfully solved"
-                    metadata={
-                      stats.completedTickets > 0
-                        ? `${(
-                            (stats.ResolvedTickets / stats.completedTickets) *
-                            100
-                          ).toFixed(0)}% of completed`
-                        : "No resolved tickets"
-                    }
-                  />
-                  <StatCard
-                    title="Closed"
-                    value={stats.ClosedTickets}
-                    color="bg-purple-500/10 text-purple-600"
-                    icon={FileText}
-                    total={stats.totalTickets}
-                    subtitle="Finalized"
-                    metadata={
-                      stats.ClosedTickets > 0
-                        ? "No further action"
-                        : "No closed tickets"
-                    }
-                  />
                 </div>
               </div>
 
-              {/* Priority Breakdown - OPTIMIZED: Reduced spacing and improved grid */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xs sm:text-sm font-semibold text-gray-700 flex items-center gap-1.5">
-                    <TrendingUp className="w-3.5 h-3.5 text-indigo-600" />
-                    Priority Breakdown
+                  <div className="rounded-3xl border border-white/40 bg-white/80 p-4 shadow-sm">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+                        <TrendingUp className="h-4 w-4 text-indigo-500" />
+                        Priority Mix
                   </h3>
+                      <span className="text-xs text-gray-500">
+                        {stats.highPriorityTickets} high severity items
+                      </span>
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <StatCard
                     title="Very High"
                     value={stats.veryHighPriority}
@@ -2187,8 +2020,8 @@ export default function AdminDashboard() {
                     subtitle="Critical issues"
                     metadata={
                       stats.veryHighPriority > 0
-                        ? "Immediate attention"
-                        : "No critical tickets"
+                            ? "Immediate action"
+                            : "None open"
                     }
                     showProgress={true}
                   />
@@ -2200,9 +2033,7 @@ export default function AdminDashboard() {
                     total={stats.totalTickets}
                     subtitle="Important issues"
                     metadata={
-                      stats.highPriority > 0
-                        ? "Needs attention"
-                        : "No high priority"
+                          stats.highPriority > 0 ? "Needs attention" : "None"
                     }
                     showProgress={true}
                   />
@@ -2212,12 +2043,8 @@ export default function AdminDashboard() {
                     color="bg-amber-500/10 text-amber-600"
                     icon={CircleDot}
                     total={stats.totalTickets}
-                    subtitle="Standard priority"
-                    metadata={
-                      stats.mediumPriority > 0
-                        ? "Normal workflow"
-                        : "No medium priority"
-                    }
+                        subtitle="Standard load"
+                        metadata="Working queue"
                     showProgress={true}
                   />
                   <StatCard
@@ -2230,7 +2057,7 @@ export default function AdminDashboard() {
                     metadata={
                       stats.lowPriority > 0
                         ? "Can be deferred"
-                        : "No low priority"
+                            : "None open"
                     }
                     showProgress={true}
                   />
@@ -2238,47 +2065,207 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* Charts Section - OPTIMIZED: Reduced gaps and spacing */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
-              {/* Left Sidebar */}
-              <div className="space-y-3 sm:space-y-4 order-2 lg:order-1">
-                <QuickActions />
-                <RecentActivity />
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div className="rounded-3xl border border-white/40 bg-white/80 p-4 shadow-sm">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="text-sm font-semibold text-gray-800">
+                        Source Mix
+                      </h3>
+                      <span className="text-xs text-gray-500">
+                        Last {chartTimeRange === "all" ? "period" : chartTimeRange}
+                      </span>
+                    </div>
+                    <div className="space-y-3">
+                      {sourceMetrics.map((metric) => (
+                        <div key={metric.label}>
+                          <div className="flex items-center justify-between text-xs font-medium text-gray-600">
+                            <span>{metric.label}</span>
+                            <span>{metric.value}</span>
+                          </div>
+                          <div className="mt-1 h-2 rounded-full bg-gray-100">
+                            <div
+                              className={`${metric.color} h-2 rounded-full`}
+                              style={{
+                                width: `${
+                                  (metric.value / totalSourceCount) * 100
+                                }%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="rounded-3xl border border-white/40 bg-white/80 p-4 shadow-sm">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="text-sm font-semibold text-gray-800">
+                        Workload Timeline
+                      </h3>
+                      <span className="text-xs text-gray-500">
+                        Latest updates
+                      </span>
+                    </div>
+                    <div className="space-y-3">
+                      {tickets.slice(0, 4).map((ticket) => (
+                        <div
+                          key={ticket.id}
+                          className="rounded-2xl border border-white/50 bg-white/60 p-3"
+                        >
+                          <div className="flex items-center justify-between text-xs text-gray-500">
+                            <span className="font-semibold text-gray-900">
+                              #{ticket.id} · {ticket.status_label}
+                            </span>
+                            <span>
+                              {new Date(ticket.created_at).toLocaleDateString()}
+                            </span>
+                          </div>
+                          <p className="truncate text-sm text-gray-700">
+                            {ticket.name}
+                          </p>
+                          <div className="mt-1 text-[11px] uppercase tracking-wide text-gray-400">
+                            {ticket.priority_label} ·{" "}
+                            {ticket.itilcategory_label || "Uncategorized"}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              {/* Main Charts Area - OPTIMIZED: Reduced padding and gaps */}
-              <div className="lg:col-span-2 grid grid-cols-1 gap-3 sm:gap-4 order-1 lg:order-2">
-                {/* Charts Section with separate time filter */}
-                <div className="grid grid-cols-1 gap-3 sm:gap-4">
-                  {/* Chart Time Range Filter */}
-                  <div className="flex items-center justify-end">
-                    <div className="flex items-center gap-2">
-                      <label
-                        htmlFor="chartTimeRange"
-                        className="text-xs text-gray-600 font-medium"
-                      >
-                        Chart Period:
-                      </label>
-                      <select
-                        id="chartTimeRange"
-                        name="chartTimeRange"
-                        value={chartTimeRange}
-                        onChange={(e) => setChartTimeRange(e.target.value)}
-                        className="border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="all">All Time</option>
-                        <option value="24h">Last 24 hours</option>
-                        <option value="7days">Last 7 days</option>
-                        <option value="30days">Last 30 days</option>
-                      </select>
+              <div className="space-y-4">
+                <QuickActions />
+                <div className="rounded-3xl border border-white/40 bg-white/90 p-4 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-gray-900">
+                      Team Snapshot
+                    </h3>
+                    <span className="text-xs text-gray-500">
+                      {groupInfo?.group_label || "Group"}
+                    </span>
+                  </div>
+                  <div className="mt-3 space-y-2 text-sm text-gray-600">
+                    <div className="flex items-center justify-between">
+                      <span>Members</span>
+                      <span className="font-semibold text-gray-900">
+                        {teamMembers.length}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Support engineers</span>
+                      <span className="font-semibold text-gray-900">
+                        {supportEmployees}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Admins</span>
+                      <span className="font-semibold text-gray-900">
+                        {teamMembers.length - supportEmployees}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mt-3 rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/60 p-3 text-xs text-indigo-800">
+                    Keep triage velocity high by balancing workload between
+                    support and admin roles.
+                  </div>
+                </div>
+                <RecentActivity />
+                <div className="rounded-3xl border border-white/40 bg-white/90 p-4 shadow-sm">
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    SLA Focus
+                  </h3>
+                  <p className="mt-1 text-xs text-gray-500">
+                    Track pending vs solved envelopes
+                  </p>
+                  <div className="mt-4 space-y-4 text-sm text-gray-700">
+                    <div>
+                      <div className="mb-1 flex items-center justify-between">
+                        <span>Pending queue</span>
+                        <span className="font-semibold text-amber-600">
+                          {stats.PendingTickets}
+                        </span>
+              </div>
+                      <div className="h-2 rounded-full bg-amber-100">
+                        <div
+                          className="h-2 rounded-full bg-amber-500"
+                          style={{
+                            width: `${
+                              (stats.PendingTickets /
+                                Math.max(stats.activeTickets, 1)) *
+                              100
+                            }%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="mb-1 flex items-center justify-between">
+                        <span>Resolved</span>
+                        <span className="font-semibold text-emerald-600">
+                          {stats.ResolvedTickets}
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-emerald-100">
+                        <div
+                          className="h-2 rounded-full bg-emerald-500"
+                          style={{
+                            width: `${
+                              (stats.ResolvedTickets /
+                                Math.max(stats.completedTickets, 1)) *
+                              100
+                            }%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 p-3 text-xs text-gray-500">
+                      Keep pending tickets under 20% to maintain SLA response
+                      quality.
+                    </div>
+                  </div>
+                </div>
+                <div className="rounded-3xl border border-white/40 bg-white/90 p-4 shadow-sm">
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    Operational Notes
+                  </h3>
+                  <ul className="mt-3 space-y-3 text-sm text-gray-600">
+                    <li className="flex gap-2">
+                      <span className="mt-1 h-2 w-2 rounded-full bg-emerald-500" />
+                      {stats.highPriorityTickets > 0
+                        ? `${stats.highPriorityTickets} high priority cases require follow-up.`
+                        : "No high priority cases pending."}
+                    </li>
+                    <li className="flex gap-2">
+                      <span className="mt-1 h-2 w-2 rounded-full bg-blue-500" />
+                      {supportEmployees
+                        ? `${supportEmployees} support engineers online.`
+                        : "No support engineers detected in this group."}
+                    </li>
+                    <li className="flex gap-2">
+                      <span className="mt-1 h-2 w-2 rounded-full bg-rose-500" />
+                      {solmanTickets
+                        ? `${solmanTickets} Solman escalations in the selected window.`
+                        : "No Solman escalations today."}
+                    </li>
+                  </ul>
+                </div>
                     </div>
                   </div>
 
-                  <div className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4">
-                    <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
-                      Tickets Over Time
+            <div className="grid gap-6 lg:grid-cols-3">
+              <div className="space-y-4 lg:col-span-2">
+                <div className="rounded-3xl border border-white/30 bg-white/80 p-4 shadow-sm">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-gray-900">
+                      Ticket Volume Trend
                     </h3>
-                    <div className="h-40 sm:h-52">
+                    <span className="text-xs text-gray-500">
+                      {chartTimeRange === "all"
+                        ? "Last 12 months"
+                        : `Period: ${chartTimeRange}`}
+                    </span>
+                  </div>
+                  <div className="h-60">
                       <Line
                         data={lineChartData}
                         options={{
@@ -2303,13 +2290,12 @@ export default function AdminDashboard() {
                       />
                     </div>
                   </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-                    <div className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4">
-                      <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
-                        Tickets by Status
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="rounded-3xl border border-white/30 bg-white/80 p-4 shadow-sm">
+                    <h3 className="text-sm font-semibold text-gray-900">
+                      Status Composition
                       </h3>
-                      <div className="h-40 sm:h-52">
+                    <div className="mt-2 h-56">
                         <Doughnut
                           data={doughnutChartData}
                           options={{
@@ -2344,12 +2330,11 @@ export default function AdminDashboard() {
                         />
                       </div>
                     </div>
-
-                    <div className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4">
-                      <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
+                  <div className="rounded-3xl border border-white/30 bg-white/80 p-4 shadow-sm">
+                    <h3 className="text-sm font-semibold text-gray-900">
                         Top Recurring Issues
                       </h3>
-                      <div className="h-40 sm:h-52">
+                    <div className="mt-2 h-56">
                         <Bar
                           data={barChartData}
                           options={{
@@ -2361,493 +2346,18 @@ export default function AdminDashboard() {
                     </div>
                   </div>
                 </div>
-              </div>
+              {/* <div className="space-y-4">
+                
+              </div> */}
             </div>
           </div>
         );
         break;
 
-      case "tickets":
-        return (
-          <>
-            {/* Total Ticket Count Display */}
-            <div className="mb-4 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="flex flex-row items-center gap-2">
-                    <p className="text-2xl text-gray-600 font-medium">
-                      Total Tickets:
-                    </p>
-                    <p className="text-2xl text-black font-medium">
-                      {displayTickets.length}
-                    </p>
-                  </div>
-
-                  <p className="text-xs text-gray-500 mt-1">
-                    {displayTickets.length === filteredTickets.length
-                      ? "Showing all tickets"
-                      : `Filtered from ${filteredTickets.length} tickets`}
-                  </p>
-                </div>
-                <div className="text-right">
-                  {filterSource !== "all" ||
-                  filterStatus !== "all" ||
-                  searchTerm ? (
-                    <div className="space-y-1">
-                      <p className="text-xs text-gray-600 font-medium">
-                        Active Filters:
-                      </p>
-                      <div className="flex flex-wrap gap-1 justify-end">
-                        {filterSource !== "all" && (
-                          <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
-                            Source: {filterSource}
-                          </span>
-                        )}
-                        {filterStatus !== "all" && (
-                          <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
-                            Status: {filterStatus}
-                          </span>
-                        )}
-                        {searchTerm && (
-                          <span className="px-2 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-medium">
-                            Search: "{searchTerm}"
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-gray-500">No filters applied</p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Filters Section */}
-            <div className="mb-4 space-y-3">
-              {/* Source Filter Buttons */}
-              <div className="flex flex-wrap gap-2 sm:gap-3 items-center">
-                <span className="text-sm font-medium text-gray-700">
-                  Source:
-                </span>
-                <button
-                  onClick={() => setFilterSource("all")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "all"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  All
-                </button>
-                <button
-                  onClick={() => setFilterSource("glpi")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "glpi"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  GLPI
-                </button>
-                <button
-                  onClick={() => setFilterSource("email")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "email"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  Email
-                </button>
-                <button
-                  onClick={() => setFilterSource("chat")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "chat"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  Chat
-                </button>
-                <button
-                  onClick={() => setFilterSource("solman")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "solman"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  Solman
-                </button>
-              </div>
-
-              {/* Search and Status Filters */}
-              <div className="flex flex-wrap gap-2 sm:gap-3 items-center">
-                <input
-                  type="text"
-                  placeholder="Search tickets..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="flex-1 min-w-[200px] px-3 sm:px-4 py-2 border border-gray-200 rounded-lg sm:rounded-xl text-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
-                />
-                <select
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                  className="px-3 sm:px-4 py-2 border border-gray-200 rounded-lg sm:rounded-xl text-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="all">All Status</option>
-                  <option value="new">New</option>
-                  <option value="processing">Processing</option>
-                  <option value="pending">Pending</option>
-                  <option value="solved">Solved</option>
-                  <option value="closed">Closed</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Loading State */}
-            {loading && displayTickets.length === 0 && (
-              <div className="text-center py-12">
-                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-                <p className="mt-2 text-gray-500">Loading tickets...</p>
-              </div>
-            )}
-
-            {/* Success Message - Persistent until manually dismissed or next reassignment */}
-            {reassignSuccessMessage && (
-              <motion.div
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <p className="text-green-800 font-medium">
-                    {reassignSuccessMessage}
-                  </p>
-                </div>
-                <button
-                  onClick={() => setReassignSuccessMessage(null)}
-                  className="text-green-600 hover:text-green-800 transition-colors"
-                  title="Dismiss"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </motion.div>
-            )}
-
-            {/* No Tickets Message */}
-            {!loading && displayTickets.length === 0 && (
-              <div className="text-center py-12 bg-white/70 backdrop-blur rounded-xl border border-gray-200">
-                <p className="text-gray-500">No tickets found</p>
-                <p className="text-sm text-gray-400 mt-1">
-                  {filterSource !== "all" ||
-                  filterStatus !== "all" ||
-                  searchTerm
-                    ? `No tickets match your filters${
-                        searchTerm ? ` (search: "${searchTerm}")` : ""
-                      }`
-                    : "Try adjusting your filters"}
-                </p>
-              </div>
-            )}
-            {/* Desktop Table View */}
-            <div className="hidden md:block overflow-x-auto w-full rounded-xl border border-gray-200 shadow-md bg-white/70 backdrop-blur">
-              <table className="w-full border-collapse">
-                <thead className="bg-gray-50 text-gray-700 text-sm">
-                  <tr>
-                    {[
-                      "ID",
-                      "Name",
-                      "Status",
-                      "Priority",
-                      "Category",
-                      "Requester",
-                    ].map((h) => (
-                      <th
-                        key={h}
-                        className="py-3 px-4 font-semibold border-b border-gray-200 text-left"
-                      >
-                        {h}
-                      </th>
-                    ))}
-                    {/* Actions column header (Admin only) */}
-                    {isAdmin && (
-                      <th className="py-3 px-4 font-semibold border-b border-gray-200 text-left">
-                        Actions
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-
-                <tbody className="text-sm text-gray-800">
-                  {displayTickets.map((t, idx) => (
-                    <tr
-                      key={t.id}
-                      onClick={() => handleTicketClick(t)}
-                      className={`transition-all ${
-                        idx % 2 === 0 ? "bg-white/50" : "bg-white"
-                      } hover:bg-blue-50 cursor-pointer`}
-                    >
-                      {/* ID */}
-                      <td className="py-3 px-4 border-b border-gray-200 font-medium text-gray-900">
-                        #{t.id}
-                      </td>
-
-                      {/* Name */}
-                      <td className="py-3 px-4 border-b border-gray-200 max-w-[260px] truncate">
-                        {t.name}
-                      </td>
-
-                      {/* Status Label Badge */}
-                      <td className="py-3 px-2 border-b border-gray-200">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-semibold
-                              ${
-                                {
-                                  New: "bg-blue-100 text-blue-700",
-                                  "Processing (assigned)":
-                                    "bg-yellow-100 text-yellow-700",
-                                  "Processing (planned)":
-                                    "bg-yellow-100 text-yellow-700",
-                                  Solved: "bg-green-100 text-green-700",
-                                  Closed: "bg-gray-200 text-gray-700",
-                                }[t.status_label] || "bg-gray-100 text-gray-700"
-                              }
-                            `}
-                        >
-                          {t.status_label}
-                        </span>
-                      </td>
-
-                      {/* Priority Badge */}
-                      <td className="py-3 px-2 border-b border-gray-200">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-semibold
-                              ${
-                                {
-                                  "Very High": "bg-red-100 text-red-700",
-                                  High: "bg-orange-100 text-orange-700",
-                                  Medium: "bg-yellow-100 text-yellow-700",
-                                  Low: "bg-green-100 text-green-700",
-                                  "Very Low": "bg-gray-100 text-gray-600",
-                                }[t.priority_label] ||
-                                "bg-gray-100 text-gray-700"
-                              }
-                            `}
-                        >
-                          {t.priority_label}
-                        </span>
-                      </td>
-
-                      {/* Category */}
-                      <td className="py-1 px-2 border-b border-gray-200">
-                        <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
-                          {t.itilcategory_label}
-                        </span>
-                      </td>
-
-                      {/* Requester */}
-                      <td className="py-3 px-2 border-b border-gray-200">
-                        {t.users?.full_name}
-                      </td>
-
-                      {/* Actions - Reassign (Admin only, only if resolution SLA not met, not solved/closed, and not already reassigned) */}
-                      <td className="py-3 px-2 border-b border-gray-200">
-                        {isAdmin && (
-                          <>
-                            {/* Show "Reassigned to [member]" if already reassigned */}
-                            {reassignmentMap[t.id] ? (
-                              <div className="px-3 py-1.5 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center gap-1">
-                                <CheckCircle2 className="w-3 h-3" />
-                                Reassigned to{" "}
-                                {reassignmentMap[t.id].to_user_name ||
-                                  "team member"}
-                              </div>
-                            ) : (
-                              /* Show Reassign button only if:
-                                 1. Status is NOT Solved (status_id !== 5) and NOT Closed (status_id !== 6)
-                                 2. Resolution SLA is NOT met (pending or breached)
-                              */
-                              t.status_id !== 5 &&
-                              t.status_id !== 6 &&
-                              isResolutionSlaNotMet(t) && (
-                                <button
-                                  onClick={(e) => handleReassignClick(e, t)}
-                                  className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center gap-1"
-                                  title="Reassign ticket (Resolution SLA not met)"
-                                >
-                                  <Users className="w-3 h-3" />
-                                  Reassign
-                                </button>
-                              )
-                            )}
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile Card View */}
-            <div className="md:hidden space-y-3">
-              {displayTickets.map((t) => (
-                <div
-                  key={t.id}
-                  onClick={() => handleTicketClick(t)}
-                  className="bg-white/70 backdrop-blur rounded-xl border border-gray-200 shadow-md p-4 cursor-pointer hover:shadow-lg transition-shadow"
-                >
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs text-gray-500 mb-1">#{t.id}</div>
-                      <div className="font-medium text-gray-900 text-sm mb-2 line-clamp-2">
-                        {t.name}
-                      </div>
-                    </div>
-                    <span
-                      className={`px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap flex-shrink-0
-                          ${
-                            {
-                              New: "bg-blue-100 text-blue-700",
-                              "Processing (assigned)":
-                                "bg-yellow-100 text-yellow-700",
-                              "Processing (planned)":
-                                "bg-yellow-100 text-yellow-700",
-                              Solved: "bg-green-100 text-green-700",
-                              Closed: "bg-gray-200 text-gray-700",
-                            }[t.status_label] || "bg-gray-100 text-gray-700"
-                          }
-                        `}
-                    >
-                      {t.status_label}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <span
-                      className={`px-2 py-1 rounded-full text-xs font-semibold
-                          ${
-                            {
-                              "Very High": "bg-red-100 text-red-700",
-                              High: "bg-orange-100 text-orange-700",
-                              Medium: "bg-yellow-100 text-yellow-700",
-                              Low: "bg-green-100 text-green-700",
-                              "Very Low": "bg-gray-100 text-gray-600",
-                            }[t.priority_label] || "bg-gray-100 text-gray-700"
-                          }
-                        `}
-                    >
-                      {t.priority_label}
-                    </span>
-                    <span className="px-2 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
-                      {t.itilcategory_label}
-                    </span>
-                    {t.users?.full_name && (
-                      <span className="px-2 py-1 rounded-full bg-gray-100 text-gray-700 text-xs">
-                        {t.users.full_name}
-                      </span>
-                    )}
-                  </div>
-                  {/* Reassign button (Admin only, mobile view) */}
-                  {isAdmin && (
-                    <>
-                      {/* Show "Reassigned to [member]" if already reassigned */}
-                      {reassignmentMap[t.id] ? (
-                        <div className="mt-3 w-full px-3 py-2 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center justify-center gap-2">
-                          <CheckCircle2 className="w-3 h-3" />
-                          Reassigned to{" "}
-                          {reassignmentMap[t.id].to_user_name || "team member"}
-                        </div>
-                      ) : (
-                        /* Show Reassign button only if:
-                           1. Status is NOT Solved (status_id !== 5) and NOT Closed (status_id !== 6)
-                           2. Resolution SLA is NOT met (pending or breached)
-                        */
-                        t.status_id !== 5 &&
-                        t.status_id !== 6 &&
-                        isResolutionSlaNotMet(t) && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleReassignClick(e, t);
-                            }}
-                            className="mt-3 w-full px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-2"
-                          >
-                            <Users className="w-3 h-3" />
-                            Reassign Ticket
-                          </button>
-                        )
-                      )}
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* Enhanced Ticket Detail Overlay */}
-            <AnimatePresence>
-              {selectedTicket && (
-                <EnhancedTicketDetail
-                  ticket={selectedTicket}
-                  onClose={() => setSelectedTicket(null)}
-                  onTicketUpdated={(updatedTicket) => {
-                    // Update the ticket in the local state instead of reloading
-                    setAllTickets((prevTickets) => {
-                      return prevTickets.map((t) => {
-                        // Check both id and _originalTicket.id
-                        if (
-                          t.id === updatedTicket?.id ||
-                          t.id === updatedTicket?._originalTicket?.id ||
-                          (t._originalTicket &&
-                            t._originalTicket.id === updatedTicket?.id)
-                        ) {
-                          // Update the ticket with new status
-                          return {
-                            ...t,
-                            ...updatedTicket,
-                            status_label:
-                              updatedTicket.status ||
-                              updatedTicket.status_label ||
-                              t.status_label,
-                            status:
-                              updatedTicket.status ||
-                              updatedTicket.status_label ||
-                              t.status,
-                          };
-                        }
-                        return t;
-                      });
-                    });
-
-                    // Close the detail modal
-                    setSelectedTicket(null);
-                  }}
-                  source={
-                    selectedTicket._originalTicket
-                      ? getSourceFromRequestType(
-                          selectedTicket._originalTicket.requesttypes_id
-                        )
-                      : "GLPI"
-                  }
-                />
-              )}
-            </AnimatePresence>
-
-            {/* Reassign Modal */}
-            <ReassignModal
-              ticket={ticketToReassign}
-              isOpen={reassignModalOpen}
-              onClose={() => {
-                setReassignModalOpen(false);
-                setTicketToReassign(null);
-              }}
-              onSuccess={handleReassignSuccess}
-            />
-          </>
-        );
-        break;
+        case "tickets":
+          // Redirect to tickets page
+          router.push("/tickets");
+          return null;
 
       case "teams":
         return (
@@ -3224,9 +2734,9 @@ export default function AdminDashboard() {
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
-              transition={{
-                type: "spring",
-                stiffness: 300,
+              transition={{ 
+                type: "spring", 
+                stiffness: 300, 
                 damping: 30,
               }}
               className="fixed left-0 top-0 z-50 w-64 sm:w-72 md:w-80 lg:w-64 h-screen bg-white/95 backdrop-blur-xl shadow-2xl overflow-y-auto border-r border-gray-200/50"
@@ -3265,26 +2775,38 @@ export default function AdminDashboard() {
                     </svg>
                   </button>
                 </div>
-                {/* Navigation */}
-                <nav className="space-y-1 sm:space-y-2">
-                  <SidebarButton
-                    tab="dashboard"
+            {/* Navigation */}
+            <nav className="space-y-1 sm:space-y-2">
+              <SidebarButton
+                tab="dashboard"
                     icon={<LayoutDashboard size={20} />}
-                    label="Dashboard"
-                    isActive={activeTab === "dashboard"}
-                  />
-                  <SidebarButton
-                    tab="tickets"
-                    icon={<Tags size={20} />}
-                    label="Tickets"
-                    isActive={activeTab === "tickets"}
-                  />
-                  <SidebarButton
-                    tab="teams"
+                label="Dashboard"
+                isActive={activeTab === "dashboard"}
+              />
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => {
+                  router.push("/tickets");
+                  setSidebarOpen(false);
+                }}
+                className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${
+                  pathname === "/tickets"
+                    ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
+                    : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                }`}
+              >
+                <span className="mr-2 sm:mr-3 text-base sm:text-lg">
+                  <Tags size={20} />
+                </span>
+                Tickets
+              </motion.button>
+              <SidebarButton
+                tab="teams"
                     icon={<Users size={20} />}
-                    label="Teams & Agents"
-                    isActive={activeTab === "teams"}
-                  />
+                label="Teams & Agents"
+                isActive={activeTab === "teams"}
+              />
 
                   <motion.button
                     whileHover={{ scale: 1.02 }}
@@ -3304,13 +2826,13 @@ export default function AdminDashboard() {
                     </span>
                     Knowledge Base
                   </motion.button>
-                  <SidebarButton
-                    tab="settings"
+              <SidebarButton
+                tab="settings"
                     icon={<Settings size={20} />}
-                    label="Settings"
-                    isActive={activeTab === "settings"}
-                  />
-                </nav>
+                label="Settings"
+                isActive={activeTab === "settings"}
+              />
+            </nav>
 
                 {/* User Profile */}
                 <motion.div
