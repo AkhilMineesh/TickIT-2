@@ -21,7 +21,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body
         className={`${dm_sans.className} bg-white text-black w-full overflow-x-hidden antialiased pt-4 pb-4 md:pt-0`}
       >

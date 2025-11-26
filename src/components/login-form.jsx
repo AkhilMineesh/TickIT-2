@@ -110,8 +110,8 @@ export function LoginForm({ className, ...props }) {
       if (userRole === "super admin" || userRole === "super_admin") {
         destination = "/super_admin";
       } else if (userRole === "admin") {
-        // Admins always go to admin dashboard (not support dashboard)
-        destination = "/admin";
+        // Admins go to dashboard (not admin)
+        destination = "/dashboard";
       } else if (userRole === "support employee" && userRow.team_id) {
         // Support employees with team_id go to support dashboard
         destination = "/support";

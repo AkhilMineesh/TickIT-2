@@ -40,7 +40,6 @@ import {
   getTeamFilterForUser,
 } from "@/utils/team-filtering";
 import TicketStats from "./dashboard/TicketStats";
-import EnhancedTicketDetail from "./tickets/EnhancedTicketDetail";
 import NotificationBell from "./NotificationBell";
 import ReassignModal from "./tickets/ReassignModal";
 import {
@@ -69,11 +68,35 @@ ChartJS.register(
   BarElement
 );
 
-export default function AdminDashboard() {
+export default function AdminDashboard({
+  hideHeader = false,
+  initialTab = null,
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("dashboard");
+
+  // Determine active tab from pathname or initialTab prop
+  const getActiveTabFromPath = () => {
+    if (initialTab) return initialTab;
+    if (pathname?.includes("/tickets")) return "tickets";
+    if (pathname?.includes("/team")) return "teams";
+    if (pathname?.includes("/reports") || pathname?.includes("/analytics"))
+      return "dashboard";
+    if (pathname?.includes("/knowledge-base")) return "knowledge-base";
+    return "dashboard";
+  };
+
+  const [activeTab, setActiveTab] = useState(getActiveTabFromPath());
+
+  // Sync activeTab with pathname changes
+  useEffect(() => {
+    const tabFromPath = getActiveTabFromPath();
+    if (tabFromPath !== activeTab) {
+      setActiveTab(tabFromPath);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, initialTab]);
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterCategory, setFilterCategory] = useState("all");
   const [filterSource, setFilterSource] = useState("all"); // all, glpi, email, chat, solman
@@ -83,7 +106,6 @@ export default function AdminDashboard() {
   const [chartTimeRange, setChartTimeRange] = useState("all"); // Separate filter for charts
   const [loading, setLoading] = useState(false);
   const [allTickets, setAllTickets] = useState([]); // Store all loaded tickets (30 days)
-  const [selectedTicket, setSelectedTicket] = useState(null); // Selected ticket for detail view
   const [teamMembers, setTeamMembers] = useState([]); // Store team members
   const [groupInfo, setGroupInfo] = useState(null); // Store group information
   const [loadingTeam, setLoadingTeam] = useState(false); // Loading state for team data
@@ -99,7 +121,14 @@ export default function AdminDashboard() {
   const lastLoadedTeamRef = useRef(null); // Track last loaded team data
   const lastTicketsKeyRef = useRef(null); // Track last tickets key and data to prevent unnecessary updates
 
-  const user = getUser();
+  // Fetch user data only on client side to prevent hydration mismatch
+  const [user, setUser] = useState(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    setUser(getUser());
+  }, []);
 
   // Create a stable user key for comparison
   const userKey = useMemo(() => {
@@ -1844,33 +1873,9 @@ export default function AdminDashboard() {
     };
   };
 
-  // Transform database ticket to EnhancedTicketDetail format
-  // Preserve all original fields for EnhancedTicketDetail while adding transformed fields
-  const transformTicketForDetail = (ticket) => {
-    return {
-      // Preserve all original ticket fields for EnhancedTicketDetail
-      ...ticket,
-      // Add transformed fields for backward compatibility
-      id: ticket.id,
-      title: ticket.name,
-      description: ticket.content || ticket.name,
-      status: ticket.status_label || "New",
-      category: ticket.itilcategory_label || "Uncategorized",
-      priority: ticket.priority_id || ticket.priority || 3,
-      date: ticket.created_at || new Date().toISOString(),
-      requester:
-        ticket.users?.full_name || ticket._users_requester_label || "Unknown",
-      // Preserve original ticket data for source detection
-      _originalTicket: ticket,
-    };
-  };
-
-  // Handle ticket click
+  // Handle ticket click - navigate to full page detail view
   const handleTicketClick = (ticket) => {
-    const transformedTicket = transformTicketForDetail(ticket);
-    // Store original ticket data for source detection
-    transformedTicket._originalTicket = ticket;
-    setSelectedTicket(transformedTicket);
+    router.push(`/dashboard/tickets/${ticket.id}`);
   };
 
   // Handle reassign button click
@@ -1996,7 +2001,7 @@ export default function AdminDashboard() {
               <div className="flex items-center gap-4">
                 <div>
                   <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                    Welcome, {user?.full_name || "User"}.
+                    Welcome, {mounted ? user?.full_name || "User" : "User"}.
                   </h1>
                 </div>
               </div>
@@ -2806,55 +2811,6 @@ export default function AdminDashboard() {
               ))}
             </div>
 
-            {/* Enhanced Ticket Detail Overlay */}
-            <AnimatePresence>
-              {selectedTicket && (
-                <EnhancedTicketDetail
-                  ticket={selectedTicket}
-                  onClose={() => setSelectedTicket(null)}
-                  onTicketUpdated={(updatedTicket) => {
-                    // Update the ticket in the local state instead of reloading
-                    setAllTickets((prevTickets) => {
-                      return prevTickets.map((t) => {
-                        // Check both id and _originalTicket.id
-                        if (
-                          t.id === updatedTicket?.id ||
-                          t.id === updatedTicket?._originalTicket?.id ||
-                          (t._originalTicket &&
-                            t._originalTicket.id === updatedTicket?.id)
-                        ) {
-                          // Update the ticket with new status
-                          return {
-                            ...t,
-                            ...updatedTicket,
-                            status_label:
-                              updatedTicket.status ||
-                              updatedTicket.status_label ||
-                              t.status_label,
-                            status:
-                              updatedTicket.status ||
-                              updatedTicket.status_label ||
-                              t.status,
-                          };
-                        }
-                        return t;
-                      });
-                    });
-
-                    // Close the detail modal
-                    setSelectedTicket(null);
-                  }}
-                  source={
-                    selectedTicket._originalTicket
-                      ? getSourceFromRequestType(
-                          selectedTicket._originalTicket.requesttypes_id
-                        )
-                      : "GLPI"
-                  }
-                />
-              )}
-            </AnimatePresence>
-
             {/* Reassign Modal */}
             <ReassignModal
               ticket={ticketToReassign}
@@ -3155,72 +3111,74 @@ export default function AdminDashboard() {
         />
       </Head>
 
-      <header className="sticky top-0 z-30 flex flex-row gap-3 md:flex-row md:items-center md:justify-between bg-white/80 backdrop-blur border-b border-white/40 px-3 sm:px-4 md:px-6 py-3 sm:py-4 shadow-sm">
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-all duration-200 active:scale-95"
-            aria-label="Toggle menu"
-          >
-            {sidebarOpen ? (
-              <svg
-                className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            ) : (
-              <svg
-                className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
-            )}
-          </button>
-          <div className="p-1.5 sm:p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg sm:rounded-xl shadow-lg">
-            <span className="text-white font-bold text-base sm:text-lg">
-              PG
+      {!hideHeader && (
+        <header className="sticky top-0 z-30 flex flex-row gap-3 md:flex-row md:items-center md:justify-between bg-white/80 backdrop-blur border-b border-white/40 px-3 sm:px-4 md:px-6 py-3 sm:py-4 shadow-sm">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className="p-2 hover:bg-gray-100 rounded-lg transition-all duration-200 active:scale-95"
+              aria-label="Toggle menu"
+            >
+              {sidebarOpen ? (
+                <svg
+                  className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              ) : (
+                <svg
+                  className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M4 6h16M4 12h16M4 18h16"
+                  />
+                </svg>
+              )}
+            </button>
+            <div className="p-1.5 sm:p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg sm:rounded-xl shadow-lg">
+              <span className="text-white font-bold text-base sm:text-lg">
+                PG
+              </span>
+            </div>
+            <div>
+              <p className="text-xs sm:text-lg font-semibold text-gray-900">
+                {user?.group_label?.charAt(0).toUpperCase() +
+                  user?.group_label?.slice(1)}{" "}
+                Admin
+              </p>
+              {/* <p className="text-xs text-gray-500 hidden sm:block">Orchestrating enterprise support</p> */}
+            </div>
+          </div>
+          <div className="absolute right-2 flex items-center gap-2 sm:gap-4 text-sm text-gray-600">
+            <span className="hidden lg:inline-flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              All systems operational
             </span>
-          </div>
-          <div>
-            <p className="text-xs sm:text-lg font-semibold text-gray-900">
-              {user?.group_label?.charAt(0).toUpperCase() +
-                user?.group_label?.slice(1)}{" "}
-              Admin
-            </p>
-            {/* <p className="text-xs text-gray-500 hidden sm:block">Orchestrating enterprise support</p> */}
-          </div>
-        </div>
-        <div className="absolute right-2 flex items-center gap-2 sm:gap-4 text-sm text-gray-600">
-          <span className="hidden lg:inline-flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            All systems operational
-          </span>
 
-          <NotificationBell userId={null} />
-          <button
-            onClick={handleLogout}
-            className="cursor-pointer px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-gray-900 text-white text-xs sm:text-sm font-semibold shadow-lg hover:bg-gray-800 transition-colors whitespace-nowrap"
-          >
-            Logout
-          </button>
-        </div>
-      </header>
+            <NotificationBell userId={null} />
+            <button
+              onClick={handleLogout}
+              className="cursor-pointer px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-gray-900 text-white text-xs sm:text-sm font-semibold shadow-lg hover:bg-gray-800 transition-colors whitespace-nowrap"
+            >
+              Logout
+            </button>
+          </div>
+        </header>
+      )}
 
       <div className="flex relative">
         {/* Backdrop Overlay - All Screen Sizes */}
@@ -3342,15 +3300,19 @@ export default function AdminDashboard() {
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
                       <span className="text-white font-semibold text-sm">
-                        {user?.full_name?.charAt(0) || "U"}
+                        {mounted ? user?.full_name?.charAt(0) || "U" : "U"}
                       </span>
                     </div>
                     <div>
                       <p className="text-sm font-medium text-gray-900">
-                        {user?.full_name || "User"}
+                        {mounted ? user?.full_name || "User" : "User"}
                       </p>
                       <p className="text-xs text-gray-500">
-                        {user?.role == "admin" ? "Administrator" : "Employee"}
+                        {mounted
+                          ? user?.role == "admin"
+                            ? "Administrator"
+                            : "Employee"
+                          : "Employee"}
                       </p>
                     </div>
                   </div>

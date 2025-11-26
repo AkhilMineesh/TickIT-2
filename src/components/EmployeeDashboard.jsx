@@ -81,7 +81,6 @@ export default function EmployeeDashboard() {
   const [searchResults, setSearchResults] = useState([]);
 
   // Selected ticket for overlay
-  const [selectedTicket, setSelectedTicket] = useState(null);
 
   // Time range filter for stats cards
   const [statsTimeRange, setStatsTimeRange] = useState("all"); // '24h', '7days', '30days', 'all'
@@ -209,7 +208,7 @@ export default function EmployeeDashboard() {
 
         // Get user's glpi_id for filtering
         const userGlpiId = currentUser.glpi_id;
-        
+
         if (!userGlpiId) {
           console.warn("User glpi_id not available, skipping ticket fetch");
           setTickets([]);
@@ -243,9 +242,9 @@ export default function EmployeeDashboard() {
 
         // Fetch Solman tickets raised by this user
         // Match by requester_email or requester_name
-        const userEmail = currentUser.email?.toLowerCase() || '';
-        const userName = currentUser.full_name || currentUser.username || '';
-        
+        const userEmail = currentUser.email?.toLowerCase() || "";
+        const userName = currentUser.full_name || currentUser.username || "";
+
         const { data: solmanTicketsData, error: solmanError } = await supabase
           .from("solman_tickets")
           .select("*")
@@ -257,8 +256,12 @@ export default function EmployeeDashboard() {
 
         // Filter Solman tickets by requester (email or name matching current user)
         const userSolmanTickets = (solmanTicketsData || []).filter((ticket) => {
-          const ticketRequesterEmail = (ticket.requester_email || '').toLowerCase();
-          const ticketRequesterName = (ticket.requester_name || '').toLowerCase();
+          const ticketRequesterEmail = (
+            ticket.requester_email || ""
+          ).toLowerCase();
+          const ticketRequesterName = (
+            ticket.requester_name || ""
+          ).toLowerCase();
           return (
             (userEmail && ticketRequesterEmail === userEmail) ||
             (userName && ticketRequesterName === userName.toLowerCase())
@@ -299,16 +302,19 @@ export default function EmployeeDashboard() {
               ? 1
               : 3,
           priority_label: ticket.priority || "Medium",
-          itilcategory_label: ticket.category || ticket.incident_type || "Uncategorized",
+          itilcategory_label:
+            ticket.category || ticket.incident_type || "Uncategorized",
           _users_id_assign: ticket.assigned_to,
           _users_requester_id: null, // Solman tickets don't have this field
-          _users_requester_label: ticket.requester_name || ticket.requester_email || "Unknown",
-          users: ticket.requester_name || ticket.requester_email
-            ? {
-                full_name: ticket.requester_name || ticket.requester_email,
-                email: ticket.requester_email || null,
-              }
-            : null,
+          _users_requester_label:
+            ticket.requester_name || ticket.requester_email || "Unknown",
+          users:
+            ticket.requester_name || ticket.requester_email
+              ? {
+                  full_name: ticket.requester_name || ticket.requester_email,
+                  email: ticket.requester_email || null,
+                }
+              : null,
           _source: "solman",
           _is_solman: true,
         }));
@@ -330,7 +336,11 @@ export default function EmployeeDashboard() {
           "EmployeeDashboard: Loading tickets for employee (all time)"
         );
         console.log(
-          `EmployeeDashboard: Found ${ticketDetailsData?.length || 0} ticket_details (filtered by requester glpi_id: ${userGlpiId}) and ${normalizedSolmanTickets.length} solman_tickets (total: ${allTickets.length} tickets)`
+          `EmployeeDashboard: Found ${
+            ticketDetailsData?.length || 0
+          } ticket_details (filtered by requester glpi_id: ${userGlpiId}) and ${
+            normalizedSolmanTickets.length
+          } solman_tickets (total: ${allTickets.length} tickets)`
         );
         setTickets(allTickets);
 
@@ -338,8 +348,14 @@ export default function EmployeeDashboard() {
         if (allTickets.length > 0) {
           console.log("EmployeeDashboard: Ticket assignments:");
           allTickets.forEach((t) => {
-            console.log(`  Ticket #${t.id}: ${t.name} (${t._source || 'ticket_details'})`);
-            console.log(`    Requester ID: ${t._users_requester_id || t._users_requester_label || 'N/A'}`);
+            console.log(
+              `  Ticket #${t.id}: ${t.name} (${t._source || "ticket_details"})`
+            );
+            console.log(
+              `    Requester ID: ${
+                t._users_requester_id || t._users_requester_label || "N/A"
+              }`
+            );
             console.log(
               `    Assigned to: ${t._users_id_assign || "Unassigned"}`
             );
@@ -409,10 +425,13 @@ export default function EmployeeDashboard() {
           table: "ticket_details",
         },
         (payload) => {
-          console.log("EmployeeDashboard: Real-time ticket_details update detected:", {
-            event: payload.eventType,
-            ticketId: payload.new?.id || payload.old?.id,
-          });
+          console.log(
+            "EmployeeDashboard: Real-time ticket_details update detected:",
+            {
+              event: payload.eventType,
+              ticketId: payload.new?.id || payload.old?.id,
+            }
+          );
 
           // Force immediate refresh when any change is detected
           console.log(
@@ -434,10 +453,13 @@ export default function EmployeeDashboard() {
           table: "solman_tickets",
         },
         (payload) => {
-          console.log("EmployeeDashboard: Real-time solman_tickets update detected:", {
-            event: payload.eventType,
-            ticketId: payload.new?.id || payload.old?.id,
-          });
+          console.log(
+            "EmployeeDashboard: Real-time solman_tickets update detected:",
+            {
+              event: payload.eventType,
+              ticketId: payload.new?.id || payload.old?.id,
+            }
+          );
 
           // Force immediate refresh when any change is detected
           console.log(
@@ -565,13 +587,12 @@ export default function EmployeeDashboard() {
   /* -----------------------------
      Small handlers (wrapped in useCallback for stable refs)
      ----------------------------- */
-  const handleTicketClick = useCallback((ticket) => {
-    setSelectedTicket(ticket ?? null);
-  }, []);
-
-  const handleCloseOverlay = useCallback(() => {
-    setSelectedTicket(null);
-  }, []);
+  const handleTicketClick = useCallback(
+    (ticket) => {
+      router.push(`/dashboard/tickets/${ticket.id}`);
+    },
+    [router]
+  );
 
   const handleLogout = async () => {
     try {
@@ -795,23 +816,6 @@ export default function EmployeeDashboard() {
             </motion.div>
           </div>
         </div>
-
-        {/* Enhanced Ticket Detail Overlay */}
-        <AnimatePresence mode="wait">
-          {selectedTicket && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.3 }}
-            >
-              <TicketOverlay
-                ticket={selectedTicket}
-                onClose={handleCloseOverlay}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
     </div>
   );

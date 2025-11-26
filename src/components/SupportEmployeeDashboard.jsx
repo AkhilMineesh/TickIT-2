@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
-import EnhancedTicketDetail from "./tickets/EnhancedTicketDetail";
 import NotificationBell from "./NotificationBell";
 
 export default function SupportEmployeeDashboard() {
@@ -30,7 +29,6 @@ export default function SupportEmployeeDashboard() {
   const [filterStatus, setFilterStatus] = useState("all"); // all, new, processing, pending, solved, closed
   const [filterSource, setFilterSource] = useState("all"); // all, chat, email, glpi
   const [filterDateRange, setFilterDateRange] = useState("all"); // all, 24h, 7days, 30days
-  const [selectedTicket, setSelectedTicket] = useState(null);
   const [mounted, setMounted] = useState(false);
 
   // Handle client-side only operations
@@ -75,13 +73,13 @@ export default function SupportEmployeeDashboard() {
       // To avoid glpi_id dependency, fetch all tickets and filter client-side
       let allTicketDetails = [];
       let ticketsError = null;
-      
+
       try {
         const result = await supabase
           .from("ticket_details")
           .select("*")
           .order("created_at", { ascending: false });
-        
+
         allTicketDetails = result.data || [];
         ticketsError = result.error;
       } catch (err) {
@@ -124,7 +122,7 @@ export default function SupportEmployeeDashboard() {
       const solmanTickets = (allSolmanTickets || []).filter((ticket) => {
         const assignedTo = ticket.assigned_to;
         if (!assignedTo) return false; // Skip unassigned tickets
-        
+
         const assignedToStr = String(assignedTo).toLowerCase();
         return (
           assignedToStr === String(userId).toLowerCase() ||
@@ -153,7 +151,7 @@ export default function SupportEmployeeDashboard() {
             ? 6
             : 1,
         status_label: ticket.status || "New",
-        requesttypes_id: 9, 
+        requesttypes_id: 9,
         requesttypes_label: "Solman",
         priority_id:
           ticket.priority === "Very High"
@@ -200,7 +198,9 @@ export default function SupportEmployeeDashboard() {
           myAssignedTickets?.length || 0
         } ticket_details (assigned to user) and ${
           normalizedSolmanTickets.length
-        } solman_tickets (assigned to user, filtered from ${allSolmanTickets?.length || 0} total) (total: ${allTickets.length} tickets)`
+        } solman_tickets (assigned to user, filtered from ${
+          allSolmanTickets?.length || 0
+        } total) (total: ${allTickets.length} tickets)`
       );
     } catch (error) {
       console.error("Error:", error);
@@ -358,13 +358,12 @@ export default function SupportEmployeeDashboard() {
     );
   }, [myTickets]);
 
-  const handleTicketClick = useCallback((ticket) => {
-    setSelectedTicket(ticket);
-  }, []);
-
-  const handleCloseOverlay = useCallback(() => {
-    setSelectedTicket(null);
-  }, []);
+  const handleTicketClick = useCallback(
+    (ticket) => {
+      router.push(`/dashboard/tickets/${ticket.id}`);
+    },
+    [router]
+  );
 
   const getStatusColor = (statusId) => {
     const colors = {
@@ -671,19 +670,6 @@ export default function SupportEmployeeDashboard() {
           )}
         </div>
       </div>
-
-      {/* Ticket Detail Overlay */}
-      <AnimatePresence>
-        {selectedTicket && (
-          <EnhancedTicketDetail
-            ticket={selectedTicket}
-            onClose={handleCloseOverlay}
-            source={
-              selectedTicket?.requesttypes_label
-            }
-          />
-        )}
-      </AnimatePresence>
     </div>
   );
 }
