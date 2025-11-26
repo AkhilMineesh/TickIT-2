@@ -89,19 +89,35 @@ const canUserResolveTicket = (user, ticket) => {
     
     // For Solman tickets, assigned_to is a text field that might contain user_id, email, or username
     // Convert all to strings for reliable comparison
-    const assignedUserIdStr = assignedUserId ? String(assignedUserId).trim() : null;
+    const assignedUserIdStr = assignedUserId
+      ? String(assignedUserId).trim()
+      : null;
     const userUserIdStr = user.user_id ? String(user.user_id).trim() : null;
-    const userEmailStr = user.email ? String(user.email).trim().toLowerCase() : null;
+    const userEmailStr = user.email
+      ? String(user.email).trim().toLowerCase()
+      : null;
     const userUsernameStr = user.username ? String(user.username).trim() : null;
     
     // Also check the original values in case they match without conversion
     const matches = 
-      (assignedUserIdStr && userUserIdStr  === userUserIdStr) ||
-      (assignedUserIdStr && userEmailStr && assignedUserIdStr.toLowerCase() === userEmailStr) ||
-      (assignedUserIdStr && userUsernameStr && assignedUserIdStr.toLowerCase() === userUsernameStr.toLowerCase()) ||
-      (assignedUserId && user.user_id && String(assignedUserId) === String(user.user_id)) ||
-      (assignedUserId && user.email && String(assignedUserId).toLowerCase() === String(user.email).toLowerCase()) ||
-      (assignedUserId && user.username && String(assignedUserId).toLowerCase() === String(user.username).toLowerCase());
+      (assignedUserIdStr && userUserIdStr === userUserIdStr) ||
+      (assignedUserIdStr &&
+        userEmailStr &&
+        assignedUserIdStr.toLowerCase() === userEmailStr) ||
+      (assignedUserIdStr &&
+        userUsernameStr &&
+        assignedUserIdStr.toLowerCase() === userUsernameStr.toLowerCase()) ||
+      (assignedUserId &&
+        user.user_id &&
+        String(assignedUserId) === String(user.user_id)) ||
+      (assignedUserId &&
+        user.email &&
+        String(assignedUserId).toLowerCase() ===
+          String(user.email).toLowerCase()) ||
+      (assignedUserId &&
+        user.username &&
+        String(assignedUserId).toLowerCase() ===
+          String(user.username).toLowerCase());
     
     console.log("canUserResolveTicket - Assignment check:", {
       isSolman: ticket._is_solman || ticket._source === "solman",
@@ -129,6 +145,7 @@ export default function EnhancedTicketDetail({
   onClose,
   source = "GLPI",
   onTicketUpdated,
+  isFullPage = false,
 }) {
   const [showResolutionModal, setShowResolutionModal] = useState(false);
   const [showKBModal, setShowKBModal] = useState(false);
@@ -168,11 +185,27 @@ export default function EnhancedTicketDetail({
     itilcategory_label,
     priority,
     priority_label,
+    priority_id,
     date,
     created_at,
     updated_at,
     requester,
     users,
+    _users_id_assign,
+    _groups_assign_id,
+    _groups_assign_label,
+    urgency_id,
+    urgency_label,
+    impact_id,
+    impact_label,
+    requesttypes_label,
+    type_label,
+    resolution,
+    resolution_notes,
+    comments,
+    system_id,
+    component,
+    assigned_to,
   } = ticket;
 
   // Use correct field for description (try multiple possible fields)
@@ -224,7 +257,10 @@ export default function EnhancedTicketDetail({
 
   // Debug logging to help diagnose button visibility
   useEffect(() => {
-    const isAssigned = ticket._users_id_assign || ticket.assigned_to_user_id || ticket.assigned_to;
+    const isAssigned =
+      ticket._users_id_assign ||
+      ticket.assigned_to_user_id ||
+      ticket.assigned_to;
     console.log("EnhancedTicketDetail - Button visibility check:", {
       ticketId: id,
       status: currentStatus,
@@ -263,7 +299,8 @@ export default function EnhancedTicketDetail({
     setShowResolutionModal(false);
 
     // Update local status immediately so resolve button disappears right away
-    const resolvedStatus = updatedTicket.status || updatedTicket.status_label || "Solved";
+    const resolvedStatus =
+      updatedTicket.status || updatedTicket.status_label || "Solved";
     setLocalTicketStatus(resolvedStatus);
 
     // Update ticket state via callback so parent component is notified
@@ -370,6 +407,449 @@ export default function EnhancedTicketDetail({
     },
   ];
 
+  // Full page layout
+  if (isFullPage) {
+    return (
+      <>
+        <div className="flex flex-1 flex-col overflow-hidden bg-background">
+          {/* Header */}
+          <div className="bg-card border-b px-6 py-5 flex-shrink-0">
+            <div className="flex items-start justify-between">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-3 mb-3">
+                  <span className="text-xs font-semibold text-muted-foreground bg-muted px-3 py-1 rounded-full border">
+                    {source} TICKET #{id}
+                  </span>
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-semibold border ${statusBadge}`}
+                  >
+                    {ticketStatus}
+                  </span>
+                  {ticketPriority && (
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-semibold border ${priorityBadge}`}
+                    >
+                      Priority {ticketPriority}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-start gap-4">
+                  <div className="flex-1 min-w-0">
+                    <h1 className="text-2xl font-bold text-foreground truncate pr-4">
+                      {title || name}
+                    </h1>
+                    {ticketCategory && (
+                      <p className="text-muted-foreground text-sm mt-2">
+                        {ticketCategory}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Additional Details Section */}
+                  <div className="bg-muted border rounded-lg p-3 flex-shrink-0 w-1/3">
+                    <div className="flex items-start gap-2">
+                      <div className="flex-shrink-0 w-4 h-4 text-primary mt-0.5">
+                        ℹ️
+                      </div>
+                      <div>
+                        <h4 className="font-semibold text-foreground text-xs mb-0.5">
+                          Ticket Information
+                        </h4>
+                        <p className="text-muted-foreground text-xs leading-tight">
+                          Imported from {source}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onClick={onClose}
+                className="cursor-pointer flex-shrink-0 w-10 h-10 rounded-full bg-muted hover:bg-muted/80 border flex items-center justify-center text-foreground hover:text-foreground transition-all duration-200 ml-4"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          {/* Content */}
+          <div className="flex-1 overflow-y-auto bg-background">
+            <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)]">
+              {/* Left Column - Key Information */}
+              <div className="border-r border-border p-6">
+                <div className="space-y-6">
+                  {/* Quick Info Card */}
+                  <div className="bg-card border rounded-lg p-4">
+                    <h3 className="font-semibold text-foreground text-sm mb-4 pb-2 border-b">
+                      Quick Info
+                    </h3>
+                    <div className="space-y-1">
+                      <InfoRow label="Ticket ID" value={`#${id}`} />
+                      <InfoRow label="Status" value={ticketStatus} />
+                      {ticketPriority && (
+                        <InfoRow label="Priority" value={ticketPriority} />
+                      )}
+                      <InfoRow label="Category" value={ticketCategory} />
+                      <InfoRow label="Source" value={source} />
+                    </div>
+                  </div>
+
+                  {/* Timeline Card */}
+                  <div className="bg-card border rounded-lg p-4">
+                    <h3 className="font-semibold text-foreground text-sm mb-4 pb-2 border-b">
+                      Timeline
+                    </h3>
+                    <div className="space-y-3">
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">
+                          Created
+                        </p>
+                        <p className="text-sm font-semibold text-foreground">
+                          {formatDate(ticketCreatedAt)}
+                        </p>
+                      </div>
+                      {ticketUpdatedAt &&
+                        ticketUpdatedAt !== ticketCreatedAt && (
+                          <div>
+                            <p className="text-xs text-muted-foreground mb-1">
+                              Last Updated
+                            </p>
+                            <p className="text-sm font-semibold text-foreground">
+                              {formatDate(ticketUpdatedAt)}
+                            </p>
+                          </div>
+                        )}
+                    </div>
+                  </div>
+
+                  {/* Activity Timeline */}
+                  <div className="bg-card border rounded-lg p-4">
+                    <h3 className="font-semibold text-foreground text-sm mb-4 pb-2 border-b">
+                      Activity Timeline
+                    </h3>
+                    <div className="space-y-3">
+                      {timeline.map((event, idx) => (
+                        <div key={idx} className="relative flex gap-3">
+                          {/* Timeline line */}
+                          {idx !== timeline.length - 1 && (
+                            <div className="absolute left-4 top-6 bottom-0 w-0.5 bg-border" />
+                          )}
+
+                          {/* Icon */}
+                          <div className="flex-shrink-0 w-8 h-8 rounded-full bg-muted border flex items-center justify-center text-xs">
+                            {event.icon}
+                          </div>
+
+                          {/* Content */}
+                          <div className="flex-1 min-w-0 pb-3">
+                            <h4 className="font-semibold text-foreground text-xs mb-0.5">
+                              {event.label}
+                            </h4>
+                            <p className="text-xs text-muted-foreground mb-1">
+                              {event.detail}
+                            </p>
+                            <span className="text-xs text-muted-foreground">
+                              {formatDate(event.timestamp)}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* SLA Status Card - Only show for GLPI tickets, not Solman */}
+                  {source !== "Solman" && source !== "solman" && (
+                    <SlaStatusCard ticketId={id} />
+                  )}
+                </div>
+              </div>
+
+              {/* Right Column - Description & Details */}
+              <div className="p-6">
+                <div className="space-y-6">
+                  {/* Description */}
+                  <div>
+                    <h3 className="font-semibold text-foreground text-base mb-4 flex items-center gap-2">
+                      <span className="w-1 h-5 bg-primary rounded"></span>
+                      Description
+                    </h3>
+                    <div className="bg-card border rounded-lg p-6">
+                      {ticketDescription &&
+                      ticketDescription !== "No description provided" ? (
+                        <div className="max-w-none">
+                          <ReactMarkdown
+                            components={{
+                              p: ({ children }) => (
+                                <p className="text-foreground mb-4 text-base leading-7 font-normal">
+                                  {children}
+                                </p>
+                              ),
+                              strong: ({ children }) => (
+                                <strong className="text-foreground font-bold text-base">
+                                  {children}
+                                </strong>
+                              ),
+                              h1: ({ children }) => (
+                                <h1 className="text-foreground font-bold text-xl mb-3 mt-6 first:mt-0">
+                                  {children}
+                                </h1>
+                              ),
+                              h2: ({ children }) => (
+                                <h2 className="text-foreground font-semibold text-lg mb-2 mt-5 first:mt-0">
+                                  {children}
+                                </h2>
+                              ),
+                              h3: ({ children }) => (
+                                <h3 className="text-foreground font-semibold text-base mb-2 mt-4 first:mt-0">
+                                  {children}
+                                </h3>
+                              ),
+                              ul: ({ children }) => (
+                                <ul className="list-disc list-outside text-foreground space-y-2 ml-6 mb-4">
+                                  {children}
+                                </ul>
+                              ),
+                              ol: ({ children }) => (
+                                <ol className="list-decimal list-outside text-foreground space-y-2 ml-6 mb-4">
+                                  {children}
+                                </ol>
+                              ),
+                              li: ({ children }) => (
+                                <li className="text-foreground text-base leading-7 pl-2">
+                                  {children}
+                                </li>
+                              ),
+                              hr: () => <hr className="border-border my-6" />,
+                            }}
+                          >
+                            {ticketDescription}
+                          </ReactMarkdown>
+                        </div>
+                      ) : (
+                        <p className="text-muted-foreground italic text-base">
+                          No description provided
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Ticket Information */}
+                  <div>
+                    <h3 className="font-semibold text-foreground text-base mb-3 flex items-center gap-2">
+                      <span className="w-1 h-5 bg-primary rounded"></span>
+                      Ticket Information
+                    </h3>
+                    <div className="bg-card border rounded-lg p-4 space-y-4">
+                      {/* Assignment Section */}
+                      <div>
+                        <h4 className="font-semibold text-foreground text-sm mb-2">
+                          Assignment
+                        </h4>
+                        <div className="space-y-1">
+                          {(_users_id_assign || assigned_to) && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                              <span className="text-sm text-muted-foreground">
+                                Assigned To
+                              </span>
+                              <span className="text-sm font-medium text-foreground">
+                                {_users_id_assign ||
+                                  assigned_to ||
+                                  "Unassigned"}
+                              </span>
+                            </div>
+                          )}
+                          {(_groups_assign_label || _groups_assign_id) && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                              <span className="text-sm text-muted-foreground">
+                                Team/Group
+                              </span>
+                              <span className="text-sm font-medium text-foreground">
+                                {_groups_assign_label ||
+                                  `Group #${_groups_assign_id}` ||
+                                  "Unassigned"}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Request Details Section */}
+                      {(requesttypes_label ||
+                        urgency_label ||
+                        impact_label ||
+                        type_label) && (
+                        <div>
+                          <h4 className="font-semibold text-foreground text-sm mb-2">
+                            Request Details
+                          </h4>
+                          <div className="space-y-1">
+                            {requesttypes_label && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                <span className="text-sm text-muted-foreground">
+                                  Request Type
+                                </span>
+                                <span className="text-sm font-medium text-foreground">
+                                  {requesttypes_label}
+                                </span>
+                              </div>
+                            )}
+                            {type_label && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                <span className="text-sm text-muted-foreground">
+                                  Ticket Type
+                                </span>
+                                <span className="text-sm font-medium text-foreground">
+                                  {type_label}
+                                </span>
+                              </div>
+                            )}
+                            {urgency_label && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                <span className="text-sm text-muted-foreground">
+                                  Urgency
+                                </span>
+                                <span className="text-sm font-medium text-foreground">
+                                  {urgency_label}
+                                </span>
+                              </div>
+                            )}
+                            {impact_label && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                <span className="text-sm text-muted-foreground">
+                                  Impact
+                                </span>
+                                <span className="text-sm font-medium text-foreground">
+                                  {impact_label}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* System Information (for Solman tickets) */}
+                      {(system_id || component) && (
+                        <div>
+                          <h4 className="font-semibold text-foreground text-sm mb-2">
+                            System Information
+                          </h4>
+                          <div className="space-y-1">
+                            {system_id && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                <span className="text-sm text-muted-foreground">
+                                  System ID
+                                </span>
+                                <span className="text-sm font-medium text-foreground">
+                                  {system_id}
+                                </span>
+                              </div>
+                            )}
+                            {component && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                <span className="text-sm text-muted-foreground">
+                                  Component
+                                </span>
+                                <span className="text-sm font-medium text-foreground">
+                                  {component}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Resolution Information */}
+                      {(resolution || resolution_notes) && (
+                        <div>
+                          <h4 className="font-semibold text-foreground text-sm mb-2">
+                            Resolution
+                          </h4>
+                          <div className="bg-muted/50 rounded-lg p-3">
+                            <p className="text-sm text-foreground leading-5 whitespace-pre-wrap">
+                              {resolution_notes || resolution}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Comments */}
+                      {comments && (
+                        <div>
+                          <h4 className="font-semibold text-foreground text-sm mb-2">
+                            Comments
+                          </h4>
+                          <div className="bg-muted/50 rounded-lg p-3">
+                            <p className="text-sm text-foreground leading-5 whitespace-pre-wrap">
+                              {comments}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer Actions */}
+          <div className="border-t border-border px-6 py-4 bg-card flex-shrink-0 flex items-center justify-between">
+            <p className="text-xs text-muted-foreground">
+              Last updated: {formatDate(ticketUpdatedAt)}
+            </p>
+            <div className="flex items-center gap-3">
+              {!isResolved && canResolve && (
+                <button
+                  onClick={handleResolveClick}
+                  className="px-6 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-all text-sm font-medium flex items-center gap-2"
+                >
+                  <CheckCircle className="w-4 h-4" />
+                  Resolve Ticket
+                </button>
+              )}
+              <button
+                onClick={onClose}
+                className="px-6 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-lg transition-all text-sm font-medium"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Resolution Form Modal */}
+        {showResolutionModal && (
+          <ResolutionFormModal
+            ticket={ticket}
+            isOpen={showResolutionModal}
+            onClose={() => setShowResolutionModal(false)}
+            onSuccess={handleResolutionSuccess}
+            onCreateKB={handleCreateKB}
+            ticketSource={source}
+          />
+        )}
+
+        {/* KB Creation Modal */}
+        {kbTicket && (
+          <CreateKBFromTicketModal
+            ticketId={kbTicket.id}
+            isOpen={showKBModal}
+            onClose={() => {
+              console.log("Closing KB modal");
+              setKbTicket(null);
+            }}
+            onSuccess={handleKBSuccess}
+            ticketSource={source}
+            ticketData={kbTicket}
+            resolutionSteps={kbTicket.resolution_notes || kbTicket.resolution}
+          />
+        )}
+      </>
+    );
+  }
+
+  // Modal layout (original)
   return (
     <motion.div
       className="fixed inset-0 z-50 flex items-center justify-center  backdrop-blur-xl px-4 py-6 overflow-y-auto"
@@ -508,7 +988,7 @@ export default function EnhancedTicketDetail({
                   </div>
                 </div> */}
 
-                {/* Dates Card */}
+                {/* Timeline Card */}
                 <div
                   className="bg-white/35 backdrop-blur-3xl border border-white/60 rounded-2xl p-4 shadow-xl ring-2 ring-white/30"
                   style={{ backdropFilter: "blur(40px)" }}
@@ -523,6 +1003,54 @@ export default function EnhancedTicketDetail({
                         {formatDate(ticketCreatedAt)}
                       </p>
                     </div>
+                    {ticketUpdatedAt && ticketUpdatedAt !== ticketCreatedAt && (
+                      <div>
+                        <p className="text-xs text-gray-500 mb-1">
+                          Last Updated
+                        </p>
+                        <p className="text-sm font-semibold text-gray-900">
+                          {formatDate(ticketUpdatedAt)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Activity Timeline */}
+                <div
+                  className="bg-white/35 backdrop-blur-3xl border border-white/60 rounded-2xl p-4 shadow-xl ring-2 ring-white/30"
+                  style={{ backdropFilter: "blur(40px)" }}
+                >
+                  <h3 className="font-semibold text-gray-900 text-sm mb-4 pb-2 border-b border-gray-200/50">
+                    Activity Timeline
+                  </h3>
+                  <div className="space-y-3">
+                    {timeline.map((event, idx) => (
+                      <div key={idx} className="relative flex gap-3">
+                        {/* Timeline line */}
+                        {idx !== timeline.length - 1 && (
+                          <div className="absolute left-4 top-6 bottom-0 w-0.5 bg-gray-300/50" />
+                        )}
+
+                        {/* Icon */}
+                        <div className="flex-shrink-0 w-8 h-8 rounded-full bg-white/50 backdrop-blur-xl border border-white/60 flex items-center justify-center text-xs shadow-lg ring-1 ring-white/30">
+                          {event.icon}
+                        </div>
+
+                        {/* Content */}
+                        <div className="flex-1 min-w-0 pb-3">
+                          <h4 className="font-semibold text-gray-900 text-xs mb-0.5">
+                            {event.label}
+                          </h4>
+                          <p className="text-xs text-gray-600 mb-1">
+                            {event.detail}
+                          </p>
+                          <span className="text-xs text-gray-500">
+                            {formatDate(event.timestamp)}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
@@ -538,96 +1066,226 @@ export default function EnhancedTicketDetail({
               <div className="space-y-6">
                 {/* Description */}
                 <div>
-                  <h3 className="font-semibold text-gray-900 text-base mb-3 flex items-center gap-2">
+                  <h3 className="font-semibold text-gray-900 text-base mb-4 flex items-center gap-2">
                     <span className="w-1 h-5 bg-gradient-to-b from-blue-500 to-indigo-600 rounded"></span>
                     Description
                   </h3>
                   <div
-                    className="bg-white/35 backdrop-blur-3xl border border-white/60 rounded-2xl p-4 shadow-xl ring-2 ring-white/30"
+                    className="bg-white/35 backdrop-blur-3xl border border-white/60 rounded-2xl p-6 shadow-xl ring-2 ring-white/30"
                     style={{ backdropFilter: "blur(40px)" }}
                   >
                     {ticketDescription &&
                     ticketDescription !== "No description provided" ? (
-                      <div className="prose prose-sm max-w-none text-gray-700">
+                      <div className="max-w-none">
                         <ReactMarkdown
                           components={{
                             p: ({ children }) => (
-                              <p className="text-gray-700 mb-2">{children}</p>
+                              <p className="text-gray-900 mb-4 text-base leading-7 font-normal">
+                                {children}
+                              </p>
                             ),
                             strong: ({ children }) => (
-                              <strong className="text-gray-900 font-semibold">
+                              <strong className="text-gray-900 font-bold text-base">
                                 {children}
                               </strong>
                             ),
+                            h1: ({ children }) => (
+                              <h1 className="text-gray-900 font-bold text-xl mb-3 mt-6 first:mt-0">
+                                {children}
+                              </h1>
+                            ),
+                            h2: ({ children }) => (
+                              <h2 className="text-gray-900 font-semibold text-lg mb-2 mt-5 first:mt-0">
+                                {children}
+                              </h2>
+                            ),
+                            h3: ({ children }) => (
+                              <h3 className="text-gray-900 font-semibold text-base mb-2 mt-4 first:mt-0">
+                                {children}
+                              </h3>
+                            ),
                             ul: ({ children }) => (
-                              <ul className="list-disc list-inside text-gray-700 space-y-1">
+                              <ul className="list-disc list-outside text-gray-900 space-y-2 ml-6 mb-4">
                                 {children}
                               </ul>
                             ),
                             ol: ({ children }) => (
-                              <ol className="list-decimal list-inside text-gray-700 space-y-1">
+                              <ol className="list-decimal list-outside text-gray-900 space-y-2 ml-6 mb-4">
                                 {children}
                               </ol>
                             ),
                             li: ({ children }) => (
-                              <li className="text-gray-700">{children}</li>
+                              <li className="text-gray-900 text-base leading-7 pl-2">
+                                {children}
+                              </li>
                             ),
+                            hr: () => <hr className="border-gray-300 my-6" />,
                           }}
                         >
                           {ticketDescription}
                         </ReactMarkdown>
                       </div>
                     ) : (
-                      <p className="text-gray-400 italic text-sm">
+                      <p className="text-gray-400 italic text-base">
                         No description provided
                       </p>
                     )}
                   </div>
                 </div>
 
-                {/* Activity Timeline */}
+                {/* Ticket Information */}
                 <div>
-                  <h3 className="font-semibold text-gray-900 text-base mb-4 flex items-center gap-2">
+                  <h3 className="font-semibold text-gray-900 text-base mb-3 flex items-center gap-2">
                     <span className="w-1 h-5 bg-gradient-to-b from-blue-500 to-indigo-600 rounded"></span>
-                    Activity Timeline
+                    Ticket Information
                   </h3>
-                  <div className="space-y-4">
-                    {timeline.map((event, idx) => (
-                      <div key={idx} className="relative flex gap-4 group">
-                        {/* Timeline line */}
-                        {idx !== timeline.length - 1 && (
-                          <div className="absolute left-5 top-8 bottom-0 w-0.5 bg-gray-300/50 group-last:hidden" />
-                        )}
-
-                        {/* Icon */}
-                        <div className="flex-shrink-0 w-10 h-10 rounded-full bg-white/50 backdrop-blur-xl border border-white/60 flex items-center justify-center text-sm shadow-lg ring-1 ring-white/30">
-                          {event.icon}
-                        </div>
-
-                        {/* Content */}
-                        <div
-                          className="flex-1 min-w-0 bg-white/35 backdrop-blur-3xl rounded-xl border border-white/60 p-4 hover:bg-white/45 transition-all duration-200 shadow-xl ring-2 ring-white/30"
-                          style={{ backdropFilter: "blur(40px)" }}
-                        >
-                          <div className="flex items-start justify-between mb-1">
-                            <h4 className="font-semibold text-gray-900 text-sm">
-                              {event.label}
-                            </h4>
-                            <span className="text-xs text-gray-500 font-medium flex-shrink-0 ml-2">
-                              {formatDate(event.timestamp)}
+                  <div
+                    className="bg-white/35 backdrop-blur-3xl border border-white/60 rounded-2xl p-4 shadow-xl ring-2 ring-white/30 space-y-4"
+                    style={{ backdropFilter: "blur(40px)" }}
+                  >
+                    {/* Assignment Section */}
+                    <div>
+                      <h4 className="font-semibold text-gray-900 text-sm mb-2">
+                        Assignment
+                      </h4>
+                      <div className="space-y-1">
+                        {(_users_id_assign || assigned_to) && (
+                          <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                            <span className="text-sm text-gray-600">
+                              Assigned To
+                            </span>
+                            <span className="text-sm font-medium text-gray-900">
+                              {_users_id_assign || assigned_to || "Unassigned"}
                             </span>
                           </div>
-                          <p className="text-sm text-gray-600 mb-2">
-                            {event.detail}
-                          </p>
-                          <div className="flex items-center gap-2 text-xs text-gray-400">
-                            <span>System</span>
-                            <span>•</span>
-                            <span>Automatic update</span>
+                        )}
+                        {(_groups_assign_label || _groups_assign_id) && (
+                          <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                            <span className="text-sm text-gray-600">
+                              Team/Group
+                            </span>
+                            <span className="text-sm font-medium text-gray-900">
+                              {_groups_assign_label ||
+                                `Group #${_groups_assign_id}` ||
+                                "Unassigned"}
+                            </span>
                           </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Request Details Section */}
+                    {(requesttypes_label ||
+                      urgency_label ||
+                      impact_label ||
+                      type_label) && (
+                      <div>
+                        <h4 className="font-semibold text-gray-900 text-sm mb-2">
+                          Request Details
+                        </h4>
+                        <div className="space-y-1">
+                          {requesttypes_label && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Request Type
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {requesttypes_label}
+                              </span>
+                        </div>
+                          )}
+                          {type_label && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Ticket Type
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {type_label}
+                              </span>
+                            </div>
+                          )}
+                          {urgency_label && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Urgency
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {urgency_label}
+                              </span>
+                            </div>
+                          )}
+                          {impact_label && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Impact
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {impact_label}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
-                    ))}
+                    )}
+
+                    {/* System Information (for Solman tickets) */}
+                    {(system_id || component) && (
+                      <div>
+                        <h4 className="font-semibold text-gray-900 text-sm mb-2">
+                          System Information
+                            </h4>
+                        <div className="space-y-1">
+                          {system_id && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                System ID
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {system_id}
+                            </span>
+                          </div>
+                          )}
+                          {component && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Component
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {component}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Resolution Information */}
+                    {(resolution || resolution_notes) && (
+                      <div>
+                        <h4 className="font-semibold text-gray-900 text-sm mb-2">
+                          Resolution
+                        </h4>
+                        <div className="bg-white/20 rounded-lg p-3">
+                          <p className="text-sm text-gray-900 leading-5 whitespace-pre-wrap">
+                            {resolution_notes || resolution}
+                          </p>
+                          </div>
+                        </div>
+                    )}
+
+                    {/* Comments */}
+                    {comments && (
+                      <div>
+                        <h4 className="font-semibold text-gray-900 text-sm mb-2">
+                          Comments
+                        </h4>
+                        <div className="bg-white/20 rounded-lg p-3">
+                          <p className="text-sm text-gray-900 leading-5 whitespace-pre-wrap">
+                            {comments}
+                          </p>
+                      </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

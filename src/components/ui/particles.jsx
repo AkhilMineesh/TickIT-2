@@ -1,16 +1,13 @@
-"use client"
-
-import React, {
-  ComponentPropsWithoutRef,
-  useEffect,
-  useRef,
-  useState,
-} from "react"
+"use client";
+import React, { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils"
 
 function MousePosition() {
-  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 })
+  const [mousePosition, setMousePosition] = useState({
+    x: 0,
+    y: 0,
+  })
 
   useEffect(() => {
     const handleMouseMove = (event) => {
@@ -21,7 +18,7 @@ function MousePosition() {
 
     return () => {
       window.removeEventListener("mousemove", handleMouseMove)
-    }
+    };
   }, [])
 
   return mousePosition
@@ -93,7 +90,7 @@ export const Particles = ({
         clearTimeout(resizeTimeout.current)
       }
       window.removeEventListener("resize", handleResize)
-    }
+    };
   }, [color])
 
   useEffect(() => {
@@ -134,6 +131,7 @@ export const Particles = ({
       canvasRef.current.style.height = `${canvasSize.current.h}px`
       context.current.scale(dpr, dpr)
 
+      // Clear existing particles and create new ones with exact quantity
       circles.current = []
       for (let i = 0; i < quantity; i++) {
         const circle = circleParams()
@@ -187,12 +185,7 @@ export const Particles = ({
 
   const clearContext = () => {
     if (context.current) {
-      context.current.clearRect(
-        0,
-        0,
-        canvasSize.current.w,
-        canvasSize.current.h
-      )
+      context.current.clearRect(0, 0, canvasSize.current.w, canvasSize.current.h)
     }
   }
 
@@ -205,13 +198,7 @@ export const Particles = ({
     }
   }
 
-  const remapValue = (
-    value,
-    start1,
-    end1,
-    start2,
-    end2
-  ) => {
+  const remapValue = (value, start1, end1, start2, end2) => {
     const remapped =
       ((value - start1) * (end2 - start2)) / (end1 - start1) + start2
     return remapped > 0 ? remapped : 0
@@ -220,16 +207,15 @@ export const Particles = ({
   const animate = () => {
     clearContext()
     circles.current.forEach((circle, i) => {
+      // Handle the alpha value
       const edge = [
-        circle.x + circle.translateX - circle.size,
-        canvasSize.current.w - circle.x - circle.translateX - circle.size,
-        circle.y + circle.translateY - circle.size,
-        canvasSize.current.h - circle.y - circle.translateY - circle.size,
+        circle.x + circle.translateX - circle.size, // distance from left edge
+        canvasSize.current.w - circle.x - circle.translateX - circle.size, // distance from right edge
+        circle.y + circle.translateY - circle.size, // distance from top edge
+        canvasSize.current.h - circle.y - circle.translateY - circle.size, // distance from bottom edge
       ]
       const closestEdge = edge.reduce((a, b) => Math.min(a, b))
-      const remapClosestEdge = parseFloat(
-        remapValue(closestEdge, 0, 20, 0, 1).toFixed(2)
-      )
+      const remapClosestEdge = parseFloat(remapValue(closestEdge, 0, 20, 0, 1).toFixed(2))
       if (remapClosestEdge > 1) {
         circle.alpha += 0.02
         if (circle.alpha > circle.targetAlpha) {
@@ -249,13 +235,16 @@ export const Particles = ({
 
       drawCircle(circle, true)
 
+      // circle gets out of the canvas
       if (
         circle.x < -circle.size ||
         circle.x > canvasSize.current.w + circle.size ||
         circle.y < -circle.size ||
         circle.y > canvasSize.current.h + circle.size
       ) {
+        // remove the circle from the array
         circles.current.splice(i, 1)
+        // create a new circle
         const newCircle = circleParams()
         drawCircle(newCircle)
       }
@@ -268,11 +257,8 @@ export const Particles = ({
       className={cn("pointer-events-none", className)}
       ref={canvasContainerRef}
       aria-hidden="true"
-      {...props}
-    >
+      {...props}>
       <canvas ref={canvasRef} className="size-full" />
     </div>
-  )
+  );
 }
-
-

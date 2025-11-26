@@ -1,68 +1,62 @@
+"use client"
+
 import * as React from "react"
+import * as TabsPrimitive from "@radix-ui/react-tabs"
 
-const TabsContext = React.createContext({})
+import { cn } from "@/lib/utils"
 
-const Tabs = React.forwardRef(({ className = "", defaultValue, value, onValueChange, ...props }, ref) => {
-  const [internalValue, setInternalValue] = React.useState(defaultValue || "")
-  const currentValue = value !== undefined ? value : internalValue
-  const handleValueChange = onValueChange || setInternalValue
-
+function Tabs({
+  className,
+  ...props
+}) {
   return (
-    <TabsContext.Provider value={{ value: currentValue, onValueChange: handleValueChange }}>
-      <div ref={ref} className={className} {...props} />
-    </TabsContext.Provider>
-  )
-})
-Tabs.displayName = "Tabs"
+    <TabsPrimitive.Root
+      data-slot="tabs"
+      className={cn("flex flex-col gap-2", className)}
+      {...props} />
+  );
+}
 
-const TabsList = React.forwardRef(({ className = "", ...props }, ref) => (
-  <div
-    ref={ref}
-    className={`inline-flex h-9 items-center justify-center rounded-lg bg-gray-100 p-1 text-gray-600 ${className}`}
-    {...props}
-  />
-))
-TabsList.displayName = "TabsList"
-
-const TabsTrigger = React.forwardRef(({ className = "", value, ...props }, ref) => {
-  const { value: selectedValue, onValueChange } = React.useContext(TabsContext)
-  const isSelected = selectedValue === value
-
+function TabsList({
+  className,
+  ...props
+}) {
   return (
-    <button
-      ref={ref}
-      type="button"
-      role="tab"
-      aria-selected={isSelected}
-      onClick={() => onValueChange(value)}
-      className={`inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium transition-all focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 ${
-        isSelected
-          ? "bg-white text-gray-900 shadow-sm"
-          : "hover:bg-white/50"
-      } ${className}`}
-      {...props}
-    />
-  )
-})
-TabsTrigger.displayName = "TabsTrigger"
+    <TabsPrimitive.List
+      data-slot="tabs-list"
+      className={cn(
+        "bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]",
+        className
+      )}
+      {...props} />
+  );
+}
 
-const TabsContent = React.forwardRef(({ className = "", value, ...props }, ref) => {
-  const { value: selectedValue } = React.useContext(TabsContext)
-  
-  if (selectedValue !== value) {
-    return null
-  }
-
+function TabsTrigger({
+  className,
+  ...props
+}) {
   return (
-    <div
-      ref={ref}
-      role="tabpanel"
-      className={`mt-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${className}`}
-      {...props}
-    />
-  )
-})
-TabsContent.displayName = "TabsContent"
+    <TabsPrimitive.Trigger
+      data-slot="tabs-trigger"
+      className={cn(
+        "data-[state=active]:bg-background dark:data-[state=active]:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 text-foreground dark:text-muted-foreground inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        className
+      )}
+      {...props} />
+  );
+}
+
+function TabsContent({
+  className,
+  ...props
+}) {
+  return (
+    <TabsPrimitive.Content
+      data-slot="tabs-content"
+      className={cn("flex-1 outline-none", className)}
+      {...props} />
+  );
+}
 
 export { Tabs, TabsList, TabsTrigger, TabsContent }
-

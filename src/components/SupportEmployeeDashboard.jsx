@@ -134,13 +134,13 @@ export default function SupportEmployeeDashboard() {
       // To avoid glpi_id dependency, fetch all tickets and filter client-side
       let allTicketDetails = [];
       let ticketsError = null;
-      
+
       try {
         const result = await supabase
           .from("ticket_details")
           .select("*")
           .order("created_at", { ascending: false });
-        
+
         allTicketDetails = result.data || [];
         ticketsError = result.error;
       } catch (err) {
@@ -183,7 +183,7 @@ export default function SupportEmployeeDashboard() {
       const solmanTickets = (allSolmanTickets || []).filter((ticket) => {
         const assignedTo = ticket.assigned_to;
         if (!assignedTo) return false; // Skip unassigned tickets
-        
+
         const assignedToStr = String(assignedTo).toLowerCase();
         return (
           assignedToStr === String(userId).toLowerCase() ||
@@ -212,7 +212,7 @@ export default function SupportEmployeeDashboard() {
             ? 6
             : 1,
         status_label: ticket.status || "New",
-        requesttypes_id: 9, 
+        requesttypes_id: 9,
         requesttypes_label: "Solman",
         priority_id:
           ticket.priority === "Very High"
@@ -259,7 +259,9 @@ export default function SupportEmployeeDashboard() {
           myAssignedTickets?.length || 0
         } ticket_details (assigned to user) and ${
           normalizedSolmanTickets.length
-        } solman_tickets (assigned to user, filtered from ${allSolmanTickets?.length || 0} total) (total: ${allTickets.length} tickets)`
+        } solman_tickets (assigned to user, filtered from ${
+          allSolmanTickets?.length || 0
+        } total) (total: ${allTickets.length} tickets)`
       );
     } catch (error) {
       console.error("Error:", error);

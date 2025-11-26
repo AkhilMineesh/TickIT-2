@@ -41,6 +41,8 @@ import {
 } from "@/utils/team-filtering";
 import TicketStats from "./dashboard/TicketStats";
 import NotificationBell from "./NotificationBell";
+import ReassignModal from "./tickets/ReassignModal";
+import { TicketDetailsTable } from "@/components/TicketDetailsTable";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -67,11 +69,39 @@ ChartJS.register(
   BarElement
 );
 
-export default function AdminDashboard() {
+export default function AdminDashboard({
+  hideHeader = false,
+  initialTab = null,
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("dashboard");
+
+  // Determine active tab from pathname or initialTab prop
+  const getActiveTabFromPath = () => {
+    if (initialTab) return initialTab;
+    if (pathname?.includes("/tickets")) return "tickets";
+    if (pathname?.includes("/team")) return "teams";
+    if (pathname?.includes("/reports") || pathname?.includes("/analytics"))
+      return "dashboard";
+    if (pathname?.includes("/knowledge-base")) return "knowledge-base";
+    return "dashboard";
+  };
+
+  const [activeTab, setActiveTab] = useState(getActiveTabFromPath());
+
+  // Sync activeTab with pathname changes
+  useEffect(() => {
+    const tabFromPath = getActiveTabFromPath();
+    if (tabFromPath !== activeTab) {
+      setActiveTab(tabFromPath);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, initialTab]);
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterCategory, setFilterCategory] = useState("all");
+  const [filterSource, setFilterSource] = useState("all"); // all, glpi, email, chat, solman
+  const [searchTerm, setSearchTerm] = useState("");
   // Default to "all" for all users
   const [timeRange, setTimeRange] = useState("all"); // For stats cards
   const [chartTimeRange, setChartTimeRange] = useState("all"); // Separate filter for charts
@@ -81,13 +111,23 @@ export default function AdminDashboard() {
   const [groupInfo, setGroupInfo] = useState(null); // Store group information
   const [loadingTeam, setLoadingTeam] = useState(false); // Loading state for team data
   const [reassignmentMap, setReassignmentMap] = useState({}); // Track ticket reassignments
+  const [ticketToReassign, setTicketToReassign] = useState(null); // Ticket to reassign
+  const [reassignModalOpen, setReassignModalOpen] = useState(false); // Reassign modal open state
+  const [reassignSuccessMessage, setReassignSuccessMessage] = useState(null); // Reassign success message
 
   // Use ref to track last loaded user to prevent infinite loops
   const lastLoadedUserRef = useRef(null);
   const lastLoadedTeamRef = useRef(null); // Track last loaded team data
   const lastTicketsKeyRef = useRef(null); // Track last tickets key and data to prevent unnecessary updates
 
-  const user = getUser();
+  // Fetch user data only on client side to prevent hydration mismatch
+  const [user, setUser] = useState(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    setUser(getUser());
+  }, []);
 
   // Create a stable user key for comparison
   const userKey = useMemo(() => {
@@ -351,12 +391,19 @@ export default function AdminDashboard() {
         // Only update state if data actually changed (prevent unnecessary re-renders)
         const ticketsKey =
           allTicketsData.length > 0
-            ? `${allTicketsData.length}-${allTicketsData[0]?.id}-${allTicketsData[allTicketsData.length - 1]?.id
-            }`
+            ? `${allTicketsData.length}-${allTicketsData[0]?.id}-${
+                allTicketsData[allTicketsData.length - 1]?.id
+              }`
             : "empty";
 
         // Use JSON.stringify to compare actual content, not just length/IDs
-        const dataString = JSON.stringify(allTicketsData.map(t => ({ id: t.id, status_id: t.status_id, updated_at: t.updated_at })));
+        const dataString = JSON.stringify(
+          allTicketsData.map((t) => ({
+            id: t.id,
+            status_id: t.status_id,
+            updated_at: t.updated_at,
+          }))
+        );
         const lastDataString = lastTicketsKeyRef.current?.dataString;
 
         if (dataString !== lastDataString) {
@@ -364,7 +411,9 @@ export default function AdminDashboard() {
           lastTicketsKeyRef.current = { ticketsKey, dataString };
         } else {
           // Data hasn't changed, skip state update to prevent re-render
-          console.log("AdminDashboard: Ticket data unchanged, skipping state update");
+          console.log(
+            "AdminDashboard: Ticket data unchanged, skipping state update"
+          );
         }
         lastLoadedUserRef.current = userKey;
 
@@ -390,7 +439,7 @@ export default function AdminDashboard() {
               if (
                 !reassignmentMap[record.ticket_id] ||
                 new Date(record.created_at) >
-                new Date(reassignmentMap[record.ticket_id].created_at)
+                  new Date(reassignmentMap[record.ticket_id].created_at)
               ) {
                 reassignmentMap[record.ticket_id] = {
                   to_user_id: record.to_user_id,
@@ -430,7 +479,8 @@ export default function AdminDashboard() {
             }
 
             console.log(
-              `Found ${Object.keys(reassignmentMap).length
+              `Found ${
+                Object.keys(reassignmentMap).length
               } tickets that have been reassigned`
             );
             // Only update if data actually changed (prevent unnecessary re-renders)
@@ -442,7 +492,8 @@ export default function AdminDashboard() {
                 let hasChanges = false;
                 for (const key in reassignmentMap) {
                   if (
-                    JSON.stringify(prev[key]) !== JSON.stringify(reassignmentMap[key])
+                    JSON.stringify(prev[key]) !==
+                    JSON.stringify(reassignmentMap[key])
                   ) {
                     hasChanges = true;
                     break;
@@ -463,14 +514,25 @@ export default function AdminDashboard() {
         isFetchingRef.current = false;
       }
     },
-    [userKey, userTeamId, userGroupId, userRole, fetchSlaTrackingData, fetchBreachAlerts]
+    [
+      userKey,
+      userTeamId,
+      userGroupId,
+      userRole,
+      fetchSlaTrackingData,
+      fetchBreachAlerts,
+    ]
   );
 
   // Load all tickets once (30 days) and filter client-side
   // Fetches from both ticket_details and solman_tickets tables
   useEffect(() => {
     // Only fetch if userKey exists and hasn't been loaded yet
-    if (userKey && lastLoadedUserRef.current !== userKey && !isFetchingRef.current) {
+    if (
+      userKey &&
+      lastLoadedUserRef.current !== userKey &&
+      !isFetchingRef.current
+    ) {
       fetchTickets();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -694,6 +756,75 @@ export default function AdminDashboard() {
     });
   }, [allTickets, chartTimeRange]);
 
+  // Filter tickets for tickets tab view
+  const displayTickets = useMemo(() => {
+    let filtered = allTickets;
+
+    // Apply source filter
+    if (filterSource !== "all") {
+      const sourceMap = {
+        glpi: 8,
+        email: 2,
+        chat: 7,
+        solman: null,
+      };
+
+      if (filterSource === "solman") {
+        filtered = filtered.filter(
+          (ticket) => ticket._source === "solman" || ticket._is_solman === true
+        );
+      } else if (sourceMap[filterSource]) {
+        filtered = filtered.filter(
+          (ticket) =>
+            ticket.requesttypes_id === sourceMap[filterSource] &&
+            ticket._source !== "solman" &&
+            ticket._is_solman !== true
+        );
+      }
+    }
+
+    // Apply status filter
+    if (filterStatus !== "all") {
+      const statusMap = {
+        new: "New",
+        processing: "Processing (assigned)",
+        pending: "Pending",
+        solved: "Solved",
+        closed: "Closed",
+      };
+
+      if (statusMap[filterStatus]) {
+        filtered = filtered.filter(
+          (ticket) => ticket.status_label === statusMap[filterStatus]
+        );
+      }
+    }
+
+    // Apply category filter
+    if (filterCategory !== "all") {
+      filtered = filtered.filter(
+        (ticket) => ticket.itilcategory_label === filterCategory
+      );
+    }
+
+    // Apply search filter
+    if (searchTerm.trim()) {
+      const searchLower = searchTerm.toLowerCase().trim();
+      filtered = filtered.filter(
+        (ticket) =>
+          ticket.name?.toLowerCase().includes(searchLower) ||
+          ticket.id?.toString().includes(searchLower) ||
+          ticket.content?.toLowerCase().includes(searchLower) ||
+          ticket.priority_label?.toLowerCase().includes(searchLower) ||
+          ticket.status_label?.toLowerCase().includes(searchLower) ||
+          ticket.itilcategory_label?.toLowerCase().includes(searchLower) ||
+          ticket.users?.full_name?.toLowerCase().includes(searchLower) ||
+          ticket._users_requester_label?.toLowerCase().includes(searchLower)
+      );
+    }
+
+    return filtered;
+  }, [allTickets, filterSource, filterStatus, filterCategory, searchTerm]);
 
   // Use filteredTickets for stats calculations
   const tickets = filteredTickets;
@@ -771,8 +902,8 @@ export default function AdminDashboard() {
     const avgResolutionTime =
       resolvedAges.length > 0
         ? (
-          resolvedAges.reduce((a, b) => a + b, 0) / resolvedAges.length
-        ).toFixed(1)
+            resolvedAges.reduce((a, b) => a + b, 0) / resolvedAges.length
+          ).toFixed(1)
         : 0;
 
     // Calculate high priority tickets
@@ -1247,12 +1378,15 @@ export default function AdminDashboard() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         whileHover={{ y: -2 }}
-        className={`bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden group h-full flex flex-col justify-between ${isHighlight ? `ring-1 ring-${theme}-100` : ""
-          }`}
+        className={`bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden group h-full flex flex-col justify-between ${
+          isHighlight ? `ring-1 ring-${theme}-100` : ""
+        }`}
       >
         {/* Top accent line for primary metrics */}
         {primaryMetric && (
-          <div className={`absolute top-0 left-0 right-0 h-1 bg-${theme}-500`} />
+          <div
+            className={`absolute top-0 left-0 right-0 h-1 bg-${theme}-500`}
+          />
         )}
 
         <div className="p-5 flex flex-col h-full">
@@ -1284,7 +1418,9 @@ export default function AdminDashboard() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-gray-400 font-medium">Share</span>
-                  <span className="text-gray-700 font-semibold">{percentage}%</span>
+                  <span className="text-gray-700 font-semibold">
+                    {percentage}%
+                  </span>
                 </div>
                 <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
                   <motion.div
@@ -1308,19 +1444,22 @@ export default function AdminDashboard() {
 
                 <div className="flex items-center gap-2 ml-auto">
                   {badge && (
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full bg-${theme}-50 text-${theme}-700 uppercase tracking-wide`}>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full bg-${theme}-50 text-${theme}-700 uppercase tracking-wide`}
+                    >
                       {badge}
                     </span>
                   )}
 
                   {trend && (
                     <div
-                      className={`flex items-center gap-0.5 text-xs font-bold ${trend === "up"
-                        ? "text-emerald-600"
-                        : trend === "down"
+                      className={`flex items-center gap-0.5 text-xs font-bold ${
+                        trend === "up"
+                          ? "text-emerald-600"
+                          : trend === "down"
                           ? "text-rose-600"
                           : "text-gray-500"
-                        }`}
+                      }`}
                     >
                       {trend === "up" ? (
                         <ArrowUpRight className="w-3 h-3" />
@@ -1352,7 +1491,8 @@ export default function AdminDashboard() {
     const getAccentColor = () => {
       if (accent.includes("amber") || accent.includes("orange")) return "amber";
       if (accent.includes("rose") || accent.includes("red")) return "rose";
-      if (accent.includes("emerald") || accent.includes("teal")) return "emerald";
+      if (accent.includes("emerald") || accent.includes("teal"))
+        return "emerald";
       return "blue";
     };
 
@@ -1369,12 +1509,17 @@ export default function AdminDashboard() {
               {IconComponent && <IconComponent className="h-4 w-4" />}
             </span>
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${trend >= 0
-                ? "bg-emerald-50 text-emerald-700"
-                : "bg-rose-50 text-rose-700"
-                }`}
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${
+                trend >= 0
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-rose-50 text-rose-700"
+              }`}
             >
-              {trend >= 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+              {trend >= 0 ? (
+                <ArrowUpRight className="h-3 w-3" />
+              ) : (
+                <ArrowDownRight className="h-3 w-3" />
+              )}
               {Math.abs(trend)}%
             </span>
           </div>
@@ -1387,7 +1532,9 @@ export default function AdminDashboard() {
           <div className="h-px w-full bg-gray-50 my-3" />
           <p className="text-xs text-gray-500 leading-relaxed">
             {description}
-            <span className="block mt-1 text-gray-400 font-medium">{trendLabel}</span>
+            <span className="block mt-1 text-gray-400 font-medium">
+              {trendLabel}
+            </span>
           </p>
         </div>
       </motion.div>
@@ -1451,21 +1598,33 @@ export default function AdminDashboard() {
 
       <div className="space-y-3">
         {tickets.slice(0, 4).map((ticket, index) => {
-          const status = (ticket.status_label || ticket.status || "").toLowerCase();
+          const status = (
+            ticket.status_label ||
+            ticket.status ||
+            ""
+          ).toLowerCase();
           let statusColor = "bg-gray-100 text-gray-600";
-          if (status.includes("new") || status.includes("open")) statusColor = "bg-blue-100 text-blue-700";
-          else if (status.includes("progress") || status.includes("assigned")) statusColor = "bg-amber-100 text-amber-700";
-          else if (status.includes("solved") || status.includes("resolved")) statusColor = "bg-emerald-100 text-emerald-700";
+          if (status.includes("new") || status.includes("open"))
+            statusColor = "bg-blue-100 text-blue-700";
+          else if (status.includes("progress") || status.includes("assigned"))
+            statusColor = "bg-amber-100 text-amber-700";
+          else if (status.includes("solved") || status.includes("resolved"))
+            statusColor = "bg-emerald-100 text-emerald-700";
 
           return (
             <div
               key={ticket.id}
               className="flex items-start gap-3 p-3 hover:bg-gray-50 rounded-xl transition-colors border border-transparent hover:border-gray-100 group"
             >
-              <div className={`mt-1 w-2 h-2 rounded-full flex-shrink-0 ${status.includes("new") ? "bg-blue-500" :
-                status.includes("solved") ? "bg-emerald-500" :
-                  "bg-amber-500"
-                }`} />
+              <div
+                className={`mt-1 w-2 h-2 rounded-full flex-shrink-0 ${
+                  status.includes("new")
+                    ? "bg-blue-500"
+                    : status.includes("solved")
+                    ? "bg-emerald-500"
+                    : "bg-amber-500"
+                }`}
+              />
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between mb-0.5">
@@ -1473,11 +1632,16 @@ export default function AdminDashboard() {
                     {ticket.name}
                   </p>
                   <span className="text-[10px] text-gray-400 whitespace-nowrap ml-2">
-                    {new Date(ticket.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                    {new Date(ticket.created_at).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                    })}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${statusColor} capitalize`}>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${statusColor} capitalize`}
+                  >
                     {ticket.status_label}
                   </span>
                   <span className="text-xs text-gray-500 truncate">
@@ -1591,9 +1755,9 @@ export default function AdminDashboard() {
       users:
         ticket.requester_name || ticket.requester_email
           ? {
-            full_name: ticket.requester_name || ticket.requester_email,
-            email: ticket.requester_email || null,
-          }
+              full_name: ticket.requester_name || ticket.requester_email,
+              email: ticket.requester_email || null,
+            }
           : null,
       // Source identifier for filtering
       _source: "solman",
@@ -1601,6 +1765,108 @@ export default function AdminDashboard() {
     };
   };
 
+  // Handle ticket click - navigate to full page detail view
+  const handleTicketClick = (ticket) => {
+    router.push(`/dashboard/tickets/${ticket.id}`);
+  };
+
+  // Handle reassign button click
+  const handleReassignClick = (e, ticket) => {
+    e.stopPropagation(); // Prevent ticket click
+    setTicketToReassign(ticket);
+    setReassignModalOpen(true);
+  };
+
+  // Handle successful reassignment
+  const handleReassignSuccess = async (responseData) => {
+    const ticketId = ticketToReassign?.id;
+    const assignedToUserId =
+      responseData?.assigned_to || responseData?.to_user_id;
+
+    // Fetch member name
+    let memberName = "team member";
+    if (assignedToUserId) {
+      try {
+        const { data: memberData } = await supabase
+          .from("users")
+          .select("full_name, email")
+          .eq("user_id", assignedToUserId)
+          .maybeSingle();
+
+        if (memberData) {
+          memberName =
+            memberData.full_name || memberData.email || "team member";
+        }
+      } catch (err) {
+        console.error("Error fetching member name:", err);
+      }
+    }
+
+    // Show success message with member name - message stays visible until dismissed
+    if (ticketId && assignedToUserId) {
+      setReassignSuccessMessage(
+        `Ticket #${ticketId} has been reassigned to ${memberName}`
+      );
+    } else if (ticketId) {
+      setReassignSuccessMessage(
+        `Ticket #${ticketId} has been reassigned successfully`
+      );
+    } else {
+      setReassignSuccessMessage("Ticket reassigned successfully");
+    }
+
+    // Update reassignmentMap immediately for this ticket
+    if (ticketId && assignedToUserId) {
+      setReassignmentMap((prevMap) => ({
+        ...prevMap,
+        [ticketId]: {
+          to_user_id: assignedToUserId,
+          to_user_name: memberName,
+          created_at: new Date().toISOString(),
+        },
+      }));
+    }
+
+    // Optimistically update the ticket status in allTickets immediately
+    // This ensures the UI updates instantly (especially the Pending count)
+    // All reassignments should show as "Pending" - ticket is awaiting new assignee's attention
+    if (ticketId) {
+      setAllTickets((prevTickets) => {
+        return prevTickets.map((ticket) => {
+          if (ticket.id === ticketId) {
+            return {
+              ...ticket,
+              _users_id_assign: assignedToUserId,
+              status_id: 4, // Always "Pending" after reassignment
+              status_label: "Pending",
+              updated_at: new Date().toISOString(),
+            };
+          }
+          return ticket;
+        });
+      });
+    }
+
+    // Refresh tickets and SLA tracking data from database after a short delay
+    // This ensures we get the latest data from the database
+    const refreshData = async () => {
+      // Small delay to ensure database update has propagated
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      // Force refresh tickets from database
+      await fetchTickets(true);
+
+      // Also refresh SLA tracking for this specific ticket
+      if (ticketId) {
+        await fetchSlaTrackingData([ticketId]);
+        await fetchBreachAlerts([ticketId]);
+      }
+    };
+    refreshData();
+
+    setReassignModalOpen(false);
+    setTicketToReassign(null);
+  };
 
   // Check if user is admin
   const isAdmin = useMemo(() => {
@@ -1665,14 +1931,15 @@ export default function AdminDashboard() {
         const backlogPressure =
           stats.completedTickets > 0
             ? Math.round(
-              (stats.activeTickets / Math.max(stats.completedTickets, 1)) * 100
-            )
+                (stats.activeTickets / Math.max(stats.completedTickets, 1)) *
+                  100
+              )
             : stats.activeTickets;
         const escalationRisk = stats.activeTickets
           ? Math.round(
-            (stats.highPriorityTickets / Math.max(stats.activeTickets, 1)) *
-            100
-          )
+              (stats.highPriorityTickets / Math.max(stats.activeTickets, 1)) *
+                100
+            )
           : 0;
         const insightData = [
           {
@@ -1696,10 +1963,16 @@ export default function AdminDashboard() {
           {
             title: "Team Coverage",
             value: `${supportEmployees}/${teamMembers.length}`,
-            trend: supportEmployees ? Math.round((supportEmployees / Math.max(teamMembers.length, 1)) * 100) - 50 : -20,
+            trend: supportEmployees
+              ? Math.round(
+                  (supportEmployees / Math.max(teamMembers.length, 1)) * 100
+                ) - 50
+              : -20,
             trendLabel: "support employees online",
             icon: Users,
-            description: `${teamMembers.length} teammates in group ${groupInfo?.group_label || ""}.`,
+            description: `${teamMembers.length} teammates in group ${
+              groupInfo?.group_label || ""
+            }.`,
             accent: "emerald",
           },
         ];
@@ -1740,16 +2013,14 @@ export default function AdminDashboard() {
               animate={{ opacity: 1, y: 0 }}
               className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4"
             >
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl tracking-tight">
-                  Welcome back, {user?.full_name || "Admin"}
-                </h1>
-                <p className="mt-1 text-sm text-gray-500">
-                  Here's what's happening with your support operations today.
-                </p>
+              <div className="flex items-center gap-4">
+                <div>
+                  <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
+                    Welcome, {mounted ? user?.full_name || "User" : "User"}.
+                  </h1>
+                </div>
               </div>
-
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
                 <select
                   id="timeRange"
                   name="timeRange"
@@ -1789,10 +2060,10 @@ export default function AdminDashboard() {
                   timeRange === "24h"
                     ? "Last 24h"
                     : timeRange === "7days"
-                      ? "Last 7 days"
-                      : timeRange === "30days"
-                        ? "Last 30 days"
-                        : "All time"
+                    ? "Last 7 days"
+                    : timeRange === "30days"
+                    ? "Last 30 days"
+                    : "All time"
                 }
                 priority="highlight"
                 metadata={
@@ -1836,8 +2107,8 @@ export default function AdminDashboard() {
                 metadata={
                   stats.avgResolutionTime > 0
                     ? `Avg resolution: ${parseFloat(
-                      stats.avgResolutionTime
-                    ).toFixed(1)}h`
+                        stats.avgResolutionTime
+                      ).toFixed(1)}h`
                     : "No resolved tickets"
                 }
                 showProgress={false}
@@ -1878,21 +2149,21 @@ export default function AdminDashboard() {
                                 chartTimeRange === "24h"
                                   ? "Hour"
                                   : chartTimeRange === "all"
-                                    ? "Month"
-                                    : "Date",
+                                  ? "Month"
+                                  : "Date",
                             },
                           },
                           y: {
                             ...lineChartOptions.scales.y,
                             border: { dash: [4, 4] },
-                            grid: { color: '#f3f4f6' },
-                          }
+                            grid: { color: "#f3f4f6" },
+                          },
                         },
                         maintainAspectRatio: false,
                         elements: {
                           line: { tension: 0.4 },
-                          point: { radius: 2, hoverRadius: 6 }
-                        }
+                          point: { radius: 2, hoverRadius: 6 },
+                        },
                       }}
                     />
                   </div>
@@ -1912,11 +2183,11 @@ export default function AdminDashboard() {
                         options={{
                           responsive: true,
                           maintainAspectRatio: false,
-                          cutout: '70%',
+                          cutout: "70%",
                           plugins: {
                             legend: {
                               position: "bottom",
-                              labels: { usePointStyle: true, boxWidth: 6 }
+                              labels: { usePointStyle: true, boxWidth: 6 },
                             },
                           },
                         }}
@@ -1938,8 +2209,8 @@ export default function AdminDashboard() {
                           maintainAspectRatio: false,
                           scales: {
                             x: { grid: { display: false } },
-                            y: { grid: { color: '#f3f4f6' } }
-                          }
+                            y: { grid: { color: "#f3f4f6" } },
+                          },
                         }}
                       />
                     </div>
@@ -2022,21 +2293,32 @@ export default function AdminDashboard() {
 
                   <div className="space-y-3">
                     <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                      <span className="text-sm text-gray-600">Total Members</span>
-                      <span className="text-sm font-bold text-gray-900">{teamMembers.length}</span>
+                      <span className="text-sm text-gray-600">
+                        Total Members
+                      </span>
+                      <span className="text-sm font-bold text-gray-900">
+                        {teamMembers.length}
+                      </span>
                     </div>
                     <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                      <span className="text-sm text-gray-600">Support Engineers</span>
-                      <span className="text-sm font-bold text-gray-900">{supportEmployees}</span>
+                      <span className="text-sm text-gray-600">
+                        Support Engineers
+                      </span>
+                      <span className="text-sm font-bold text-gray-900">
+                        {supportEmployees}
+                      </span>
                     </div>
                     <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                       <span className="text-sm text-gray-600">Admins</span>
-                      <span className="text-sm font-bold text-gray-900">{teamMembers.length - supportEmployees}</span>
+                      <span className="text-sm font-bold text-gray-900">
+                        {teamMembers.length - supportEmployees}
+                      </span>
                     </div>
                   </div>
 
                   <div className="mt-4 p-3 rounded-lg bg-blue-50 border border-blue-100 text-xs text-blue-700 leading-relaxed">
-                    <strong>Tip:</strong> Keep triage velocity high by balancing workload between support and admin roles.
+                    <strong>Tip:</strong> Keep triage velocity high by balancing
+                    workload between support and admin roles.
                   </div>
                 </div>
 
@@ -2050,26 +2332,48 @@ export default function AdminDashboard() {
                   <div className="space-y-5">
                     <div>
                       <div className="flex items-center justify-between mb-2 text-xs">
-                        <span className="font-medium text-gray-600">Pending Queue</span>
-                        <span className="font-bold text-amber-600">{stats.PendingTickets} tickets</span>
+                        <span className="font-medium text-gray-600">
+                          Pending Queue
+                        </span>
+                        <span className="font-bold text-amber-600">
+                          {stats.PendingTickets} tickets
+                        </span>
                       </div>
                       <div className="h-2 w-full bg-gray-100 rounded-full overflow-hidden">
                         <div
                           className="h-full bg-amber-500 rounded-full"
-                          style={{ width: `${Math.min((stats.PendingTickets / Math.max(stats.activeTickets, 1)) * 100, 100)}%` }}
+                          style={{
+                            width: `${Math.min(
+                              (stats.PendingTickets /
+                                Math.max(stats.activeTickets, 1)) *
+                                100,
+                              100
+                            )}%`,
+                          }}
                         />
                       </div>
                     </div>
 
                     <div>
                       <div className="flex items-center justify-between mb-2 text-xs">
-                        <span className="font-medium text-gray-600">Resolution Progress</span>
-                        <span className="font-bold text-emerald-600">{stats.ResolvedTickets} resolved</span>
+                        <span className="font-medium text-gray-600">
+                          Resolution Progress
+                        </span>
+                        <span className="font-bold text-emerald-600">
+                          {stats.ResolvedTickets} resolved
+                        </span>
                       </div>
                       <div className="h-2 w-full bg-gray-100 rounded-full overflow-hidden">
                         <div
                           className="h-full bg-emerald-500 rounded-full"
-                          style={{ width: `${Math.min((stats.ResolvedTickets / Math.max(stats.completedTickets, 1)) * 100, 100)}%` }}
+                          style={{
+                            width: `${Math.min(
+                              (stats.ResolvedTickets /
+                                Math.max(stats.completedTickets, 1)) *
+                                100,
+                              100
+                            )}%`,
+                          }}
                         />
                       </div>
                     </div>
@@ -2082,9 +2386,91 @@ export default function AdminDashboard() {
         break;
 
       case "tickets":
-        // Redirect to tickets page
-        router.push("/tickets");
-        return null;
+        if (loading && allTickets.length === 0) {
+          return (
+            <div className="flex items-center justify-center h-64">
+              <div className="text-center">
+                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                <p className="text-sm text-gray-500 mt-2">Loading tickets...</p>
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <div className="space-y-6 max-w-[1600px] mx-auto">
+            {/* Header */}
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+            >
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl tracking-tight">
+                  Tickets
+                </h1>
+                <p className="mt-1 text-sm text-gray-500">
+                  Manage and track all support tickets
+                </p>
+              </div>
+            </motion.div>
+
+            {/* Filters */}
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 sm:p-5">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                {/* Search */}
+                <div className="md:col-span-2">
+                  <input
+                    type="text"
+                    placeholder="Search tickets..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                    suppressHydrationWarning
+                  />
+                </div>
+
+                {/* Status Filter */}
+                <select
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-white"
+                  suppressHydrationWarning
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="new">New</option>
+                  <option value="processing">Processing</option>
+                  <option value="pending">Pending</option>
+                  <option value="solved">Solved</option>
+                  <option value="closed">Closed</option>
+                </select>
+
+                {/* Source Filter */}
+                <select
+                  value={filterSource}
+                  onChange={(e) => setFilterSource(e.target.value)}
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-white"
+                  suppressHydrationWarning
+                >
+                  <option value="all">All Sources</option>
+                  <option value="glpi">GLPI</option>
+                  <option value="email">Email</option>
+                  <option value="chat">Chat</option>
+                  <option value="solman">Solman</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Tickets Table */}
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+              <TicketDetailsTable
+                tickets={displayTickets}
+                onTicketClick={handleTicketClick}
+              />
+            </div>
+          </div>
+        );
+        break;
 
       case "teams":
         return (
@@ -2225,8 +2611,9 @@ export default function AdminDashboard() {
                         {teamMembers.map((member, idx) => (
                           <tr
                             key={member.user_id}
-                            className={`hover:bg-gray-50 transition-colors ${idx % 2 === 0 ? "bg-white" : "bg-gray-50/50"
-                              }`}
+                            className={`hover:bg-gray-50 transition-colors ${
+                              idx % 2 === 0 ? "bg-white" : "bg-gray-50/50"
+                            }`}
                           >
                             <td className="px-4 py-3 whitespace-nowrap">
                               <div className="flex items-center gap-3">
@@ -2314,10 +2701,6 @@ export default function AdminDashboard() {
           </div>
         );
         break;
-      case "tickets":
-        router.push("/tickets");
-        return null;
-
       case "teams":
         return (
           <div className="space-y-6 max-w-[1600px] mx-auto">
@@ -2332,7 +2715,10 @@ export default function AdminDashboard() {
                 </h1>
                 {groupInfo && (
                   <p className="mt-1 text-sm text-gray-500">
-                    Managing members of <span className="font-medium text-gray-900">{groupInfo.group_label}</span>
+                    Managing members of{" "}
+                    <span className="font-medium text-gray-900">
+                      {groupInfo.group_label}
+                    </span>
                   </p>
                 )}
               </div>
@@ -2350,7 +2736,9 @@ export default function AdminDashboard() {
               </div>
 
               {loadingTeam ? (
-                <div className="p-8 text-center text-gray-500">Loading team data...</div>
+                <div className="p-8 text-center text-gray-500">
+                  Loading team data...
+                </div>
               ) : (
                 <>
                   <div className="hidden md:block overflow-x-auto">
@@ -2365,23 +2753,34 @@ export default function AdminDashboard() {
                       </thead>
                       <tbody className="divide-y divide-gray-100">
                         {teamMembers.map((member) => (
-                          <tr key={member.user_id} className="hover:bg-gray-50/50 transition-colors">
+                          <tr
+                            key={member.user_id}
+                            className="hover:bg-gray-50/50 transition-colors"
+                          >
                             <td className="px-6 py-4">
                               <div className="flex items-center gap-3">
                                 <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-xs">
                                   {member.full_name?.charAt(0) || "U"}
                                 </div>
                                 <div>
-                                  <div className="font-medium text-gray-900">{member.full_name}</div>
-                                  <div className="text-xs text-gray-500">{member.email}</div>
+                                  <div className="font-medium text-gray-900">
+                                    {member.full_name}
+                                  </div>
+                                  <div className="text-xs text-gray-500">
+                                    {member.email}
+                                  </div>
                                 </div>
                               </div>
                             </td>
                             <td className="px-6 py-4">
-                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(member.role || "").toLowerCase() === "support employee"
-                                  ? "bg-blue-50 text-blue-700"
-                                  : "bg-purple-50 text-purple-700"
-                                }`}>
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                  (member.role || "").toLowerCase() ===
+                                  "support employee"
+                                    ? "bg-blue-50 text-blue-700"
+                                    : "bg-purple-50 text-purple-700"
+                                }`}
+                              >
                                 {member.role || "Member"}
                               </span>
                             </td>
@@ -2409,15 +2808,23 @@ export default function AdminDashboard() {
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between">
-                              <h4 className="text-sm font-medium text-gray-900">{member.full_name}</h4>
-                              <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${(member.role || "").toLowerCase() === "support employee"
-                                  ? "bg-blue-50 text-blue-700"
-                                  : "bg-purple-50 text-purple-700"
-                                }`}>
+                              <h4 className="text-sm font-medium text-gray-900">
+                                {member.full_name}
+                              </h4>
+                              <span
+                                className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                                  (member.role || "").toLowerCase() ===
+                                  "support employee"
+                                    ? "bg-blue-50 text-blue-700"
+                                    : "bg-purple-50 text-purple-700"
+                                }`}
+                              >
                                 {member.role || "Member"}
                               </span>
                             </div>
-                            <p className="text-xs text-gray-500 mt-0.5">{member.email}</p>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                              {member.email}
+                            </p>
                             <div className="mt-2 flex items-center gap-3 text-xs text-gray-500">
                               <span>ID: {member.glpi_id || "—"}</span>
                             </div>
@@ -2452,10 +2859,11 @@ export default function AdminDashboard() {
         setActiveTab(tab);
         setSidebarOpen(false);
       }}
-      className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${isActive
-        ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
-        : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
-        }`}
+      className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${
+        isActive
+          ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
+          : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+      }`}
     >
       <span className="mr-2 sm:mr-3 text-base sm:text-lg">{icon}</span>
       {label}
@@ -2486,72 +2894,74 @@ export default function AdminDashboard() {
         />
       </Head>
 
-      <header className="sticky top-0 z-30 flex flex-row gap-3 md:flex-row md:items-center md:justify-between bg-white/80 backdrop-blur border-b border-white/40 px-3 sm:px-4 md:px-6 py-3 sm:py-4 shadow-sm">
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-all duration-200 active:scale-95"
-            aria-label="Toggle menu"
-          >
-            {sidebarOpen ? (
-              <svg
-                className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            ) : (
-              <svg
-                className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
-            )}
-          </button>
-          <div className="p-1.5 sm:p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg sm:rounded-xl shadow-lg">
-            <span className="text-white font-bold text-base sm:text-lg">
-              PG
+      {!hideHeader && (
+        <header className="sticky top-0 z-30 flex flex-row gap-3 md:flex-row md:items-center md:justify-between bg-white/80 backdrop-blur border-b border-white/40 px-3 sm:px-4 md:px-6 py-3 sm:py-4 shadow-sm">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className="p-2 hover:bg-gray-100 rounded-lg transition-all duration-200 active:scale-95"
+              aria-label="Toggle menu"
+            >
+              {sidebarOpen ? (
+                <svg
+                  className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              ) : (
+                <svg
+                  className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M4 6h16M4 12h16M4 18h16"
+                  />
+                </svg>
+              )}
+            </button>
+            <div className="p-1.5 sm:p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg sm:rounded-xl shadow-lg">
+              <span className="text-white font-bold text-base sm:text-lg">
+                PG
+              </span>
+            </div>
+            <div>
+              <p className="text-xs sm:text-lg font-semibold text-gray-900">
+                {user?.group_label?.charAt(0).toUpperCase() +
+                  user?.group_label?.slice(1)}{" "}
+                Admin
+              </p>
+              {/* <p className="text-xs text-gray-500 hidden sm:block">Orchestrating enterprise support</p> */}
+            </div>
+          </div>
+          <div className="absolute right-2 flex items-center gap-2 sm:gap-4 text-sm text-gray-600">
+            <span className="hidden lg:inline-flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              All systems operational
             </span>
-          </div>
-          <div>
-            <p className="text-xs sm:text-lg font-semibold text-gray-900">
-              {user?.group_label?.charAt(0).toUpperCase() +
-                user?.group_label?.slice(1)}{" "}
-              Admin
-            </p>
-            {/* <p className="text-xs text-gray-500 hidden sm:block">Orchestrating enterprise support</p> */}
-          </div>
-        </div>
-        <div className="absolute right-2 flex items-center gap-2 sm:gap-4 text-sm text-gray-600">
-          <span className="hidden lg:inline-flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            All systems operational
-          </span>
 
-          <NotificationBell userId={null} />
-          <button
-            onClick={handleLogout}
-            className="cursor-pointer px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-gray-900 text-white text-xs sm:text-sm font-semibold shadow-lg hover:bg-gray-800 transition-colors whitespace-nowrap"
-          >
-            Logout
-          </button>
-        </div>
-      </header>
+            <NotificationBell userId={null} />
+            <button
+              onClick={handleLogout}
+              className="cursor-pointer px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-gray-900 text-white text-xs sm:text-sm font-semibold shadow-lg hover:bg-gray-800 transition-colors whitespace-nowrap"
+            >
+              Logout
+            </button>
+          </div>
+        </header>
+      )}
 
       <div className="flex relative">
         {/* Backdrop Overlay - All Screen Sizes */}
@@ -2624,23 +3034,12 @@ export default function AdminDashboard() {
                     label="Dashboard"
                     isActive={activeTab === "dashboard"}
                   />
-                  <motion.button
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => {
-                      router.push("/tickets");
-                      setSidebarOpen(false);
-                    }}
-                    className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${pathname === "/tickets"
-                      ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
-                      : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
-                      }`}
-                  >
-                    <span className="mr-2 sm:mr-3 text-base sm:text-lg">
-                      <Tags size={20} />
-                    </span>
-                    Tickets
-                  </motion.button>
+                  <SidebarButton
+                    tab="tickets"
+                    icon={<Tags size={20} />}
+                    label="Tickets"
+                    isActive={activeTab === "tickets"}
+                  />
                   <SidebarButton
                     tab="teams"
                     icon={<Users size={20} />}
@@ -2655,10 +3054,11 @@ export default function AdminDashboard() {
                       router.push("/admin/knowledge-base");
                       setSidebarOpen(false);
                     }}
-                    className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${pathname === "/admin/knowledge-base"
-                      ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
-                      : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
-                      }`}
+                    className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${
+                      pathname === "/admin/knowledge-base"
+                        ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
+                        : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                    }`}
                   >
                     <span className="mr-2 sm:mr-3 text-base sm:text-lg">
                       <BookCopy size={20} />
@@ -2683,15 +3083,19 @@ export default function AdminDashboard() {
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
                       <span className="text-white font-semibold text-sm">
-                        {user?.full_name?.charAt(0) || "U"}
+                        {mounted ? user?.full_name?.charAt(0) || "U" : "U"}
                       </span>
                     </div>
                     <div>
                       <p className="text-sm font-medium text-gray-900">
-                        {user?.full_name || "User"}
+                        {mounted ? user?.full_name || "User" : "User"}
                       </p>
                       <p className="text-xs text-gray-500">
-                        {user?.role == "admin" ? "Administrator" : "Employee"}
+                        {mounted
+                          ? user?.role == "admin"
+                            ? "Administrator"
+                            : "Employee"
+                          : "Employee"}
                       </p>
                     </div>
                   </div>
