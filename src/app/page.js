@@ -320,13 +320,13 @@ export default function LandingPage() {
       </p>
 
       <div className="flex flex-wrap gap-4 mt-8">
-        <div className="px-5 py-3 bg-white backdrop-blur-xl shadow-lg rounded-xl border border-gray-200">
+        <div className="px-5 py-3 text-black bg-white backdrop-blur-xl shadow-lg rounded-xl border border-gray-200">
           🚀 Faster Ticket Lifecycle
         </div>
-        <div className="px-5 py-3 bg-white backdrop-blur-xl shadow-lg rounded-xl border border-gray-200">
+        <div className="px-5 py-3 text-black bg-white backdrop-blur-xl shadow-lg rounded-xl border border-gray-200">
           🤖 Smart AI Assistance
         </div>
-        <div className="px-5 py-3 bg-white backdrop-blur-xl shadow-lg rounded-xl border border-gray-200">
+        <div className="px-5 py-3 text-black bg-white backdrop-blur-xl shadow-lg rounded-xl border border-gray-200">
           📊 Centralized Operations
         </div>
       </div>
@@ -337,7 +337,7 @@ export default function LandingPage() {
       initial={{ opacity: 0, x: 40 }}
       whileInView={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.6 }}
-      className="relative"
+      className="relative mr-4"
     >
       <div className="p-8 rounded-3xl bg-white/60 backdrop-blur-xl border border-gray-200 shadow-2xl">
         <h3 className="text-2xl font-semibold text-gray-900 mb-4">Why TickIT?</h3>
