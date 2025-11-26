@@ -78,16 +78,15 @@ const InfoRow = ({ label, value, className = "" }) => (
 const canUserResolveTicket = (user, ticket) => {
   if (!user || !ticket) return false;
 
-  // Admins and super admins can always resolve
   const userRole = user.role?.toLowerCase();
 
-  // Support employees can resolve tickets assigned to them
-  if (userRole === "support employee") {
+  // Only support employees can resolve tickets
+  if (userRole === "support employee" || userRole === "support_employee") {
     const assignedUserId =
       ticket._users_id_assign ||
       ticket.assigned_to_user_id ||
       ticket.assigned_to;
-
+    
     // For Solman tickets, assigned_to is a text field that might contain user_id, email, or username
     // Convert all to strings for reliable comparison
     const assignedUserIdStr = assignedUserId
@@ -98,9 +97,9 @@ const canUserResolveTicket = (user, ticket) => {
       ? String(user.email).trim().toLowerCase()
       : null;
     const userUsernameStr = user.username ? String(user.username).trim() : null;
-
+    
     // Also check the original values in case they match without conversion
-    const matches =
+    const matches = 
       (assignedUserIdStr && userUserIdStr === userUserIdStr) ||
       (assignedUserIdStr &&
         userEmailStr &&
@@ -119,7 +118,7 @@ const canUserResolveTicket = (user, ticket) => {
         user.username &&
         String(assignedUserId).toLowerCase() ===
           String(user.username).toLowerCase());
-
+    
     console.log("canUserResolveTicket - Assignment check:", {
       isSolman: ticket._is_solman || ticket._source === "solman",
       assignedUserId,
@@ -134,7 +133,7 @@ const canUserResolveTicket = (user, ticket) => {
       },
       matches,
     });
-
+    
     return matches;
   }
 
@@ -1193,7 +1192,7 @@ export default function EnhancedTicketDetail({
                               <span className="text-sm font-medium text-gray-900">
                                 {requesttypes_label}
                               </span>
-                            </div>
+                        </div>
                           )}
                           {type_label && (
                             <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
@@ -1234,7 +1233,7 @@ export default function EnhancedTicketDetail({
                       <div>
                         <h4 className="font-semibold text-gray-900 text-sm mb-2">
                           System Information
-                        </h4>
+                            </h4>
                         <div className="space-y-1">
                           {system_id && (
                             <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
@@ -1243,8 +1242,8 @@ export default function EnhancedTicketDetail({
                               </span>
                               <span className="text-sm font-medium text-gray-900">
                                 {system_id}
-                              </span>
-                            </div>
+                            </span>
+                          </div>
                           )}
                           {component && (
                             <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
@@ -1270,8 +1269,8 @@ export default function EnhancedTicketDetail({
                           <p className="text-sm text-gray-900 leading-5 whitespace-pre-wrap">
                             {resolution_notes || resolution}
                           </p>
+                          </div>
                         </div>
-                      </div>
                     )}
 
                     {/* Comments */}
@@ -1284,7 +1283,7 @@ export default function EnhancedTicketDetail({
                           <p className="text-sm text-gray-900 leading-5 whitespace-pre-wrap">
                             {comments}
                           </p>
-                        </div>
+                      </div>
                       </div>
                     )}
                   </div>

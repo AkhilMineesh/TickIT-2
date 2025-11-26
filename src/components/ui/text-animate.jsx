@@ -2,14 +2,14 @@
 import { memo } from "react";
 import { AnimatePresence, motion } from "motion/react";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 const staggerTimings = {
   text: 0.06,
   word: 0.05,
   character: 0.03,
   line: 0.06,
-}
+};
 
 const defaultContainerVariants = {
   hidden: { opacity: 1 },
@@ -27,7 +27,7 @@ const defaultContainerVariants = {
       staggerDirection: -1,
     },
   },
-}
+};
 
 const defaultItemVariants = {
   hidden: { opacity: 0 },
@@ -37,7 +37,7 @@ const defaultItemVariants = {
   exit: {
     opacity: 0,
   },
-}
+};
 
 const defaultItemAnimationVariants = {
   fadeIn: {
@@ -232,7 +232,7 @@ const defaultItemAnimationVariants = {
       },
     },
   },
-}
+};
 
 const TextAnimateBase = ({
   children,
@@ -249,23 +249,23 @@ const TextAnimateBase = ({
   accessible = true,
   ...props
 }) => {
-  const MotionComponent = motion.create(Component)
+  const MotionComponent = motion.create(Component);
 
-  let segments = []
+  let segments = [];
   switch (by) {
     case "word":
-      segments = children.split(/(\s+)/)
-      break
+      segments = children.split(/(\s+)/);
+      break;
     case "character":
-      segments = children.split("")
-      break
+      segments = children.split("");
+      break;
     case "line":
-      segments = children.split("\n")
-      break
+      segments = children.split("\n");
+      break;
     case "text":
     default:
-      segments = [children]
-      break
+      segments = [children];
+      break;
   }
 
   const finalVariants = variants
@@ -291,27 +291,27 @@ const TextAnimateBase = ({
         item: variants,
       }
     : animation
-      ? {
-          container: {
-            ...defaultItemAnimationVariants[animation].container,
-            show: {
-              ...defaultItemAnimationVariants[animation].container.show,
-              transition: {
-                delayChildren: delay,
-                staggerChildren: duration / segments.length,
-              },
-            },
-            exit: {
-              ...defaultItemAnimationVariants[animation].container.exit,
-              transition: {
-                staggerChildren: duration / segments.length,
-                staggerDirection: -1,
-              },
+    ? {
+        container: {
+          ...defaultItemAnimationVariants[animation].container,
+          show: {
+            ...defaultItemAnimationVariants[animation].container.show,
+            transition: {
+              delayChildren: delay,
+              staggerChildren: duration / segments.length,
             },
           },
-          item: defaultItemAnimationVariants[animation].item,
-        }
-      : { container: defaultContainerVariants, item: defaultItemVariants }
+          exit: {
+            ...defaultItemAnimationVariants[animation].container.exit,
+            transition: {
+              staggerChildren: duration / segments.length,
+              staggerDirection: -1,
+            },
+          },
+        },
+        item: defaultItemAnimationVariants[animation].item,
+      }
+    : { container: defaultContainerVariants, item: defaultItemVariants };
 
   return (
     <AnimatePresence mode="popLayout">
@@ -324,7 +324,8 @@ const TextAnimateBase = ({
         className={cn("whitespace-pre-wrap", className)}
         viewport={{ once }}
         aria-label={accessible ? children : undefined}
-        {...props}>
+        {...props}
+      >
         {accessible && <span className="sr-only">{children}</span>}
         {segments.map((segment, i) => (
           <motion.span
@@ -336,14 +337,18 @@ const TextAnimateBase = ({
               by === "character" && "",
               segmentClassName
             )}
-            aria-hidden={accessible ? true : undefined}>
+            aria-hidden={accessible ? true : undefined}
+          >
             {segment}
           </motion.span>
         ))}
       </MotionComponent>
     </AnimatePresence>
   );
-}
+};
 
 // Export the memoized version
-export const TextAnimate = memo(TextAnimateBase)
+const TextAnimate = memo(TextAnimateBase);
+
+export { TextAnimate };
+export default TextAnimate;

@@ -42,6 +42,7 @@ import {
 import TicketStats from "./dashboard/TicketStats";
 import NotificationBell from "./NotificationBell";
 import ReassignModal from "./tickets/ReassignModal";
+import { TicketDetailsTable } from "@/components/TicketDetailsTable";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -109,12 +110,10 @@ export default function AdminDashboard({
   const [teamMembers, setTeamMembers] = useState([]); // Store team members
   const [groupInfo, setGroupInfo] = useState(null); // Store group information
   const [loadingTeam, setLoadingTeam] = useState(false); // Loading state for team data
-  const [reassignModalOpen, setReassignModalOpen] = useState(false);
-  const [ticketToReassign, setTicketToReassign] = useState(null);
-  const [slaTrackingMap, setSlaTrackingMap] = useState({}); // Map ticket_id -> SLA tracking data
-  const [breachAlertsMap, setBreachAlertsMap] = useState({}); // Map ticket_id -> has resolution breach alert
-  const [reassignSuccessMessage, setReassignSuccessMessage] = useState(null);
-  const [reassignmentMap, setReassignmentMap] = useState({}); // Map ticket_id -> has been reassigned
+  const [reassignmentMap, setReassignmentMap] = useState({}); // Track ticket reassignments
+  const [ticketToReassign, setTicketToReassign] = useState(null); // Ticket to reassign
+  const [reassignModalOpen, setReassignModalOpen] = useState(false); // Reassign modal open state
+  const [reassignSuccessMessage, setReassignSuccessMessage] = useState(null); // Reassign success message
 
   // Use ref to track last loaded user to prevent infinite loops
   const lastLoadedUserRef = useRef(null);
@@ -169,64 +168,8 @@ export default function AdminDashboard({
   const fetchSlaTrackingData = useCallback(
     async (ticketIds) => {
       if (!supabase || !ticketIds || ticketIds.length === 0) return;
-
-      try {
-        // Fetch in batches to avoid query size limits (Supabase has a limit of ~1000 items in .in())
-        const batchSize = 100;
-        const trackingMap = {};
-
-        for (let i = 0; i < ticketIds.length; i += batchSize) {
-          const batch = ticketIds.slice(i, i + batchSize);
-          const { data, error } = await supabase
-            .from("sla_tracking")
-            .select(
-              "ticket_id, response_deadline, response_status, responded_at, resolution_deadline, resolution_status, resolved_at"
-            )
-            .in("ticket_id", batch);
-
-          if (error) {
-            console.error(
-              `Error fetching SLA tracking data for batch ${i}:`,
-              error
-            );
-            continue;
-          }
-
-          if (data) {
-            data.forEach((tracking) => {
-              trackingMap[tracking.ticket_id] = tracking;
-            });
-          }
-        }
-
-        console.log(
-          `Fetched SLA tracking for ${
-            Object.keys(trackingMap).length
-          } tickets out of ${ticketIds.length} requested`
-        );
-
-        // Only update if data actually changed
-        setSlaTrackingMap((prev) => {
-          const prevKeys = Object.keys(prev).sort().join(",");
-          const newKeys = Object.keys(trackingMap).sort().join(",");
-          if (prevKeys === newKeys) {
-            // Check if any values changed
-            let hasChanges = false;
-            for (const key in trackingMap) {
-              if (
-                JSON.stringify(prev[key]) !== JSON.stringify(trackingMap[key])
-              ) {
-                hasChanges = true;
-                break;
-              }
-            }
-            return hasChanges ? trackingMap : prev;
-          }
-          return trackingMap;
-        });
-      } catch (err) {
-        console.error("Error fetching SLA tracking:", err);
-      }
+      // This function is kept for potential future use but state is not needed for dashboard
+      return;
     },
     [supabase]
   );
@@ -236,55 +179,8 @@ export default function AdminDashboard({
   const fetchBreachAlerts = useCallback(
     async (ticketIds) => {
       if (!supabase || !ticketIds || ticketIds.length === 0) return;
-
-      try {
-        const batchSize = 100;
-        const breachMap = {};
-
-        for (let i = 0; i < ticketIds.length; i += batchSize) {
-          const batch = ticketIds.slice(i, i + batchSize);
-          const { data, error } = await supabase
-            .from("sla_alerts")
-            .select("ticket_id")
-            .eq("alert_type", "breached")
-            .eq("alert_category", "resolution")
-            .in("ticket_id", batch);
-
-          if (error) {
-            console.error(
-              `Error fetching breach alerts for batch ${i}:`,
-              error
-            );
-            continue;
-          }
-
-          if (data) {
-            data.forEach((alert) => {
-              breachMap[alert.ticket_id] = true;
-            });
-          }
-        }
-
-        // Only update if data actually changed (prevent unnecessary re-renders)
-        setBreachAlertsMap((prev) => {
-          const prevKeys = Object.keys(prev).sort().join(",");
-          const newKeys = Object.keys(breachMap).sort().join(",");
-          if (prevKeys === newKeys) {
-            // Check if any values changed
-            let hasChanges = false;
-            for (const key in breachMap) {
-              if (prev[key] !== breachMap[key]) {
-                hasChanges = true;
-                break;
-              }
-            }
-            return hasChanges ? breachMap : prev;
-          }
-          return breachMap;
-        });
-      } catch (err) {
-        console.error("Error fetching breach alerts:", err);
-      }
+      // This function is kept for potential future use but state is not needed for dashboard
+      return;
     },
     [supabase]
   );
@@ -610,11 +506,7 @@ export default function AdminDashboard({
           }
         }
 
-        // Fetch SLA tracking data
-        if (ticketIds.length > 0) {
-          await fetchSlaTrackingData(ticketIds);
-          await fetchBreachAlerts(ticketIds);
-        }
+        // Note: SLA tracking data fetching removed as it's only needed for tickets list view
       } catch (err) {
         console.error("Error loading tickets:", err);
       } finally {
@@ -699,10 +591,6 @@ export default function AdminDashboard({
         } catch (error) {
           console.error("Error processing SLA:", error);
         }
-
-        // Then refresh tracking data to get updated status
-        await fetchSlaTrackingData(ticketIds);
-        await fetchBreachAlerts(ticketIds);
       }
     };
 
@@ -720,49 +608,7 @@ export default function AdminDashboard({
         slaSetupRef.current = false;
       }
     };
-  }, [allTickets.length]); // Only depend on tickets length - fetchSlaTrackingData and fetchBreachAlerts are stable via useCallback
-
-  // Helper function to check if response SLA is breached
-  // Check if resolution SLA is NOT met (breached only)
-  // Changed from response to resolution since tickets are auto-assigned (response is instant)
-  const isResolutionSlaNotMet = (ticket) => {
-    const tracking = slaTrackingMap[ticket.id];
-    const hasBreachAlert = breachAlertsMap[ticket.id];
-
-    // If we have tracking data, use it (most reliable)
-    if (tracking) {
-      // Show reassign button ONLY when resolution_status is "breached" (NOT "pending" or "met")
-      // "Pending" means SLA is still active and hasn't been breached yet - no need to reassign
-      // "Breached" means deadline passed - this is when reassignment makes sense
-      if (tracking.resolution_status === "breached") {
-        return true;
-      }
-      // If resolution_status is "pending" or "met", don't show reassign button
-      return false;
-    }
-
-    // Fallback 1: Check if there's a breach alert for this ticket
-    // This is reliable because breach alerts are only created when actually breached
-    if (hasBreachAlert) {
-      return true;
-    }
-
-    // Fallback 2: If no tracking data and no breach alert, check if ticket is old enough
-    // This handles cases where SLA tracking data hasn't loaded yet
-    if (ticket.status_id !== 5 && ticket.status_id !== 6) {
-      const created = new Date(ticket.created_at);
-      const now = new Date();
-      const minutesSinceCreation = (now - created) / (1000 * 60);
-
-      // If ticket is older than 10 minutes and not resolved, likely breached
-      // This is a conservative fallback - ideally tracking data should be loaded
-      if (minutesSinceCreation > 10) {
-        return true;
-      }
-    }
-
-    return false;
-  };
+  }, [allTickets.length]);
 
   // Load team members and group info
   useEffect(() => {
@@ -910,9 +756,9 @@ export default function AdminDashboard({
     });
   }, [allTickets, chartTimeRange]);
 
-  // Apply search, status, and source filters to tickets
+  // Filter tickets for tickets tab view
   const displayTickets = useMemo(() => {
-    let filtered = filteredTickets;
+    let filtered = allTickets;
 
     // Apply source filter
     if (filterSource !== "all") {
@@ -920,16 +766,14 @@ export default function AdminDashboard({
         glpi: 8,
         email: 2,
         chat: 7,
-        solman: null, // Solman is filtered by name pattern
+        solman: null,
       };
 
       if (filterSource === "solman") {
-        // Filter Solman tickets by source identifier
         filtered = filtered.filter(
           (ticket) => ticket._source === "solman" || ticket._is_solman === true
         );
       } else if (sourceMap[filterSource]) {
-        // Filter by requesttypes_id, but exclude solman tickets
         filtered = filtered.filter(
           (ticket) =>
             ticket.requesttypes_id === sourceMap[filterSource] &&
@@ -956,6 +800,13 @@ export default function AdminDashboard({
       }
     }
 
+    // Apply category filter
+    if (filterCategory !== "all") {
+      filtered = filtered.filter(
+        (ticket) => ticket.itilcategory_label === filterCategory
+      );
+    }
+
     // Apply search filter
     if (searchTerm.trim()) {
       const searchLower = searchTerm.toLowerCase().trim();
@@ -967,14 +818,15 @@ export default function AdminDashboard({
           ticket.priority_label?.toLowerCase().includes(searchLower) ||
           ticket.status_label?.toLowerCase().includes(searchLower) ||
           ticket.itilcategory_label?.toLowerCase().includes(searchLower) ||
-          ticket.users?.full_name?.toLowerCase().includes(searchLower)
+          ticket.users?.full_name?.toLowerCase().includes(searchLower) ||
+          ticket._users_requester_label?.toLowerCase().includes(searchLower)
       );
     }
 
     return filtered;
-  }, [filteredTickets, filterSource, filterStatus, searchTerm]);
+  }, [allTickets, filterSource, filterStatus, filterCategory, searchTerm]);
 
-  // Use filteredTickets for stats calculations (before search/filter)
+  // Use filteredTickets for stats calculations
   const tickets = filteredTickets;
   const stats = useMemo(() => {
     // Use filteredTickets directly to avoid unnecessary recalculations
@@ -1388,45 +1240,45 @@ export default function AdminDashboard({
   };
 
   const DashboardLoading = () => (
-    <div className="space-y-6">
-      <div className="h-14 rounded-2xl border border-white/30 bg-white/60 animate-pulse" />
-      {/* Stats Loading Skeleton - matches new informative layout */}
-      <div className="space-y-6">
-        {/* Primary Metrics Row */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, idx) => (
-            <div
-              key={`primary-stat-${idx}`}
-              className={`h-40 rounded-2xl border border-white/30 bg-white/50 animate-pulse ${
-                idx === 0 ? "ring-2 ring-indigo-100" : ""
-              }`}
-            />
-          ))}
+    <div className="space-y-6 max-w-[1600px] mx-auto">
+      {/* Header Skeleton */}
+      <div className="flex flex-col sm:flex-row justify-between gap-4">
+        <div className="space-y-2">
+          <div className="h-8 w-64 bg-gray-200 rounded-lg animate-pulse" />
+          <div className="h-4 w-48 bg-gray-100 rounded animate-pulse" />
         </div>
-        {/* Status Breakdown Section */}
-        <div>
-          <div className="h-5 w-32 mb-4 rounded bg-white/50 animate-pulse" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <div
-                key={`status-stat-${idx}`}
-                className="h-36 rounded-2xl border border-white/30 bg-white/50 animate-pulse"
-              />
-            ))}
-          </div>
+        <div className="flex gap-2">
+          <div className="h-10 w-32 bg-gray-100 rounded-lg animate-pulse" />
+          <div className="h-10 w-32 bg-gray-100 rounded-lg animate-pulse" />
         </div>
       </div>
+
+      {/* Primary Stats Grid */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <div
+            key={`primary-stat-${idx}`}
+            className="h-40 rounded-xl border border-gray-100 bg-white shadow-sm animate-pulse"
+          />
+        ))}
+      </div>
+
+      {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="space-y-6">
-          <div className="h-48 rounded-2xl border border-white/30 bg-white/50 animate-pulse" />
-          <div className="h-48 rounded-2xl border border-white/30 bg-white/50 animate-pulse" />
-        </div>
+        {/* Left Column - Charts */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="h-80 rounded-2xl border border-white/30 bg-white/50 animate-pulse" />
+          <div className="h-96 rounded-xl border border-gray-100 bg-white shadow-sm animate-pulse" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="h-64 rounded-2xl border border-white/30 bg-white/50 animate-pulse" />
-            <div className="h-64 rounded-2xl border border-white/30 bg-white/50 animate-pulse" />
+            <div className="h-80 rounded-xl border border-gray-100 bg-white shadow-sm animate-pulse" />
+            <div className="h-80 rounded-xl border border-gray-100 bg-white shadow-sm animate-pulse" />
           </div>
+        </div>
+
+        {/* Right Column - Activity & Info */}
+        <div className="space-y-6">
+          <div className="h-64 rounded-xl border border-gray-100 bg-white shadow-sm animate-pulse" />
+          <div className="h-48 rounded-xl border border-gray-100 bg-white shadow-sm animate-pulse" />
+          <div className="h-80 rounded-xl border border-gray-100 bg-white shadow-sm animate-pulse" />
         </div>
       </div>
     </div>
@@ -1483,8 +1335,7 @@ export default function AdminDashboard({
     }
   };
 
-  // Enhanced Informative StatCard Component with Lucide Icons
-  // OPTIMIZED: Reduced padding, icon sizes, and spacing for better density
+  // Enhanced Informative StatCard Component with Professional Look
   const StatCard = ({
     title,
     value,
@@ -1504,271 +1355,312 @@ export default function AdminDashboard({
       total > 0 && typeof value === "number"
         ? ((value / total) * 100).toFixed(1)
         : 0;
+
+    // Extract base color for progress bar and accents
+    const getThemeColor = () => {
+      if (color.includes("indigo")) return "indigo";
+      if (color.includes("sky")) return "sky";
+      if (color.includes("amber")) return "amber";
+      if (color.includes("green")) return "green";
+      if (color.includes("blue")) return "blue";
+      if (color.includes("emerald")) return "emerald";
+      if (color.includes("purple")) return "purple";
+      if (color.includes("red")) return "red";
+      if (color.includes("rose")) return "rose";
+      return "gray";
+    };
+
+    const theme = getThemeColor();
     const isHighlight = priority === "highlight";
-    const isLarge = priority === "large";
-
-    // Extract base color for progress bar
-    const getProgressColor = () => {
-      if (color.includes("indigo")) return "bg-indigo-500";
-      if (color.includes("sky")) return "bg-sky-500";
-      if (color.includes("amber")) return "bg-amber-500";
-      if (color.includes("green")) return "bg-green-500";
-      if (color.includes("blue")) return "bg-blue-500";
-      if (color.includes("emerald")) return "bg-emerald-500";
-      if (color.includes("purple")) return "bg-purple-500";
-      if (color.includes("red")) return "bg-red-500";
-      if (color.includes("rose")) return "bg-rose-500";
-      return "bg-gray-500";
-    };
-
-    // Get border and ring colors based on card color for primary metrics
-    const getBorderAndRingColors = () => {
-      if (color.includes("indigo"))
-        return { border: "border-indigo-300", ring: "ring-indigo-100" };
-      if (color.includes("amber"))
-        return { border: "border-amber-300", ring: "ring-amber-100" };
-      if (color.includes("blue"))
-        return { border: "border-blue-300", ring: "ring-blue-100" };
-      if (color.includes("emerald"))
-        return { border: "border-emerald-300", ring: "ring-emerald-100" };
-      if (color.includes("sky"))
-        return { border: "border-sky-300", ring: "ring-sky-100" };
-      if (color.includes("green"))
-        return { border: "border-green-300", ring: "ring-green-100" };
-      if (color.includes("purple"))
-        return { border: "border-purple-300", ring: "ring-purple-100" };
-      if (color.includes("red"))
-        return { border: "border-red-300", ring: "ring-red-100" };
-      if (color.includes("rose"))
-        return { border: "border-rose-300", ring: "ring-rose-100" };
-      return { border: "border-gray-300", ring: "ring-gray-100" };
-    };
 
     return (
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        whileHover={{ y: -2, scale: 1.01 }}
-        className={`bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border ${
-          isHighlight || primaryMetric
-            ? (() => {
-                const colors = getBorderAndRingColors();
-                return `${colors.border} shadow-xl ring-2 ${colors.ring}`;
-              })()
-            : isLarge
-            ? "border-blue-200 shadow-lg"
-            : "border-gray-200/60 shadow-md"
-        } p-3 sm:p-4 hover:shadow-xl transition-all duration-300 relative overflow-hidden group`}
+        whileHover={{ y: -2 }}
+        className={`bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300 relative overflow-hidden group h-full flex flex-col justify-between ${
+          isHighlight ? `ring-1 ring-${theme}-100` : ""
+        }`}
       >
-        {/* Decorative gradient overlay for highlight */}
-        {isHighlight && (
-          <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-indigo-100/20 to-transparent rounded-bl-full pointer-events-none" />
+        {/* Top accent line for primary metrics */}
+        {primaryMetric && (
+          <div
+            className={`absolute top-0 left-0 right-0 h-1 bg-${theme}-500`}
+          />
         )}
 
-        <div className="relative">
-          {/* Header with icon and badge - OPTIMIZED: Reduced icon size and padding */}
-          <div className="flex items-start justify-between mb-2">
-            <div
-              className={`p-1.5 sm:p-2 lg:p-2.5 rounded-lg ${color} ${
-                isHighlight ? "ring-2 ring-indigo-200" : ""
-              } transition-transform group-hover:scale-110 group-hover:rotate-3`}
-            >
-              {IconComponent && (
-                <IconComponent className="w-3.5 h-3.5 sm:w-4 sm:h-4 lg:w-5 lg:h-5" />
-              )}
+        <div className="p-5 flex flex-col h-full">
+          <div className="flex items-start justify-between mb-4">
+            <div className="flex flex-col">
+              <p className="text-sm font-medium text-gray-500 mb-1">{title}</p>
+              <div className="flex items-baseline gap-2">
+                <h3 className="text-2xl font-bold text-gray-900">
+                  {typeof value === "number" ? value.toLocaleString() : value}
+                </h3>
+                {subtitle && (
+                  <span className="text-xs text-gray-400 font-medium">
+                    {subtitle}
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="flex flex-col items-end gap-0.5">
-              {badge && (
-                <span className="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-700">
-                  {badge}
-                </span>
-              )}
-              {trend && (
-                <div
-                  className={`flex items-center gap-0.5 text-xs font-semibold ${
-                    trend === "up"
-                      ? "text-green-600"
-                      : trend === "down"
-                      ? "text-red-600"
-                      : "text-gray-500"
-                  }`}
-                >
-                  {trend === "up" ? (
-                    <ArrowUpRight className="w-3 h-3" />
-                  ) : trend === "down" ? (
-                    <ArrowDownRight className="w-3 h-3" />
-                  ) : null}
-                  {trendValue && <span>{trendValue}</span>}
-                </div>
-              )}
+
+            <div
+              className={`p-2 rounded-lg bg-${theme}-50 text-${theme}-600 group-hover:bg-${theme}-100 transition-colors`}
+            >
+              {IconComponent && <IconComponent className="w-5 h-5" />}
             </div>
           </div>
 
-          {/* Main value - OPTIMIZED: Reduced font sizes and margins */}
-          <div className="mb-1.5">
-            <p
-              className={`${
-                isHighlight
-                  ? "text-xl sm:text-2xl lg:text-3xl"
-                  : isLarge
-                  ? "text-lg sm:text-xl lg:text-2xl"
-                  : "text-lg sm:text-xl lg:text-2xl"
-              } font-bold text-gray-900 leading-tight`}
-            >
-              {typeof value === "number" ? value.toLocaleString() : value}
-            </p>
-            <p className="text-[10px] sm:text-xs text-gray-600 font-medium mt-0.5 leading-tight">
-              {title}
-            </p>
-            {subtitle && (
-              <p className="text-[10px] sm:text-xs text-gray-500 mt-0.5 leading-tight">
-                {subtitle}
-              </p>
+          <div className="mt-auto space-y-3">
+            {/* Progress Bar */}
+            {showProgress && total > 0 && typeof value === "number" && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-400 font-medium">Share</span>
+                  <span className="text-gray-700 font-semibold">
+                    {percentage}%
+                  </span>
+                </div>
+                <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${Math.min(percentage, 100)}%` }}
+                    transition={{ duration: 1, ease: "easeOut" }}
+                    className={`h-full rounded-full bg-${theme}-500`}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Metadata & Badges */}
+            {(metadata || badge || trend) && (
+              <div className="flex items-center justify-between pt-3 border-t border-gray-50">
+                {metadata && (
+                  <span className="text-xs text-gray-500 truncate max-w-[70%]">
+                    {metadata}
+                  </span>
+                )}
+
+                <div className="flex items-center gap-2 ml-auto">
+                  {badge && (
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full bg-${theme}-50 text-${theme}-700 uppercase tracking-wide`}
+                    >
+                      {badge}
+                    </span>
+                  )}
+
+                  {trend && (
+                    <div
+                      className={`flex items-center gap-0.5 text-xs font-bold ${
+                        trend === "up"
+                          ? "text-emerald-600"
+                          : trend === "down"
+                          ? "text-rose-600"
+                          : "text-gray-500"
+                      }`}
+                    >
+                      {trend === "up" ? (
+                        <ArrowUpRight className="w-3 h-3" />
+                      ) : trend === "down" ? (
+                        <ArrowDownRight className="w-3 h-3" />
+                      ) : null}
+                      {trendValue && <span>{trendValue}</span>}
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
           </div>
-
-          {/* Progress bar and percentage - OPTIMIZED: Reduced spacing */}
-          {showProgress && total > 0 && typeof value === "number" && (
-            <div className="mt-2 space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-gray-500 font-medium">Of total</span>
-                <span className="text-gray-700 font-semibold">
-                  {percentage}%
-                </span>
-              </div>
-              <div className="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${Math.min(percentage, 100)}%` }}
-                  transition={{ duration: 0.8, ease: "easeOut" }}
-                  className={`h-full rounded-full ${getProgressColor()}`}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Metadata/Additional info - OPTIMIZED: Reduced spacing */}
-          {metadata && (
-            <div className="mt-2 pt-2 border-t border-gray-200">
-              <p className="text-xs text-gray-500 leading-tight">{metadata}</p>
-            </div>
-          )}
         </div>
       </motion.div>
     );
   };
 
-  // Quick Actions Component - OPTIMIZED: Reduced padding and spacing
+  const InsightCard = ({
+    title,
+    value,
+    trend,
+    trendLabel,
+    icon: IconComponent,
+    description,
+    accent = "blue",
+  }) => {
+    // Map accent string to color classes safely
+    const getAccentColor = () => {
+      if (accent.includes("amber") || accent.includes("orange")) return "amber";
+      if (accent.includes("rose") || accent.includes("red")) return "rose";
+      if (accent.includes("emerald") || accent.includes("teal"))
+        return "emerald";
+      return "blue";
+    };
+
+    const color = getAccentColor();
+
+    return (
+      <motion.div
+        whileHover={{ y: -2 }}
+        className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col justify-between h-full"
+      >
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <span className={`p-2 rounded-lg bg-${color}-50 text-${color}-600`}>
+              {IconComponent && <IconComponent className="h-4 w-4" />}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${
+                trend >= 0
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-rose-50 text-rose-700"
+              }`}
+            >
+              {trend >= 0 ? (
+                <ArrowUpRight className="h-3 w-3" />
+              ) : (
+                <ArrowDownRight className="h-3 w-3" />
+              )}
+              {Math.abs(trend)}%
+            </span>
+          </div>
+
+          <h4 className="text-sm font-medium text-gray-500 mb-1">{title}</h4>
+          <p className="text-2xl font-bold text-gray-900 mb-2">{value}</p>
+        </div>
+
+        <div>
+          <div className="h-px w-full bg-gray-50 my-3" />
+          <p className="text-xs text-gray-500 leading-relaxed">
+            {description}
+            <span className="block mt-1 text-gray-400 font-medium">
+              {trendLabel}
+            </span>
+          </p>
+        </div>
+      </motion.div>
+    );
+  };
+
+  // Quick Actions Component - Professional Grid
   const QuickActions = () => (
     <motion.div
       initial={{ opacity: 0, x: -20 }}
       animate={{ opacity: 1, x: 0 }}
-      className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4"
+      className="bg-white rounded-xl border border-gray-100 shadow-sm p-5"
     >
-      <h3 className="font-semibold text-gray-900 mb-2 text-xs sm:text-sm">
+      <h3 className="font-bold text-gray-900 mb-4 text-sm flex items-center gap-2">
+        <Zap className="w-4 h-4 text-amber-500" />
         Quick Actions
       </h3>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-3">
         <button
           onClick={() => (window.location.href = "/chat")}
-          className="p-2 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors text-blue-700 font-medium text-xs cursor-pointer"
+          className="flex flex-col items-center justify-center p-4 bg-blue-50 hover:bg-blue-100 rounded-xl transition-all duration-200 text-blue-700 font-medium text-xs gap-2 border border-blue-100 hover:border-blue-200 hover:shadow-sm"
         >
+          <div className="p-2 bg-white rounded-full shadow-sm">
+            <Ticket className="w-4 h-4" />
+          </div>
           New Ticket
         </button>
         <button
           onClick={handleExportPDF}
-          className="p-2 bg-green-50 hover:bg-green-100 rounded-lg transition-colors text-green-700 font-medium text-xs cursor-pointer"
+          className="flex flex-col items-center justify-center p-4 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition-all duration-200 text-emerald-700 font-medium text-xs gap-2 border border-emerald-100 hover:border-emerald-200 hover:shadow-sm"
         >
-          Generate Report
+          <div className="p-2 bg-white rounded-full shadow-sm">
+            <FileText className="w-4 h-4" />
+          </div>
+          Export Report
         </button>
       </div>
     </motion.div>
   );
 
-  // Recent Activity Component - OPTIMIZED: Reduced padding and spacing
+  // Recent Activity Component - Clean List
   const RecentActivity = () => (
     <motion.div
       initial={{ opacity: 0, x: -20 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay: 0.2 }}
-      className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4"
+      className="bg-white rounded-xl border border-gray-100 shadow-sm p-5"
     >
-      <h3 className="font-semibold text-gray-900 mb-2 text-xs sm:text-sm">
-        Recent Activity
-      </h3>
-      <div className="space-y-1.5 sm:space-y-2">
-        {tickets.slice(0, 4).map((ticket, index) => (
-          <div
-            key={ticket.id}
-            className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg transition-colors"
-          >
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="font-bold text-gray-900 text-sm flex items-center gap-2">
+          <Activity className="w-4 h-4 text-indigo-500" />
+          Recent Activity
+        </h3>
+        <button
+          onClick={() => router.push("/tickets")}
+          className="text-xs text-indigo-600 hover:text-indigo-700 font-medium hover:underline"
+        >
+          View all
+        </button>
+      </div>
+
+      <div className="space-y-3">
+        {tickets.slice(0, 4).map((ticket, index) => {
+          const status = (
+            ticket.status_label ||
+            ticket.status ||
+            ""
+          ).toLowerCase();
+          let statusColor = "bg-gray-100 text-gray-600";
+          if (status.includes("new") || status.includes("open"))
+            statusColor = "bg-blue-100 text-blue-700";
+          else if (status.includes("progress") || status.includes("assigned"))
+            statusColor = "bg-amber-100 text-amber-700";
+          else if (status.includes("solved") || status.includes("resolved"))
+            statusColor = "bg-emerald-100 text-emerald-700";
+
+          return (
             <div
-              className={`w-2 h-2 rounded-full ${
-                (ticket.status_label || ticket.status || "")
-                  .toLowerCase()
-                  .includes("new") ||
-                (ticket.status_label || ticket.status || "")
-                  .toLowerCase()
-                  .includes("open")
-                  ? "bg-red-500"
-                  : (ticket.status_label || ticket.status || "")
-                      .toLowerCase()
-                      .includes("progress") ||
-                    (ticket.status_label || ticket.status || "")
-                      .toLowerCase()
-                      .includes("processing") ||
-                    (ticket.status_label || ticket.status || "")
-                      .toLowerCase()
-                      .includes("assigned") ||
-                    (ticket.status_label || ticket.status || "")
-                      .toLowerCase()
-                      .includes("planned")
-                  ? "bg-blue-500"
-                  : (ticket.status_label || ticket.status || "")
-                      .toLowerCase()
-                      .includes("solved") ||
-                    (ticket.status_label || ticket.status || "")
-                      .toLowerCase()
-                      .includes("resolved")
-                  ? "bg-green-500"
-                  : "bg-gray-500"
-              }`}
-            />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-900 truncate">
-                {ticket.name}
-              </p>
-              <p className="text-xs text-gray-500 truncate">
-                {ticket.itilcategory_label}
-              </p>
-            </div>
-            <span
-              className={`px-2 py-1 rounded-full text-xs font-medium ${
-                (ticket.priority_label || "") === "High"
-                  ? "bg-red-100 text-red-700"
-                  : (ticket.priority_label || "") === "Medium"
-                  ? "bg-yellow-100 text-yellow-700"
-                  : "bg-green-100 text-green-700"
-              }`}
+              key={ticket.id}
+              className="flex items-start gap-3 p-3 hover:bg-gray-50 rounded-xl transition-colors border border-transparent hover:border-gray-100 group"
             >
-              {ticket.priority_label}
-            </span>
+              <div
+                className={`mt-1 w-2 h-2 rounded-full flex-shrink-0 ${
+                  status.includes("new")
+                    ? "bg-blue-500"
+                    : status.includes("solved")
+                    ? "bg-emerald-500"
+                    : "bg-amber-500"
+                }`}
+              />
+
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between mb-0.5">
+                  <p className="text-sm font-semibold text-gray-900 truncate group-hover:text-indigo-600 transition-colors">
+                    {ticket.name}
+                  </p>
+                  <span className="text-[10px] text-gray-400 whitespace-nowrap ml-2">
+                    {new Date(ticket.created_at).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${statusColor} capitalize`}
+                  >
+                    {ticket.status_label}
+                  </span>
+                  <span className="text-xs text-gray-500 truncate">
+                    {ticket.itilcategory_label}
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        {tickets.length === 0 && (
+          <div className="text-center py-6 text-gray-400 text-sm">
+            No recent activity
           </div>
-        ))}
+        )}
       </div>
     </motion.div>
   );
-
-  // Get source label from requesttypes_id
-  const getSourceFromRequestType = (requesttypesId) => {
-    const sourceMap = {
-      1: "Helpdesk",
-      2: "Email",
-      7: "Chat",
-      8: "GLPI",
-    };
-    return sourceMap[requesttypesId] || "GLPI";
-  };
 
   // Normalize solman ticket to match ticket_details structure
   const normalizeSolmanTicket = (ticket) => {
@@ -1989,14 +1881,137 @@ export default function AdminDashboard({
         if (loading && tickets.length === 0) {
           return <DashboardLoading />;
         }
+        const heroHighlights = [
+          {
+            label: "Response SLA",
+            value: `${Math.max(
+              0,
+              Math.min(99, Math.round(100 - stats.PendingTickets))
+            )}%`,
+            detail: "met this window",
+          },
+          {
+            label: "Avg Ticket Age",
+            value: `${stats.avgTicketAge || 0}h`,
+            detail: "across open items",
+          },
+          {
+            label: "Resolution Rate",
+            value: `${stats.resolutionRate}%`,
+            detail: `${stats.completedTickets} closed`,
+          },
+        ];
+
+        const glpiTickets = chartTickets.filter(
+          (t) => (t._source || "").toLowerCase() === "glpi"
+        ).length;
+        const emailTickets = chartTickets.filter(
+          (t) => (t._source || "").toLowerCase() === "email"
+        ).length;
+        const chatTickets = chartTickets.filter(
+          (t) => (t._source || "").toLowerCase() === "chat"
+        ).length;
+        const solmanTickets = chartTickets.filter(
+          (t) => t._is_solman || (t._source || "").toLowerCase() === "solman"
+        ).length;
+        const sourceMetrics = [
+          { label: "GLPI", value: glpiTickets, color: "bg-indigo-500" },
+          { label: "Email", value: emailTickets, color: "bg-sky-500" },
+          { label: "Chat", value: chatTickets, color: "bg-emerald-500" },
+          { label: "Solman", value: solmanTickets, color: "bg-rose-500" },
+        ];
+        const totalSourceCount = Math.max(
+          sourceMetrics.reduce((sum, item) => sum + item.value, 0),
+          1
+        );
+        const supportEmployees = teamMembers.filter(
+          (member) => (member.role || "").toLowerCase() === "support employee"
+        ).length;
+
+        const backlogPressure =
+          stats.completedTickets > 0
+            ? Math.round(
+                (stats.activeTickets / Math.max(stats.completedTickets, 1)) *
+                  100
+              )
+            : stats.activeTickets;
+        const escalationRisk = stats.activeTickets
+          ? Math.round(
+              (stats.highPriorityTickets / Math.max(stats.activeTickets, 1)) *
+                100
+            )
+          : 0;
+        const insightData = [
+          {
+            title: "Backlog Pressure",
+            value: `${backlogPressure}%`,
+            trend: backlogPressure - 50,
+            trendLabel: "vs resolution capacity",
+            icon: Activity,
+            description: `${stats.activeTickets} active vs ${stats.completedTickets} completed tickets.`,
+            accent: "amber",
+          },
+          {
+            title: "Escalation Risk",
+            value: `${escalationRisk}%`,
+            trend: stats.highPriorityTickets,
+            trendLabel: "high severity tickets",
+            icon: AlertCircle,
+            description: `${stats.highPriorityTickets} high / very high tickets currently open.`,
+            accent: "rose",
+          },
+          {
+            title: "Team Coverage",
+            value: `${supportEmployees}/${teamMembers.length}`,
+            trend: supportEmployees
+              ? Math.round(
+                  (supportEmployees / Math.max(teamMembers.length, 1)) * 100
+                ) - 50
+              : -20,
+            trendLabel: "support employees online",
+            icon: Users,
+            description: `${teamMembers.length} teammates in group ${
+              groupInfo?.group_label || ""
+            }.`,
+            accent: "emerald",
+          },
+        ];
+
+        const miniMetrics = [
+          {
+            label: "Tickets today",
+            value: stats.ticketsToday,
+            tone: "from-emerald-500/10 to-emerald-500/30",
+          },
+          {
+            label: "High priority open",
+            value: stats.highPriorityTickets,
+            tone: "from-rose-500/10 to-rose-500/30",
+          },
+          {
+            label: "Very high severity",
+            value: stats.veryHighPriority,
+            tone: "from-red-500/10 to-red-500/30",
+          },
+          {
+            label: "Solman escalations",
+            value: solmanTickets,
+            tone: "from-indigo-500/10 to-indigo-500/30",
+          },
+          {
+            label: "Team members",
+            value: teamMembers.length,
+            tone: "from-sky-500/10 to-sky-500/30",
+          },
+        ];
 
         return (
-          <div className="space-y-4">
-            {/* Header with Time Filter - OPTIMIZED: Reduced vertical spacing */}
+          <div className="space-y-6 max-w-[1600px] mx-auto">
+            {/* Header Section */}
             <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3"
+              className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4"
             >
               <div className="flex items-center gap-4">
                 <div>
@@ -2011,375 +2026,353 @@ export default function AdminDashboard({
                   name="timeRange"
                   value={timeRange}
                   onChange={(e) => setTimeRange(e.target.value)}
-                  className="w-full sm:w-auto border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 hover:bg-gray-50 transition-colors cursor-pointer"
                 >
                   <option value="all">All Time</option>
                   <option value="24h">Last 24 hours</option>
                   <option value="7days">Last 7 days</option>
                   <option value="30days">Last 30 days</option>
                 </select>
+                <select
+                  id="chartTimeRange"
+                  name="chartTimeRange"
+                  value={chartTimeRange}
+                  onChange={(e) => setChartTimeRange(e.target.value)}
+                  className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 hover:bg-gray-50 transition-colors cursor-pointer"
+                >
+                  <option value="all">All Charts</option>
+                  <option value="24h">24h</option>
+                  <option value="7days">7 days</option>
+                  <option value="30days">30 days</option>
+                </select>
               </div>
             </motion.div>
 
-            {/* Enhanced Stats Overview - OPTIMIZED: Reduced spacing between sections */}
-            <div className="space-y-4">
-              {/* Primary Metrics Row - OPTIMIZED: Improved grid with 5 columns on xl screens, reduced gap */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
-                <StatCard
-                  title="Total Tickets"
-                  value={stats.totalTickets}
-                  color="bg-indigo-500/10 text-indigo-600"
-                  icon={Ticket}
-                  total={stats.totalTickets}
-                  subtitle={`${
-                    timeRange === "24h"
-                      ? "Last 24 hours"
-                      : timeRange === "7days"
-                      ? "Last 7 days"
-                      : "Last 30 days"
-                  }`}
-                  priority="highlight"
-                  metadata={
-                    stats.ticketsToday > 0
-                      ? `${stats.ticketsToday} created today`
-                      : "No tickets today"
-                  }
-                />
-                <StatCard
-                  title="Active Tickets"
-                  value={stats.activeTickets}
-                  color="bg-amber-500/10 text-amber-600"
-                  icon={Activity}
-                  total={stats.totalTickets}
-                  subtitle="Requiring attention"
-                  metadata={`${stats.NewTickets} new, ${stats.PendingTickets} pending`}
-                  badge={
-                    stats.highPriorityTickets > 0
-                      ? `${stats.highPriorityTickets} high priority`
-                      : undefined
-                  }
-                  primaryMetric={true}
-                />
-                <StatCard
-                  title="In Progress"
-                  value={stats.assignedTickets + stats.plannedTickets}
-                  color="bg-blue-500/10 text-blue-600"
-                  icon={Zap}
-                  total={stats.totalTickets}
-                  subtitle="Being worked on"
-                  metadata={`${stats.assignedTickets} assigned, ${stats.plannedTickets} planned`}
-                  primaryMetric={true}
-                />
-                <StatCard
-                  title="Resolution Rate"
-                  value={`${stats.resolutionRate}%`}
-                  color="bg-emerald-500/10 text-emerald-600"
-                  icon={Target}
-                  subtitle={`${stats.completedTickets} completed`}
-                  metadata={
-                    stats.avgResolutionTime > 0
-                      ? `Avg resolution: ${parseFloat(
-                          stats.avgResolutionTime
-                        ).toFixed(1)}h`
-                      : "No resolved tickets"
-                  }
-                  showProgress={false}
-                  primaryMetric={true}
-                />
-              </div>
-
-              {/* Detailed Status Breakdown - OPTIMIZED: Reduced header margin and grid gap */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xs sm:text-sm font-semibold text-gray-700 flex items-center gap-1.5">
-                    <BarChart3 className="w-3.5 h-3.5 text-indigo-600" />
-                    Status Breakdown
-                  </h3>
-                  {stats.avgTicketAge > 0 && (
-                    <div className="flex items-center gap-1 text-xs text-gray-500">
-                      <Timer className="w-3 h-3" />
-                      <span>
-                        Avg age: {parseFloat(stats.avgTicketAge).toFixed(1)}h
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                  <StatCard
-                    title="New Tickets"
-                    value={stats.NewTickets}
-                    color="bg-sky-500/10 text-sky-600"
-                    icon={AlertCircle}
-                    total={stats.totalTickets}
-                    subtitle="Awaiting assignment"
-                    metadata={
-                      stats.veryHighPriority > 0 || stats.highPriority > 0
-                        ? `${
-                            stats.veryHighPriority + stats.highPriority
-                          } high priority`
-                        : "All normal priority"
-                    }
-                    badge={stats.NewTickets > 0 ? "Urgent" : undefined}
-                  />
-                  <StatCard
-                    title="Pending"
-                    value={stats.PendingTickets}
-                    color="bg-amber-500/10 text-amber-600"
-                    icon={Clock}
-                    total={stats.totalTickets}
-                    subtitle="Awaiting response"
-                    metadata={
-                      stats.avgTicketAge > 0
-                        ? `Avg wait: ${parseFloat(stats.avgTicketAge).toFixed(
-                            1
-                          )}h`
-                        : "No pending tickets"
-                    }
-                  />
-                  <StatCard
-                    title="Assigned"
-                    icon={Users}
-                    color="bg-green-500/10 text-green-600"
-                    value={stats.assignedTickets}
-                    total={stats.totalTickets}
-                    subtitle="In active work"
-                    metadata={
-                      stats.assignedTickets > 0
-                        ? "Team members working"
-                        : "No assigned tickets"
-                    }
-                  />
-                  <StatCard
-                    title="Planned"
-                    icon={Calendar}
-                    color="bg-blue-500/10 text-blue-600"
-                    value={stats.plannedTickets}
-                    total={stats.totalTickets}
-                    subtitle="Scheduled"
-                    metadata={
-                      stats.plannedTickets > 0
-                        ? "Scheduled for future"
-                        : "No planned tickets"
-                    }
-                  />
-                  <StatCard
-                    title="Resolved"
-                    value={stats.ResolvedTickets}
-                    color="bg-emerald-500/10 text-emerald-600"
-                    icon={CheckCircle2}
-                    total={stats.totalTickets}
-                    subtitle="Successfully solved"
-                    metadata={
-                      stats.completedTickets > 0
-                        ? `${(
-                            (stats.ResolvedTickets / stats.completedTickets) *
-                            100
-                          ).toFixed(0)}% of completed`
-                        : "No resolved tickets"
-                    }
-                  />
-                  <StatCard
-                    title="Closed"
-                    value={stats.ClosedTickets}
-                    color="bg-purple-500/10 text-purple-600"
-                    icon={FileText}
-                    total={stats.totalTickets}
-                    subtitle="Finalized"
-                    metadata={
-                      stats.ClosedTickets > 0
-                        ? "No further action"
-                        : "No closed tickets"
-                    }
-                  />
-                </div>
-              </div>
-
-              {/* Priority Breakdown - OPTIMIZED: Reduced spacing and improved grid */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xs sm:text-sm font-semibold text-gray-700 flex items-center gap-1.5">
-                    <TrendingUp className="w-3.5 h-3.5 text-indigo-600" />
-                    Priority Breakdown
-                  </h3>
-                </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <StatCard
-                    title="Very High"
-                    value={stats.veryHighPriority}
-                    color="bg-rose-500/10 text-rose-600"
-                    icon={AlertCircle}
-                    total={stats.totalTickets}
-                    subtitle="Critical issues"
-                    metadata={
-                      stats.veryHighPriority > 0
-                        ? "Immediate attention"
-                        : "No critical tickets"
-                    }
-                    showProgress={true}
-                  />
-                  <StatCard
-                    title="High"
-                    value={stats.highPriority}
-                    color="bg-orange-500/10 text-orange-600"
-                    icon={CircleDot}
-                    total={stats.totalTickets}
-                    subtitle="Important issues"
-                    metadata={
-                      stats.highPriority > 0
-                        ? "Needs attention"
-                        : "No high priority"
-                    }
-                    showProgress={true}
-                  />
-                  <StatCard
-                    title="Medium"
-                    value={stats.mediumPriority}
-                    color="bg-amber-500/10 text-amber-600"
-                    icon={CircleDot}
-                    total={stats.totalTickets}
-                    subtitle="Standard priority"
-                    metadata={
-                      stats.mediumPriority > 0
-                        ? "Normal workflow"
-                        : "No medium priority"
-                    }
-                    showProgress={true}
-                  />
-                  <StatCard
-                    title="Low"
-                    value={stats.lowPriority}
-                    color="bg-emerald-500/10 text-emerald-600"
-                    icon={CircleDot}
-                    total={stats.totalTickets}
-                    subtitle="Low priority"
-                    metadata={
-                      stats.lowPriority > 0
-                        ? "Can be deferred"
-                        : "No low priority"
-                    }
-                    showProgress={true}
-                  />
-                </div>
-              </div>
+            {/* Primary Stats Grid */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard
+                title="Total Tickets"
+                value={stats.totalTickets}
+                color="bg-indigo-500"
+                icon={Ticket}
+                total={stats.totalTickets}
+                subtitle={
+                  timeRange === "24h"
+                    ? "Last 24h"
+                    : timeRange === "7days"
+                    ? "Last 7 days"
+                    : timeRange === "30days"
+                    ? "Last 30 days"
+                    : "All time"
+                }
+                priority="highlight"
+                metadata={
+                  stats.ticketsToday > 0
+                    ? `${stats.ticketsToday} created today`
+                    : "No tickets today"
+                }
+                primaryMetric={true}
+              />
+              <StatCard
+                title="Active Tickets"
+                value={stats.activeTickets}
+                color="bg-amber-500"
+                icon={Activity}
+                total={stats.totalTickets}
+                subtitle="Requiring attention"
+                metadata={`${stats.NewTickets} new · ${stats.PendingTickets} pending`}
+                badge={
+                  stats.highPriorityTickets > 0
+                    ? `${stats.highPriorityTickets} high priority`
+                    : undefined
+                }
+                primaryMetric={true}
+              />
+              <StatCard
+                title="In Progress"
+                value={stats.assignedTickets + stats.plannedTickets}
+                color="bg-blue-500"
+                icon={Zap}
+                total={stats.totalTickets}
+                subtitle="Being worked on"
+                metadata={`${stats.assignedTickets} assigned · ${stats.plannedTickets} planned`}
+                primaryMetric={true}
+              />
+              <StatCard
+                title="Resolution Rate"
+                value={`${stats.resolutionRate}%`}
+                color="bg-emerald-500"
+                icon={Target}
+                subtitle={`${stats.completedTickets} completed`}
+                metadata={
+                  stats.avgResolutionTime > 0
+                    ? `Avg resolution: ${parseFloat(
+                        stats.avgResolutionTime
+                      ).toFixed(1)}h`
+                    : "No resolved tickets"
+                }
+                showProgress={false}
+                primaryMetric={true}
+              />
             </div>
 
-            {/* Charts Section - OPTIMIZED: Reduced gaps and spacing */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
-              {/* Left Sidebar */}
-              <div className="space-y-3 sm:space-y-4 order-2 lg:order-1">
-                <QuickActions />
-                <RecentActivity />
-              </div>
-
-              {/* Main Charts Area - OPTIMIZED: Reduced padding and gaps */}
-              <div className="lg:col-span-2 grid grid-cols-1 gap-3 sm:gap-4 order-1 lg:order-2">
-                {/* Charts Section with separate time filter */}
-                <div className="grid grid-cols-1 gap-3 sm:gap-4">
-                  {/* Chart Time Range Filter */}
-                  <div className="flex items-center justify-end">
-                    <div className="flex items-center gap-2">
-                      <label
-                        htmlFor="chartTimeRange"
-                        className="text-xs text-gray-600 font-medium"
-                      >
-                        Chart Period:
-                      </label>
-                      <select
-                        id="chartTimeRange"
-                        name="chartTimeRange"
-                        value={chartTimeRange}
-                        onChange={(e) => setChartTimeRange(e.target.value)}
-                        className="border-1 border-black cursor-pointer bg-white/80 text-black backdrop-blur-xl border border-white/20 rounded-lg px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      >
-                        <option value="all">All Time</option>
-                        <option value="24h">Last 24 hours</option>
-                        <option value="7days">Last 7 days</option>
-                        <option value="30days">Last 30 days</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4">
-                    <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
-                      Tickets Over Time
+            {/* Main Content Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Left Column - Analytics */}
+              <div className="lg:col-span-2 space-y-6">
+                {/* Volume Trend */}
+                <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                      <BarChart3 className="w-4 h-4 text-gray-500" />
+                      Ticket Volume Trend
                     </h3>
-                    <div className="h-40 sm:h-52">
-                      <Line
-                        data={lineChartData}
-                        options={{
-                          ...lineChartOptions,
-                          scales: {
-                            ...lineChartOptions.scales,
-                            x: {
-                              ...lineChartOptions.scales.x,
-                              title: {
-                                ...lineChartOptions.scales.x.title,
-                                text:
-                                  chartTimeRange === "24h"
-                                    ? "Hour"
-                                    : chartTimeRange === "all"
-                                    ? "Month"
-                                    : "Date",
-                              },
+                    <span className="text-xs text-gray-500 font-medium bg-gray-100 px-2 py-1 rounded-full">
+                      {chartTimeRange === "all"
+                        ? "Last 12 months"
+                        : `Period: ${chartTimeRange}`}
+                    </span>
+                  </div>
+                  <div className="h-72">
+                    <Line
+                      data={lineChartData}
+                      options={{
+                        ...lineChartOptions,
+                        scales: {
+                          ...lineChartOptions.scales,
+                          x: {
+                            ...lineChartOptions.scales.x,
+                            grid: { display: false },
+                            title: {
+                              ...lineChartOptions.scales.x.title,
+                              text:
+                                chartTimeRange === "24h"
+                                  ? "Hour"
+                                  : chartTimeRange === "all"
+                                  ? "Month"
+                                  : "Date",
                             },
                           },
+                          y: {
+                            ...lineChartOptions.scales.y,
+                            border: { dash: [4, 4] },
+                            grid: { color: "#f3f4f6" },
+                          },
+                        },
+                        maintainAspectRatio: false,
+                        elements: {
+                          line: { tension: 0.4 },
+                          point: { radius: 2, hoverRadius: 6 },
+                        },
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Breakdown Charts Row */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Status Composition */}
+                  <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+                    <h3 className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
+                      <CircleDot className="w-4 h-4 text-gray-500" />
+                      Status Composition
+                    </h3>
+                    <div className="h-64">
+                      <Doughnut
+                        data={doughnutChartData}
+                        options={{
+                          responsive: true,
                           maintainAspectRatio: false,
+                          cutout: "70%",
+                          plugins: {
+                            legend: {
+                              position: "bottom",
+                              labels: { usePointStyle: true, boxWidth: 6 },
+                            },
+                          },
                         }}
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-                    <div className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4">
-                      <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
-                        Tickets by Status
-                      </h3>
-                      <div className="h-40 sm:h-52">
-                        <Doughnut
-                          data={doughnutChartData}
-                          options={{
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            plugins: {
-                              legend: {
-                                position: "bottom",
-                                display: true,
-                              },
-                              tooltip: {
-                                callbacks: {
-                                  label: function (context) {
-                                    const label = context.label || "";
-                                    const value = Math.round(
-                                      context.parsed || 0
-                                    );
-                                    const total = context.dataset.data.reduce(
-                                      (a, b) => a + b,
-                                      0
-                                    );
-                                    const percentage =
-                                      total > 0
-                                        ? ((value / total) * 100).toFixed(0)
-                                        : 0;
-                                    return `${label}: ${value} (${percentage}%)`;
-                                  },
-                                },
-                              },
-                            },
+                  {/* Top Issues */}
+                  <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+                    <h3 className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-gray-500" />
+                      Top Recurring Issues
+                    </h3>
+                    <div className="h-64">
+                      <Bar
+                        data={barChartData}
+                        options={{
+                          ...barChartOptions,
+                          maintainAspectRatio: false,
+                          scales: {
+                            x: { grid: { display: false } },
+                            y: { grid: { color: "#f3f4f6" } },
+                          },
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Priority Mix */}
+                <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-gray-500" />
+                      Priority Distribution
+                    </h3>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <StatCard
+                      title="Very High"
+                      value={stats.veryHighPriority}
+                      color="bg-rose-500"
+                      icon={AlertCircle}
+                      total={stats.totalTickets}
+                      subtitle="Critical"
+                      showProgress={true}
+                    />
+                    <StatCard
+                      title="High"
+                      value={stats.highPriority}
+                      color="bg-orange-500"
+                      icon={CircleDot}
+                      total={stats.totalTickets}
+                      subtitle="Important"
+                      showProgress={true}
+                    />
+                    <StatCard
+                      title="Medium"
+                      value={stats.mediumPriority}
+                      color="bg-amber-500"
+                      icon={CircleDot}
+                      total={stats.totalTickets}
+                      subtitle="Standard"
+                      showProgress={true}
+                    />
+                    <StatCard
+                      title="Low"
+                      value={stats.lowPriority}
+                      color="bg-emerald-500"
+                      icon={CircleDot}
+                      total={stats.totalTickets}
+                      subtitle="Deferred"
+                      showProgress={true}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column - Operational Details */}
+              <div className="space-y-6">
+                <QuickActions />
+
+                {/* Insights Stack */}
+                <div className="space-y-4">
+                  {insightData.map((insight) => (
+                    <InsightCard key={insight.title} {...insight} />
+                  ))}
+                </div>
+
+                <RecentActivity />
+
+                {/* Team Snapshot */}
+                <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                      <Users className="w-4 h-4 text-indigo-500" />
+                      Team Snapshot
+                    </h3>
+                    <span className="text-xs font-medium bg-indigo-50 text-indigo-700 px-2 py-1 rounded-full">
+                      {groupInfo?.group_label || "Group"}
+                    </span>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                      <span className="text-sm text-gray-600">
+                        Total Members
+                      </span>
+                      <span className="text-sm font-bold text-gray-900">
+                        {teamMembers.length}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                      <span className="text-sm text-gray-600">
+                        Support Engineers
+                      </span>
+                      <span className="text-sm font-bold text-gray-900">
+                        {supportEmployees}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                      <span className="text-sm text-gray-600">Admins</span>
+                      <span className="text-sm font-bold text-gray-900">
+                        {teamMembers.length - supportEmployees}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 p-3 rounded-lg bg-blue-50 border border-blue-100 text-xs text-blue-700 leading-relaxed">
+                    <strong>Tip:</strong> Keep triage velocity high by balancing
+                    workload between support and admin roles.
+                  </div>
+                </div>
+
+                {/* SLA Focus */}
+                <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+                  <h3 className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
+                    <Timer className="w-4 h-4 text-amber-500" />
+                    SLA Focus
+                  </h3>
+
+                  <div className="space-y-5">
+                    <div>
+                      <div className="flex items-center justify-between mb-2 text-xs">
+                        <span className="font-medium text-gray-600">
+                          Pending Queue
+                        </span>
+                        <span className="font-bold text-amber-600">
+                          {stats.PendingTickets} tickets
+                        </span>
+                      </div>
+                      <div className="h-2 w-full bg-gray-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-amber-500 rounded-full"
+                          style={{
+                            width: `${Math.min(
+                              (stats.PendingTickets /
+                                Math.max(stats.activeTickets, 1)) *
+                                100,
+                              100
+                            )}%`,
                           }}
                         />
                       </div>
                     </div>
 
-                    <div className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md p-3 sm:p-4">
-                      <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-2">
-                        Top Recurring Issues
-                      </h3>
-                      <div className="h-40 sm:h-52">
-                        <Bar
-                          data={barChartData}
-                          options={{
-                            ...barChartOptions,
-                            maintainAspectRatio: false,
+                    <div>
+                      <div className="flex items-center justify-between mb-2 text-xs">
+                        <span className="font-medium text-gray-600">
+                          Resolution Progress
+                        </span>
+                        <span className="font-bold text-emerald-600">
+                          {stats.ResolvedTickets} resolved
+                        </span>
+                      </div>
+                      <div className="h-2 w-full bg-gray-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-500 rounded-full"
+                          style={{
+                            width: `${Math.min(
+                              (stats.ResolvedTickets /
+                                Math.max(stats.completedTickets, 1)) *
+                                100,
+                              100
+                            )}%`,
                           }}
                         />
                       </div>
@@ -2393,435 +2386,89 @@ export default function AdminDashboard({
         break;
 
       case "tickets":
-        return (
-          <>
-            {/* Total Ticket Count Display */}
-            <div className="mb-4 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="flex flex-row items-center gap-2">
-                    <p className="text-2xl text-gray-600 font-medium">
-                      Total Tickets:
-                    </p>
-                    <p className="text-2xl text-black font-medium">
-                      {displayTickets.length}
-                    </p>
-                  </div>
-
-                  <p className="text-xs text-gray-500 mt-1">
-                    {displayTickets.length === filteredTickets.length
-                      ? "Showing all tickets"
-                      : `Filtered from ${filteredTickets.length} tickets`}
-                  </p>
-                </div>
-                <div className="text-right">
-                  {filterSource !== "all" ||
-                  filterStatus !== "all" ||
-                  searchTerm ? (
-                    <div className="space-y-1">
-                      <p className="text-xs text-gray-600 font-medium">
-                        Active Filters:
-                      </p>
-                      <div className="flex flex-wrap gap-1 justify-end">
-                        {filterSource !== "all" && (
-                          <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
-                            Source: {filterSource}
-                          </span>
-                        )}
-                        {filterStatus !== "all" && (
-                          <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
-                            Status: {filterStatus}
-                          </span>
-                        )}
-                        {searchTerm && (
-                          <span className="px-2 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-medium">
-                            Search: "{searchTerm}"
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-gray-500">No filters applied</p>
-                  )}
-                </div>
+        if (loading && allTickets.length === 0) {
+          return (
+            <div className="flex items-center justify-center h-64">
+              <div className="text-center">
+                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                <p className="text-sm text-gray-500 mt-2">Loading tickets...</p>
               </div>
             </div>
+          );
+        }
 
-            {/* Filters Section */}
-            <div className="mb-4 space-y-3">
-              {/* Source Filter Buttons */}
-              <div className="flex flex-wrap gap-2 sm:gap-3 items-center">
-                <span className="text-sm font-medium text-gray-700">
-                  Source:
-                </span>
-                <button
-                  onClick={() => setFilterSource("all")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "all"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  All
-                </button>
-                <button
-                  onClick={() => setFilterSource("glpi")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "glpi"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  GLPI
-                </button>
-                <button
-                  onClick={() => setFilterSource("email")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "email"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  Email
-                </button>
-                <button
-                  onClick={() => setFilterSource("chat")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "chat"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  Chat
-                </button>
-                <button
-                  onClick={() => setFilterSource("solman")}
-                  className={`cursor-pointer px-3 sm:px-4 py-2 rounded-lg sm:rounded-xl transition-all text-xs sm:text-sm font-medium whitespace-nowrap ${
-                    filterSource === "solman"
-                      ? "bg-blue-500 text-white shadow-md"
-                      : "bg-white border border-gray-200 text-black hover:shadow-md"
-                  }`}
-                >
-                  Solman
-                </button>
+        return (
+          <div className="space-y-6 max-w-[1600px] mx-auto">
+            {/* Header */}
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+            >
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl tracking-tight">
+                  Tickets
+                </h1>
+                <p className="mt-1 text-sm text-gray-500">
+                  Manage and track all support tickets
+                </p>
               </div>
+            </motion.div>
 
-              {/* Search and Status Filters */}
-              <div className="flex flex-wrap gap-2 sm:gap-3 items-center">
-                <input
-                  type="text"
-                  placeholder="Search tickets..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="flex-1 min-w-[200px] px-3 sm:px-4 py-2 border border-gray-200 rounded-lg sm:rounded-xl text-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
-                />
+            {/* Filters */}
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 sm:p-5">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                {/* Search */}
+                <div className="md:col-span-2">
+                  <input
+                    type="text"
+                    placeholder="Search tickets..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                    suppressHydrationWarning
+                  />
+                </div>
+
+                {/* Status Filter */}
                 <select
                   value={filterStatus}
                   onChange={(e) => setFilterStatus(e.target.value)}
-                  className="px-3 sm:px-4 py-2 border border-gray-200 rounded-lg sm:rounded-xl text-sm text-black focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-white"
+                  suppressHydrationWarning
                 >
-                  <option value="all">All Status</option>
+                  <option value="all">All Statuses</option>
                   <option value="new">New</option>
                   <option value="processing">Processing</option>
                   <option value="pending">Pending</option>
                   <option value="solved">Solved</option>
                   <option value="closed">Closed</option>
                 </select>
-              </div>
-            </div>
 
-            {/* Loading State */}
-            {loading && displayTickets.length === 0 && (
-              <div className="text-center py-12">
-                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-                <p className="mt-2 text-gray-500">Loading tickets...</p>
-              </div>
-            )}
-
-            {/* Success Message - Persistent until manually dismissed or next reassignment */}
-            {reassignSuccessMessage && (
-              <motion.div
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <p className="text-green-800 font-medium">
-                    {reassignSuccessMessage}
-                  </p>
-                </div>
-                <button
-                  onClick={() => setReassignSuccessMessage(null)}
-                  className="text-green-600 hover:text-green-800 transition-colors"
-                  title="Dismiss"
+                {/* Source Filter */}
+                <select
+                  value={filterSource}
+                  onChange={(e) => setFilterSource(e.target.value)}
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-white"
+                  suppressHydrationWarning
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              </motion.div>
-            )}
-
-            {/* No Tickets Message */}
-            {!loading && displayTickets.length === 0 && (
-              <div className="text-center py-12 bg-white/70 backdrop-blur rounded-xl border border-gray-200">
-                <p className="text-gray-500">No tickets found</p>
-                <p className="text-sm text-gray-400 mt-1">
-                  {filterSource !== "all" ||
-                  filterStatus !== "all" ||
-                  searchTerm
-                    ? `No tickets match your filters${
-                        searchTerm ? ` (search: "${searchTerm}")` : ""
-                      }`
-                    : "Try adjusting your filters"}
-                </p>
+                  <option value="all">All Sources</option>
+                  <option value="glpi">GLPI</option>
+                  <option value="email">Email</option>
+                  <option value="chat">Chat</option>
+                  <option value="solman">Solman</option>
+                </select>
               </div>
-            )}
-            {/* Desktop Table View */}
-            <div className="hidden md:block overflow-x-auto w-full rounded-xl border border-gray-200 shadow-md bg-white/70 backdrop-blur">
-              <table className="w-full border-collapse">
-                <thead className="bg-gray-50 text-gray-700 text-sm">
-                  <tr>
-                    {[
-                      "ID",
-                      "Name",
-                      "Status",
-                      "Priority",
-                      "Category",
-                      "Requester",
-                    ].map((h) => (
-                      <th
-                        key={h}
-                        className="py-3 px-4 font-semibold border-b border-gray-200 text-left"
-                      >
-                        {h}
-                      </th>
-                    ))}
-                    {/* Actions column header (Admin only) */}
-                    {isAdmin && (
-                      <th className="py-3 px-4 font-semibold border-b border-gray-200 text-left">
-                        Actions
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-
-                <tbody className="text-sm text-gray-800">
-                  {displayTickets.map((t, idx) => (
-                    <tr
-                      key={t.id}
-                      onClick={() => handleTicketClick(t)}
-                      className={`transition-all ${
-                        idx % 2 === 0 ? "bg-white/50" : "bg-white"
-                      } hover:bg-blue-50 cursor-pointer`}
-                    >
-                      {/* ID */}
-                      <td className="py-3 px-4 border-b border-gray-200 font-medium text-gray-900">
-                        #{t.id}
-                      </td>
-
-                      {/* Name */}
-                      <td className="py-3 px-4 border-b border-gray-200 max-w-[260px] truncate">
-                        {t.name}
-                      </td>
-
-                      {/* Status Label Badge */}
-                      <td className="py-3 px-2 border-b border-gray-200">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-semibold
-                              ${
-                                {
-                                  New: "bg-blue-100 text-blue-700",
-                                  "Processing (assigned)":
-                                    "bg-yellow-100 text-yellow-700",
-                                  "Processing (planned)":
-                                    "bg-yellow-100 text-yellow-700",
-                                  Solved: "bg-green-100 text-green-700",
-                                  Closed: "bg-gray-200 text-gray-700",
-                                }[t.status_label] || "bg-gray-100 text-gray-700"
-                              }
-                            `}
-                        >
-                          {t.status_label}
-                        </span>
-                      </td>
-
-                      {/* Priority Badge */}
-                      <td className="py-3 px-2 border-b border-gray-200">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-semibold
-                              ${
-                                {
-                                  "Very High": "bg-red-100 text-red-700",
-                                  High: "bg-orange-100 text-orange-700",
-                                  Medium: "bg-yellow-100 text-yellow-700",
-                                  Low: "bg-green-100 text-green-700",
-                                  "Very Low": "bg-gray-100 text-gray-600",
-                                }[t.priority_label] ||
-                                "bg-gray-100 text-gray-700"
-                              }
-                            `}
-                        >
-                          {t.priority_label}
-                        </span>
-                      </td>
-
-                      {/* Category */}
-                      <td className="py-1 px-2 border-b border-gray-200">
-                        <span className="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
-                          {t.itilcategory_label}
-                        </span>
-                      </td>
-
-                      {/* Requester */}
-                      <td className="py-3 px-2 border-b border-gray-200">
-                        {t.users?.full_name}
-                      </td>
-
-                      {/* Actions - Reassign (Admin only, only if resolution SLA not met, not solved/closed, and not already reassigned) */}
-                      <td className="py-3 px-2 border-b border-gray-200">
-                        {isAdmin && (
-                          <>
-                            {/* Show "Reassigned to [member]" if already reassigned */}
-                            {reassignmentMap[t.id] ? (
-                              <div className="px-3 py-1.5 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center gap-1">
-                                <CheckCircle2 className="w-3 h-3" />
-                                Reassigned to{" "}
-                                {reassignmentMap[t.id].to_user_name ||
-                                  "team member"}
-                              </div>
-                            ) : (
-                              /* Show Reassign button only if:
-                                 1. Status is NOT Solved (status_id !== 5) and NOT Closed (status_id !== 6)
-                                 2. Resolution SLA is NOT met (pending or breached)
-                              */
-                              t.status_id !== 5 &&
-                              t.status_id !== 6 &&
-                              isResolutionSlaNotMet(t) && (
-                                <button
-                                  onClick={(e) => handleReassignClick(e, t)}
-                                  className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center gap-1"
-                                  title="Reassign ticket (Resolution SLA not met)"
-                                >
-                                  <Users className="w-3 h-3" />
-                                  Reassign
-                                </button>
-                              )
-                            )}
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
 
-            {/* Mobile Card View */}
-            <div className="md:hidden space-y-3">
-              {displayTickets.map((t) => (
-                <div
-                  key={t.id}
-                  onClick={() => handleTicketClick(t)}
-                  className="bg-white/70 backdrop-blur rounded-xl border border-gray-200 shadow-md p-4 cursor-pointer hover:shadow-lg transition-shadow"
-                >
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs text-gray-500 mb-1">#{t.id}</div>
-                      <div className="font-medium text-gray-900 text-sm mb-2 line-clamp-2">
-                        {t.name}
-                      </div>
-                    </div>
-                    <span
-                      className={`px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap flex-shrink-0
-                          ${
-                            {
-                              New: "bg-blue-100 text-blue-700",
-                              "Processing (assigned)":
-                                "bg-yellow-100 text-yellow-700",
-                              "Processing (planned)":
-                                "bg-yellow-100 text-yellow-700",
-                              Solved: "bg-green-100 text-green-700",
-                              Closed: "bg-gray-200 text-gray-700",
-                            }[t.status_label] || "bg-gray-100 text-gray-700"
-                          }
-                        `}
-                    >
-                      {t.status_label}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <span
-                      className={`px-2 py-1 rounded-full text-xs font-semibold
-                          ${
-                            {
-                              "Very High": "bg-red-100 text-red-700",
-                              High: "bg-orange-100 text-orange-700",
-                              Medium: "bg-yellow-100 text-yellow-700",
-                              Low: "bg-green-100 text-green-700",
-                              "Very Low": "bg-gray-100 text-gray-600",
-                            }[t.priority_label] || "bg-gray-100 text-gray-700"
-                          }
-                        `}
-                    >
-                      {t.priority_label}
-                    </span>
-                    <span className="px-2 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">
-                      {t.itilcategory_label}
-                    </span>
-                    {t.users?.full_name && (
-                      <span className="px-2 py-1 rounded-full bg-gray-100 text-gray-700 text-xs">
-                        {t.users.full_name}
-                      </span>
-                    )}
-                  </div>
-                  {/* Reassign button (Admin only, mobile view) */}
-                  {isAdmin && (
-                    <>
-                      {/* Show "Reassigned to [member]" if already reassigned */}
-                      {reassignmentMap[t.id] ? (
-                        <div className="mt-3 w-full px-3 py-2 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center justify-center gap-2">
-                          <CheckCircle2 className="w-3 h-3" />
-                          Reassigned to{" "}
-                          {reassignmentMap[t.id].to_user_name || "team member"}
-                        </div>
-                      ) : (
-                        /* Show Reassign button only if:
-                           1. Status is NOT Solved (status_id !== 5) and NOT Closed (status_id !== 6)
-                           2. Resolution SLA is NOT met (pending or breached)
-                        */
-                        t.status_id !== 5 &&
-                        t.status_id !== 6 &&
-                        isResolutionSlaNotMet(t) && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleReassignClick(e, t);
-                            }}
-                            className="mt-3 w-full px-3 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-2"
-                          >
-                            <Users className="w-3 h-3" />
-                            Reassign Ticket
-                          </button>
-                        )
-                      )}
-                    </>
-                  )}
-                </div>
-              ))}
+            {/* Tickets Table */}
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+              <TicketDetailsTable
+                tickets={displayTickets}
+                onTicketClick={handleTicketClick}
+              />
             </div>
-
-            {/* Reassign Modal */}
-            <ReassignModal
-              ticket={ticketToReassign}
-              isOpen={reassignModalOpen}
-              onClose={() => {
-                setReassignModalOpen(false);
-                setTicketToReassign(null);
-              }}
-              onSuccess={handleReassignSuccess}
-            />
-          </>
+          </div>
         );
         break;
 
@@ -3054,7 +2701,143 @@ export default function AdminDashboard({
           </div>
         );
         break;
+      case "teams":
+        return (
+          <div className="space-y-6 max-w-[1600px] mx-auto">
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+            >
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl tracking-tight">
+                  Teams & Agents
+                </h1>
+                {groupInfo && (
+                  <p className="mt-1 text-sm text-gray-500">
+                    Managing members of{" "}
+                    <span className="font-medium text-gray-900">
+                      {groupInfo.group_label}
+                    </span>
+                  </p>
+                )}
+              </div>
+            </motion.div>
 
+            <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+              <div className="p-5 border-b border-gray-100 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                  <Users className="w-4 h-4 text-indigo-500" />
+                  Team Roster
+                </h3>
+                <span className="text-xs font-medium bg-gray-100 text-gray-600 px-2 py-1 rounded-full">
+                  {teamMembers.length} members
+                </span>
+              </div>
+
+              {loadingTeam ? (
+                <div className="p-8 text-center text-gray-500">
+                  Loading team data...
+                </div>
+              ) : (
+                <>
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-sm text-gray-600">
+                      <thead className="bg-gray-50/50 text-xs uppercase font-medium text-gray-500">
+                        <tr>
+                          <th className="px-6 py-3">Member</th>
+                          <th className="px-6 py-3">Role</th>
+                          <th className="px-6 py-3">GLPI ID</th>
+                          <th className="px-6 py-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {teamMembers.map((member) => (
+                          <tr
+                            key={member.user_id}
+                            className="hover:bg-gray-50/50 transition-colors"
+                          >
+                            <td className="px-6 py-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-xs">
+                                  {member.full_name?.charAt(0) || "U"}
+                                </div>
+                                <div>
+                                  <div className="font-medium text-gray-900">
+                                    {member.full_name}
+                                  </div>
+                                  <div className="text-xs text-gray-500">
+                                    {member.email}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-6 py-4">
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                  (member.role || "").toLowerCase() ===
+                                  "support employee"
+                                    ? "bg-blue-50 text-blue-700"
+                                    : "bg-purple-50 text-purple-700"
+                                }`}
+                              >
+                                {member.role || "Member"}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 font-mono text-xs">
+                              {member.glpi_id || "—"}
+                            </td>
+                            <td className="px-6 py-4">
+                              <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600 font-medium">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                Active
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="md:hidden divide-y divide-gray-100">
+                    {teamMembers.map((member) => (
+                      <div key={member.user_id} className="p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-sm">
+                            {member.full_name?.charAt(0) || "U"}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between">
+                              <h4 className="text-sm font-medium text-gray-900">
+                                {member.full_name}
+                              </h4>
+                              <span
+                                className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                                  (member.role || "").toLowerCase() ===
+                                  "support employee"
+                                    ? "bg-blue-50 text-blue-700"
+                                    : "bg-purple-50 text-purple-700"
+                                }`}
+                              >
+                                {member.role || "Member"}
+                              </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                              {member.email}
+                            </p>
+                            <div className="mt-2 flex items-center gap-3 text-xs text-gray-500">
+                              <span>ID: {member.glpi_id || "—"}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        );
       default:
         return (
           <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 shadow-lg p-6">
