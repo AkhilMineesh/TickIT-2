@@ -734,13 +734,29 @@ class SLAEngineService {
       if (!tracking) return;
 
       // Get ticket to find assigned user
-      const { data: ticket } = await supabase
+      // Use maybeSingle to handle cases where ticket might not exist
+      const { data: ticket, error: ticketLookupError } = await supabase
         .from(TICKET_TABLE)
         .select("_users_id_assign")
         .eq("id", ticketId)
-        .single();
+        .maybeSingle();
 
-      const assignedUserId = ticket?._users_id_assign || null;
+      if (ticketLookupError) {
+        console.error(
+          `❌ Error looking up ticket ${ticketId} for SLA alerts:`,
+          ticketLookupError
+        );
+        return; // Can't send alerts if we can't find the ticket
+      }
+
+      if (!ticket) {
+        console.log(
+          `ℹ️  Ticket ${ticketId} not found in ticket_details - skipping SLA alerts`
+        );
+        return; // Ticket doesn't exist, skip alerts
+      }
+
+      const assignedUserId = ticket._users_id_assign || null;
 
       const now = new Date();
       const slaDef = tracking.sla_definitions || {};
@@ -752,9 +768,8 @@ class SLAEngineService {
         : null;
 
       // Response deadline alerts DISABLED
-      // Since tickets are auto-assigned, response is always instant (response_time = resolution_time)
-      // We only track resolution time now - no need for response time alerts
-      // if (responseDeadline) { ... }
+      // User only wants resolution SLA breach alerts, not response SLA alerts
+      // Response SLA tracking still happens for internal purposes, but no alerts are sent
 
       // Check resolution deadline alerts
       if (resolutionDeadline) {
@@ -769,7 +784,7 @@ class SLAEngineService {
         if (now > resolutionDeadline && !tracking.resolved_at) {
           // Send ONLY ONE breach alert per ticket (to admin)
           // The deduplication in sendAlert will prevent duplicates
-          // If ticket is assigned, we can optionally send to assigned user too, but for now just send to admin
+          // Only send to admin - team members will see it in their dashboard if assigned
           await this.sendAlert(
             ticketId,
             tracking.id,
@@ -777,7 +792,14 @@ class SLAEngineService {
             "resolution",
             `Resolution SLA breached! Deadline was ${resolutionDeadline.toLocaleString()}`,
             resolutionDeadline, // Pass the actual breach time (deadline)
-            null // Admin alert (single alert per ticket)
+            null // Admin alert only - one alert per ticket
+          );
+
+          // Automatically trigger reassignment if ticket hasn't been reassigned yet
+          await this.handleAutomaticReassignment(
+            ticketId,
+            tracking,
+            assignedUserId
           );
         }
         // Check for warning/critical thresholds only if status is pending
@@ -845,10 +867,10 @@ class SLAEngineService {
   ) {
     try {
       // Check for duplicate alerts
-      // For breach alerts: Only send ONCE ever per ticket (regardless of recipient)
+      // For breach alerts: Only ONE breach alert per ticket total (regardless of recipient)
       // For warning/critical alerts: Only send once per hour per recipient (to avoid spam)
       if (alertType === "breached") {
-        // For breach alerts, check if ANY breach alert exists for this ticket (ever, any recipient)
+        // For breach alerts, check if ANY breach alert exists for this ticket (any recipient)
         // This ensures only ONE breach alert is created per ticket total
         const { data: existingBreachAlerts } = await supabase
           .from(SLA_ALERTS_TABLE)
@@ -1235,6 +1257,161 @@ class SLAEngineService {
     } catch (error) {
       console.error(`Error getting alerts for ticket ${ticketId}:`, error);
       return [];
+    }
+  }
+
+  /**
+   * Handle automatic reassignment when SLA is breached
+   * Only reassigns if ticket hasn't been reassigned before
+   * NOTE: Solman tickets are excluded from SLA processing and automatic reassignment
+   */
+  async handleAutomaticReassignment(ticketId, tracking, currentAssigneeId) {
+    try {
+      // First, check if this is a Solman ticket - if so, skip entirely
+      // Solman tickets don't have SLA tracking, so this should never be called for them
+      // But we add this check as a safety measure
+      const { data: solmanTicket } = await supabase
+        .from("solman_tickets")
+        .select("id")
+        .eq("id", ticketId)
+        .maybeSingle();
+
+      if (solmanTicket) {
+        // Solman tickets don't have SLA tracking or automatic reassignment
+        console.log(
+          `ℹ️  Skipping automatic reassignment for Solman ticket ${ticketId} (Solman tickets don't use SLA)`
+        );
+        return;
+      }
+
+      if (!currentAssigneeId) {
+        console.log(
+          `ℹ️  Ticket ${ticketId} has no assignee - skipping automatic reassignment`
+        );
+        return;
+      }
+
+      // Check if ticket has already been reassigned (prevent duplicate reassignments)
+      const { data: existingReassignments } = await supabase
+        .from("escalation_history")
+        .select("id")
+        .eq("ticket_id", ticketId)
+        .eq("escalation_type", "reassign")
+        .limit(1);
+
+      if (existingReassignments && existingReassignments.length > 0) {
+        console.log(
+          `⏭️  Ticket ${ticketId} has already been reassigned - skipping automatic reassignment`
+        );
+        return;
+      }
+
+      // Get ticket from ticket_details table only (Solman tickets already excluded above)
+      const { data: ticket, error: ticketError } = await supabase
+        .from(TICKET_TABLE)
+        .select("_groups_assign_id, status_id")
+        .eq("id", ticketId)
+        .maybeSingle();
+
+      if (ticketError) {
+        console.error(
+          `❌ Error fetching ticket ${ticketId} from ticket_details:`,
+          ticketError
+        );
+        return;
+      }
+
+      if (!ticket) {
+        console.error(
+          `❌ Ticket ${ticketId} not found in ticket_details for automatic reassignment`
+        );
+        return;
+      }
+
+      // Don't reassign if ticket is already solved or closed
+      if (ticket.status_id === 5 || ticket.status_id === 6) {
+        console.log(
+          `ℹ️  Ticket ${ticketId} is already solved/closed - skipping automatic reassignment`
+        );
+        return;
+      }
+
+      const teamId = ticket._groups_assign_id || null;
+
+      if (!teamId) {
+        console.log(
+          `ℹ️  Ticket ${ticketId} has no team assignment - skipping automatic reassignment`
+        );
+        return;
+      }
+
+      console.log(
+        `🔄 Automatically reassigning ticket ${ticketId} due to SLA breach (team ${teamId})`
+      );
+
+      // Import ticket assignment service
+      const { ticketAssignment } = await import(
+        "./ticket-assignment.service.js"
+      );
+
+      // Reassign to least busy member of the same team
+      const reassignmentResult = await ticketAssignment.assignTicketToMember(
+        ticketId,
+        teamId
+      );
+
+      if (reassignmentResult && reassignmentResult.assignedTo) {
+        console.log(
+          `✅ Ticket ${ticketId} automatically reassigned to ${reassignmentResult.assignedToName} (${reassignmentResult.assignedTo}) due to SLA breach`
+        );
+
+        // Get previous assignee name for notification
+        let previousAssigneeName = currentAssigneeId;
+        try {
+          const { data: previousUser } = await supabase
+            .from("users")
+            .select("full_name, email")
+            .eq("user_id", currentAssigneeId)
+            .maybeSingle();
+          if (previousUser) {
+            previousAssigneeName =
+              previousUser.full_name || previousUser.email || currentAssigneeId;
+          }
+        } catch (err) {
+          console.error("Error fetching previous assignee name:", err);
+        }
+
+        // Log the automatic reassignment in escalation_history
+        await supabase.from("escalation_history").insert({
+          ticket_id: ticketId,
+          from_user_id: currentAssigneeId,
+          to_user_id: reassignmentResult.assignedTo,
+          escalation_type: "reassign",
+          reason: "Automatic reassignment due to SLA breach",
+          created_at: new Date().toISOString(),
+        });
+
+        // Send notification to admin about automatic reassignment
+        await this.sendAlert(
+          ticketId,
+          tracking.id,
+          "breached",
+          "resolution",
+          `Ticket #${ticketId} was automatically reassigned from ${previousAssigneeName} to ${reassignmentResult.assignedToName} due to SLA breach`,
+          null,
+          null // Admin notification
+        );
+      } else {
+        console.warn(
+          `⚠️  Failed to automatically reassign ticket ${ticketId} - no available team member`
+        );
+      }
+    } catch (error) {
+      console.error(
+        `❌ Error in automatic reassignment for ticket ${ticketId}:`,
+        error
+      );
+      // Don't throw - this is a non-critical operation
     }
   }
 }

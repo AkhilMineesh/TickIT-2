@@ -5,9 +5,16 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/NotificationBell";
+import { getUser } from "@/lib/auth";
+import { useEffect, useState } from "react";
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    setUser(getUser());
+  }, []);
 
   // Determine header title based on route
   const getHeaderTitle = () => {
@@ -23,6 +30,12 @@ export function SiteHeader() {
     return "Dashboard";
   };
 
+  // Show notification bell only on dashboard routes for admins
+  const showNotificationBell = pathname?.startsWith("/dashboard");
+  // For admin alerts, pass null (shows alerts where assigned_user_id IS NULL)
+  // For team member alerts, pass user.user_id
+  const notificationUserId = showNotificationBell ? null : null;
+
   return (
     <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
       <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
@@ -33,6 +46,9 @@ export function SiteHeader() {
         />
         <h1 className="text-base font-medium">{getHeaderTitle()}</h1>
         <div className="ml-auto flex items-center gap-2">
+          {showNotificationBell && (
+            <NotificationBell userId={notificationUserId} />
+          )}
           <Button variant="ghost" asChild size="sm" className="hidden sm:flex">
             <a
               href="https://github.com/shadcn-ui/ui/tree/main/apps/v4/app/(examples)/dashboard"

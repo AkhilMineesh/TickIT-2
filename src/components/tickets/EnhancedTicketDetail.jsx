@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
-import { CheckCircle } from "lucide-react";
+import { CheckCircle, Maximize2, X } from "lucide-react";
 import SlaStatusCard from "../sla/SlaStatusCard";
 import { getUser } from "@/lib/auth";
 import ResolutionFormModal from "./ResolutionFormModal";
 import CreateKBFromTicketModal from "./CreateKBFromTicketModal";
+import { supabase } from "@/lib/supabaseClient";
 
 const getStatusBadgeClass = (status) => {
   const normalized = (status || "").toLowerCase();
@@ -86,7 +87,7 @@ const canUserResolveTicket = (user, ticket) => {
       ticket._users_id_assign ||
       ticket.assigned_to_user_id ||
       ticket.assigned_to;
-    
+
     // For Solman tickets, assigned_to is a text field that might contain user_id, email, or username
     // Convert all to strings for reliable comparison
     const assignedUserIdStr = assignedUserId
@@ -97,9 +98,9 @@ const canUserResolveTicket = (user, ticket) => {
       ? String(user.email).trim().toLowerCase()
       : null;
     const userUsernameStr = user.username ? String(user.username).trim() : null;
-    
+
     // Also check the original values in case they match without conversion
-    const matches = 
+    const matches =
       (assignedUserIdStr && userUserIdStr === userUserIdStr) ||
       (assignedUserIdStr &&
         userEmailStr &&
@@ -118,7 +119,7 @@ const canUserResolveTicket = (user, ticket) => {
         user.username &&
         String(assignedUserId).toLowerCase() ===
           String(user.username).toLowerCase());
-    
+
     console.log("canUserResolveTicket - Assignment check:", {
       isSolman: ticket._is_solman || ticket._source === "solman",
       assignedUserId,
@@ -133,7 +134,7 @@ const canUserResolveTicket = (user, ticket) => {
       },
       matches,
     });
-    
+
     return matches;
   }
 
@@ -153,6 +154,8 @@ export default function EnhancedTicketDetail({
   const [localTicketStatus, setLocalTicketStatus] = useState(
     ticket?.status || ticket?.status_label
   );
+  const [slaDeadline, setSlaDeadline] = useState(null);
+  const [showFullScreenComments, setShowFullScreenComments] = useState(false);
 
   // Effect to open KB modal when kbTicket is set
   useEffect(() => {
@@ -169,6 +172,30 @@ export default function EnhancedTicketDetail({
   }, [kbTicket]);
 
   if (!ticket) return null;
+
+  // Fetch SLA deadline
+  useEffect(() => {
+    const ticketId = ticket?.id;
+    if (!ticketId || source === "Solman" || source === "solman") return;
+
+    const fetchSlaDeadline = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("sla_tracking")
+          .select("resolution_deadline")
+          .eq("ticket_id", ticketId)
+          .maybeSingle();
+
+        if (!error && data?.resolution_deadline) {
+          setSlaDeadline(data.resolution_deadline);
+        }
+      } catch (err) {
+        console.error("Error fetching SLA deadline:", err);
+      }
+    };
+
+    fetchSlaDeadline();
+  }, [ticket?.id, source]);
 
   const {
     id,
@@ -492,6 +519,12 @@ export default function EnhancedTicketDetail({
                       )}
                       <InfoRow label="Category" value={ticketCategory} />
                       <InfoRow label="Source" value={source} />
+                      {slaDeadline && (
+                        <InfoRow
+                          label="SLA Deadline"
+                          value={formatDate(slaDeadline)}
+                        />
+                      )}
                     </div>
                   </div>
 
@@ -776,10 +809,20 @@ export default function EnhancedTicketDetail({
                       {/* Comments */}
                       {comments && (
                         <div>
-                          <h4 className="font-semibold text-foreground text-sm mb-2">
-                            Comments
-                          </h4>
-                          <div className="bg-muted/50 rounded-lg p-3">
+                          <div className="flex items-center justify-between mb-2">
+                            <h4 className="font-semibold text-foreground text-sm">
+                              Comments
+                            </h4>
+                            <button
+                              onClick={() => setShowFullScreenComments(true)}
+                              className="flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted rounded transition-colors"
+                              title="View in full screen"
+                            >
+                              <Maximize2 className="w-3.5 h-3.5" />
+                              Full Screen
+                            </button>
+                          </div>
+                          <div className="bg-muted/50 rounded-lg p-3 max-h-48 overflow-y-auto">
                             <p className="text-sm text-foreground leading-5 whitespace-pre-wrap">
                               {comments}
                             </p>
@@ -845,6 +888,55 @@ export default function EnhancedTicketDetail({
             resolutionSteps={kbTicket.resolution_notes || kbTicket.resolution}
           />
         )}
+
+        {/* Full Screen Comments Modal */}
+        <AnimatePresence>
+          {showFullScreenComments && comments && (
+            <motion.div
+              className="fixed inset-0 z-[100] bg-background/95 backdrop-blur-sm"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowFullScreenComments(false)}
+            >
+              <motion.div
+                className="absolute inset-4 bg-card border border-border rounded-lg shadow-2xl flex flex-col overflow-hidden"
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Header */}
+                <div className="border-b border-border px-6 py-4 flex items-center justify-between bg-card">
+                  <div>
+                    <h2 className="text-xl font-bold text-foreground">
+                      Comments - Ticket #{id}
+                    </h2>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {title || name}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setShowFullScreenComments(false)}
+                    className="p-2 hover:bg-muted rounded-lg transition-colors"
+                    title="Close"
+                  >
+                    <X className="w-5 h-5 text-foreground" />
+                  </button>
+                </div>
+
+                {/* Content */}
+                <div className="flex-1 overflow-y-auto p-6">
+                  <div className="bg-muted/50 rounded-lg p-6 max-w-4xl mx-auto">
+                    <p className="text-base text-foreground leading-7 whitespace-pre-wrap">
+                      {comments}
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </>
     );
   }
@@ -961,6 +1053,12 @@ export default function EnhancedTicketDetail({
                     )}
                     <InfoRow label="Category" value={ticketCategory} />
                     <InfoRow label="Source" value={source} />
+                    {slaDeadline && (
+                      <InfoRow
+                        label="SLA Deadline"
+                        value={formatDate(slaDeadline)}
+                      />
+                    )}
                   </div>
                 </div>
 
@@ -1192,7 +1290,7 @@ export default function EnhancedTicketDetail({
                               <span className="text-sm font-medium text-gray-900">
                                 {requesttypes_label}
                               </span>
-                        </div>
+                            </div>
                           )}
                           {type_label && (
                             <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
@@ -1233,7 +1331,7 @@ export default function EnhancedTicketDetail({
                       <div>
                         <h4 className="font-semibold text-gray-900 text-sm mb-2">
                           System Information
-                            </h4>
+                        </h4>
                         <div className="space-y-1">
                           {system_id && (
                             <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
@@ -1242,8 +1340,8 @@ export default function EnhancedTicketDetail({
                               </span>
                               <span className="text-sm font-medium text-gray-900">
                                 {system_id}
-                            </span>
-                          </div>
+                              </span>
+                            </div>
                           )}
                           {component && (
                             <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
@@ -1269,21 +1367,31 @@ export default function EnhancedTicketDetail({
                           <p className="text-sm text-gray-900 leading-5 whitespace-pre-wrap">
                             {resolution_notes || resolution}
                           </p>
-                          </div>
                         </div>
+                      </div>
                     )}
 
                     {/* Comments */}
                     {comments && (
                       <div>
-                        <h4 className="font-semibold text-gray-900 text-sm mb-2">
-                          Comments
-                        </h4>
-                        <div className="bg-white/20 rounded-lg p-3">
+                        <div className="flex items-center justify-between mb-2">
+                          <h4 className="font-semibold text-gray-900 text-sm">
+                            Comments
+                          </h4>
+                          <button
+                            onClick={() => setShowFullScreenComments(true)}
+                            className="flex items-center gap-1.5 px-2 py-1 text-xs text-gray-600 hover:text-gray-900 hover:bg-white/30 rounded transition-colors"
+                            title="View in full screen"
+                          >
+                            <Maximize2 className="w-3.5 h-3.5" />
+                            Full Screen
+                          </button>
+                        </div>
+                        <div className="bg-white/20 rounded-lg p-3 max-h-48 overflow-y-auto">
                           <p className="text-sm text-gray-900 leading-5 whitespace-pre-wrap">
                             {comments}
                           </p>
-                      </div>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1348,6 +1456,58 @@ export default function EnhancedTicketDetail({
           resolutionSteps={kbTicket.resolution_notes || kbTicket.resolution}
         />
       )}
+
+      {/* Full Screen Comments Modal */}
+      <AnimatePresence>
+        {showFullScreenComments && comments && (
+          <motion.div
+            className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setShowFullScreenComments(false)}
+          >
+            <motion.div
+              className="absolute inset-4 bg-white/95 backdrop-blur-3xl border border-white/60 rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                backdropFilter: "blur(40px)",
+                boxShadow:
+                  "0 8px 32px 0 rgba(31, 38, 135, 0.37), inset 0 1px 0 0 rgba(255, 255, 255, 0.5)",
+              }}
+            >
+              {/* Header */}
+              <div className="border-b border-white/40 px-6 py-4 flex items-center justify-between bg-white/35 backdrop-blur-3xl">
+                <div>
+                  <h2 className="text-xl font-bold text-gray-900">
+                    Comments - Ticket #{id}
+                  </h2>
+                  <p className="text-sm text-gray-600 mt-1">{title || name}</p>
+                </div>
+                <button
+                  onClick={() => setShowFullScreenComments(false)}
+                  className="p-2 hover:bg-white/50 rounded-lg transition-colors"
+                  title="Close"
+                >
+                  <X className="w-5 h-5 text-gray-700" />
+                </button>
+              </div>
+
+              {/* Content */}
+              <div className="flex-1 overflow-y-auto p-6">
+                <div className="bg-white/35 backdrop-blur-3xl border border-white/60 rounded-2xl p-6 max-w-4xl mx-auto shadow-xl">
+                  <p className="text-base text-gray-900 leading-7 whitespace-pre-wrap">
+                    {comments}
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
