@@ -8,8 +8,6 @@ import {
   IconNotification,
   IconUserCircle,
 } from "@tabler/icons-react";
-import { supabase } from "@/lib/supabaseClient";
-import { clearUser } from "@/lib/auth";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -27,6 +25,8 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { supabase } from "@/lib/supabaseClient";
+import { clearUser } from "@/lib/auth";
 
 export function NavUser({ user }) {
   const { isMobile } = useSidebar();
@@ -38,7 +38,6 @@ export function NavUser({ user }) {
     } catch (error) {
       console.error("Logout error", error);
     } finally {
-      // Clear user data from localStorage
       clearUser();
       if (typeof window !== "undefined") {
         localStorage.clear();
@@ -46,9 +45,6 @@ export function NavUser({ user }) {
       router.push("/login");
     }
   };
-
-  // Get user initial for avatar fallback
-  const userInitial = user?.name?.charAt(0)?.toUpperCase() || "U";
 
   return (
     <SidebarMenu>
@@ -60,17 +56,13 @@ export function NavUser({ user }) {
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <Avatar className="h-8 w-8 rounded-lg grayscale">
-                <AvatarImage src={user?.avatar} alt={user?.name || "User"} />
-                <AvatarFallback className="rounded-lg">
-                  {userInitial}
-                </AvatarFallback>
+                <AvatarImage src={user.avatar} alt={user.name} />
+                <AvatarFallback className="rounded-lg">CN</AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">
-                  {user?.name || "User"}
-                </span>
+                <span className="truncate font-medium">{user.name}</span>
                 <span className="text-muted-foreground truncate text-xs">
-                  {user?.email || "user@example.com"}
+                  {user.email}
                 </span>
               </div>
               <IconDotsVertical className="ml-auto size-4" />
@@ -85,17 +77,13 @@ export function NavUser({ user }) {
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                 <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage src={user?.avatar} alt={user?.name || "User"} />
-                  <AvatarFallback className="rounded-lg">
-                    {userInitial}
-                  </AvatarFallback>
+                  <AvatarImage src={user.avatar} alt={user.name} />
+                  <AvatarFallback className="rounded-lg">CN</AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">
-                    {user?.name || "User"}
-                  </span>
+                  <span className="truncate font-medium">{user.name}</span>
                   <span className="text-muted-foreground truncate text-xs">
-                    {user?.email || "user@example.com"}
+                    {user.email}
                   </span>
                 </div>
               </div>

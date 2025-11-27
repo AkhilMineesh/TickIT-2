@@ -58,10 +58,10 @@ const statusToDotClass = (status) => {
 
 const urgencyBadgeClass = (urgency) =>
   urgency >= 4
-    ? "bg-red-100 text-red-700"
+    ? "bg-destructive/10 text-destructive"
     : urgency >= 3
-    ? "bg-orange-100 text-orange-700"
-    : "bg-green-100 text-green-700";
+    ? "bg-accent text-accent-foreground"
+    : "bg-primary/10 text-primary";
 
 /* -----------------------------
    Main Component
@@ -609,212 +609,175 @@ export default function EmployeeDashboard() {
   };
 
   return (
-    <div className="w-full mx-auto min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
-      <div className="w-full mx-auto px-2 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8">
-        {/* Header with Quick Actions */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="mb-4 sm:mb-6 md:mb-8"
+    <div className="flex flex-1 flex-col gap-4 p-4 lg:p-6 w-full overflow-hidden">
+      {/* Time Range Filter */}
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">My Dashboard</h1>
+          <p className="text-muted-foreground mt-1">
+            View and manage your support tickets
+          </p>
+        </div>
+        <select
+          value={statsTimeRange}
+          onChange={(e) => setStatsTimeRange(e.target.value)}
+          className="cursor-pointer text-foreground text-sm bg-card border border-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
         >
-          <div className="flex flex-col w-full lg:flex-row items-start lg:items-center justify-between gap-4">
-            <div className="flex flex-col w-full sm:flex-row lg:w-full items-start sm:items-center justify-between gap-3 sm:gap-4">
-              <div className="flex flex-row gap-2 sm:gap-3 items-center">
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: 0.2, type: "spring" }}
-                  className="p-2 sm:p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl sm:rounded-2xl shadow-lg shadow-blue-500/20"
-                >
-                  <div className="w-5 h-5 sm:w-6 sm:h-6 bg-white/90 rounded-md" />
-                </motion.div>
-                <h1 className="text-xl sm:text-2xl md:text-3xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent">
-                  Welcome, {user?.full_name || "User"}.
-                </h1>
-              </div>
-              <div className="flex w-full sm:w-auto items-center gap-2 sm:gap-3">
-                <h2 className="text-sm sm:text-base font-medium text-black">
-                  Total Tickets:{" "}
-                  <span className="font-bold">{stats.total}</span>
+          <option value="all">All Time</option>
+          <option value="24h">Last 24 hours</option>
+          <option value="7days">Last 7 days</option>
+          <option value="30days">Last 30 days</option>
+        </select>
+      </div>
+
+      {/* Error Message */}
+      {error && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-4 p-3 sm:p-4 bg-destructive/10 border border-destructive/20 rounded-lg sm:rounded-xl text-xs sm:text-sm text-destructive-foreground"
+        >
+          <strong>Error:</strong> {error}
+        </motion.div>
+      )}
+
+      {/* Empty State Message */}
+      {!loading && !error && tickets.length === 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-4 p-4 sm:p-6 bg-muted border border-border rounded-lg sm:rounded-xl text-center"
+        >
+          <p className="text-foreground font-medium text-sm sm:text-base">
+            No tickets found.
+          </p>
+          <p className="text-muted-foreground text-xs sm:text-sm mt-2">
+            Try selecting a different time range or create a new ticket.
+          </p>
+        </motion.div>
+      )}
+
+      {/* Ticket Stats at the top */}
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6 }}
+        className="mb-4 sm:mb-6 md:mb-8"
+      >
+        <TicketStats stats={stats} loading={loading} />
+      </motion.div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+        {/* Left Column - Recent Activity */}
+        <div className="lg:col-span-4 order-2 lg:order-1">
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.6, delay: 0.2 }}
+            className="bg-card rounded-xl sm:rounded-2xl border border-border shadow-lg p-4 sm:p-6 h-fit"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm sm:text-base font-semibold text-foreground">
+                Recent Activity
+              </h3>
+              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">
+                Last 24h
+              </span>
+            </div>
+            <div className="space-y-3 sm:space-y-4">
+              {recentTickets.map((ticket, index) => {
+                // Map database schema fields with fallback to legacy fields
+                const status = ticket.status_label || ticket.status || "Open";
+                const assignedTeam =
+                  ticket._groups_assign_label || ticket.assigned_team || "";
+                const urgencyId = ticket.urgency_id || ticket.urgency;
+
+                return (
+                  <motion.div
+                    key={ticket.id}
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.3 + index * 0.1 }}
+                    className="flex items-center gap-2 sm:gap-3 p-2 sm:p-3 hover:bg-muted/50 rounded-lg sm:rounded-xl transition-all duration-200 group cursor-pointer"
+                    onClick={() => handleTicketClick(ticket)}
+                  >
+                    <div
+                      className={`w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full flex-shrink-0 ${statusToDotClass(
+                        status
+                      )}`}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs sm:text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors">
+                        {ticket.name}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {assignedTeam || "Unassigned"} •{" "}
+                        {formatTime(ticket.created_at)}
+                      </p>
+                    </div>
+                    {urgencyId && (
+                      <span
+                        className={`px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 ${urgencyBadgeClass(
+                          urgencyId
+                        )}`}
+                      >
+                        U{urgencyId}
+                      </span>
+                    )}
+                  </motion.div>
+                );
+              })}
+            </div>
+
+            {/* View All Button */}
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className="w-full mt-3 sm:mt-4 px-4 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-lg sm:rounded-xl transition-all duration-200 text-xs sm:text-sm font-medium"
+            >
+              View All Activity
+            </motion.button>
+          </motion.div>
+        </div>
+
+        {/* Right Column - Main Search Interface */}
+        <div className="lg:col-span-8 order-1 lg:order-2">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="bg-card rounded-xl sm:rounded-2xl border border-border shadow-lg p-3 sm:p-4 md:p-6 flex flex-col min-h-[500px] max-h-[calc(100vh-12rem)] sm:max-h-[calc(100vh-14rem)] md:max-h-[calc(100vh-16rem)] lg:max-h-[calc(100vh-10rem)] xl:max-h-[calc(100vh-8rem)]"
+          >
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-2 sm:mb-3 gap-2 sm:gap-3 flex-shrink-0">
+              <div className="flex-1 min-w-0">
+                <h2 className="text-base sm:text-lg md:text-xl font-semibold text-foreground">
+                  Ticket Search & Management
                 </h2>
+                <p className="text-muted-foreground text-xs sm:text-sm mt-0.5 hidden sm:block">
+                  Find and manage support tickets efficiently
+                </p>
+              </div>
+              <div className="flex w-full sm:w-auto">
                 <select
-                  value={statsTimeRange}
-                  onChange={(e) => setStatsTimeRange(e.target.value)}
-                  className="cursor-pointer text-black text-xs sm:text-sm bg-white/80 border border-gray-300 rounded-lg sm:rounded-xl px-3 py-2 w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  value={searchTimeRange}
+                  onChange={(e) => setSearchTimeRange(e.target.value)}
+                  className="cursor-pointer text-foreground text-xs sm:text-sm bg-card border border-border rounded-lg sm:rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
                 >
                   <option value="all">All Time</option>
                   <option value="24h">Last 24 hours</option>
                   <option value="7days">Last 7 days</option>
                   <option value="30days">Last 30 days</option>
                 </select>
-                <button
-                  onClick={() => router.push("/kb")}
-                  className="flex items-center gap-2 cursor-pointer w-full sm:w-auto px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md active:scale-90 transition-all text-sm font-medium"
-                >
-                  <BookCopy className="w-4 h-4" />
-                  Knowledge Base
-                </button>
-                <button
-                  onClick={() => (window.location.href = "/chat")}
-                  className="cursor-pointer w-full sm:w-auto px-4 py-2 bg-white border text-black border-gray-200 rounded-xl hover:shadow-md active:scale-90 transition-all text-sm font-medium"
-                >
-                  + New Ticket
-                </button>
               </div>
             </div>
-          </div>
-        </motion.div>
 
-        {/* Error Message */}
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-4 p-3 sm:p-4 bg-red-50 border border-red-200 rounded-lg sm:rounded-xl text-xs sm:text-sm text-red-800"
-          >
-            <strong>Error:</strong> {error}
+            <SearchOptions
+              onSearch={handleSearch}
+              searchResults={searchResults}
+              onTicketClick={handleTicketClick}
+              loading={loading}
+            />
           </motion.div>
-        )}
-
-        {/* Empty State Message */}
-        {!loading && !error && tickets.length === 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-4 p-4 sm:p-6 bg-blue-50 border border-blue-200 rounded-lg sm:rounded-xl text-center"
-          >
-            <p className="text-blue-800 font-medium text-sm sm:text-base">
-              No tickets found.
-            </p>
-            <p className="text-blue-600 text-xs sm:text-sm mt-2">
-              Try selecting a different time range or create a new ticket.
-            </p>
-          </motion.div>
-        )}
-
-        {/* Ticket Stats at the top */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="mb-4 sm:mb-6 md:mb-8"
-        >
-          <TicketStats stats={stats} loading={loading} />
-        </motion.div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-          {/* Left Column - Recent Activity */}
-          <div className="lg:col-span-4 order-2 lg:order-1">
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-4 sm:p-6 h-fit"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm sm:text-base font-semibold text-gray-900">
-                  Recent Activity
-                </h3>
-                <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
-                  Last 24h
-                </span>
-              </div>
-              <div className="space-y-3 sm:space-y-4">
-                {recentTickets.map((ticket, index) => {
-                  // Map database schema fields with fallback to legacy fields
-                  const status = ticket.status_label || ticket.status || "Open";
-                  const assignedTeam =
-                    ticket._groups_assign_label || ticket.assigned_team || "";
-                  const urgencyId = ticket.urgency_id || ticket.urgency;
-
-                  return (
-                    <motion.div
-                      key={ticket.id}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.3 + index * 0.1 }}
-                      className="flex items-center gap-2 sm:gap-3 p-2 sm:p-3 hover:bg-gray-50/50 rounded-lg sm:rounded-xl transition-all duration-200 group cursor-pointer"
-                      onClick={() => handleTicketClick(ticket)}
-                    >
-                      <div
-                        className={`w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full flex-shrink-0 ${statusToDotClass(
-                          status
-                        )}`}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs sm:text-sm font-medium text-gray-900 truncate group-hover:text-blue-600 transition-colors">
-                          {ticket.name}
-                        </p>
-                        <p className="text-xs text-gray-500 truncate">
-                          {assignedTeam || "Unassigned"} •{" "}
-                          {formatTime(ticket.created_at)}
-                        </p>
-                      </div>
-                      {urgencyId && (
-                        <span
-                          className={`px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 ${urgencyBadgeClass(
-                            urgencyId
-                          )}`}
-                        >
-                          U{urgencyId}
-                        </span>
-                      )}
-                    </motion.div>
-                  );
-                })}
-              </div>
-
-              {/* View All Button */}
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="w-full mt-3 sm:mt-4 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg sm:rounded-xl transition-all duration-200 text-xs sm:text-sm font-medium"
-              >
-                View All Activity
-              </motion.button>
-            </motion.div>
-          </div>
-
-          {/* Right Column - Main Search Interface */}
-          <div className="lg:col-span-8 order-1 lg:order-2">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="bg-white/80 backdrop-blur-xl rounded-xl sm:rounded-2xl border border-white/20 shadow-lg p-3 sm:p-4 md:p-6 flex flex-col min-h-[500px] max-h-[calc(100vh-12rem)] sm:max-h-[calc(100vh-14rem)] md:max-h-[calc(100vh-16rem)] lg:max-h-[calc(100vh-10rem)] xl:max-h-[calc(100vh-8rem)]"
-            >
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-2 sm:mb-3 gap-2 sm:gap-3 flex-shrink-0">
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-base sm:text-lg md:text-xl font-semibold text-gray-900">
-                    Ticket Search & Management
-                  </h2>
-                  <p className="text-gray-500 text-xs sm:text-sm mt-0.5 hidden sm:block">
-                    Find and manage support tickets efficiently
-                  </p>
-                </div>
-                <div className="flex w-full sm:w-auto">
-                  <select
-                    value={searchTimeRange}
-                    onChange={(e) => setSearchTimeRange(e.target.value)}
-                    className="cursor-pointer text-black text-xs sm:text-sm bg-white/80 border border-gray-300 rounded-lg sm:rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  >
-                    <option value="all">All Time</option>
-                    <option value="24h">Last 24 hours</option>
-                    <option value="7days">Last 7 days</option>
-                    <option value="30days">Last 30 days</option>
-                  </select>
-                </div>
-              </div>
-
-              <SearchOptions
-                onSearch={handleSearch}
-                searchResults={searchResults}
-                onTicketClick={handleTicketClick}
-                loading={loading}
-              />
-            </motion.div>
-          </div>
         </div>
       </div>
     </div>

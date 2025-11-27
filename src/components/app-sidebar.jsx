@@ -5,7 +5,6 @@ import { useState, useEffect } from "react";
 import {
   IconChartBar,
   IconDashboard,
-  IconFileDescription,
   IconHelp,
   IconInnerShadowTop,
   IconListDetails,
@@ -95,7 +94,7 @@ export function AppSidebar({ ...props }) {
     ],
     documents: [
       {
-        name: "Reports",
+        name: "IT Operational Analytics",
         url: "/dashboard/reports",
         icon: IconReport,
       },

@@ -1,6 +1,5 @@
 "use client";
-import * as React from "react";
-import { useRouter, usePathname } from "next/navigation";
+import * as React from "react"
 
 import {
   SidebarGroup,
@@ -8,26 +7,23 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "@/components/ui/sidebar";
+} from "@/components/ui/sidebar"
 
-export function NavSecondary({ items, ...props }) {
-  const router = useRouter();
-  const pathname = usePathname();
-
+export function NavSecondary({
+  items,
+  ...props
+}) {
   return (
     <SidebarGroup {...props}>
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map((item) => (
             <SidebarMenuItem key={item.title}>
-              <SidebarMenuButton
-                onClick={() =>
-                  item.url && item.url !== "#" && router.push(item.url)
-                }
-                isActive={pathname === item.url}
-              >
-                <item.icon />
-                <span>{item.title}</span>
+              <SidebarMenuButton asChild>
+                <a href={item.url}>
+                  <item.icon />
+                  <span>{item.title}</span>
+                </a>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}

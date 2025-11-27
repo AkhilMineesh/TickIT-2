@@ -17,6 +17,8 @@ import {
   IconCircleCheckFilled,
   IconLoader,
 } from "@tabler/icons-react";
+import { Users, CheckCircle2, X } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +30,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import ReassignModal from "@/components/tickets/ReassignModal";
+import { getUser } from "@/lib/auth";
+import { supabase } from "@/lib/supabaseClient";
 
 const getStatusBadge = (status) => {
   const statusLower = status?.toLowerCase() || "";
@@ -93,6 +98,29 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
     pageSize: 10,
   });
 
+  // Reassign functionality
+  const [reassignModalOpen, setReassignModalOpen] = React.useState(false);
+  const [ticketToReassign, setTicketToReassign] = React.useState(null);
+  const [reassignmentMap, setReassignmentMap] = React.useState({});
+  const [slaTrackingMap, setSlaTrackingMap] = React.useState({});
+  const [reassignSuccessMessage, setReassignSuccessMessage] =
+    React.useState(null);
+  const [mounted, setMounted] = React.useState(false);
+  const [user, setUser] = React.useState(null);
+  const [isAdmin, setIsAdmin] = React.useState(false);
+
+  // Only get user data on client side to avoid hydration mismatch
+  React.useEffect(() => {
+    setMounted(true);
+    const currentUser = getUser();
+    setUser(currentUser);
+    setIsAdmin(
+      currentUser?.role === "admin" ||
+        currentUser?.role === "super admin" ||
+        currentUser?.role === "super_admin"
+    );
+  }, []);
+
   // Group tickets by status for tabs
   const ticketsByStatus = React.useMemo(() => {
     const groups = {
@@ -113,16 +141,159 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
 
   const [activeTab, setActiveTab] = React.useState("all");
 
+  // Fetch SLA tracking data and reassignment data
+  React.useEffect(() => {
+    if (!isAdmin || tickets.length === 0) return;
+
+    const fetchSlaAndReassignmentData = async () => {
+      try {
+        const ticketIds = tickets.map((t) => t.id);
+
+        // Fetch SLA tracking
+        const { data: slaData, error: slaError } = await supabase
+          .from("sla_tracking")
+          .select("*")
+          .in("ticket_id", ticketIds);
+
+        if (!slaError && slaData) {
+          const slaMap = {};
+          slaData.forEach((record) => {
+            slaMap[record.ticket_id] = record;
+          });
+          setSlaTrackingMap(slaMap);
+        }
+
+        // Fetch reassignment data
+        const { data: reassignData, error: reassignError } = await supabase
+          .from("escalation_tracking")
+          .select("*")
+          .in("ticket_id", ticketIds)
+          .eq("escalation_type", "reassign");
+
+        if (!reassignError && reassignData) {
+          const reassignmentMap = {};
+          reassignData.forEach((record) => {
+            if (
+              !reassignmentMap[record.ticket_id] ||
+              new Date(record.created_at) >
+                new Date(reassignmentMap[record.ticket_id].created_at)
+            ) {
+              reassignmentMap[record.ticket_id] = record;
+            }
+          });
+
+          // Fetch user names for reassigned users
+          const userIds = Object.values(reassignmentMap)
+            .map((r) => r.to_user_id)
+            .filter(Boolean);
+          if (userIds.length > 0) {
+            const { data: usersData } = await supabase
+              .from("users")
+              .select("user_id, full_name, email")
+              .in("user_id", userIds);
+
+            if (usersData) {
+              const userNamesMap = {};
+              usersData.forEach((u) => {
+                userNamesMap[u.user_id] = u.full_name || u.email;
+              });
+              Object.keys(reassignmentMap).forEach((ticketId) => {
+                reassignmentMap[ticketId].to_user_name =
+                  userNamesMap[reassignmentMap[ticketId].to_user_id] ||
+                  "team member";
+              });
+            }
+          }
+
+          setReassignmentMap(reassignmentMap);
+        }
+      } catch (error) {
+        console.error("Error fetching SLA and reassignment data:", error);
+      }
+    };
+
+    fetchSlaAndReassignmentData();
+  }, [isAdmin, tickets]);
+
+  // Check if response SLA is breached
+  const isResponseSlaBreached = React.useCallback(
+    (ticket) => {
+      const slaData = slaTrackingMap[ticket.id];
+      if (!slaData) return false;
+      return slaData.response_status === "breached";
+    },
+    [slaTrackingMap]
+  );
+
+  // Handle reassign button click
+  const handleReassignClick = React.useCallback((e, ticket) => {
+    e.stopPropagation(); // Prevent ticket row click
+    setTicketToReassign(ticket);
+    setReassignModalOpen(true);
+  }, []);
+
+  // Handle successful reassignment
+  const handleReassignSuccess = React.useCallback(
+    async (responseData) => {
+      const ticketId = ticketToReassign?.id;
+      const assignedToUserId =
+        responseData?.assigned_to || responseData?.to_user_id;
+
+      // Fetch member name
+      let memberName = "team member";
+      if (assignedToUserId) {
+        try {
+          const { data: memberData } = await supabase
+            .from("users")
+            .select("full_name, email")
+            .eq("user_id", assignedToUserId)
+            .maybeSingle();
+
+          if (memberData) {
+            memberName =
+              memberData.full_name || memberData.email || "team member";
+          }
+        } catch (err) {
+          console.error("Error fetching member name:", err);
+        }
+      }
+
+      // Update reassignmentMap
+      if (ticketId && assignedToUserId) {
+        setReassignmentMap((prevMap) => ({
+          ...prevMap,
+          [ticketId]: {
+            to_user_id: assignedToUserId,
+            to_user_name: memberName,
+            created_at: new Date().toISOString(),
+          },
+        }));
+
+        // Show success message
+        setReassignSuccessMessage(
+          `Ticket #${ticketId} has been reassigned to ${memberName}`
+        );
+
+        // Auto-dismiss message after 5 seconds
+        setTimeout(() => {
+          setReassignSuccessMessage(null);
+        }, 5000);
+      }
+
+      setReassignModalOpen(false);
+      setTicketToReassign(null);
+    },
+    [ticketToReassign]
+  );
+
+  // Ensure columns are consistent between server and client (no admin column until mounted)
   const columns = React.useMemo(
     () => [
       {
         accessorKey: "id",
-        header: () => <div className="text-right pr-4">#</div>,
+        header: () => <div className="text-right w-16">#</div>,
         cell: ({ row }) => (
-          <div
-            className="font-medium py-2 text-right pr-4"
-            style={{ minWidth: "60px", maxWidth: "80px" }}
-          >
+          <div className="font-medium py-2 text-right w-16">
             #{row.original.id}
           </div>
         ),
@@ -131,15 +302,12 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         accessorKey: "name",
         header: "Title",
         cell: ({ row }) => (
-          <div
-            className="py-2"
-            style={{ minWidth: "200px", maxWidth: "400px" }}
-          >
+          <div className="py-2 min-w-[250px] max-w-[350px]">
             <div className="font-medium truncate mb-1">
               {row.original.name || "Untitled"}
             </div>
             {row.original.content && (
-              <div className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+              <div className="text-xs text-muted-foreground line-clamp-2 leading-relaxed break-words">
                 {row.original.content}
               </div>
             )}
@@ -150,13 +318,10 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         accessorKey: "itilcategory_label",
         header: "Section Type",
         cell: ({ row }) => (
-          <div
-            className="py-2"
-            style={{ minWidth: "120px", maxWidth: "180px" }}
-          >
+          <div className="py-2 min-w-[130px] max-w-[180px]">
             <Badge
               variant="outline"
-              className="text-muted-foreground px-2 py-1 text-xs truncate block"
+              className="text-muted-foreground px-2 py-1 text-xs truncate block w-full"
             >
               {row.original.itilcategory_label || "Uncategorized"}
             </Badge>
@@ -167,10 +332,7 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         accessorKey: "status_label",
         header: "Status",
         cell: ({ row }) => (
-          <div
-            className="py-2"
-            style={{ minWidth: "130px", maxWidth: "180px" }}
-          >
+          <div className="py-2 min-w-[100px] max-w-[130px]">
             {getStatusBadge(row.original.status_label)}
           </div>
         ),
@@ -179,7 +341,7 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         accessorKey: "priority_label",
         header: "Priority",
         cell: ({ row }) => (
-          <div className="py-2" style={{ minWidth: "90px", maxWidth: "130px" }}>
+          <div className="py-2 min-w-[90px] max-w-[120px]">
             {getPriorityBadge(row.original.priority_label)}
           </div>
         ),
@@ -188,18 +350,68 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         accessorKey: "users",
         header: "Requester",
         cell: ({ row }) => (
-          <div
-            className="py-2 text-sm truncate"
-            style={{ minWidth: "100px", maxWidth: "150px" }}
-          >
+          <div className="py-2 text-sm truncate min-w-[100px] max-w-[150px]">
             {row.original.users?.full_name ||
               row.original.users?.email ||
               "Unknown"}
           </div>
         ),
       },
+      // Reassign column (only for admins and after mounting to avoid hydration mismatch)
+      ...(mounted && isAdmin
+        ? [
+            {
+              accessorKey: "reassign",
+              header: "Actions",
+              cell: ({ row }) => {
+                const ticket = row.original;
+                const isReassigned = reassignmentMap[ticket.id];
+                const canReassign =
+                  ticket.status_id !== 5 &&
+                  ticket.status_id !== 6 &&
+                  isResponseSlaBreached(ticket) &&
+                  !isReassigned;
+
+                return (
+                  <div
+                    className="py-2 min-w-[140px] max-w-[180px]"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {isReassigned ? (
+                      <div className="px-2 py-1 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3 flex-shrink-0" />
+                        <span className="truncate">
+                          Reassigned to{" "}
+                          {reassignmentMap[ticket.id].to_user_name ||
+                            "team member"}
+                        </span>
+                      </div>
+                    ) : canReassign ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={(e) => handleReassignClick(e, ticket)}
+                        className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 border-red-200 text-xs whitespace-nowrap"
+                      >
+                        <Users className="w-3 h-3 mr-1" />
+                        Reassign
+                      </Button>
+                    ) : null}
+                  </div>
+                );
+              },
+            },
+          ]
+        : []),
     ],
-    [onTicketClick]
+    [
+      onTicketClick,
+      mounted,
+      isAdmin,
+      reassignmentMap,
+      isResponseSlaBreached,
+      handleReassignClick,
+    ]
   );
 
   const currentTickets = ticketsByStatus[activeTab] || [];
@@ -223,6 +435,32 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
 
   return (
     <div className="space-y-4">
+      {/* Success Message */}
+      <AnimatePresence>
+        {reassignSuccessMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="p-4 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
+              <p className="text-green-800 font-medium">
+                {reassignSuccessMessage}
+              </p>
+            </div>
+            <button
+              onClick={() => setReassignSuccessMessage(null)}
+              className="text-green-600 hover:text-green-800 transition-colors"
+              title="Dismiss"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <div className="flex items-center justify-between">
           <TabsList>
@@ -254,13 +492,13 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
 
         <TabsContent value={activeTab} className="space-y-4">
           <div className="rounded-md border w-full overflow-hidden">
-            <div className="overflow-x-auto max-w-full">
-              <Table className="w-full" style={{ tableLayout: "auto" }}>
+            <div className="w-full overflow-x-auto">
+              <Table className="w-full min-w-[1000px]">
                 <TableHeader>
                   {table.getHeaderGroups().map((headerGroup) => (
                     <TableRow key={headerGroup.id}>
                       {headerGroup.headers.map((header) => (
-                        <TableHead key={header.id}>
+                        <TableHead key={header.id} className="overflow-hidden">
                           {header.isPlaceholder
                             ? null
                             : flexRender(
@@ -282,7 +520,7 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
                         onClick={() => onTicketClick?.(row.original)}
                       >
                         {row.getVisibleCells().map((cell) => (
-                          <TableCell key={cell.id} className="px-4">
+                          <TableCell key={cell.id} className="px-3 py-2">
                             {flexRender(
                               cell.column.columnDef.cell,
                               cell.getContext()
@@ -351,6 +589,17 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* Reassign Modal */}
+      <ReassignModal
+        ticket={ticketToReassign}
+        isOpen={reassignModalOpen}
+        onClose={() => {
+          setReassignModalOpen(false);
+          setTicketToReassign(null);
+        }}
+        onSuccess={handleReassignSuccess}
+      />
     </div>
   );
 }
