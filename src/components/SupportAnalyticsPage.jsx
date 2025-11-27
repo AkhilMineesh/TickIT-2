@@ -14,8 +14,6 @@ import {
 import { supabase } from "@/lib/supabaseClient";
 import { getUser } from "@/lib/auth";
 import NotificationBell from "./NotificationBell";
-import { SupportSidebar } from "./SupportSidebar";
-import { SidebarProvider, SidebarInset } from "./ui/sidebar";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "./ui/chart";
@@ -454,10 +452,7 @@ export default function SupportAnalyticsPage() {
   const getCurrentPageTitle = () => "Analytics";
 
   return (
-    <SidebarProvider>
-      <SupportSidebar />
-      <SidebarInset>
-        <div className="h-screen bg-background flex flex-col">
+    <div className="h-screen bg-background flex flex-col">
           <div className="bg-card text-foreground border-b border-border shrink-0">
             <div className="flex items-center justify-between px-4 py-2 gap-4">
               <div className="flex items-center gap-3">
@@ -1083,7 +1078,5 @@ export default function SupportAnalyticsPage() {
             </div>
           </div>
         </div>
-      </SidebarInset>
-    </SidebarProvider>
   );
 }
