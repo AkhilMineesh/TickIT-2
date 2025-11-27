@@ -3,7 +3,8 @@ import { motion } from "framer-motion";
 import { useEffect, useState, useRef } from "react";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import TextAnimate from "@/components/ui/text-animate";
-
+import { Lock, Ticket, ShieldCheck, CheckCircle, FileText, FileEdit, FolderOpen, RefreshCw, Flag, Zap, Bot, BarChart3, Shield, ArrowRight } from "lucide-react";
+import { LayoutTextFlip } from "@/components/ui/layout-text-flip";
 function Splash({ onFinish }) {
   useEffect(() => {
     const t = setTimeout(() => onFinish(), 1600);
@@ -76,7 +77,7 @@ function HeroSection() {
 
   const handleVideoPlay = () => {
     if (videoRef.current) {
-      videoRef.current.play().catch(() => {});
+      videoRef.current.play().catch(() => { });
     }
   };
 
@@ -104,7 +105,7 @@ function HeroSection() {
       {/* Dark overlay for better text readability */}
       <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/40 to-black/60" />
 
-      {/* Animated Text Content */}
+      
       <div className="relative h-full flex items-center justify-center">
         <motion.div
           key={index}
@@ -122,6 +123,7 @@ function HeroSection() {
           </p>
         </motion.div>
       </div>
+      
 
       {/* Slide indicators */}
       <div className="absolute left-6 bottom-6 flex items-center gap-3 z-10">
@@ -133,9 +135,8 @@ function HeroSection() {
               setIndex(i);
             }}
             suppressHydrationWarning
-            className={`w-3 h-3 rounded-full transition-all duration-300 ${
-              index === i ? "bg-white w-8" : "bg-white/40"
-            }`}
+            className={`w-3 h-3 rounded-full transition-all duration-300 ${index === i ? "bg-white w-8" : "bg-white/40"
+              }`}
             aria-label={`Go to slide ${i + 1}`}
           />
         ))}
@@ -213,7 +214,7 @@ export default function LandingPage() {
   const [selectedState, setSelectedState] = useState(null);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
+    <div className="min-h-screen bg-background text-foreground">
       {loading && <Splash onFinish={() => setLoading(false)} />}
 
       {/* ---------------- HEADER ---------------- */}
@@ -245,7 +246,7 @@ export default function LandingPage() {
         </div>
 
         {/* Government Blue Bar */}
-        <div className="bg-[#0B3B8C] text-white text-sm py-1 px-6 flex justify-between items-center">
+        <div className="bg-primary text-primary-foreground text-sm py-1 px-6 flex justify-between items-center">
           <span className="flex items-center gap-2">
             <img
               src="/emblem.png"
@@ -269,10 +270,8 @@ export default function LandingPage() {
       items-center
       py-3
       px-10
-      border-b border-gray-200
-
-      /* --- PowerGrid-like Background --- */
-      bg-gradient-to-r from-white via-[#EEF2FF] to-[#DDE7EE]
+      border-b border-border
+      bg-card
   "
         >
           <div className="flex items-center gap-4">
@@ -288,8 +287,7 @@ export default function LandingPage() {
               <h1
                 className="
           text-3xl font-extrabold
-          bg-gradient-to-r from-[#0A2D7A] to-[#1E50D3]
-          text-transparent bg-clip-text
+          text-primary
         "
               >
                 TickIT
@@ -354,11 +352,16 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
-
+      {/* <div className="relative z-100 h-full mt-6 flex items-center justify-center text-black font-medium text-9xl">
+        <span className="text-green-500">Ask it.</span>&nbsp;
+        <span className="text-blue-700">Fix it. </span>&nbsp;TickIT.
+      </div> */}
+      
+      
       {/* ---------------- ABOUT TICKIT ---------------- */}
       <section
         id="about"
-        className="relative py-20 bg-gradient-to-br from-gray-50 to-blue-50 overflow-hidden"
+        className="relative py-20 bg-muted/30 overflow-hidden"
       >
         {/* Background Shapes */}
         <div className="absolute top-0 left-0 w-72 h-72 bg-blue-200 rounded-full blur-3xl opacity-40 -z-10"></div>
@@ -371,15 +374,15 @@ export default function LandingPage() {
             whileInView={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <h2 className="text-4xl font-extrabold text-gray-900 leading-tight mb-6">
-              About <span className="text-blue-600">TickIT</span>
-            </h2>
+            <p className="text-4xl leading-tight mb-6">
+              About <span className="text-black font-extrabold font-stretch-90% text-4xl">TickIT</span>
+            </p>
 
             <p className="text-gray-700 text-lg leading-relaxed">
               TickIT is a unified IT ticketing ecosystem built to simplify how
               employees raise, track, and resolve technical queries. Instead of
               navigating multiple portals, TickIT brings every interaction into
-              a <b>single intelligent workspace</b>.
+              a <span className="font-extrabold">single intelligent workspace</span>.
             </p>
 
             <p className="text-gray-700 text-lg leading-relaxed mt-4">
@@ -410,7 +413,7 @@ export default function LandingPage() {
             transition={{ duration: 0.6 }}
             className="relative mr-4"
           >
-            <div className="p-8 rounded-3xl bg-white/60 backdrop-blur-xl border border-gray-200 shadow-2xl">
+            <div className="p-8 rounded-3xl bg-card border border-border shadow-sm">
               <h3 className="text-2xl font-semibold text-gray-900 mb-4">
                 Why TickIT?
               </h3>
@@ -444,7 +447,7 @@ export default function LandingPage() {
       </section>
 
       {/* ---------------- CORE FOUNDATIONS SECTION ---------------- */}
-      <section className="bg-white py-20 select-none">
+      <section className="bg-card py-20 select-none">
         <div className="max-w-7xl mx-auto px-6">
           <h2
             className="text-center text-4xl font-semibold bg-gradient-to-r from-[#0B3B8C] via-blue-700 to-[#0B3B8C]
@@ -461,8 +464,8 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-12 mt-20">
             {/* CARD 1 */}
             <div
-              className="group relative bg-gradient-to-b from-white to-blue-50 rounded-3xl shadow-xl border border-blue-100
-                      hover:border-[#0B3B8C] hover:shadow-2xl transition-all duration-500 p-10 pt-20"
+              className="group relative bg-card rounded-3xl shadow-sm border border-border
+                      hover:border-primary hover:shadow-md transition-all duration-500 p-10 pt-20"
             >
               {/* IMAGE HOLDER */}
               <div
@@ -491,8 +494,8 @@ export default function LandingPage() {
 
             {/* CARD 2 */}
             <div
-              className="group relative bg-gradient-to-b from-white to-blue-50 rounded-3xl shadow-xl border border-blue-100
-                      hover:border-[#0B3B8C] hover:shadow-2xl transition-all duration-500 p-10 pt-20"
+              className="group relative bg-card rounded-3xl shadow-sm border border-border
+                      hover:border-primary hover:shadow-md transition-all duration-500 p-10 pt-20"
             >
               <div
                 className="absolute -top-12 left-1/2 -translate-x-1/2 w-24 h-24 bg-white
@@ -520,8 +523,8 @@ export default function LandingPage() {
 
             {/* CARD 3 */}
             <div
-              className="group relative bg-gradient-to-b from-white to-blue-50 rounded-3xl shadow-xl border border-blue-100
-                      hover:border-[#0B3B8C] hover:shadow-2xl transition-all duration-500 p-10 pt-20"
+              className="group relative bg-card rounded-3xl shadow-sm border border-border
+                      hover:border-primary hover:shadow-md transition-all duration-500 p-10 pt-20"
             >
               <div
                 className="absolute -top-12 left-1/2 -translate-x-1/2 w-24 h-24 bg-white
@@ -553,7 +556,7 @@ export default function LandingPage() {
       {/* ---------------- MODERN SERVICE DOMAINS (TICKIT) ---------------- */}
       <section
         id="services"
-        className="py-20 bg-gradient-to-b from-gray-50 to-gray-100 select-none"
+        className="py-20 bg-muted/30 select-none"
       >
         <div className="max-w-7xl mx-auto px-6">
           {/* TITLE */}
@@ -572,7 +575,7 @@ export default function LandingPage() {
           {/* ---------------- MODERN SERVICE DOMAINS (TICKIT) ---------------- */}
           <section
             id="services"
-            className="py-24 bg-gradient-to-b from-gray-50 to-gray-100 select-none relative overflow-hidden"
+            className="py-24 bg-muted/30 select-none relative overflow-hidden"
           >
             {/* Floating decorative shapes */}
             <div className="absolute top-0 left-0 w-64 h-64 bg-blue-200 rounded-full blur-3xl opacity-30 -z-10"></div>
@@ -680,7 +683,7 @@ export default function LandingPage() {
       </section>
 
       {/* ---------------- WHY CHOOSE TICKIT ---------------- */}
-      <section id="why-tickit" className="py-24 bg-white select-none">
+      <section id="why-tickit" className="py-24 bg-card select-none">
         <div className="max-w-7xl mx-auto px-6">
           {/* TITLE */}
           <motion.h2
@@ -704,9 +707,9 @@ export default function LandingPage() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center bg-gradient-to-b from-gray-50 to-white
-               border border-blue-200 rounded-3xl shadow-sm p-10 hover:-translate-y-3
-               hover:shadow-2xl transition-all duration-500"
+              className="flex flex-col items-center bg-card
+               border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
+               hover:shadow-md transition-all duration-500"
             >
               <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
                 01
@@ -725,9 +728,9 @@ export default function LandingPage() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center bg-gradient-to-b from-gray-50 to-white
-               border border-blue-200 rounded-3xl shadow-sm p-10 hover:-translate-y-3
-               hover:shadow-2xl transition-all duration-500"
+              className="flex flex-col items-center bg-card
+               border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
+               hover:shadow-md transition-all duration-500"
             >
               <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
                 02
@@ -746,9 +749,9 @@ export default function LandingPage() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center bg-gradient-to-b from-gray-50 to-white
-               border border-blue-200 rounded-3xl shadow-sm p-10 hover:-translate-y-3
-               hover:shadow-2xl transition-all duration-500"
+              className="flex flex-col items-center bg-card
+               border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
+               hover:shadow-md transition-all duration-500"
             >
               <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
                 03
@@ -767,9 +770,9 @@ export default function LandingPage() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center bg-gradient-to-b from-gray-50 to-white
-               border border-blue-200 rounded-3xl shadow-sm p-10 hover:-translate-y-3
-               hover:shadow-2xl transition-all duration-500"
+              className="flex flex-col items-center bg-card
+               border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
+               hover:shadow-md transition-all duration-500"
             >
               <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
                 04
@@ -787,9 +790,9 @@ export default function LandingPage() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center bg-gradient-to-b from-gray-50 to-white
-               border border-blue-200 rounded-3xl shadow-sm p-10 hover:-translate-y-3
-               hover:shadow-2xl transition-all duration-500"
+              className="flex flex-col items-center bg-card
+               border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
+               hover:shadow-md transition-all duration-500"
             >
               <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
                 05
@@ -807,9 +810,9 @@ export default function LandingPage() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center bg-gradient-to-b from-gray-50 to-white
-               border border-blue-200 rounded-3xl shadow-sm p-10 hover:-translate-y-3
-               hover:shadow-2xl transition-all duration-500"
+              className="flex flex-col items-center bg-card
+               border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
+               hover:shadow-md transition-all duration-500"
             >
               <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
                 06
@@ -829,48 +832,124 @@ export default function LandingPage() {
       {/* ---------------- WORKFLOW / PROCESS FLOW ---------------- */}
       <section
         id="workflow"
-        className="py-24 bg-gradient-to-b from-gray-50 to-blue-50 relative overflow-hidden select-none"
+        className="py-24 bg-muted/30 relative overflow-hidden select-none"
       >
         <div className="absolute top-0 left-0 w-64 h-64 bg-blue-200 rounded-full blur-3xl opacity-20 -z-10"></div>
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-200 rounded-full blur-3xl opacity-20 -z-10"></div>
 
         <div className="max-w-6xl mx-auto px-6 text-center">
-          <h2 className="text-4xl md:text-5xl font-extrabold text-blue-900 mb-12">
+          <h2 className="text-4xl md:text-5xl font-extrabold text-foreground mb-12">
             How a Ticket Flows in TickIT
           </h2>
 
-          <div className="relative flex flex-col md:flex-row items-center justify-between gap-16 md:gap-0">
-            {["Raised", "Categorized", "Routed", "Resolved", "Closed"].map(
-              (step, idx) => (
-                <motion.div
-                  key={step}
-                  initial={{ opacity: 0, y: 30 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: idx * 0.2 }}
-                  className="flex flex-col items-center relative"
-                >
-                  {/* Step Icon */}
-                  <div className="w-20 h-20 flex items-center justify-center rounded-full bg-gradient-to-tr from-blue-600 to-blue-400 text-white text-3xl shadow-xl mb-4">
-                    {["📝", "📂", "🔄", "✅", "🏁"][idx]}
-                  </div>
-                  {/* Step Label */}
-                  <span className="text-lg font-semibold text-gray-800">
-                    {step}
-                  </span>
+          <div className="relative flex flex-col md:flex-row items-center justify-between gap-4 mt-20 w-full">
+            {/* ---------------- ANIMATED FLOW LINE (Desktop) ---------------- */}
+            {/* Background Track */}
+            <div className="hidden md:block absolute top-10 left-0 w-full h-1 bg-border -z-20" />
 
-                  {/* Connector */}
-                  {idx < 4 && (
-                    <div className="hidden md:block absolute top-10 right-[-50%] w-[100%] h-1 bg-gradient-to-r from-blue-400 to-blue-600"></div>
-                  )}
-                </motion.div>
-              )
+            {/* Moving Progress Line */}
+            <motion.div
+              initial={{ width: "0%" }}
+              whileInView={{ width: "100%" }}
+              transition={{ duration: 5, ease: "linear", repeat: Infinity }}
+              className="hidden md:block absolute top-10 left-0 h-1 bg-gradient-to-r from-blue-600 to-blue-400 -z-10"
+            />
+
+            {/* Traveling Ticket Icon */}
+            <motion.div
+              initial={{ left: "0%" }}
+              whileInView={{ left: "100%" }}
+              transition={{ duration: 5, ease: "linear", repeat: Infinity }}
+              className="hidden md:flex absolute top-6 -ml-4 z-0 items-center justify-center w-8 h-8 bg-primary text-primary-foreground rounded-full shadow-lg border-2 border-white"
+            >
+              <Ticket className="w-4 h-4" />
+            </motion.div>
+
+            {/* ---------------- STEPS & ARROWS ---------------- */}
+            {["Raised", "Categorized", "Routed", "Resolved", "Closed"].flatMap(
+              (step, idx, arr) => {
+                const icons = [FileEdit, FolderOpen, RefreshCw, CheckCircle, Flag];
+                const Icon = icons[idx];
+                const isLast = idx === arr.length - 1;
+                const stepIndex = idx * 2; // 0, 2, 4, 6, 8
+
+                // Duration = 5s. Total segments = 8.
+                const DURATION = 5;
+                const position = stepIndex / 8;
+
+                const stepElement = (
+                  <motion.div
+                    key={step}
+                    initial={{ opacity: 0, y: 30 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: idx * 0.1 }}
+                    className="flex flex-col items-center group relative z-10"
+                  >
+                    {/* Step Icon Container */}
+                    <motion.div
+                      animate={{
+                        scale: [1, 1.2, 1],
+                        borderColor: ["hsl(var(--border))", "hsl(var(--primary))", "hsl(var(--border))"],
+                        boxShadow: ["0 0 0px rgba(0,0,0,0)", "0 0 20px rgba(59, 130, 246, 0.5)", "0 0 0px rgba(0,0,0,0)"]
+                      }}
+                      transition={{
+                        duration: 1,
+                        repeat: Infinity,
+                        delay: position * DURATION,
+                        repeatDelay: DURATION - 1
+                      }}
+                      className="w-20 h-20 flex items-center justify-center rounded-full bg-card border-4 border-border shadow-lg mb-6 transition-colors"
+                    >
+                      <Icon className="w-8 h-8 text-foreground group-hover:text-primary transition-colors" />
+                    </motion.div>
+
+                    {/* Step Label */}
+                    <span className="text-lg font-semibold text-foreground bg-background/80 px-3 py-1 rounded-full backdrop-blur-sm border border-border/50 shadow-sm">
+                      {step}
+                    </span>
+                  </motion.div>
+                );
+
+                if (isLast) return [stepElement];
+
+                // Arrow Element
+                const arrowIndex = stepIndex + 1;
+                const arrowPosition = arrowIndex / 8;
+
+                const arrowElement = (
+                  <motion.div
+                    key={`arrow-${idx}`}
+                    initial={{ opacity: 0 }}
+                    whileInView={{ opacity: 1 }}
+                    transition={{ delay: 0.5 + idx * 0.1 }}
+                    className="flex items-center justify-center"
+                  >
+                    <motion.div
+                      animate={{
+                        color: ["hsl(var(--muted-foreground))", "hsl(var(--primary))", "hsl(var(--muted-foreground))"],
+                        scale: [1, 1.5, 1]
+                      }}
+                      transition={{
+                        duration: 0.5,
+                        repeat: Infinity,
+                        delay: arrowPosition * DURATION,
+                        repeatDelay: DURATION - 0.5
+                      }}
+                    >
+                      <ArrowRight className="w-6 h-6 md:rotate-0 rotate-90" />
+                    </motion.div>
+                  </motion.div>
+                );
+
+                return [stepElement, arrowElement];
+              }
             )}
           </div>
         </div>
       </section>
 
       {/* ---------------- TICKIT CAPABILITIES ---------------- */}
-      <section id="tickit-capabilities" className="py-24 bg-white select-none">
+      <section id="tickit-capabilities" className="py-24 bg-card select-none">
         <div className="max-w-6xl mx-auto px-6 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
           {/* LEFT TEXT CONTENT */}
           <div>
@@ -918,7 +997,7 @@ export default function LandingPage() {
       </section>
 
       {/* ---------------- FEATURES ---------------- */}
-      <section className="py-20 bg-white/50 backdrop-blur-sm" id="features">
+      <section className="py-20 bg-muted/30" id="features">
         <div className="max-w-7xl mx-auto px-6">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -943,7 +1022,7 @@ export default function LandingPage() {
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.1 }}
                 whileHover={{ y: -5 }}
-                className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 p-6 shadow-lg hover:shadow-xl transition-all duration-300 group"
+                className="bg-card rounded-2xl border border-border p-6 shadow-sm hover:shadow-md transition-all duration-300 group"
               >
                 <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform duration-300">
                   {/* icon placeholder */}
@@ -961,7 +1040,7 @@ export default function LandingPage() {
                     />
                   </svg>
                 </div>
-                <h3 className="text-xl font-semibold text-white mb-3">
+                <h3 className="text-xl font-semibold text-foreground mb-3">
                   <TextAnimate
                     as="span"
                     by="word"
@@ -972,7 +1051,7 @@ export default function LandingPage() {
                     {feature.title}
                   </TextAnimate>
                 </h3>
-                <p className="text-gray-300 leading-relaxed">
+                <p className="text-muted-foreground leading-relaxed">
                   <TextAnimate
                     as="span"
                     by="word"
@@ -991,7 +1070,7 @@ export default function LandingPage() {
       {/* ---------------- CITIZEN / EMPLOYEE IMPACT ---------------- */}
       <section
         id="impact"
-        className="py-24 bg-white select-none relative overflow-hidden"
+        className="py-24 bg-card select-none relative overflow-hidden"
       >
         <div className="absolute top-0 right-0 w-64 h-64 bg-pink-200 rounded-full blur-3xl opacity-20 -z-10"></div>
         <div className="absolute bottom-0 left-0 w-96 h-96 bg-purple-200 rounded-full blur-3xl opacity-20 -z-10"></div>
@@ -1053,7 +1132,7 @@ export default function LandingPage() {
       </section>
 
       {/* ---------------- CONTACT SECTION ---------------- */}
-      <section id="contact" className="py-20 bg-white select-none">
+      <section id="contact" className="py-20 bg-card select-none">
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
           {/* LEFT SIDE CONTENT */}
           <div className="space-y-5">
@@ -1097,8 +1176,8 @@ export default function LandingPage() {
 
           {/* RIGHT SIDE CONTACT BOX */}
           <div
-            className="bg-gray-50 border border-blue-200 shadow-xl rounded-2xl p-8 space-y-6
-                    hover:shadow-2xl transition-all duration-500"
+            className="bg-card border border-border shadow-sm rounded-2xl p-8 space-y-6
+                    hover:shadow-md transition-all duration-500"
           >
             <h3 className="text-2xl font-semibold text-blue-900 text-center">
               Contact Us
@@ -1107,16 +1186,16 @@ export default function LandingPage() {
             <input
               type="email"
               placeholder="Your email address"
-              className="w-full px-4 py-3 bg-white border rounded-xl text-gray-700 
-                   focus:outline-none focus:ring-2 focus:ring-blue-700"
+              className="w-full px-4 py-3 bg-background border border-input rounded-xl text-foreground 
+                   focus:outline-none focus:ring-2 focus:ring-ring"
               suppressHydrationWarning
             />
 
             <textarea
               rows="3"
               placeholder="Write your message..."
-              className="w-full px-4 py-3 bg-white border rounded-xl text-gray-700 
-                   focus:outline-none focus:ring-2 focus:ring-blue-700 resize-none"
+              className="w-full px-4 py-3 bg-background border border-input rounded-xl text-foreground 
+                   focus:outline-none focus:ring-2 focus:ring-ring resize-none"
               suppressHydrationWarning
             />
 
@@ -1138,7 +1217,7 @@ export default function LandingPage() {
       {/* ---------------- SECURITY & COMPLIANCE ---------------- */}
       <section
         id="security"
-        className="py-20 bg-gradient-to-b from-gray-50 to-gray-100 select-none"
+        className="py-20 bg-muted/30 select-none"
       >
         <div className="max-w-7xl mx-auto px-6">
           {/* TITLE */}
@@ -1164,10 +1243,10 @@ export default function LandingPage() {
               initial={{ opacity: 0, x: -30 }}
               whileInView={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.6 }}
-              className="flex gap-6 p-6 bg-white/70 backdrop-blur-xl border border-gray-200 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
+              className="flex gap-6 p-6 bg-card/70 backdrop-blur-xl border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <div className="flex items-center justify-center w-16 h-16 bg-blue-600 text-white rounded-full text-3xl shadow-md">
-                🔒
+              <div className="flex items-center justify-center w-16 h-16 bg-blue-600 text-white rounded-full shadow-md">
+                <Lock className="w-8 h-8" />
               </div>
               <div>
                 <h3 className="text-xl font-semibold text-gray-900">
@@ -1186,10 +1265,10 @@ export default function LandingPage() {
               initial={{ opacity: 0, x: 30 }}
               whileInView={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.6 }}
-              className="flex gap-6 p-6 bg-white/70 backdrop-blur-xl border border-gray-200 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
+              className="flex gap-6 p-6 bg-card/70 backdrop-blur-xl border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <div className="flex items-center justify-center w-16 h-16 bg-purple-600 text-white rounded-full text-3xl shadow-md">
-                🛡️
+              <div className="flex items-center justify-center w-16 h-16 bg-purple-600 text-white rounded-full shadow-md">
+                <ShieldCheck className="w-8 h-8" />
               </div>
               <div>
                 <h3 className="text-xl font-semibold text-gray-900">
@@ -1208,10 +1287,10 @@ export default function LandingPage() {
               initial={{ opacity: 0, x: -30 }}
               whileInView={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.6 }}
-              className="flex gap-6 p-6 bg-white/70 backdrop-blur-xl border border-gray-200 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
+              className="flex gap-6 p-6 bg-card/70 backdrop-blur-xl border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <div className="flex items-center justify-center w-16 h-16 bg-emerald-600 text-white rounded-full text-3xl shadow-md">
-                ✅
+              <div className="flex items-center justify-center w-16 h-16 bg-emerald-600 text-white rounded-full shadow-md">
+                <CheckCircle className="w-8 h-8" />
               </div>
               <div>
                 <h3 className="text-xl font-semibold text-gray-900">
@@ -1229,10 +1308,10 @@ export default function LandingPage() {
               initial={{ opacity: 0, x: 30 }}
               whileInView={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.6 }}
-              className="flex gap-6 p-6 bg-white/70 backdrop-blur-xl border border-gray-200 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
+              className="flex gap-6 p-6 bg-card/70 backdrop-blur-xl border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <div className="flex items-center justify-center w-16 h-16 bg-pink-600 text-white rounded-full text-3xl shadow-md">
-                📜
+              <div className="flex items-center justify-center w-16 h-16 bg-pink-600 text-white rounded-full shadow-md">
+                <FileText className="w-8 h-8" />
               </div>
               <div>
                 <h3 className="text-xl font-semibold text-gray-900">
@@ -1272,7 +1351,7 @@ export default function LandingPage() {
                 initial={{ opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.2 }}
-                className="bg-white/80 backdrop-blur-xl rounded-2xl border border-white/20 p-6 shadow-lg hover:shadow-xl transition-all duration-300"
+                className="bg-card/80 backdrop-blur-xl rounded-2xl border border-border p-6 shadow-sm hover:shadow-md transition-all duration-300"
               >
                 <div className="flex items-center gap-4 mb-4">
                   <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-semibold">
@@ -1345,7 +1424,7 @@ export default function LandingPage() {
       {/* ---------------- FAQ / QUICK GUIDE ---------------- */}
       <section
         id="faq"
-        className="py-24 bg-gradient-to-b from-gray-50 to-gray-100 select-none relative overflow-hidden"
+        className="py-24 bg-muted/30 select-none relative overflow-hidden"
       >
         <div className="absolute top-0 left-0 w-64 h-64 bg-blue-200 rounded-full blur-3xl opacity-20 -z-10"></div>
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-200 rounded-full blur-3xl opacity-20 -z-10"></div>

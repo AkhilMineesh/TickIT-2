@@ -56,110 +56,140 @@
   --shadow-lg: var(--shadow-lg);
   --shadow-xl: var(--shadow-xl);
   --shadow-2xl: var(--shadow-2xl);
-  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite
-    alternate;
+  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
   --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
+
   @keyframes shimmer-slide {
     to {
       transform: translate(calc(100cqw - 100%), 0);
     }
   }
+
   @keyframes spin-around {
     0% {
       transform: translateZ(0) rotate(0);
     }
+
     15%,
     35% {
       transform: translateZ(0) rotate(90deg);
     }
+
     65%,
     85% {
       transform: translateZ(0) rotate(270deg);
     }
+
     100% {
       transform: translateZ(0) rotate(360deg);
     }
   }
+
   --animate-gradient: gradient 8s linear infinite;
+
   @keyframes gradient {
     to {
       background-position: var(--bg-size, 300%) 0;
     }
   }
+
   --animate-aurora: aurora 10s linear infinite;
+
   @keyframes aurora {
     0% {
       background-position: 0% 50%;
     }
+
     50% {
       background-position: 100% 50%;
     }
+
     100% {
       background-position: 0% 50%;
     }
   }
+
   --animate-blink-cursor: blink-cursor 1s step-end infinite;
+
   @keyframes blink-cursor {
+
     0%,
     50% {
       opacity: 1;
     }
+
     51%,
     100% {
       opacity: 0;
     }
   }
+
   --animate-marquee: marquee var(--duration) linear infinite;
+
   @keyframes marquee {
     0% {
       transform: translateX(0);
     }
+
     100% {
       transform: translateX(calc(-100% - var(--gap)));
     }
   }
+
   --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
+
   @keyframes marquee-vertical {
     0% {
       transform: translateY(0);
     }
+
     100% {
       transform: translateY(calc(-100% - var(--gap)));
     }
   }
+
   --animate-meteor: meteor var(--duration) linear infinite;
+
   @keyframes meteor {
     0% {
       transform: translateY(0) translateX(0);
       opacity: 1;
     }
+
     70% {
       opacity: 1;
     }
+
     100% {
-      transform: translateY(var(--meteor-distance, 800px))
-        translateX(var(--meteor-distance-x, 400px));
+      transform: translateY(var(--meteor-distance, 800px)) translateX(var(--meteor-distance-x, 400px));
       opacity: 0;
     }
   }
+
   --animate-shine: shine var(--duration, 14s) linear infinite;
+
   @keyframes shine {
     0% {
       background-position: 0% 50%;
     }
+
     50% {
       background-position: 100% 50%;
     }
+
     100% {
       background-position: 0% 50%;
     }
   }
+
   --animate-ripple: ripple var(--duration, 3s) ease-out infinite;
+
   @keyframes ripple {
     0% {
       transform: translate(-50%, -50%) scale(0.8);
       opacity: 1;
     }
+
     100% {
       transform: translate(-50%, -50%) scale(2.4);
       opacity: 0;
@@ -172,6 +202,7 @@
     opacity: 0;
     transform: translateY(30px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -183,6 +214,7 @@
     opacity: 0;
     transform: translateX(30px);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);
@@ -190,10 +222,12 @@
 }
 
 @keyframes pulseSubtle {
+
   0%,
   100% {
     opacity: 1;
   }
+
   50% {
     opacity: 0.7;
   }
@@ -361,6 +395,7 @@ html {
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
     @apply bg-background text-foreground;
   }
