@@ -72,7 +72,8 @@ ChartJS.register(
 export default function AdminDashboard() {
   const router = useRouter();
   const pathname = usePathname();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Sidebar is now static and always visible
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeTab, setActiveTab] = useState("dashboard");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterCategory, setFilterCategory] = useState("all");
@@ -3097,6 +3098,11 @@ export default function AdminDashboard() {
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       onClick={() => {
+        if (tab === "knowledge") {
+          // Navigate to the Knowledge Base page
+          router.push("/admin/knowledge-base");
+          return;
+        }
         setActiveTab(tab);
         setSidebarOpen(false);
       }}
@@ -3135,226 +3141,56 @@ export default function AdminDashboard() {
         />
       </Head>
 
-      <header className="sticky top-0 z-30 flex flex-row gap-3 md:flex-row md:items-center md:justify-between bg-white/80 backdrop-blur border-b border-white/40 px-3 sm:px-4 md:px-6 py-3 sm:py-4 shadow-sm">
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-all duration-200 active:scale-95"
-            aria-label="Toggle menu"
-          >
-            {sidebarOpen ? (
-              <svg
-                className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            ) : (
-              <svg
-                className="w-5 h-5 sm:w-6 sm:h-6 text-gray-700"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
-            )}
-          </button>
-          <div className="p-1.5 sm:p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg sm:rounded-xl shadow-lg">
-            <span className="text-white font-bold text-base sm:text-lg">
-              PG
-            </span>
-          </div>
+      {/* Static sidebar and topbar: always visible and non-collapsing */}
+      <aside className="static-sidebar fixed left-0 top-0 h-screen w-64 bg-white border-r z-50 overflow-auto">
+        <div className="p-4 flex flex-col h-full justify-between">
           <div>
-            <p className="text-xs sm:text-lg font-semibold text-gray-900">
-              {user?.group_label?.charAt(0).toUpperCase() +
-                user?.group_label?.slice(1)}{" "}
-              Admin
-            </p>
-            {/* <p className="text-xs text-gray-500 hidden sm:block">Orchestrating enterprise support</p> */}
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-md flex items-center justify-center text-white font-bold bg-gradient-to-br from-blue-500 to-indigo-600">PG</div>
+              <div>
+                <div className="font-semibold text-sm text-gray-900">PowerGrid</div>
+                <div className="text-xs text-gray-500">Admin Portal</div>
+              </div>
+            </div>
+            <nav className="space-y-2">
+              <SidebarButton tab="dashboard" icon={<LayoutDashboard size={18}/>} label="Dashboard" isActive={activeTab==="dashboard"} />
+              <SidebarButton tab="tickets" icon={<Tags size={18}/>} label="Tickets" isActive={activeTab==="tickets"} />
+              <SidebarButton tab="teams" icon={<Users size={18}/>} label="Teams & Agents" isActive={activeTab==="teams"} />
+              <SidebarButton tab="knowledge" icon={<BookCopy size={18}/>} label="Knowledge Base" isActive={pathname==="/admin/knowledge-base"} />
+              <SidebarButton tab="settings" icon={<Settings size={18}/>} label="Settings" isActive={activeTab==="settings"} />
+            </nav>
+          </div>
+
+          <div className="pt-4 border-t">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-medium">{user?.full_name?.charAt(0) || 'U'}</div>
+              <div className="min-w-0">
+                <div className="text-sm font-medium truncate">{user?.full_name || 'User'}</div>
+                <div className="text-xs text-gray-500 truncate">{user?.role === 'admin' ? 'Administrator' : 'Employee'}</div>
+              </div>
+            </div>
           </div>
         </div>
-        <div className="absolute right-2 flex items-center gap-2 sm:gap-4 text-sm text-gray-600">
-          <span className="hidden lg:inline-flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            All systems operational
-          </span>
+      </aside>
 
+      <header className="static-topbar fixed left-64 right-0 top-0 h-16 bg-white/90 backdrop-blur border-b z-40 flex items-center justify-between px-4">
+        <div className="flex items-center gap-3">
+          <h2 className="text-lg font-semibold text-indigo-700">Admin Console</h2>
+          <div className="hidden lg:flex items-center text-sm text-gray-600 gap-3"><span className="inline-flex items-center gap-2 text-xs text-emerald-600"><span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"/>All systems operational</span></div>
+        </div>
+        <div className="flex items-center gap-3">
           <NotificationBell userId={null} />
-          <button
-            onClick={handleLogout}
-            className="cursor-pointer px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl bg-gray-900 text-white text-xs sm:text-sm font-semibold shadow-lg hover:bg-gray-800 transition-colors whitespace-nowrap"
-          >
-            Logout
-          </button>
+          <button onClick={handleLogout} className="px-3 py-1.5 rounded bg-gray-900 text-white text-sm">Logout</button>
         </div>
       </header>
 
-      <div className="flex relative">
-        {/* Backdrop Overlay - All Screen Sizes */}
-        <AnimatePresence>
-          {sidebarOpen && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-0 bg-black/50 z-40"
-              onClick={() => setSidebarOpen(false)}
-            />
-          )}
+      <main className="ml-64 mt-16 p-4">
+        <AnimatePresence mode="wait">
+          <motion.div key={activeTab} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.3 }}>
+            {renderContent()}
+          </motion.div>
         </AnimatePresence>
-
-        {/* Enhanced Sidebar - Overlay on All Screens */}
-        <AnimatePresence>
-          {sidebarOpen && (
-            <motion.aside
-              initial={{ x: "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
-              transition={{
-                type: "spring",
-                stiffness: 300,
-                damping: 30,
-              }}
-              className="fixed left-0 top-0 z-50 w-64 sm:w-72 md:w-80 lg:w-64 h-screen bg-white/95 backdrop-blur-xl shadow-2xl overflow-y-auto border-r border-gray-200/50"
-            >
-              <div className="p-4 sm:p-6">
-                {/* Sidebar Header with Close Button */}
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center gap-2 sm:gap-3">
-                    <div className="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg">
-                      <span className="text-white font-bold text-sm">PG</span>
-                    </div>
-                    <div>
-                      <p className="text-xs sm:text-sm font-semibold text-gray-900">
-                        PowerGrid
-                      </p>
-                      <p className="text-xs text-gray-500">Admin Portal</p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setSidebarOpen(false)}
-                    className="p-2 hover:bg-gray-100 rounded-lg transition-all duration-200 active:scale-95"
-                    aria-label="Close menu"
-                  >
-                    <svg
-                      className="w-5 h-5 text-gray-700"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </svg>
-                  </button>
-                </div>
-                {/* Navigation */}
-                <nav className="space-y-1 sm:space-y-2">
-                  <SidebarButton
-                    tab="dashboard"
-                    icon={<LayoutDashboard size={20} />}
-                    label="Dashboard"
-                    isActive={activeTab === "dashboard"}
-                  />
-                  <SidebarButton
-                    tab="tickets"
-                    icon={<Tags size={20} />}
-                    label="Tickets"
-                    isActive={activeTab === "tickets"}
-                  />
-                  <SidebarButton
-                    tab="teams"
-                    icon={<Users size={20} />}
-                    label="Teams & Agents"
-                    isActive={activeTab === "teams"}
-                  />
-
-                  <motion.button
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => {
-                      router.push("/admin/knowledge-base");
-                      setSidebarOpen(false);
-                    }}
-                    className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${
-                      pathname === "/admin/knowledge-base"
-                        ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
-                        : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
-                    }`}
-                  >
-                    <span className="mr-2 sm:mr-3 text-base sm:text-lg">
-                      <BookCopy size={20} />
-                    </span>
-                    Knowledge Base
-                  </motion.button>
-                  <SidebarButton
-                    tab="settings"
-                    icon={<Settings size={20} />}
-                    label="Settings"
-                    isActive={activeTab === "settings"}
-                  />
-                </nav>
-
-                {/* User Profile */}
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.5 }}
-                  className="mt-8 pt-8 border-t border-gray-200"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
-                      <span className="text-white font-semibold text-sm">
-                        {user?.full_name?.charAt(0) || "U"}
-                      </span>
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-gray-900">
-                        {user?.full_name || "User"}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        {user?.role == "admin" ? "Administrator" : "Employee"}
-                      </p>
-                    </div>
-                  </div>
-                </motion.div>
-              </div>
-            </motion.aside>
-          )}
-        </AnimatePresence>
-
-        {/* Main content - OPTIMIZED: Reduced padding for better density */}
-        <div className="flex-1 p-3 sm:p-4 md:p-5 w-full min-w-0">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.3 }}
-            >
-              {renderContent()}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </div>
+      </main>
     </div>
   );
 }
