@@ -448,28 +448,44 @@ export default function SupportEmployeeDashboard() {
 
     // Real-time subscription for ticket_conversations
     // Listen for new messages on tickets assigned to this user
+    console.log("Setting up conversations subscription for user:", user.user_id);
+    
     const conversationsSubscription = supabase
-      .channel(`ticket-conversations-${user.user_id}`)
+      .channel(`ticket-conversations-${user.user_id}-${Date.now()}`)
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
           table: "ticket_conversations",
+          // No filter - listen to all messages, we'll filter by ticket ownership client-side
         },
         (payload) => {
-          if (!isSubscribed) return;
+          console.log("📨 Raw INSERT event received:", payload);
+          
+          if (!isSubscribed) {
+            console.log("⚠️ Subscription not active, ignoring message");
+            return;
+          }
           
           const newMessage = payload.new;
+          if (!newMessage) {
+            console.error("❌ No message data in payload");
+            return;
+          }
+          
           const ticketId = newMessage.ticket_id;
           
           console.log("New conversation message received (real-time):", {
             ticketId,
+            ticketType: newMessage.ticket_type,
             senderType: newMessage.sender_type,
+            senderId: newMessage.sender_id,
             messagePreview: newMessage.message?.substring(0, 50),
           });
 
           // Update conversations state with new message immediately
+          // We'll update regardless of ticket ownership since the user might have the ticket open
           setConversations((prev) => {
             const ticketConversations = prev[ticketId] || [];
             
@@ -494,7 +510,7 @@ export default function SupportEmployeeDashboard() {
               timestamp: newMessage.created_at,
             };
 
-            console.log("Adding new message to conversations:", formattedMessage);
+            console.log("✅ Adding new message to conversations:", formattedMessage);
 
             return {
               ...prev,
@@ -537,9 +553,19 @@ export default function SupportEmployeeDashboard() {
           table: "ticket_conversations",
         },
         (payload) => {
-          if (!isSubscribed) return;
+          console.log("📝 Raw UPDATE event received:", payload);
+          
+          if (!isSubscribed) {
+            console.log("⚠️ Subscription not active, ignoring update");
+            return;
+          }
           
           const updatedMessage = payload.new;
+          if (!updatedMessage) {
+            console.error("❌ No message data in update payload");
+            return;
+          }
+          
           const ticketId = updatedMessage.ticket_id;
           
           console.log("Conversation message updated (real-time):", {
@@ -550,11 +576,15 @@ export default function SupportEmployeeDashboard() {
           // Update the specific message in conversations
           setConversations((prev) => {
             const ticketConversations = prev[ticketId] || [];
-            if (!ticketConversations.length) return prev;
+            if (!ticketConversations.length) {
+              console.log(`⚠️ No conversations found for ticket ${ticketId}, skipping update`);
+              return prev;
+            }
 
             const updatedConversations = ticketConversations.map((msg) => {
               // Match by timestamp (created_at) since we don't store message ID
               if (msg.timestamp === updatedMessage.created_at) {
+                console.log("✅ Updating message in conversations");
                 return {
                   ...msg,
                   message: updatedMessage.message,
@@ -571,12 +601,24 @@ export default function SupportEmployeeDashboard() {
           });
         }
       )
-      .subscribe((status) => {
-        console.log("Conversations subscription status:", status);
+      .subscribe((status, err) => {
+        console.log("🔔 Conversations subscription status:", status, err);
         if (status === "SUBSCRIBED") {
           console.log("✅ Successfully subscribed to ticket_conversations real-time updates");
+          console.log("📋 Channel name:", `ticket-conversations-${user.user_id}-${Date.now()}`);
+          console.log("🧪 To test: Send a message from another window and check console logs");
         } else if (status === "CHANNEL_ERROR") {
-          console.error("❌ Error subscribing to ticket_conversations");
+          console.error("❌ Error subscribing to ticket_conversations:", err);
+          console.error("💡 Troubleshooting steps:");
+          console.error("   1. Run the migration: 011_enable_realtime_conversations.sql");
+          console.error("   2. Check Supabase Dashboard > Database > Replication");
+          console.error("   3. Verify ticket_conversations table is enabled for real-time");
+        } else if (status === "TIMED_OUT") {
+          console.error("⏱️ Subscription timed out - check network connection");
+        } else if (status === "CLOSED") {
+          console.warn("⚠️ Subscription closed");
+        } else {
+          console.warn("⚠️ Unknown subscription status:", status);
         }
       });
 

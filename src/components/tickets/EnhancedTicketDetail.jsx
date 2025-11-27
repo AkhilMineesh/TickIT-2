@@ -335,10 +335,28 @@ export default function EnhancedTicketDetail({
         },
         (payload) => {
           const newConv = payload.new;
+          
+          console.log("New conversation message received (real-time) in EnhancedTicketDetail:", {
+            ticketId,
+            senderType: newConv.sender_type,
+            messagePreview: newConv.message?.substring(0, 50),
+          });
+
           // Only add if it's not already in conversations (avoid duplicates)
           setConversations((prev) => {
-            const exists = prev.some((c) => c.id === newConv.id);
-            if (exists) return prev;
+            const exists = prev.some(
+              (c) => 
+                c.id === newConv.id || 
+                (c.message === newConv.message && 
+                 c.senderId === newConv.sender_id &&
+                 c.timestamp === newConv.created_at)
+            );
+            if (exists) {
+              console.log("Duplicate message detected, skipping");
+              return prev;
+            }
+            
+            console.log("Adding new message to conversations");
             return [
               ...prev,
               {
@@ -359,9 +377,50 @@ export default function EnhancedTicketDetail({
           });
         }
       )
-      .subscribe();
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "ticket_conversations",
+          filter: `ticket_id=eq.${ticketId} AND ticket_type=eq.${ticketType}`,
+        },
+        (payload) => {
+          const updatedConv = payload.new;
+          
+          console.log("Conversation message updated (real-time) in EnhancedTicketDetail:", {
+            messageId: updatedConv.id,
+          });
+
+          // Update the specific message in conversations
+          setConversations((prev) => {
+            const updated = prev.map((c) => {
+              if (c.id === updatedConv.id) {
+                return {
+                  ...c,
+                  message: updatedConv.message,
+                  messageType: updatedConv.message_type,
+                  isEdited: updatedConv.is_edited,
+                  editedAt: updatedConv.edited_at,
+                };
+              }
+              return c;
+            });
+            return updated;
+          });
+        }
+      )
+      .subscribe((status) => {
+        console.log("Conversations subscription status in EnhancedTicketDetail:", status);
+        if (status === "SUBSCRIBED") {
+          console.log("✅ Successfully subscribed to ticket_conversations real-time updates");
+        } else if (status === "CHANNEL_ERROR") {
+          console.error("❌ Error subscribing to ticket_conversations");
+        }
+      });
 
     return () => {
+      console.log("Cleaning up conversation subscription");
       supabase.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
