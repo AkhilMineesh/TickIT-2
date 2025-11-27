@@ -21,7 +21,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/lib/supabaseClient";
 import { storeUser } from "@/lib/auth";
-import { BorderBeam } from "@/components/ui/border-beam";
 
 export function LoginForm({ className, ...props }) {
   const router = useRouter();
@@ -133,27 +132,16 @@ export function LoginForm({ className, ...props }) {
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card className="relative bg-black/50 border-gray-800 overflow-hidden">
-        <BorderBeam
-          size={100}
-          duration={8}
-          colorFrom="#3b82f6"
-          colorTo="#8b5cf6"
-          borderWidth={2}
-        />
+      <Card>
         <CardHeader>
-          <CardTitle className="text-white">Login to your account</CardTitle>
-          <CardDescription className="text-gray-400">
-            Enter your email below to login to your account
-          </CardDescription>
+          <CardTitle>Welcome back</CardTitle>
+          <CardDescription>Sign in to your account to continue</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit}>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="email" className="text-white">
-                  Email
-                </FieldLabel>
+                <FieldLabel htmlFor="email">Email</FieldLabel>
                 <Input
                   id="email"
                   name="email"
@@ -162,17 +150,14 @@ export function LoginForm({ className, ...props }) {
                   required
                   value={formData.email}
                   onChange={handleChange}
-                  className="bg-black/50 border-gray-700 text-white placeholder:text-gray-500"
                 />
               </Field>
               <Field>
                 <div className="flex items-center">
-                  <FieldLabel htmlFor="password" className="text-white">
-                    Password
-                  </FieldLabel>
+                  <FieldLabel htmlFor="password">Password</FieldLabel>
                   <a
                     href="#"
-                    className="ml-auto inline-block text-sm text-gray-400 underline-offset-4 hover:text-gray-300 hover:underline"
+                    className="ml-auto inline-block text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                   >
                     Forgot your password?
                   </a>
@@ -185,12 +170,12 @@ export function LoginForm({ className, ...props }) {
                     required
                     value={formData.password}
                     onChange={handleChange}
-                    className="bg-black/50 border-gray-700 text-white pr-10"
+                    className="pr-10"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors focus:outline-none"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
                     aria-label={
                       showPassword ? "Hide password" : "Show password"
                     }
@@ -210,7 +195,7 @@ export function LoginForm({ className, ...props }) {
               )}
               {statusMessage && (
                 <Field>
-                  <div className="rounded-lg border border-dashed border-gray-700 bg-gray-900/50 px-4 py-3 text-sm text-gray-300">
+                  <div className="rounded-lg border border-dashed border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
                     {statusMessage}
                   </div>
                 </Field>
@@ -225,13 +210,13 @@ export function LoginForm({ className, ...props }) {
                 </Button>
               </Field>
               <Field>
-                <label className="inline-flex items-center gap-2 text-sm text-gray-400">
+                <label className="inline-flex items-center gap-2 text-sm text-muted-foreground">
                   <input
                     type="checkbox"
                     name="rememberMe"
                     checked={formData.rememberMe}
                     onChange={handleChange}
-                    className="h-4 w-4 rounded border-gray-600 bg-black text-blue-600 focus:ring-blue-500"
+                    className="h-4 w-4 rounded border-input bg-background text-primary focus:ring-ring"
                   />
                   Remember this device
                 </label>
