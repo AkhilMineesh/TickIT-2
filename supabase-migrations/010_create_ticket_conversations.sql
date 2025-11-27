@@ -293,3 +293,7 @@ COMMENT ON COLUMN ticket_conversations.sender_type IS 'Type of sender: requester
 COMMENT ON COLUMN ticket_resolution_summaries.resolution_steps IS 'JSONB array of resolution steps: [{"step": 1, "description": "...", "action_taken": "..."}]';
 COMMENT ON COLUMN ticket_resolution_summaries.ai_confidence_score IS 'AI confidence score for the generated summary (0.00-1.00)';
 
+-- Enable real-time for ticket_conversations table
+ALTER TABLE ticket_conversations REPLICA IDENTITY FULL;
+ALTER PUBLICATION supabase_realtime ADD TABLE ticket_conversations;
+
