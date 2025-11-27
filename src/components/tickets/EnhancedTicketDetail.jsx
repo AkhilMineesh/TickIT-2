@@ -1337,22 +1337,22 @@ export default function EnhancedTicketDetail({
                                 {/* Message Bubble */}
                                 <div
                                   className={`flex gap-3 ${
-                                    isTeam ? "justify-start" : "justify-end"
+                                    isTeam ? "justify-end" : "justify-start"
                                   }`}
                                 >
-                                  {isTeam && (
+                                  {!isTeam && (
                                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                                       <User className="w-4 h-4 text-primary" />
                                     </div>
                                   )}
                                   <div
                                     className={`flex flex-col max-w-[70%] ${
-                                      isTeam ? "items-start" : "items-end"
+                                      isTeam ? "items-end" : "items-start"
                                     }`}
                                   >
                                     <div
                                       className={`flex items-center gap-2 mb-1 px-1 ${
-                                        isTeam ? "" : "flex-row-reverse"
+                                        isTeam ? "flex-row-reverse" : ""
                                       }`}
                                     >
                                       <span className="text-xs font-medium text-foreground">
@@ -1373,8 +1373,8 @@ export default function EnhancedTicketDetail({
                                     <div
                                       className={`rounded-2xl px-4 py-2.5 shadow-sm ${
                                         isTeam
-                                          ? "bg-background text-foreground border border-border rounded-tl-sm"
-                                          : "bg-primary text-primary-foreground rounded-tr-sm"
+                                          ? "bg-primary text-primary-foreground rounded-tr-sm"
+                                          : "bg-background text-foreground border border-border rounded-tl-sm"
                                       }`}
                                     >
                                       <p className="text-sm whitespace-pre-wrap leading-relaxed">
@@ -1382,7 +1382,7 @@ export default function EnhancedTicketDetail({
                                       </p>
                                     </div>
                                   </div>
-                                  {!isTeam && (
+                                  {isTeam && (
                                     <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
                                       <User className="w-4 h-4 text-primary" />
                                     </div>

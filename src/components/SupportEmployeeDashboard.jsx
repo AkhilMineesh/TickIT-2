@@ -14,6 +14,7 @@ import {
   Clock,
   Activity,
   X,
+  Trash2,
   BookCopy,
   RefreshCw,
   AlertTriangle,
@@ -28,6 +29,8 @@ import {
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
 import NotificationBell from "./NotificationBell";
+import ResolutionFormModal from "./tickets/ResolutionFormModal";
+import CreateKBFromTicketModal from "./tickets/CreateKBFromTicketModal";
 import {
   Card,
   CardContent,
@@ -118,6 +121,11 @@ export default function SupportEmployeeDashboard() {
     useState(null); // Ticket ID for full screen conversation
   const isFetchingRef = useRef(false); // Prevent concurrent fetches
   const lastFetchTimeRef = useRef(0); // Track last fetch time to debounce
+  const [showResolutionModal, setShowResolutionModal] = useState(false); // Show resolution modal
+  const [showKBModal, setShowKBModal] = useState(false); // Show KB creation modal
+  const [currentTicketForResolution, setCurrentTicketForResolution] = useState(null); // Ticket being resolved
+  const [aiGeneratedSummary, setAiGeneratedSummary] = useState(null); // AI-generated resolution summary
+  const [aiResolutionSteps, setAiResolutionSteps] = useState(null); // AI-extracted resolution steps
 
   useEffect(() => {
     if (openTabs.length === 0) {
@@ -128,6 +136,30 @@ export default function SupportEmployeeDashboard() {
       setActiveTabId(openTabs[openTabs.length - 1].id);
     }
   }, [openTabs, activeTabId]);
+
+  // Sync openTabs with myTickets after tickets are fetched (but preserve manual updates)
+  useEffect(() => {
+    if (myTickets.length > 0 && openTabs.length > 0) {
+      setOpenTabs((prev) =>
+        prev.map((tab) => {
+          const updatedTicket = myTickets.find((t) => t.id === tab.id);
+          if (updatedTicket) {
+            // Merge: keep any manually set fields (like resolution_notes) but update others
+            return {
+              ...tab,
+              ticket: {
+                ...updatedTicket,
+                // Preserve resolution_notes if it exists in tab.ticket but not in updatedTicket
+                resolution_notes: tab.ticket?.resolution_notes || updatedTicket.resolution_notes,
+                resolution: tab.ticket?.resolution || updatedTicket.resolution,
+              },
+            };
+          }
+          return tab;
+        })
+      );
+    }
+  }, [myTickets]);
 
   // Handle client-side only operations
   useEffect(() => {
@@ -1143,38 +1175,76 @@ export default function SupportEmployeeDashboard() {
             </div>
           </div>
 
-          {/* Suggested Actions Section (for team members) */}
-          {user &&
-            suggestedActions[ticket.id] &&
-            suggestedActions[ticket.id].length > 0 && (
-              <div className="mb-2 p-2 bg-muted/50 rounded-lg border border-border shrink-0">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <AlertCircle className="w-3.5 h-3.5 text-primary" />
-                  <h4 className="text-xs font-semibold text-foreground">
-                    Suggested Actions
-                  </h4>
-                </div>
-                <div className="space-y-1.5">
-                  {suggestedActions[ticket.id].map((action, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-start gap-2 p-1.5 bg-background rounded border border-border"
-                    >
-                      <span className="text-xs font-medium text-primary shrink-0 mt-0.5">
-                        {idx + 1}.
-                      </span>
-                      <span className="text-xs text-foreground">{action}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
           {/* Chat Container */}
-          <div className="flex-1 flex flex-col border border-border rounded-lg bg-card overflow-hidden min-h-0">
-            {/* Messages Area */}
+          <div className="flex-1 flex flex-col border border-border rounded-lg bg-card overflow-hidden min-h-0 relative">
+            {/* Suggested Actions Section (overlay at top, doesn't shrink chat) */}
+            {user &&
+              suggestedActions[ticket.id] &&
+              suggestedActions[ticket.id].length > 0 && (
+                <div className="absolute top-0 left-0 right-0 z-10 max-h-[30%] overflow-y-auto p-2 bg-muted/95 backdrop-blur-sm border-b border-border rounded-t-lg">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="w-3.5 h-3.5 text-primary" />
+                      <h4 className="text-xs font-semibold text-foreground">
+                        Suggested Actions
+                      </h4>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    {suggestedActions[ticket.id].map((action, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-start gap-2 p-1.5 bg-background rounded border border-border group"
+                      >
+                        <span className="text-xs font-medium text-primary shrink-0 mt-0.5">
+                          {idx + 1}.
+                        </span>
+                        <span className="text-xs text-foreground flex-1">{action}</span>
+                        <button
+                          onClick={async () => {
+                            // Remove from UI state
+                            setSuggestedActions((prev) => {
+                              const ticketActions = prev[ticket.id] || [];
+                              const removedAction = ticketActions[idx];
+                              const updated = ticketActions.filter((_, i) => i !== idx);
+                              
+                              // Also remove from database if it exists
+                              const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
+                              supabase
+                                .from('ticket_suggested_actions')
+                                .delete()
+                                .eq('ticket_id', ticket.id)
+                                .eq('ticket_type', ticketType)
+                                .eq('action_text', removedAction)
+                                .catch((err) => {
+                                  console.error('Error removing suggested action from database:', err);
+                                });
+                              
+                              return {
+                                ...prev,
+                                [ticket.id]: updated.length > 0 ? updated : undefined,
+                              };
+                            });
+                          }}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 hover:bg-destructive/10 rounded text-destructive hover:text-destructive shrink-0"
+                          title="Remove action"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            {/* Messages Area - Add padding top if suggested actions exist */}
             <div 
-              className="flex-1 overflow-y-auto p-3 space-y-3 bg-muted/30 min-h-0"
+              className={`flex-1 overflow-y-auto p-3 space-y-3 bg-muted/30 min-h-0 ${
+                user &&
+                suggestedActions[ticket.id] &&
+                suggestedActions[ticket.id].length > 0
+                  ? "pt-20"
+                  : ""
+              }`}
               data-conversation-container
             >
               {conversations[ticket.id] &&
@@ -1541,6 +1611,7 @@ export default function SupportEmployeeDashboard() {
     return actions;
   };
 
+  // Generate AI summary and open resolution modal
   const handleResolveTicket = async (ticket) => {
     if (!ticket || !user || resolving) return;
 
@@ -1551,6 +1622,7 @@ export default function SupportEmployeeDashboard() {
     }
 
     setResolving(true);
+    setCurrentTicketForResolution(ticket);
 
     try {
       // Build conversation context for AI summarization
@@ -1572,195 +1644,271 @@ Suggested Actions:
 ${(suggestedActions[ticket.id] || []).join("\n")}
 `;
 
-      // Call AI to summarize and create resolution steps
-      const response = await fetch("/api/chatreq", {
+      // Call dedicated API endpoint for resolution summarization
+      // This bypasses the pipeline and avoids KB/vector search
+      const response = await fetch("/api/tickets/summarize-resolution", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          message: `Summarize the following ticket resolution conversation and convert it into structured resolution steps suitable for a Knowledge Base article:\n\n${ticketContext}\n\nPlease provide:\n1. A clear title for the KB article\n2. A brief summary\n3. Detailed step-by-step resolution instructions\n4. Relevant category and tags\nFormat the response as JSON with: title, summary, content (markdown formatted steps), category, tags (array)`,
-          source: "support_dashboard",
+          ticketContext: ticketContext,
         }),
       });
 
       if (!response.ok) {
-        throw new Error("Failed to generate resolution summary");
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(
+          errorData.error || "Failed to generate resolution summary"
+        );
       }
 
       const aiResponse = await response.json();
-      let resolutionData;
+      let resolutionData = null;
 
       // Parse AI response (could be JSON or text)
       try {
-        if (typeof aiResponse.response === "string") {
-          // Try to extract JSON from response
-          const jsonMatch = aiResponse.response.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
+        const responseText = aiResponse.response || "";
+
+        if (!responseText || typeof responseText !== "string") {
+          throw new Error("Empty or invalid AI response");
+        }
+
+        // Try to extract JSON from response
+        const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          try {
             resolutionData = JSON.parse(jsonMatch[0]);
-          } else {
-            // If no JSON, create structure from text
+            // Validate that resolutionData is an object
+            if (typeof resolutionData !== "object" || resolutionData === null) {
+              throw new Error("Parsed data is not an object");
+            }
+          } catch (parseErr) {
+            console.error("Error parsing JSON from AI response:", parseErr);
+            // If JSON parse fails, create structure from text
             resolutionData = {
-              title: `Resolution: ${ticket.name || ticket.title}`,
-              summary: aiResponse.response.substring(0, 200),
-              content: aiResponse.response,
-              category: ticket.itilcategory_label || "General",
-              tags: [ticket.requesttypes_label || "Support"].filter(Boolean),
+              summary: responseText.substring(0, 500),
+              resolution_steps: [
+                {
+                  step: 1,
+                  description: "Resolution completed",
+                  action_taken: responseText,
+                },
+              ],
+              root_cause: "See conversation history",
+              key_findings: [],
             };
           }
         } else {
-          resolutionData = aiResponse.response;
+          // If no JSON, create structure from text
+          resolutionData = {
+            summary: responseText.substring(0, 500),
+            resolution_steps: [
+              {
+                step: 1,
+                description: "Resolution completed",
+                action_taken: responseText,
+              },
+            ],
+            root_cause: "See conversation history",
+            key_findings: [],
+          };
         }
       } catch (parseError) {
         console.error("Error parsing AI response:", parseError);
         // Fallback structure
         resolutionData = {
-          title: `Resolution: ${ticket.name || ticket.title}`,
-          summary: "Ticket resolution steps",
-          content: conversationText,
-          category: ticket.itilcategory_label || "General",
-          tags: [ticket.requesttypes_label || "Support"].filter(Boolean),
+          summary: "Ticket resolution steps - please edit as needed",
+          resolution_steps: [
+            {
+              step: 1,
+              description: "Review conversation history",
+              action_taken: conversationText.substring(0, 200),
+            },
+          ],
+          root_cause: "See conversation history",
+          key_findings: [],
         };
       }
 
-      // Create Knowledge Base article
-      const kbResponse = await fetch(
-        "/api/knowledge-base/articles/from-ticket",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
+      // Ensure resolutionData exists and is an object
+      if (!resolutionData || typeof resolutionData !== "object") {
+        resolutionData = {
+          summary: conversationText.substring(0, 500),
+          resolution_steps: [
+            {
+              step: 1,
+              description: "Resolution completed",
+              action_taken: conversationText,
+            },
+          ],
+          root_cause: "See conversation history",
+          key_findings: [],
+        };
+      }
+
+      // Ensure resolution_steps exists and is an array
+      if (!resolutionData.resolution_steps || !Array.isArray(resolutionData.resolution_steps)) {
+        resolutionData.resolution_steps = [
+          {
+            step: 1,
+            description: resolutionData.summary || "Resolution completed",
+            action_taken: conversationText,
           },
-          body: JSON.stringify({
-            title:
-              resolutionData.title ||
-              `Resolution: ${ticket.name || ticket.title}`,
-            content: resolutionData.content || conversationText,
-            summary:
-              resolutionData.summary || "Resolution steps for this ticket",
-            category:
-              resolutionData.category || ticket.itilcategory_label || "General",
-            tags:
-              resolutionData.tags ||
-              [ticket.requesttypes_label || "Support"].filter(Boolean),
-            status: "published",
-          }),
-        }
-      );
-
-      if (!kbResponse.ok) {
-        const errorData = await kbResponse.json();
-        throw new Error(
-          errorData.error || "Failed to create Knowledge Base article"
-        );
+        ];
       }
 
-      const kbData = await kbResponse.json();
-
-      // Determine ticket type
-      const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
-
-      // Parse resolution steps from content (extract steps from markdown or plain text)
-      const resolutionSteps = [];
-      const contentLines = (resolutionData.content || conversationText).split('\n');
-      let currentStep = null;
-      
-      contentLines.forEach((line) => {
-        const stepMatch = line.match(/^(\d+)[\.\)]\s*(.+)/);
-        if (stepMatch) {
-          if (currentStep) resolutionSteps.push(currentStep);
-          currentStep = {
-            step: parseInt(stepMatch[1]),
-            description: stepMatch[2].trim(),
-            action_taken: stepMatch[2].trim(),
-          };
-        } else if (currentStep && line.trim()) {
-          currentStep.action_taken += ' ' + line.trim();
-        }
-      });
-      if (currentStep) resolutionSteps.push(currentStep);
-
-      // If no structured steps found, create one from the summary
-      if (resolutionSteps.length === 0) {
-        resolutionSteps.push({
-          step: 1,
-          description: resolutionData.summary || "Resolution completed",
-          action_taken: resolutionData.content || conversationText,
-        });
+      // Ensure all required fields exist
+      if (!resolutionData.summary) {
+        resolutionData.summary = conversationText.substring(0, 500);
+      }
+      if (!resolutionData.root_cause) {
+        resolutionData.root_cause = "See conversation history";
+      }
+      if (!resolutionData.key_findings || !Array.isArray(resolutionData.key_findings)) {
+        resolutionData.key_findings = [];
       }
 
-      // Save resolution summary to database
-      try {
-        const { data: resolutionSummary, error: resolutionError } = await supabase
-          .from('ticket_resolution_summaries')
-          .insert({
-            ticket_id: ticket.id,
-            ticket_type: ticketType,
-            conversation_summary: resolutionData.summary || conversationText.substring(0, 500),
-            resolution_steps: resolutionSteps,
-            root_cause: resolutionData.root_cause || "See conversation history",
-            key_findings: resolutionData.tags || [],
-            resolved_by: String(user.user_id),
-            resolved_at: new Date().toISOString(),
-            ai_model: 'gpt-4', // Update based on your API
-            ai_confidence_score: 0.9,
-            status: 'approved',
-          })
-          .select()
-          .single();
+      // Format resolution steps as text for the modal
+      const formattedSteps = resolutionData.resolution_steps && resolutionData.resolution_steps.length > 0
+        ? resolutionData.resolution_steps
+            .map((step, idx) => {
+              const stepNum = step.step || idx + 1;
+              const desc = step.description || step.action_taken || "";
+              const action = step.action_taken || "";
+              return `${stepNum}. ${desc}${action && action !== desc ? `\n   ${action}` : ""}`;
+            })
+            .join("\n\n")
+        : resolutionData.summary || conversationText;
 
-        if (!resolutionError && resolutionSummary && kbData?.article?.id) {
-          // Link KB article to resolution
-          await supabase
-            .from('kb_articles_from_resolutions')
-            .insert({
-              kb_article_id: kbData.article.id,
-              resolution_summary_id: resolutionSummary.id,
-              ticket_id: ticket.id,
-              ticket_type: ticketType,
-              created_by: String(user.user_id),
-              auto_generated: true,
-            });
-        }
-      } catch (error) {
-        console.error('Error saving resolution summary:', error);
-        // Continue even if saving summary fails
-      }
+      // Set AI-generated data
+      setAiGeneratedSummary(formattedSteps);
+      setAiResolutionSteps(resolutionData.resolution_steps || []);
 
-      // Update ticket status to solved
-      try {
-        await fetch("/api/tickets/update-status", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            ticketId: ticket.id,
-            status: 5, // Solved
-            source: ticket.requesttypes_label || "glpi",
-          }),
-        });
-      } catch (statusError) {
-        console.error("Error updating ticket status:", statusError);
-        // Don't fail the whole process if status update fails
-      }
-
-      // Show success message
-      alert(
-        `Ticket resolved successfully! Knowledge Base article created: "${
-          kbData.article?.title || "Resolution Article"
-        }"`
-      );
-
-      // Refresh tickets to reflect status change
-      await fetchTickets();
+      // Open resolution modal with AI-generated summary
+      setShowResolutionModal(true);
     } catch (error) {
-      console.error("Error resolving ticket:", error);
-      alert(`Error resolving ticket: ${error.message}`);
+      console.error("Error generating resolution summary:", error);
+      alert(`Error generating resolution summary: ${error.message}`);
+      // Still open modal with empty summary so user can manually enter
+      setAiGeneratedSummary("");
+      setAiResolutionSteps([]);
+      setShowResolutionModal(true);
     } finally {
       setResolving(false);
     }
   };
+
+  // Handle resolution modal success
+  const handleResolutionSuccess = useCallback(async (updatedTicket, createKB, resolutionNotes) => {
+    setShowResolutionModal(false);
+
+    // Save resolution summary to database if we have AI data
+    if (currentTicketForResolution && aiResolutionSteps && user) {
+      try {
+        const ticketType = currentTicketForResolution.requesttypes_id === 9 ? 'sap' : 'glpi';
+        await supabase
+          .from('ticket_resolution_summaries')
+          .insert({
+            ticket_id: currentTicketForResolution.id,
+            ticket_type: ticketType,
+            conversation_summary: aiGeneratedSummary || resolutionNotes || '',
+            resolution_steps: aiResolutionSteps,
+            root_cause: "See conversation history",
+            key_findings: [],
+            resolved_by: String(user.user_id),
+            resolved_at: new Date().toISOString(),
+            ai_model: 'gpt-4',
+            ai_confidence_score: 0.9,
+            status: 'approved',
+          });
+      } catch (error) {
+        console.error('Error saving resolution summary:', error);
+      }
+    }
+
+    // Update the ticket in openTabs immediately with resolved status
+    const resolvedTicketId = currentTicketForResolution?.id || updatedTicket?.id;
+    if (resolvedTicketId) {
+      setOpenTabs((prev) =>
+        prev.map((tab) => {
+          if (tab.id === resolvedTicketId) {
+            return {
+              ...tab,
+              ticket: {
+                ...tab.ticket,
+                ...updatedTicket,
+                status: "Solved",
+                status_id: 5,
+                status_label: "Solved",
+                resolution_notes: resolutionNotes || updatedTicket.resolution_notes,
+                resolution: resolutionNotes || updatedTicket.resolution,
+              },
+            };
+          }
+          return tab;
+        })
+      );
+    }
+
+    // Preserve ticket and AI data before fetchTickets (in case it affects state)
+    const preservedTicket = currentTicketForResolution;
+    const preservedSummary = aiGeneratedSummary;
+    const preservedSteps = aiResolutionSteps;
+    const shouldOpenKB = createKB && preservedTicket;
+
+    // Refresh tickets to reflect status change
+    await fetchTickets();
+
+    // If user checked "Create Knowledge Base", open KB modal
+    // Use preserved values to ensure they're available
+    if (shouldOpenKB) {
+      // Use the updated ticket with preserved resolution data
+      const ticketForKB = {
+        ...preservedTicket,
+        ...updatedTicket,
+        status: "Solved",
+        status_id: 5,
+        status_label: "Solved",
+        resolution_notes: resolutionNotes || updatedTicket.resolution_notes,
+        resolution: resolutionNotes || updatedTicket.resolution,
+      };
+      setCurrentTicketForResolution(ticketForKB);
+      setAiGeneratedSummary(preservedSummary);
+      setAiResolutionSteps(preservedSteps);
+      // Use setTimeout to ensure resolution modal is fully closed before opening KB modal
+      setTimeout(() => {
+        setShowKBModal(true);
+      }, 100);
+    } else {
+      // Reset state only if not creating KB
+      setCurrentTicketForResolution(null);
+      setAiGeneratedSummary(null);
+      setAiResolutionSteps(null);
+    }
+  }, [currentTicketForResolution, aiGeneratedSummary, aiResolutionSteps, user, fetchTickets]);
+
+  // Handle KB creation callback from resolution modal
+  const handleCreateKB = useCallback((resolvedTicket, resolutionNotes) => {
+    // This is called from ResolutionFormModal when checkbox is checked
+    // We'll handle opening KB modal in handleResolutionSuccess instead
+  }, []);
+
+  // Handle KB modal close
+  const handleKBModalClose = useCallback(() => {
+    setShowKBModal(false);
+    setCurrentTicketForResolution(null);
+    setAiGeneratedSummary(null);
+    setAiResolutionSteps(null);
+  }, []);
+
+  // Handle KB creation success
+  const handleKBSuccess = useCallback(() => {
+    setShowKBModal(false);
+    setCurrentTicketForResolution(null);
+    setAiGeneratedSummary(null);
+    setAiResolutionSteps(null);
+  }, []);
 
   // Auto-scroll to bottom when conversations change
   useEffect(() => {
@@ -2245,29 +2393,60 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                     </button>
                   </div>
 
-                  {/* Suggested Actions */}
+                  {/* Suggested Actions - Overlay style */}
                   {user &&
                     suggestedActions[ticket.id] &&
                     suggestedActions[ticket.id].length > 0 && (
-                      <div className="border-b border-border p-4 bg-muted/50">
+                      <div className="border-b border-border p-4 bg-muted/50 relative">
                         <div className="flex items-center gap-2 mb-2">
                           <AlertCircle className="w-4 h-4 text-primary" />
                           <h4 className="text-sm font-semibold text-foreground">
                             Suggested Actions
                           </h4>
                         </div>
-                        <div className="space-y-2">
+                        <div className="space-y-2 max-h-[200px] overflow-y-auto">
                           {suggestedActions[ticket.id].map((action, idx) => (
                             <div
                               key={idx}
-                              className="flex items-start gap-2 p-2 bg-background rounded border border-border"
+                              className="flex items-start gap-2 p-2 bg-background rounded border border-border group"
                             >
                               <span className="text-sm font-medium text-primary shrink-0 mt-0.5">
                                 {idx + 1}.
                               </span>
-                              <span className="text-sm text-foreground">
+                              <span className="text-sm text-foreground flex-1">
                                 {action}
                               </span>
+                              <button
+                                onClick={async () => {
+                                  // Remove from UI state
+                                  setSuggestedActions((prev) => {
+                                    const ticketActions = prev[ticket.id] || [];
+                                    const removedAction = ticketActions[idx];
+                                    const updated = ticketActions.filter((_, i) => i !== idx);
+                                    
+                                    // Also remove from database if it exists
+                                    const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
+                                    supabase
+                                      .from('ticket_suggested_actions')
+                                      .delete()
+                                      .eq('ticket_id', ticket.id)
+                                      .eq('ticket_type', ticketType)
+                                      .eq('action_text', removedAction)
+                                      .catch((err) => {
+                                        console.error('Error removing suggested action from database:', err);
+                                      });
+                                    
+                                    return {
+                                      ...prev,
+                                      [ticket.id]: updated.length > 0 ? updated : undefined,
+                                    };
+                                  });
+                                }}
+                                className="opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-destructive/10 rounded text-destructive hover:text-destructive shrink-0"
+                                title="Remove action"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
                             </div>
                           ))}
                         </div>
@@ -2442,6 +2621,37 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
             );
           })()}
       </AnimatePresence>
+
+      {/* Resolution Form Modal */}
+      {showResolutionModal && currentTicketForResolution && (
+        <ResolutionFormModal
+          ticket={currentTicketForResolution}
+          isOpen={showResolutionModal}
+          onClose={() => {
+            setShowResolutionModal(false);
+            setCurrentTicketForResolution(null);
+            setAiGeneratedSummary(null);
+            setAiResolutionSteps(null);
+          }}
+          onSuccess={handleResolutionSuccess}
+          onCreateKB={handleCreateKB}
+          ticketSource={currentTicketForResolution.requesttypes_label || "glpi"}
+          initialResolutionNotes={aiGeneratedSummary || ""}
+        />
+      )}
+
+      {/* KB Creation Modal */}
+      {showKBModal && currentTicketForResolution && (
+        <CreateKBFromTicketModal
+          ticketId={currentTicketForResolution.id}
+          isOpen={showKBModal}
+          onClose={handleKBModalClose}
+          onSuccess={handleKBSuccess}
+          ticketSource={currentTicketForResolution.requesttypes_label || "glpi"}
+          ticketData={currentTicketForResolution}
+          resolutionSteps={aiResolutionSteps || aiGeneratedSummary || ""}
+        />
+      )}
     </>
   );
 }
