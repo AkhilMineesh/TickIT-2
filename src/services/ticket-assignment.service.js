@@ -51,7 +51,7 @@ class TicketAssignmentService {
           );
           return await this.assignTicketToSpecificMember(
             ticketId,
-            teamHead.glpi_user_id || teamHead.user_id,
+            teamHead.user_id,
             "system_assign",
             "No available members, assigned to team head (support employee)"
           );
@@ -69,7 +69,8 @@ class TicketAssignmentService {
       // Assign ticket to this member
       // Use userId from member object (set in getLeastBusyMember)
       // This ensures we use the correct user_id for support employees only
-      const userId = member.userId || member.glpi_user_id || member.user_id;
+      // The _users_id_assign column references users.user_id, not glpi_id
+      const userId = member.userId || member.user_id;
 
       // Double-check: verify this is a support employee, not an admin
       if (member.role !== "support employee") {
@@ -262,7 +263,7 @@ class TicketAssignmentService {
       // Get team head
       const { data: teamHead, error: headError } = await supabase
         .from("users")
-        .select("user_id, glpi_user_id, full_name")
+        .select("user_id, glpi_id, full_name")
         .eq("team_id", teamId)
         .eq("is_team_head", true)
         .maybeSingle();
@@ -272,7 +273,9 @@ class TicketAssignmentService {
       }
 
       // Assign to team head
-      const headUserId = teamHead.glpi_user_id || teamHead.user_id;
+      // Always use user_id for assignment (not glpi_id)
+      // The _users_id_assign column references users.user_id
+      const headUserId = teamHead.user_id;
       return await this.assignTicketToSpecificMember(
         ticketId,
         headUserId,

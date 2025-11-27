@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
 import {
   Ticket,
@@ -23,20 +23,30 @@ import {
   MessageSquare,
   Globe,
   Send,
+  Maximize2,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
 import NotificationBell from "./NotificationBell";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "./ui/chart";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "./ui/chart";
 import EnhancedTicketDetail from "./tickets/EnhancedTicketDetail";
 import { SupportSidebar } from "./SupportSidebar";
 import { SidebarProvider, SidebarInset } from "./ui/sidebar";
@@ -65,7 +75,14 @@ const COLORS = {
   closed: "#6b7280",
 };
 
-const CHART_COLORS = ["#3b82f6", "#f59e0b", "#f97316", "#10b981", "#6b7280", "#8b5cf6"];
+const CHART_COLORS = [
+  "#3b82f6",
+  "#f59e0b",
+  "#f97316",
+  "#10b981",
+  "#6b7280",
+  "#8b5cf6",
+];
 
 const gridStyle = {
   gridTemplateColumns: "35% 65%",
@@ -86,10 +103,14 @@ export default function SupportEmployeeDashboard() {
   const [mounted, setMounted] = useState(false);
   const [trendMode, setTrendMode] = useState("activity");
   const [conversations, setConversations] = useState({}); // Store conversations by ticket ID
-  const [newMessage, setNewMessage] = useState("");
+  const [newMessages, setNewMessages] = useState({}); // Store message input by ticket ID
   const [sendingMessage, setSendingMessage] = useState(false);
+  const inputRefs = useRef({}); // Store refs by ticket ID
   const [suggestedActions, setSuggestedActions] = useState({}); // Store suggested actions by ticket ID
   const [resolving, setResolving] = useState(false);
+  const [slaDeadlines, setSlaDeadlines] = useState({}); // Store SLA deadlines by ticket ID
+  const [showFullScreenConversation, setShowFullScreenConversation] =
+    useState(null); // Ticket ID for full screen conversation
 
   useEffect(() => {
     if (openTabs.length === 0) {
@@ -442,7 +463,10 @@ export default function SupportEmployeeDashboard() {
       });
 
       return {
-        date: new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        date: new Date(date).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+        }),
         new: dayTickets.filter((t) => t.status_id === 1).length,
         processing: dayTickets.filter((t) => t.status_id === 2).length,
         pending: dayTickets.filter((t) => t.status_id === 4).length,
@@ -456,7 +480,11 @@ export default function SupportEmployeeDashboard() {
     const total = myTickets.length || 1;
     return [
       { subject: "New", A: (stats.new / total) * 100, fullMark: 100 },
-      { subject: "Processing", A: (stats.processing / total) * 100, fullMark: 100 },
+      {
+        subject: "Processing",
+        A: (stats.processing / total) * 100,
+        fullMark: 100,
+      },
       { subject: "Pending", A: (stats.pending / total) * 100, fullMark: 100 },
       { subject: "Solved", A: (stats.solved / total) * 100, fullMark: 100 },
       { subject: "Closed", A: (stats.closed / total) * 100, fullMark: 100 },
@@ -490,7 +518,11 @@ export default function SupportEmployeeDashboard() {
   const statusChartData = useMemo(() => {
     return [
       { subject: "New", value: stats.new, color: COLORS.new },
-      { subject: "Processing", value: stats.processing, color: COLORS.processing },
+      {
+        subject: "Processing",
+        value: stats.processing,
+        color: COLORS.processing,
+      },
       { subject: "Pending", value: stats.pending, color: COLORS.pending },
       { subject: "Solved", value: stats.solved, color: COLORS.solved },
       { subject: "Closed", value: stats.closed, color: COLORS.closed },
@@ -505,19 +537,16 @@ export default function SupportEmployeeDashboard() {
 
   const activeTab = openTabs.find((tab) => tab.id === activeTabId) || null;
 
-  const handleTicketClick = useCallback(
-    (ticket) => {
-      setOpenTabs((prev) => {
-        const alreadyOpen = prev.some((tab) => tab.id === ticket.id);
-        if (alreadyOpen) {
-          return prev;
-        }
-        return [...prev, { id: ticket.id, title: `#${ticket.id}`, ticket }];
-      });
-      setActiveTabId(ticket.id);
-    },
-    []
-  );
+  const handleTicketClick = useCallback((ticket) => {
+    setOpenTabs((prev) => {
+      const alreadyOpen = prev.some((tab) => tab.id === ticket.id);
+      if (alreadyOpen) {
+        return prev;
+      }
+      return [...prev, { id: ticket.id, title: `#${ticket.id}`, ticket }];
+    });
+    setActiveTabId(ticket.id);
+  }, []);
 
   const closeTab = useCallback(
     (ticketId) => {
@@ -542,7 +571,9 @@ export default function SupportEmployeeDashboard() {
       5: "bg-chart-5/10 text-chart-5 border border-chart-5/20", // Solved
       6: "bg-muted text-muted-foreground border border-border", // Closed
     };
-    return colors[statusId] || "bg-muted text-muted-foreground border border-border";
+    return (
+      colors[statusId] || "bg-muted text-muted-foreground border border-border"
+    );
   };
 
   const getStatusIcon = (statusId) => {
@@ -565,7 +596,10 @@ export default function SupportEmployeeDashboard() {
       2: "bg-chart-1/10 text-chart-1 border border-chart-1/20",
       1: "bg-muted text-muted-foreground border border-border",
     };
-    return colors[priorityId] || "bg-muted text-muted-foreground border border-border";
+    return (
+      colors[priorityId] ||
+      "bg-muted text-muted-foreground border border-border"
+    );
   };
 
   const getPriorityLabel = (priorityId) => {
@@ -599,11 +633,71 @@ export default function SupportEmployeeDashboard() {
     return icons[requesttypesId] || Ticket;
   };
 
+  // Fetch SLA deadlines for tickets
+  useEffect(() => {
+    if (!myTickets.length) return;
+
+    const fetchSlaDeadlines = async () => {
+      const ticketIds = myTickets
+        .filter((t) => !t._is_solman && t.id)
+        .map((t) => t.id);
+
+      if (ticketIds.length === 0) return;
+
+      try {
+        const { data, error } = await supabase
+          .from("sla_tracking")
+          .select("ticket_id, resolution_deadline")
+          .in("ticket_id", ticketIds);
+
+        if (!error && data) {
+          const deadlineMap = {};
+          data.forEach((record) => {
+            if (record.resolution_deadline) {
+              deadlineMap[record.ticket_id] = record.resolution_deadline;
+            }
+          });
+          setSlaDeadlines(deadlineMap);
+        }
+      } catch (err) {
+        console.error("Error fetching SLA deadlines:", err);
+      }
+    };
+
+    fetchSlaDeadlines();
+  }, [myTickets]);
+
+  const formatDate = (dateString) => {
+    if (!dateString) return "N/A";
+    try {
+      const date = new Date(dateString);
+      return date.toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return dateString;
+    }
+  };
+
   const InlineTicketDetail = ({ ticket }) => {
     if (!ticket) {
       return null;
     }
 
+    const isResolved = ticket.status_id === 5 || ticket.status_id === 6;
+    const ticketId = ticket.id;
+    const newMessage = newMessages[ticketId] || "";
+    
+    // Use callback ref to maintain focus
+    const inputRefCallback = (node) => {
+      if (node) {
+        inputRefs.current[ticketId] = node;
+      }
+    };
     const StatusIcon = getStatusIcon(ticket.status_id);
     const SourceIcon = getSourceIcon(ticket.requesttypes_id);
     const priorityId = ticket.priority_id || 3;
@@ -614,6 +708,7 @@ export default function SupportEmployeeDashboard() {
     const updated = ticket.updated_at
       ? new Date(ticket.updated_at).toLocaleString()
       : "N/A";
+    const slaDeadline = slaDeadlines[ticket.id];
 
     return (
       <div className="flex h-full flex-col gap-4 overflow-hidden">
@@ -622,15 +717,25 @@ export default function SupportEmployeeDashboard() {
           <div className="border-b border-border pb-4 space-y-3 shrink-0">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">Ticket {ticket.requesttypes_label || "GLPI"}</p>
-                <h2 className="text-xl font-semibold text-foreground line-clamp-2">{ticket.name || ticket.title}</h2>
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                  Ticket {ticket.requesttypes_label || "GLPI"}
+                </p>
+                <h2 className="text-xl font-semibold text-foreground line-clamp-2">
+                  {ticket.name || ticket.title}
+                </h2>
               </div>
               <div className="flex items-center gap-2 text-xs">
-                <Badge variant="outline" className={getStatusColor(ticket.status_id)}>
+                <Badge
+                  variant="outline"
+                  className={getStatusColor(ticket.status_id)}
+                >
                   <StatusIcon className="w-3 h-3" />
                   {ticket.status_label || "Unknown"}
                 </Badge>
-                <Badge variant="outline" className="bg-muted text-muted-foreground border-border">
+                <Badge
+                  variant="outline"
+                  className="bg-muted text-muted-foreground border-border"
+                >
                   <Activity className="w-3 h-3" />
                   {ticket.requesttypes_label || "Source"}
                 </Badge>
@@ -649,19 +754,53 @@ export default function SupportEmployeeDashboard() {
                 <RefreshCw className="w-3 h-3" />
                 Updated: {updated}
               </span>
+              {slaDeadline && !ticket._is_solman && (
+                <span className="inline-flex items-center gap-1 text-primary font-medium">
+                  <Clock className="w-3 h-3" />
+                  SLA Deadline: {formatDate(slaDeadline)}
+                </span>
+              )}
             </div>
           </div>
 
           <div className="space-y-4 flex-1 overflow-y-auto min-h-0">
+            {/* SLA Deadline Section - Prominent Display */}
+            {slaDeadline && !ticket._is_solman && (
+              <section className="space-y-2">
+                <h3 className="text-sm font-semibold text-foreground">
+                  SLA Deadline
+                </h3>
+                <div className="bg-primary/10 border border-primary/20 rounded-lg p-3">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-primary" />
+                    <p className="text-sm font-semibold text-primary">
+                      {formatDate(slaDeadline)}
+                    </p>
+                  </div>
+                </div>
+              </section>
+            )}
+
             <section className="space-y-2">
-              <h3 className="text-sm font-semibold text-foreground">Description</h3>
-              <p className="text-sm leading-relaxed text-muted-foreground">{ticket.content || ticket.description || "No description available."}</p>
+              <h3 className="text-sm font-semibold text-foreground">
+                Description
+              </h3>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {ticket.content ||
+                  ticket.description ||
+                  "No description available."}
+              </p>
             </section>
 
             <section className="space-y-2">
-              <h3 className="text-sm font-semibold text-foreground">Requester</h3>
+              <h3 className="text-sm font-semibold text-foreground">
+                Requester
+              </h3>
               <p className="text-sm text-muted-foreground">
-                {ticket.users?.full_name || ticket.users?.email || ticket._users_requester_label || "Unknown"}
+                {ticket.users?.full_name ||
+                  ticket.users?.email ||
+                  ticket._users_requester_label ||
+                  "Unknown"}
               </p>
             </section>
           </div>
@@ -670,90 +809,128 @@ export default function SupportEmployeeDashboard() {
         {/* Conversation Section - 50% */}
         <div className="border-t border-border pt-3 flex flex-col flex-[0.5] min-h-0 overflow-hidden">
           <div className="flex items-center justify-between mb-2 shrink-0">
-            <h3 className="text-sm font-semibold text-foreground">Conversation</h3>
-            {ticket.status_id !== 5 && ticket.status_id !== 6 && (
+            <h3 className="text-sm font-semibold text-foreground">
+              Conversation
+            </h3>
+            <div className="flex items-center gap-2">
               <Button
-                onClick={() => handleResolveTicket(ticket)}
-                disabled={resolving || (conversations[ticket.id]?.length || 0) === 0}
-                variant="default"
+                onClick={() => setShowFullScreenConversation(ticket.id)}
+                variant="outline"
                 size="sm"
+                className="h-7 px-2 text-xs"
+                title="View in full screen"
               >
-                {resolving ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                    Resolving...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4 mr-2" />
-                    Resolve
-                  </>
-                )}
+                <Maximize2 className="w-3.5 h-3.5 mr-1" />
+                Full Screen
               </Button>
-            )}
+              {ticket.status_id !== 5 && ticket.status_id !== 6 && (
+                <Button
+                  onClick={() => handleResolveTicket(ticket)}
+                  disabled={
+                    resolving || (conversations[ticket.id]?.length || 0) === 0
+                  }
+                  variant="default"
+                  size="sm"
+                >
+                  {resolving ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                      Resolving...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4 mr-2" />
+                      Resolve
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
           </div>
 
           {/* Suggested Actions Section (for team members) */}
-          {user && suggestedActions[ticket.id] && suggestedActions[ticket.id].length > 0 && (
-            <div className="mb-2 p-2 bg-muted/50 rounded-lg border border-border shrink-0">
-              <div className="flex items-center gap-2 mb-1.5">
-                <AlertCircle className="w-3.5 h-3.5 text-primary" />
-                <h4 className="text-xs font-semibold text-foreground">Suggested Actions</h4>
+          {user &&
+            suggestedActions[ticket.id] &&
+            suggestedActions[ticket.id].length > 0 && (
+              <div className="mb-2 p-2 bg-muted/50 rounded-lg border border-border shrink-0">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 text-primary" />
+                  <h4 className="text-xs font-semibold text-foreground">
+                    Suggested Actions
+                  </h4>
+                </div>
+                <div className="space-y-1.5">
+                  {suggestedActions[ticket.id].map((action, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-start gap-2 p-1.5 bg-background rounded border border-border"
+                    >
+                      <span className="text-xs font-medium text-primary shrink-0 mt-0.5">
+                        {idx + 1}.
+                      </span>
+                      <span className="text-xs text-foreground">{action}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <div className="space-y-1.5">
-                {suggestedActions[ticket.id].map((action, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start gap-2 p-1.5 bg-background rounded border border-border"
-                  >
-                    <span className="text-xs font-medium text-primary shrink-0 mt-0.5">{idx + 1}.</span>
-                    <span className="text-xs text-foreground">{action}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          
+            )}
+
           {/* Chat Container */}
           <div className="flex-1 flex flex-col border border-border rounded-lg bg-card overflow-hidden min-h-0">
             {/* Messages Area */}
-            <div 
-              className="flex-1 overflow-y-auto p-3 space-y-3 bg-muted/30 min-h-0"
-            >
-              {conversations[ticket.id] && conversations[ticket.id].length > 0 ? (
+            <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-muted/30 min-h-0">
+              {conversations[ticket.id] &&
+              conversations[ticket.id].length > 0 ? (
                 conversations[ticket.id].map((msg, idx) => {
                   const isTeam = msg.senderType === "team";
-                  const showDateSeparator = idx === 0 || 
-                    new Date(msg.timestamp).toDateString() !== 
-                    new Date(conversations[ticket.id][idx - 1].timestamp).toDateString();
-                  
+                  const showDateSeparator =
+                    idx === 0 ||
+                    new Date(msg.timestamp).toDateString() !==
+                      new Date(
+                        conversations[ticket.id][idx - 1].timestamp
+                      ).toDateString();
+
                   return (
                     <div key={idx} className="w-full">
                       {/* Date Separator */}
                       {showDateSeparator && (
                         <div className="flex items-center justify-center my-2">
                           <div className="text-xs text-muted-foreground bg-background px-2 py-0.5 rounded-full border border-border">
-                            {new Date(msg.timestamp).toLocaleDateString("en-US", {
-                              weekday: "long",
-                              year: "numeric",
-                              month: "long",
-                              day: "numeric",
-                            })}
+                            {new Date(msg.timestamp).toLocaleDateString(
+                              "en-US",
+                              {
+                                weekday: "long",
+                                year: "numeric",
+                                month: "long",
+                                day: "numeric",
+                              }
+                            )}
                           </div>
                         </div>
                       )}
-                      
+
                       {/* Message Bubble */}
-                      <div className={`flex gap-3 ${isTeam ? "justify-end" : "justify-start"}`}>
+                      <div
+                        className={`flex gap-3 ${
+                          isTeam ? "justify-end" : "justify-start"
+                        }`}
+                      >
                         {!isTeam && (
                           <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                             <User className="w-4 h-4 text-primary" />
                           </div>
                         )}
-                        <div className={`flex flex-col max-w-[70%] ${isTeam ? "items-end" : "items-start"}`}>
+                        <div
+                          className={`flex flex-col max-w-[70%] ${
+                            isTeam ? "items-end" : "items-start"
+                          }`}
+                        >
                           <div className="flex items-center gap-2 mb-1 px-1">
                             <span className="text-xs font-medium text-foreground">
-                              {msg.senderName || (isTeam ? user?.full_name || "Team Member" : "Requester")}
+                              {msg.senderName ||
+                                (isTeam
+                                  ? user?.full_name || "Team Member"
+                                  : "Requester")}
                             </span>
                             <span className="text-xs text-muted-foreground">
                               {new Date(msg.timestamp).toLocaleTimeString([], {
@@ -769,7 +946,9 @@ export default function SupportEmployeeDashboard() {
                                 : "bg-background text-foreground border border-border rounded-tl-sm"
                             }`}
                           >
-                            <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.message}</p>
+                            <p className="text-sm whitespace-pre-wrap leading-relaxed">
+                              {msg.message}
+                            </p>
                           </div>
                         </div>
                         {isTeam && (
@@ -787,8 +966,12 @@ export default function SupportEmployeeDashboard() {
                     <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-2">
                       <MessageSquare className="w-6 h-6 text-muted-foreground" />
                     </div>
-                    <p className="text-xs font-medium text-foreground mb-0.5">No messages yet</p>
-                    <p className="text-xs text-muted-foreground">Start a conversation with the requester</p>
+                    <p className="text-xs font-medium text-foreground mb-0.5">
+                      No messages yet
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Start a conversation with the requester
+                    </p>
                   </div>
                 </div>
               )}
@@ -796,37 +979,64 @@ export default function SupportEmployeeDashboard() {
 
             {/* Message Input Bar */}
             <div className="border-t border-border bg-background p-2 shrink-0">
-              <div className="flex gap-2 items-center">
-                <Input
-                  type="text"
-                  placeholder="Type a message..."
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey && newMessage.trim()) {
-                      e.preventDefault();
-                      handleSendMessage(ticket);
-                    }
-                  }}
-                  className="flex-1"
-                  disabled={sendingMessage}
-                />
-                <Button
-                  onClick={() => handleSendMessage(ticket)}
-                  disabled={!newMessage.trim() || sendingMessage}
-                  size="default"
-                  className="shrink-0"
-                >
-                  {sendingMessage ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <>
-                      <Send className="w-4 h-4 mr-2" />
-                      Send
-                    </>
-                  )}
-                </Button>
-              </div>
+              {isResolved ? (
+                <div className="flex items-center justify-center p-3 bg-muted rounded-lg border border-border">
+                  <CheckCircle2 className="w-4 h-4 text-green-600 mr-2" />
+                  <p className="text-sm text-muted-foreground">Ticket already resolved</p>
+                </div>
+              ) : (
+                <div className="flex gap-2 items-center">
+                  <input
+                    key={`input-${ticketId}`}
+                    ref={inputRefCallback}
+                    type="text"
+                    placeholder="Type a message..."
+                    value={newMessage}
+                    onChange={(e) => {
+                      const input = e.target;
+                      const cursorPosition = input.selectionStart;
+                      const value = input.value;
+                      
+                      setNewMessages(prev => ({
+                        ...prev,
+                        [ticketId]: value
+                      }));
+                      
+                      // Restore cursor position after state update
+                      setTimeout(() => {
+                        if (inputRefs.current[ticketId]) {
+                          inputRefs.current[ticketId].setSelectionRange(cursorPosition, cursorPosition);
+                          inputRefs.current[ticketId].focus();
+                        }
+                      }, 0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey && newMessage.trim()) {
+                        e.preventDefault();
+                        handleSendMessage(ticket);
+                      }
+                    }}
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 flex-1"
+                    disabled={sendingMessage || isResolved}
+                    autoComplete="off"
+                  />
+                  <Button
+                    onClick={() => handleSendMessage(ticket)}
+                    disabled={!newMessage.trim() || sendingMessage || isResolved}
+                    size="default"
+                    className="shrink-0"
+                  >
+                    {sendingMessage ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <>
+                        <Send className="w-4 h-4 mr-2" />
+                        Send
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -834,7 +1044,10 @@ export default function SupportEmployeeDashboard() {
     );
   };
 
-  const handleSendMessage = async (ticket) => {
+  const handleSendMessage = useCallback(async (ticket) => {
+    const ticketId = ticket.id;
+    const newMessage = newMessages[ticketId] || "";
+    
     if (!newMessage.trim() || !ticket || !user) return;
 
     setSendingMessage(true);
@@ -849,13 +1062,23 @@ export default function SupportEmployeeDashboard() {
     // Update local state immediately for optimistic UI
     setConversations((prev) => ({
       ...prev,
-      [ticket.id]: [...(prev[ticket.id] || []), message],
+      [ticketId]: [...(prev[ticketId] || []), message],
     }));
 
     // Check if message contains suggested actions (starting with "Action:" or numbered list)
-    const actionKeywords = ["action:", "suggestion:", "recommendation:", "step 1", "1.", "2.", "3."];
+    const actionKeywords = [
+      "action:",
+      "suggestion:",
+      "recommendation:",
+      "step 1",
+      "1.",
+      "2.",
+      "3.",
+    ];
     const messageLower = newMessage.toLowerCase();
-    const hasActionKeywords = actionKeywords.some(keyword => messageLower.includes(keyword));
+    const hasActionKeywords = actionKeywords.some((keyword) =>
+      messageLower.includes(keyword)
+    );
 
     // If message looks like a suggested action, extract and store it
     if (hasActionKeywords) {
@@ -863,7 +1086,7 @@ export default function SupportEmployeeDashboard() {
       if (actions.length > 0) {
         setSuggestedActions((prev) => ({
           ...prev,
-          [ticket.id]: [...(prev[ticket.id] || []), ...actions],
+          [ticketId]: [...(prev[ticketId] || []), ...actions],
         }));
       }
     }
@@ -876,40 +1099,57 @@ export default function SupportEmployeeDashboard() {
     // 3. Update ticket comments field or create new message entry
     // 4. Notify the requester
 
-    setNewMessage("");
+    // Clear message for this ticket
+    setNewMessages((prev) => ({
+      ...prev,
+      [ticketId]: ""
+    }));
     setSendingMessage(false);
 
-    // Scroll to bottom after sending
+    // Refocus input after sending
     setTimeout(() => {
+      const inputRef = inputRefs.current[ticketId];
+      if (inputRef?.current) {
+        inputRef.current.focus();
+      }
+      // Scroll to bottom after sending
       const conversationContainers = document.querySelectorAll(
-        ".flex-1.overflow-y-auto.p-4"
+        ".flex-1.overflow-y-auto.p-3"
       );
       conversationContainers.forEach((container) => {
         container.scrollTop = container.scrollHeight;
       });
     }, 100);
-  };
+  }, [newMessages, user]);
 
   const extractActionsFromMessage = (message) => {
     // Extract actions from message (numbered lists, action: format, etc.)
     const actions = [];
     const lines = message.split("\n");
-    
+
     for (const line of lines) {
       const trimmed = line.trim();
       // Match numbered lists (1., 2., etc.) or action: format
-      if (/^\d+\.\s/.test(trimmed) || /^action:\s*/i.test(trimmed) || /^suggestion:\s*/i.test(trimmed)) {
-        const action = trimmed.replace(/^\d+\.\s*/, "").replace(/^action:\s*/i, "").replace(/^suggestion:\s*/i, "").trim();
+      if (
+        /^\d+\.\s/.test(trimmed) ||
+        /^action:\s*/i.test(trimmed) ||
+        /^suggestion:\s*/i.test(trimmed)
+      ) {
+        const action = trimmed
+          .replace(/^\d+\.\s*/, "")
+          .replace(/^action:\s*/i, "")
+          .replace(/^suggestion:\s*/i, "")
+          .trim();
         if (action) actions.push(action);
       }
     }
-    
+
     return actions;
   };
 
   const handleResolveTicket = async (ticket) => {
     if (!ticket || !user || resolving) return;
-    
+
     const ticketConversations = conversations[ticket.id] || [];
     if (ticketConversations.length === 0) {
       alert("Please have at least one conversation message before resolving.");
@@ -927,7 +1167,9 @@ export default function SupportEmployeeDashboard() {
       const ticketContext = `
 Ticket Title: ${ticket.name || ticket.title}
 Ticket Description: ${ticket.content || ticket.description}
-Requester: ${ticket.users?.full_name || ticket._users_requester_label || "Unknown"}
+Requester: ${
+        ticket.users?.full_name || ticket._users_requester_label || "Unknown"
+      }
 
 Conversation History:
 ${conversationText}
@@ -988,24 +1230,35 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
       }
 
       // Create Knowledge Base article
-      const kbResponse = await fetch("/api/knowledge-base/articles/from-ticket", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          title: resolutionData.title || `Resolution: ${ticket.name || ticket.title}`,
-          content: resolutionData.content || conversationText,
-          summary: resolutionData.summary || "Resolution steps for this ticket",
-          category: resolutionData.category || ticket.itilcategory_label || "General",
-          tags: resolutionData.tags || [ticket.requesttypes_label || "Support"].filter(Boolean),
-          status: "published",
-        }),
-      });
+      const kbResponse = await fetch(
+        "/api/knowledge-base/articles/from-ticket",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            title:
+              resolutionData.title ||
+              `Resolution: ${ticket.name || ticket.title}`,
+            content: resolutionData.content || conversationText,
+            summary:
+              resolutionData.summary || "Resolution steps for this ticket",
+            category:
+              resolutionData.category || ticket.itilcategory_label || "General",
+            tags:
+              resolutionData.tags ||
+              [ticket.requesttypes_label || "Support"].filter(Boolean),
+            status: "published",
+          }),
+        }
+      );
 
       if (!kbResponse.ok) {
         const errorData = await kbResponse.json();
-        throw new Error(errorData.error || "Failed to create Knowledge Base article");
+        throw new Error(
+          errorData.error || "Failed to create Knowledge Base article"
+        );
       }
 
       const kbData = await kbResponse.json();
@@ -1029,7 +1282,11 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
       }
 
       // Show success message
-      alert(`Ticket resolved successfully! Knowledge Base article created: "${kbData.article?.title || 'Resolution Article'}"`);
+      alert(
+        `Ticket resolved successfully! Knowledge Base article created: "${
+          kbData.article?.title || "Resolution Article"
+        }"`
+      );
 
       // Refresh tickets to reflect status change
       await fetchTickets();
@@ -1046,7 +1303,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
     if (activeTabId && conversations[activeTabId]) {
       setTimeout(() => {
         const conversationContainers = document.querySelectorAll(
-          ".flex-1.overflow-y-auto.p-4"
+          ".flex-1.overflow-y-auto.p-3"
         );
         conversationContainers.forEach((container) => {
           container.scrollTop = container.scrollHeight;
@@ -1057,14 +1314,18 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
 
   // Calculate additional stats
   const additionalStats = useMemo(() => {
-    const activeTickets = myTickets.filter(t => t.status_id !== 5 && t.status_id !== 6).length;
-    const highPriorityCount = myTickets.filter(t => t.priority_id >= 4).length;
-    const todayCount = myTickets.filter(t => {
+    const activeTickets = myTickets.filter(
+      (t) => t.status_id !== 5 && t.status_id !== 6
+    ).length;
+    const highPriorityCount = myTickets.filter(
+      (t) => t.priority_id >= 4
+    ).length;
+    const todayCount = myTickets.filter((t) => {
       const today = new Date();
       const ticketDate = new Date(t.created_at);
       return ticketDate.toDateString() === today.toDateString();
     }).length;
-    
+
     return { activeTickets, highPriorityCount, todayCount };
   }, [myTickets]);
 
@@ -1072,9 +1333,15 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
   const getCurrentPageTitle = () => {
     if (pathname === "/support/team" || pathname?.includes("/team")) {
       return "Team";
-    } else if (pathname === "/support/analytics" || pathname?.includes("/analytics")) {
+    } else if (
+      pathname === "/support/analytics" ||
+      pathname?.includes("/analytics")
+    ) {
       return "Analytics";
-    } else if (pathname === "/support/reports" || pathname?.includes("/reports")) {
+    } else if (
+      pathname === "/support/reports" ||
+      pathname?.includes("/reports")
+    ) {
       return "Reports";
     } else if (pathname === "/kb" || pathname?.startsWith("/kb")) {
       return "Knowledge Base";
@@ -1089,7 +1356,9 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center">
           <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"></div>
-          <p className="mt-4 text-muted-foreground font-medium">Loading dashboard...</p>
+          <p className="mt-4 text-muted-foreground font-medium">
+            Loading dashboard...
+          </p>
         </div>
       </div>
     );
@@ -1115,7 +1384,9 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                   disabled={loading}
                   className="text-xs"
                 >
-                  <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+                  <RefreshCw
+                    className={`w-3 h-3 ${loading ? "animate-spin" : ""}`}
+                  />
                   Refresh
                 </Button>
                 {user?.user_id && <NotificationBell userId={user.user_id} />}
@@ -1123,233 +1394,536 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-hidden grid gap-0" style={gridStyle}>
-
-          <div className="flex flex-col gap-0 h-full overflow-hidden">
-            <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden pb-2">
-              <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
-                <div>
-                  <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Assigned Tickets</p>
-                  <h2 className="text-lg font-semibold text-foreground">Ticket Queue</h2>
+          <div
+            className="flex-1 min-h-0 overflow-hidden grid gap-0"
+            style={gridStyle}
+          >
+            <div className="flex flex-col gap-0 h-full overflow-hidden">
+              <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden pb-2">
+                <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+                      Assigned Tickets
+                    </p>
+                    <h2 className="text-lg font-semibold text-foreground">
+                      Ticket Queue
+                    </h2>
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    Showing {filteredTickets.length} of {myTickets.length}
+                  </span>
                 </div>
-                <span className="text-xs text-muted-foreground">Showing {filteredTickets.length} of {myTickets.length}</span>
-              </div>
-              <div
-                className="flex-1 overflow-y-auto px-3 py-4 space-y-3 min-h-0"
-              >
-                {loading ? (
-                  <div className="flex h-full items-center justify-center">
-                    <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
-                  </div>
-                ) : filteredTickets.length === 0 ? (
-                  <div className="flex h-full flex-col items-center justify-center text-center text-sm text-muted-foreground space-y-2">
-                    <Ticket className="w-10 h-10 text-muted-foreground" />
-                    <p>{myTickets.length === 0 ? 'No tickets assigned yet.' : 'No tickets match the current filters.'}</p>
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={() => {
-                        setFilterStatus("all");
-                        setFilterSource("all");
-                        setFilterDateRange("all");
-                        setSearchTerm("");
-                      }}
-                    >
-                      Clear Filters
-                    </Button>
-                  </div>
-                ) : (
-                  filteredTickets.map((ticket, index) => {
-                    const StatusIcon = getStatusIcon(ticket.status_id);
-                    const SourceIcon = getSourceIcon(ticket.requesttypes_id);
-                    const priorityId = ticket.priority_id || 3;
-
-                    return (
-                      <motion.div
-                        key={ticket.id}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: index * 0.02 }}
-                        className="border border-border rounded-2xl p-4 space-y-2 bg-card hover:shadow-lg cursor-pointer"
-                        onClick={() => handleTicketClick(ticket)}
+                <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3 min-h-0">
+                  {loading ? (
+                    <div className="flex h-full items-center justify-center">
+                      <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
+                    </div>
+                  ) : filteredTickets.length === 0 ? (
+                    <div className="flex h-full flex-col items-center justify-center text-center text-sm text-muted-foreground space-y-2">
+                      <Ticket className="w-10 h-10 text-muted-foreground" />
+                      <p>
+                        {myTickets.length === 0
+                          ? "No tickets assigned yet."
+                          : "No tickets match the current filters."}
+                      </p>
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={() => {
+                          setFilterStatus("all");
+                          setFilterSource("all");
+                          setFilterDateRange("all");
+                          setSearchTerm("");
+                        }}
                       >
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-semibold text-foreground">#{ticket.id}</h3>
-                            <p className="text-sm text-muted-foreground line-clamp-1">{ticket.name || 'Untitled Ticket'}</p>
-                          </div>
-                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{ticket.requesttypes_label || 'Source'}</span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                          <Badge variant="outline" className={getStatusColor(ticket.status_id)}>
-                            <StatusIcon className="w-3 h-3" />
-                            {ticket.status_label || 'Unknown'}
-                          </Badge>
-                          <Badge variant="outline" className={getPriorityColor(priorityId)}>
-                            <AlertTriangle className="w-3 h-3" />
-                            {getPriorityLabel(priorityId)}
-                          </Badge>
-                          <span className="flex items-center gap-1">
-                            <SourceIcon className="w-3 h-3" />
-                            {getSourceLabel(ticket.requesttypes_id)}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
-                            {new Date(ticket.created_at).toLocaleDateString('en-US', {
-                              month: 'short',
-                              day: 'numeric',
-                              year: 'numeric',
-                            })}
-                          </span>
-                          {ticket.users && (
-                            <span className="flex items-center gap-1">
-                              <User className="w-3 h-3" />
-                              {ticket.users.full_name || ticket.users.email || 'Unknown'}
+                        Clear Filters
+                      </Button>
+                    </div>
+                  ) : (
+                    filteredTickets.map((ticket, index) => {
+                      const StatusIcon = getStatusIcon(ticket.status_id);
+                      const SourceIcon = getSourceIcon(ticket.requesttypes_id);
+                      const priorityId = ticket.priority_id || 3;
+
+                      return (
+                        <motion.div
+                          key={ticket.id}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: index * 0.02 }}
+                          className="border border-border rounded-2xl p-4 space-y-2 bg-card hover:shadow-lg cursor-pointer"
+                          onClick={() => handleTicketClick(ticket)}
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2">
+                              <h3 className="text-sm font-semibold text-foreground">
+                                #{ticket.id}
+                              </h3>
+                              <p className="text-sm text-muted-foreground line-clamp-1">
+                                {ticket.name || "Untitled Ticket"}
+                              </p>
+                            </div>
+                            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                              {ticket.requesttypes_label || "Source"}
                             </span>
-                          )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            <Badge
+                              variant="outline"
+                              className={getStatusColor(ticket.status_id)}
+                            >
+                              <StatusIcon className="w-3 h-3" />
+                              {ticket.status_label || "Unknown"}
+                            </Badge>
+                            <Badge
+                              variant="outline"
+                              className={getPriorityColor(priorityId)}
+                            >
+                              <AlertTriangle className="w-3 h-3" />
+                              {getPriorityLabel(priorityId)}
+                            </Badge>
+                            <span className="flex items-center gap-1">
+                              <SourceIcon className="w-3 h-3" />
+                              {getSourceLabel(ticket.requesttypes_id)}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Calendar className="w-3 h-3" />
+                              {new Date(ticket.created_at).toLocaleDateString(
+                                "en-US",
+                                {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                }
+                              )}
+                            </span>
+                            {ticket.users && (
+                              <span className="flex items-center gap-1">
+                                <User className="w-3 h-3" />
+                                {ticket.users.full_name ||
+                                  ticket.users.email ||
+                                  "Unknown"}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground line-clamp-2">
+                            {ticket.content || "No description available"}
+                          </p>
+                        </motion.div>
+                      );
+                    })
+                  )}
+                </div>
+              </section>
+
+              <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
+                <div className="px-5 py-3 border-b border-border shrink-0">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+                        Insights
+                      </p>
+                      <h2 className="text-lg font-semibold text-foreground">
+                        Ticket Trends
+                      </h2>
+                    </div>
+                    <div className="flex gap-2">
+                      {trendOptions.map((option) => (
+                        <Button
+                          key={option.id}
+                          variant={
+                            trendMode === option.id ? "default" : "outline"
+                          }
+                          size="sm"
+                          onClick={() => setTrendMode(option.id)}
+                          className="text-xs"
+                        >
+                          {option.label}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex-1 p-3 min-h-0 overflow-hidden">
+                  <Card className="h-full shadow-none border-0">
+                    <CardContent className="h-full p-0">
+                      <ChartContainer config={{}} className="h-full w-full">
+                        {trendMode === "activity" && (
+                          <LineChart
+                            data={composedData}
+                            margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
+                          >
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                            <YAxis tick={{ fontSize: 10 }} />
+                            <ChartTooltip content={<ChartTooltipContent />} />
+                            <Line
+                              dataKey="total"
+                              stroke="#3b82f6"
+                              strokeWidth={2}
+                              dot={{ r: 3 }}
+                            />
+                            <Line
+                              dataKey="avg"
+                              stroke="#10b981"
+                              strokeWidth={2}
+                              dot={{ r: 3 }}
+                            />
+                          </LineChart>
+                        )}
+                        {trendMode === "status" && (
+                          <BarChart
+                            data={statusChartData}
+                            margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
+                          >
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="subject" tick={{ fontSize: 10 }} />
+                            <YAxis tick={{ fontSize: 10 }} />
+                            <ChartTooltip content={<ChartTooltipContent />} />
+                            <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                              {statusChartData.map((entry) => (
+                                <Cell key={entry.subject} fill={entry.color} />
+                              ))}
+                            </Bar>
+                          </BarChart>
+                        )}
+                        {trendMode === "category" && (
+                          <Treemap
+                            data={treemapData}
+                            dataKey="value"
+                            stroke="#fff"
+                            fill="#8884d8"
+                          >
+                            <ChartTooltip content={<ChartTooltipContent />} />
+                          </Treemap>
+                        )}
+                      </ChartContainer>
+                    </CardContent>
+                  </Card>
+                </div>
+                <div className="px-5 pb-4">
+                  {trendMode === "activity" && (
+                    <div className="text-xs text-muted-foreground flex gap-6">
+                      <span>
+                        Total this week:{" "}
+                        <strong className="text-foreground">
+                          {stats.total}
+                        </strong>
+                      </span>
+                      <span>
+                        New:{" "}
+                        <strong className="text-chart-1">{stats.new}</strong>
+                      </span>
+                      <span>
+                        Solved:{" "}
+                        <strong className="text-chart-5">{stats.solved}</strong>
+                      </span>
+                    </div>
+                  )}
+                  {trendMode === "status" && (
+                    <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground">
+                      {["new", "processing", "pending", "solved", "closed"].map(
+                        (name) => (
+                          <span
+                            key={name}
+                            className="flex flex-col gap-1 px-3 py-2 bg-muted rounded-xl items-center"
+                          >
+                            <span className="text-[10px] uppercase tracking-wider">
+                              {name}
+                            </span>
+                            <strong className="text-sm text-foreground">
+                              {stats[name] ?? 0}
+                            </strong>
+                          </span>
+                        )
+                      )}
+                    </div>
+                  )}
+                  {trendMode === "category" && (
+                    <div className="text-xs text-muted-foreground grid grid-cols-2 gap-2">
+                      {treemapData.slice(0, 4).map((entry) => (
+                        <div
+                          key={entry.name}
+                          className="flex items-center justify-between bg-muted px-3 py-2 rounded-xl"
+                        >
+                          <span className="truncate">{entry.name}</span>
+                          <strong className="text-foreground">
+                            {entry.value}
+                          </strong>
                         </div>
-                        <p className="text-sm text-muted-foreground line-clamp-2">{ticket.content || 'No description available'}</p>
-                      </motion.div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+            </div>
+
+            <section className="bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
+              <div className="flex items-center gap-2 border-b border-border px-3 py-2 overflow-x-auto shrink-0">
+                {openTabs.length === 0 ? (
+                  <span className="text-xs text-muted-foreground">
+                    Open a ticket to begin.
+                  </span>
+                ) : (
+                  openTabs.map((tab) => {
+                    const isActive = tab.id === activeTabId;
+                    return (
+                      <Button
+                        key={tab.id}
+                        variant={isActive ? "secondary" : "ghost"}
+                        size="sm"
+                        onClick={() => setActiveTabId(tab.id)}
+                        className="flex items-center gap-1 rounded-full"
+                      >
+                        <span>{tab.title}</span>
+                        <X
+                          className="w-3 h-3"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            closeTab(tab.id);
+                          }}
+                        />
+                      </Button>
                     );
                   })
                 )}
               </div>
-            </section>
-
-            <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
-              <div className="px-5 py-3 border-b border-border shrink-0">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Insights</p>
-                    <h2 className="text-lg font-semibold text-foreground">Ticket Trends</h2>
-                  </div>
-                  <div className="flex gap-2">
-                    {trendOptions.map((option) => (
-                      <Button
-                        key={option.id}
-                        variant={trendMode === option.id ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setTrendMode(option.id)}
-                        className="text-xs"
-                      >
-                        {option.label}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="flex-1 p-3 min-h-0 overflow-hidden">
-                <Card className="h-full shadow-none border-0">
-                  <CardContent className="h-full p-0">
-                    <ChartContainer config={{}} className="h-full w-full">
-                      {trendMode === "activity" && (
-                        <LineChart data={composedData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                          <YAxis tick={{ fontSize: 10 }} />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                          <Line dataKey="total" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />
-                          <Line dataKey="avg" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} />
-                        </LineChart>
-                      )}
-                      {trendMode === "status" && (
-                        <BarChart data={statusChartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="subject" tick={{ fontSize: 10 }} />
-                          <YAxis tick={{ fontSize: 10 }} />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                          <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                            {statusChartData.map((entry) => (
-                              <Cell key={entry.subject} fill={entry.color} />
-                            ))}
-                          </Bar>
-                        </BarChart>
-                      )}
-                      {trendMode === "category" && (
-                        <Treemap data={treemapData} dataKey="value" stroke="#fff" fill="#8884d8">
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                        </Treemap>
-                      )}
-                    </ChartContainer>
-                  </CardContent>
-                </Card>
-              </div>
-              <div className="px-5 pb-4">
-                {trendMode === "activity" && (
-                  <div className="text-xs text-muted-foreground flex gap-6">
-                    <span>Total this week: <strong className="text-foreground">{stats.total}</strong></span>
-                    <span>New: <strong className="text-chart-1">{stats.new}</strong></span>
-                    <span>Solved: <strong className="text-chart-5">{stats.solved}</strong></span>
-                  </div>
-                )}
-                {trendMode === "status" && (
-                  <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground">
-                    {["new","processing","pending","solved","closed"].map((name) => (
-                      <span key={name} className="flex flex-col gap-1 px-3 py-2 bg-muted rounded-xl items-center">
-                        <span className="text-[10px] uppercase tracking-wider">{name}</span>
-                        <strong className="text-sm text-foreground">
-                          {stats[name] ?? 0}
-                        </strong>
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {trendMode === "category" && (
-                  <div className="text-xs text-muted-foreground grid grid-cols-2 gap-2">
-                    {treemapData.slice(0, 4).map((entry) => (
-                      <div key={entry.name} className="flex items-center justify-between bg-muted px-3 py-2 rounded-xl">
-                        <span className="truncate">{entry.name}</span>
-                        <strong className="text-foreground">{entry.value}</strong>
-                      </div>
-                    ))}
+              <div className="flex-1 overflow-y-auto p-4 min-h-0">
+                {activeTab ? (
+                  <InlineTicketDetail ticket={activeTab.ticket} />
+                ) : (
+                  <div className="flex h-full flex-col items-center justify-center text-sm text-muted-foreground">
+                    <p className="text-sm">No ticket open.</p>
+                    <p className="text-xs">
+                      Click a ticket from the list to open it in a tab.
+                    </p>
                   </div>
                 )}
               </div>
             </section>
-          </div>
-
-          <section className="bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
-            <div className="flex items-center gap-2 border-b border-border px-3 py-2 overflow-x-auto shrink-0">
-              {openTabs.length === 0 ? (
-                <span className="text-xs text-muted-foreground">Open a ticket to begin.</span>
-              ) : (
-                openTabs.map((tab) => {
-                  const isActive = tab.id === activeTabId;
-                  return (
-                    <Button
-                      key={tab.id}
-                      variant={isActive ? "secondary" : "ghost"}
-                      size="sm"
-                      onClick={() => setActiveTabId(tab.id)}
-                      className="flex items-center gap-1 rounded-full"
-                    >
-                      <span>{tab.title}</span>
-                      <X
-                        className="w-3 h-3"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          closeTab(tab.id);
-                        }}
-                      />
-                    </Button>
-                  );
-                })
-              )}
-            </div>
-            <div className="flex-1 overflow-y-auto p-4 min-h-0">
-              {activeTab ? (
-                <InlineTicketDetail ticket={activeTab.ticket} />
-              ) : (
-                <div className="flex h-full flex-col items-center justify-center text-sm text-muted-foreground">
-                  <p className="text-sm">No ticket open.</p>
-                  <p className="text-xs">Click a ticket from the list to open it in a tab.</p>
-                </div>
-              )}
-            </div>
-          </section>
           </div>
         </div>
       </SidebarInset>
+
+      {/* Full Screen Conversation Modal */}
+      <AnimatePresence>
+        {showFullScreenConversation &&
+          (() => {
+            const ticket = myTickets.find(
+              (t) => t.id === showFullScreenConversation
+            );
+            if (!ticket) return null;
+
+            return (
+              <motion.div
+                className="fixed inset-0 z-[100] bg-background/95 backdrop-blur-sm"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setShowFullScreenConversation(null)}
+              >
+                <motion.div
+                  className="absolute inset-4 bg-card border border-border rounded-lg shadow-2xl flex flex-col overflow-hidden"
+                  initial={{ scale: 0.95, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.95, opacity: 0 }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {/* Header */}
+                  <div className="border-b border-border px-6 py-4 flex items-center justify-between bg-card">
+                    <div>
+                      <h2 className="text-xl font-bold text-foreground">
+                        Conversation - Ticket #{ticket.id}
+                      </h2>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {ticket.name || ticket.title}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setShowFullScreenConversation(null)}
+                      className="p-2 hover:bg-muted rounded-lg transition-colors"
+                      title="Close"
+                    >
+                      <X className="w-5 h-5 text-foreground" />
+                    </button>
+                  </div>
+
+                  {/* Suggested Actions */}
+                  {user &&
+                    suggestedActions[ticket.id] &&
+                    suggestedActions[ticket.id].length > 0 && (
+                      <div className="border-b border-border p-4 bg-muted/50">
+                        <div className="flex items-center gap-2 mb-2">
+                          <AlertCircle className="w-4 h-4 text-primary" />
+                          <h4 className="text-sm font-semibold text-foreground">
+                            Suggested Actions
+                          </h4>
+                        </div>
+                        <div className="space-y-2">
+                          {suggestedActions[ticket.id].map((action, idx) => (
+                            <div
+                              key={idx}
+                              className="flex items-start gap-2 p-2 bg-background rounded border border-border"
+                            >
+                              <span className="text-sm font-medium text-primary shrink-0 mt-0.5">
+                                {idx + 1}.
+                              </span>
+                              <span className="text-sm text-foreground">
+                                {action}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                  {/* Messages Area */}
+                  <div className="flex-1 overflow-y-auto p-6 bg-muted/30">
+                    {conversations[ticket.id] &&
+                    conversations[ticket.id].length > 0 ? (
+                      <div className="space-y-4 max-w-4xl mx-auto">
+                        {conversations[ticket.id].map((msg, idx) => {
+                          const isTeam = msg.senderType === "team";
+                          const showDateSeparator =
+                            idx === 0 ||
+                            new Date(msg.timestamp).toDateString() !==
+                              new Date(
+                                conversations[ticket.id][idx - 1].timestamp
+                              ).toDateString();
+
+                          return (
+                            <div key={idx} className="w-full">
+                              {/* Date Separator */}
+                              {showDateSeparator && (
+                                <div className="flex items-center justify-center my-4">
+                                  <div className="text-sm text-muted-foreground bg-background px-3 py-1 rounded-full border border-border">
+                                    {new Date(msg.timestamp).toLocaleDateString(
+                                      "en-US",
+                                      {
+                                        weekday: "long",
+                                        year: "numeric",
+                                        month: "long",
+                                        day: "numeric",
+                                      }
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Message Bubble */}
+                              <div
+                                className={`flex gap-4 ${
+                                  isTeam ? "justify-end" : "justify-start"
+                                }`}
+                              >
+                                {!isTeam && (
+                                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                                    <User className="w-5 h-5 text-primary" />
+                                  </div>
+                                )}
+                                <div
+                                  className={`flex flex-col max-w-[70%] ${
+                                    isTeam ? "items-end" : "items-start"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 mb-2 px-1">
+                                    <span className="text-sm font-medium text-foreground">
+                                      {msg.senderName ||
+                                        (isTeam
+                                          ? user?.full_name || "Team Member"
+                                          : "Requester")}
+                                    </span>
+                                    <span className="text-sm text-muted-foreground">
+                                      {new Date(
+                                        msg.timestamp
+                                      ).toLocaleTimeString([], {
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                      })}
+                                    </span>
+                                  </div>
+                                  <div
+                                    className={`rounded-2xl px-5 py-3 shadow-sm ${
+                                      isTeam
+                                        ? "bg-primary text-primary-foreground rounded-tr-sm"
+                                        : "bg-background text-foreground border border-border rounded-tl-sm"
+                                    }`}
+                                  >
+                                    <p className="text-base whitespace-pre-wrap leading-relaxed">
+                                      {msg.message}
+                                    </p>
+                                  </div>
+                                </div>
+                                {isTeam && (
+                                  <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                                    <User className="w-5 h-5 text-primary" />
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-center h-full min-h-[300px]">
+                        <div className="text-center">
+                          <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-3">
+                            <MessageSquare className="w-8 h-8 text-muted-foreground" />
+                          </div>
+                          <p className="text-sm font-medium text-foreground mb-1">
+                            No messages yet
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            Start a conversation with the requester
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Message Input Bar */}
+                  <div className="border-t border-border bg-background p-4 shrink-0">
+                    <div className="flex gap-3 items-center max-w-4xl mx-auto">
+                      <Input
+                        type="text"
+                        placeholder="Type a message..."
+                        value={newMessage}
+                        onChange={(e) => setNewMessage(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (
+                            e.key === "Enter" &&
+                            !e.shiftKey &&
+                            newMessage.trim()
+                          ) {
+                            e.preventDefault();
+                            handleSendMessage(ticket);
+                          }
+                        }}
+                        className="flex-1"
+                        disabled={sendingMessage}
+                      />
+                      <Button
+                        onClick={() => handleSendMessage(ticket)}
+                        disabled={!newMessage.trim() || sendingMessage}
+                        size="default"
+                        className="shrink-0"
+                      >
+                        {sendingMessage ? (
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <>
+                            <Send className="w-4 h-4 mr-2" />
+                            Send
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                </motion.div>
+              </motion.div>
+            );
+          })()}
+      </AnimatePresence>
     </SidebarProvider>
   );
 }
