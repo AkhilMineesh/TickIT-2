@@ -1,6 +1,6 @@
 "use client";
 import { motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import TextAnimate from "@/components/ui/text-animate";
 
@@ -37,74 +37,106 @@ function Splash({ onFinish }) {
   );
 }
 
-function Slider() {
+function HeroSection() {
   const slides = [
     {
       title: "Unified Government IT Ticketing",
       subtitle:
         "Streamline ticket raising, service requests, and workflow management across powergrid with TickIT.",
-      bg: "bg-[url(/slider1.jpg)]",
     },
     {
       title: "AI-Driven Automation & Resolution",
       subtitle:
         "Automatically classify, prioritize, and route tickets using advanced AI and ML — ensuring faster response and minimal manual intervention.",
-      bg: "bg-[url(/slider2.jpg)]",
     },
     {
       title: "Secure, Compliant & Scalable",
       subtitle:
         "Government-grade security, end-to-end encryption, role-based access control, and audit trails for complete IT compliance.",
-      bg: "bg-[url(/slider3.jpg)]",
     },
   ];
 
   const [index, setIndex] = useState(0);
+  const videoRef = useRef(null);
 
   useEffect(() => {
     const t = setInterval(() => setIndex((i) => (i + 1) % slides.length), 4500);
     return () => clearInterval(t);
   }, [slides.length]);
 
+  useEffect(() => {
+    // Ensure video plays when component mounts
+    if (videoRef.current) {
+      videoRef.current.play().catch((error) => {
+        // Autoplay was prevented, which is fine - user interaction will start it
+        console.log("Video autoplay prevented:", error);
+      });
+    }
+  }, []);
+
+  const handleVideoPlay = () => {
+    if (videoRef.current) {
+      videoRef.current.play().catch(() => {});
+    }
+  };
+
   return (
-    <div className="relative h-80 md:h-[480px] w-full">
-      {slides.map((s, i) => (
+    <div
+      className="relative h-80 md:h-[480px] lg:h-[600px] w-full overflow-hidden cursor-pointer"
+      onClick={handleVideoPlay}
+    >
+      {/* Video Background */}
+      <video
+        ref={videoRef}
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="auto"
+        className="absolute inset-0 w-full h-full object-cover"
+        onLoadedData={handleVideoPlay}
+        onCanPlay={handleVideoPlay}
+      >
+        <source src="/hero-video.mp4" type="video/mp4" />
+        Your browser does not support the video tag.
+      </video>
+
+      {/* Dark overlay for better text readability */}
+      <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/40 to-black/60" />
+
+      {/* Animated Text Content */}
+      <div className="relative h-full flex items-center justify-center">
         <motion.div
-          key={s.title}
+          key={index}
           initial={{ opacity: 0, y: 20 }}
-          animate={{
-            opacity: index === i ? 1 : 0,
-            y: index === i ? 0 : 10,
-          }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -20 }}
           transition={{ duration: 0.6 }}
-          className={`absolute inset-0 flex items-center justify-center 
-            ${i === index ? "z-10" : "z-0 pointer-events-none"} ${s.bg}`}
-          style={{ backgroundSize: "cover", backgroundPosition: "center" }}
+          className="max-w-4xl mx-auto px-6 text-center text-white z-10"
         >
-          {/* Dark overlay */}
-          <div className="absolute inset-0 bg-gradient-to-r from-black/50 to-black/10" />
-
-          {/* Text */}
-          <div className="relative max-w-4xl mx-auto px-6 text-center text-white">
-            <h2 className="text-3xl md:text-5xl font-bold mb-4 drop-shadow-lg">
-              {s.title}
-            </h2>
-            <p className="mb-6 text-lg md:text-xl max-w-2xl mx-auto drop-shadow">
-              {s.subtitle}
-            </p>
-          </div>
+          <h2 className="text-3xl md:text-5xl lg:text-6xl font-bold mb-4 drop-shadow-lg">
+            {slides[index].title}
+          </h2>
+          <p className="mb-6 text-lg md:text-xl lg:text-2xl max-w-2xl mx-auto drop-shadow">
+            {slides[index].subtitle}
+          </p>
         </motion.div>
-      ))}
+      </div>
 
-      {/* controls */}
-      <div className="absolute left-6 bottom-6 flex items-center gap-3">
+      {/* Slide indicators */}
+      <div className="absolute left-6 bottom-6 flex items-center gap-3 z-10">
         {slides.map((_, i) => (
           <button
             key={i}
-            onClick={() => setIndex(i)}
-            className={`w-3 h-3 rounded-full ${
-              index === i ? "bg-white" : "bg-white/40"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIndex(i);
+            }}
+            suppressHydrationWarning
+            className={`w-3 h-3 rounded-full transition-all duration-300 ${
+              index === i ? "bg-white w-8" : "bg-white/40"
             }`}
+            aria-label={`Go to slide ${i + 1}`}
           />
         ))}
       </div>
@@ -189,14 +221,26 @@ export default function LandingPage() {
         {/* Top utility bar */}
         <div className="bg-[#f1f1f1] text-[13px] text-gray-700 px-6 py-1 flex justify-between items-center w-full">
           <div className="flex gap-4">
-            <button className="hover:text-black">A+</button>
-            <button className="hover:text-black">A</button>
-            <button className="hover:text-black">A-</button>
-            <button className="hover:text-black">High Contrast</button>
+            <button className="hover:text-black" suppressHydrationWarning>
+              A+
+            </button>
+            <button className="hover:text-black" suppressHydrationWarning>
+              A
+            </button>
+            <button className="hover:text-black" suppressHydrationWarning>
+              A-
+            </button>
+            <button className="hover:text-black" suppressHydrationWarning>
+              High Contrast
+            </button>
           </div>
           <div className="flex gap-4">
-            <button className="hover:text-black">English</button>
-            <button className="hover:text-black">हिंदी</button>
+            <button className="hover:text-black" suppressHydrationWarning>
+              English
+            </button>
+            <button className="hover:text-black" suppressHydrationWarning>
+              हिंदी
+            </button>
           </div>
         </div>
 
@@ -276,6 +320,7 @@ export default function LandingPage() {
         hover:shadow-sm
       "
                 onClick={() => (window.location.href = item.link)}
+                suppressHydrationWarning
               >
                 {item.name}
               </button>
@@ -293,6 +338,7 @@ export default function LandingPage() {
       hover:-translate-y-[2px]
       hover:shadow-sm
     "
+              suppressHydrationWarning
             >
               Login
             </button>
@@ -300,11 +346,11 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* ---------------- HERO / SLIDER ---------------- */}
+      {/* ---------------- HERO / VIDEO SECTION ---------------- */}
       <section className="relative overflow-hidden w-full" id="home">
         <div className="w-full px-0 py-0">
           <div className="relative w-full rounded-none overflow-hidden shadow-lg">
-            <Slider />
+            <HeroSection />
           </div>
         </div>
       </section>
@@ -854,6 +900,7 @@ export default function LandingPage() {
             <button
               className="mt-8 px-8 py-4 bg-blue-700 text-white rounded-xl text-lg font-medium
                          hover:bg-blue-800 transition-all duration-300 shadow-md hover:shadow-xl"
+              suppressHydrationWarning
             >
               Book a Demo
             </button>
@@ -1062,6 +1109,7 @@ export default function LandingPage() {
               placeholder="Your email address"
               className="w-full px-4 py-3 bg-white border rounded-xl text-gray-700 
                    focus:outline-none focus:ring-2 focus:ring-blue-700"
+              suppressHydrationWarning
             />
 
             <textarea
@@ -1069,11 +1117,13 @@ export default function LandingPage() {
               placeholder="Write your message..."
               className="w-full px-4 py-3 bg-white border rounded-xl text-gray-700 
                    focus:outline-none focus:ring-2 focus:ring-blue-700 resize-none"
+              suppressHydrationWarning
             />
 
             <button
               className="w-full py-3 bg-blue-700 text-white rounded-xl font-medium
                    hover:bg-blue-900 transition-all duration-300 shadow-md hover:shadow-xl"
+              suppressHydrationWarning
             >
               Send Message
             </button>
@@ -1275,6 +1325,7 @@ export default function LandingPage() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className="cursor-pointer px-8 py-4 bg-white text-[#0B3B8C] rounded-2xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300"
+                suppressHydrationWarning
               >
                 Get Started Today
               </motion.button>
@@ -1283,6 +1334,7 @@ export default function LandingPage() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className="cursor-pointer px-8 py-4 bg-transparent border-2 border-white text-white rounded-2xl font-semibold hover:bg-white/10 transition-all duration-300"
+                suppressHydrationWarning
               >
                 Schedule a Demo
               </motion.button>
