@@ -1,14 +1,25 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
-import { CheckCircle, Maximize2, X } from "lucide-react";
+import {
+  CheckCircle,
+  Maximize2,
+  X,
+  User,
+  MessageSquare,
+  Send,
+  RefreshCw,
+  CheckCircle2,
+} from "lucide-react";
 import SlaStatusCard from "../sla/SlaStatusCard";
 import { getUser } from "@/lib/auth";
 import ResolutionFormModal from "./ResolutionFormModal";
 import CreateKBFromTicketModal from "./CreateKBFromTicketModal";
 import { supabase } from "@/lib/supabaseClient";
+import { Input } from "../ui/input";
+import { Button } from "../ui/button";
 
 const getStatusBadgeClass = (status) => {
   const normalized = (status || "").toLowerCase();
@@ -156,6 +167,22 @@ export default function EnhancedTicketDetail({
   );
   const [slaDeadline, setSlaDeadline] = useState(null);
   const [showFullScreenComments, setShowFullScreenComments] = useState(false);
+  // Conversation state
+  const [conversations, setConversations] = useState([]);
+  const [newMessage, setNewMessage] = useState("");
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const inputRef = useRef(null);
+  const messagesEndRef = useRef(null);
+
+  // Get user early so it can be used in useEffect hooks
+  // Memoize user to prevent infinite re-renders - use specific properties for dependency
+  const userData = getUser();
+  const userId = userData?.user_id;
+  const userFullName = userData?.full_name;
+  const userRole = userData?.role;
+
+  // Memoize user object to prevent recreation on every render
+  const user = useMemo(() => userData, [userId, userFullName, userRole]);
 
   // Effect to open KB modal when kbTicket is set
   useEffect(() => {
@@ -196,6 +223,114 @@ export default function EnhancedTicketDetail({
 
     fetchSlaDeadline();
   }, [ticket?.id, source]);
+
+  // Initialize conversations from ticket comments
+  // Use ref to track if conversations have been initialized to prevent re-initialization
+  const conversationsInitializedRef = useRef(null);
+
+  useEffect(() => {
+    if (!ticket) return;
+
+    // Only initialize conversations once per ticket ID
+    const ticketId = ticket.id;
+    if (conversationsInitializedRef.current === ticketId) {
+      return; // Already initialized for this ticket
+    }
+
+    // Initialize with ticket description as first user message if exists
+    const initialMessages = [];
+
+    // Add ticket description as requester's initial message
+    const description =
+      ticket.description ||
+      ticket.content ||
+      ticket.content_text ||
+      ticket.body;
+    const requesterName =
+      ticket.users?.full_name ||
+      ticket.users?.email?.split("@")[0] ||
+      ticket._users_requester_label ||
+      "Requester";
+
+    if (description && description !== "No description provided") {
+      initialMessages.push({
+        message: description,
+        senderType: "user",
+        senderName: requesterName,
+        senderId: ticket._users_requester_id || null,
+        timestamp: ticket.created_at || new Date().toISOString(),
+      });
+    }
+
+    // Add existing comments as messages
+    if (ticket.comments) {
+      const commentParts = ticket.comments.split("\n\n").filter(Boolean);
+      commentParts.forEach((comment) => {
+        // Try to parse if it's structured, otherwise treat as team message
+        const timestamp = ticket.updated_at || new Date().toISOString();
+        const isTeamMessage =
+          comment.includes("Support:") || comment.includes("Team:");
+
+        initialMessages.push({
+          message: comment.replace(/^(Support:|Team:)\s*/, "").trim(),
+          senderType: isTeamMessage ? "team" : "user",
+          senderName: isTeamMessage
+            ? user?.full_name || "Support Team"
+            : requesterName,
+          senderId: isTeamMessage ? user?.user_id || null : null,
+          timestamp: timestamp,
+        });
+      });
+    }
+
+    setConversations(initialMessages);
+    conversationsInitializedRef.current = ticketId;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticket?.id]); // Only depend on ticket ID to initialize once per ticket
+
+  // Auto-scroll to bottom when conversations change
+  useEffect(() => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [conversations]);
+
+  // Handle sending messages
+  const handleSendMessage = useCallback(async () => {
+    if (!newMessage.trim() || !ticket || !user || sendingMessage) return;
+
+    setSendingMessage(true);
+    const message = {
+      message: newMessage.trim(),
+      senderType:
+        user.role === "support employee" || user.role === "support_employee"
+          ? "team"
+          : "user",
+      senderName: user.full_name || user.email,
+      senderId: user.user_id,
+      timestamp: new Date().toISOString(),
+    };
+
+    // Update local state immediately for optimistic UI
+    setConversations((prev) => [...prev, message]);
+
+    // TODO: Save to database/API
+    // In production, you'd want to:
+    // 1. Create a ticket_messages table or update comments field
+    // 2. Store message in database
+    // 3. Notify the requester
+
+    // Clear message input
+    setNewMessage("");
+    setSendingMessage(false);
+
+    // Refocus input after sending
+    setTimeout(() => {
+      if (inputRef.current) {
+        inputRef.current.focus();
+      }
+    }, 100);
+  }, [newMessage, ticket, user, sendingMessage]);
 
   const {
     id,
@@ -279,7 +414,6 @@ export default function EnhancedTicketDetail({
     currentStatus?.toLowerCase().includes("closed");
 
   // Check if current user can resolve this ticket
-  const user = getUser();
   const canResolve = canUserResolveTicket(user, ticket);
 
   // Debug logging to help diagnose button visibility
@@ -827,6 +961,170 @@ export default function EnhancedTicketDetail({
                               {comments}
                             </p>
                           </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Conversation Section */}
+                <div className="mt-6">
+                  <h3 className="font-semibold text-foreground text-base mb-3 flex items-center gap-2">
+                    <span className="w-1 h-5 bg-primary rounded"></span>
+                    Conversation
+                  </h3>
+                  <div className="bg-card border rounded-lg flex flex-col overflow-hidden min-h-[500px] max-h-[600px]">
+                    {/* Messages Area */}
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-muted/30 min-h-0">
+                      {conversations && conversations.length > 0 ? (
+                        <div className="space-y-4">
+                          {conversations.map((msg, idx) => {
+                            const isTeam = msg.senderType === "team";
+                            const showDateSeparator =
+                              idx === 0 ||
+                              new Date(msg.timestamp).toDateString() !==
+                                new Date(
+                                  conversations[idx - 1].timestamp
+                                ).toDateString();
+
+                            return (
+                              <div key={idx} className="w-full">
+                                {/* Date Separator */}
+                                {showDateSeparator && (
+                                  <div className="flex items-center justify-center my-4">
+                                    <div className="text-xs text-muted-foreground bg-background px-3 py-1 rounded-full border border-border">
+                                      {new Date(
+                                        msg.timestamp
+                                      ).toLocaleDateString("en-US", {
+                                        weekday: "long",
+                                        year: "numeric",
+                                        month: "long",
+                                        day: "numeric",
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Message Bubble */}
+                                <div
+                                  className={`flex gap-3 ${
+                                    isTeam ? "justify-end" : "justify-start"
+                                  }`}
+                                >
+                                  {!isTeam && (
+                                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                                      <User className="w-4 h-4 text-primary" />
+                                    </div>
+                                  )}
+                                  <div
+                                    className={`flex flex-col max-w-[70%] ${
+                                      isTeam ? "items-end" : "items-start"
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2 mb-1 px-1">
+                                      <span className="text-xs font-medium text-foreground">
+                                        {msg.senderName ||
+                                          (isTeam
+                                            ? "Support Team"
+                                            : "Requester")}
+                                      </span>
+                                      <span className="text-xs text-muted-foreground">
+                                        {new Date(
+                                          msg.timestamp
+                                        ).toLocaleTimeString([], {
+                                          hour: "2-digit",
+                                          minute: "2-digit",
+                                        })}
+                                      </span>
+                                    </div>
+                                    <div
+                                      className={`rounded-2xl px-4 py-2.5 shadow-sm ${
+                                        isTeam
+                                          ? "bg-primary text-primary-foreground rounded-tr-sm"
+                                          : "bg-background text-foreground border border-border rounded-tl-sm"
+                                      }`}
+                                    >
+                                      <p className="text-sm whitespace-pre-wrap leading-relaxed">
+                                        {msg.message}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  {isTeam && (
+                                    <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                                      <User className="w-4 h-4 text-primary" />
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                          <div ref={messagesEndRef} />
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center h-full min-h-[300px]">
+                          <div className="text-center">
+                            <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-2">
+                              <MessageSquare className="w-6 h-6 text-muted-foreground" />
+                            </div>
+                            <p className="text-xs font-medium text-foreground mb-0.5">
+                              No messages yet
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Start a conversation
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Message Input Bar */}
+                    <div className="border-t border-border bg-background p-3 shrink-0">
+                      {isResolved ? (
+                        <div className="flex items-center justify-center p-3 bg-muted rounded-lg border border-border">
+                          <CheckCircle2 className="w-4 h-4 text-green-600 mr-2" />
+                          <p className="text-sm text-muted-foreground">
+                            Ticket already resolved
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="flex gap-2 items-center">
+                          <Input
+                            ref={inputRef}
+                            type="text"
+                            placeholder="Type a message..."
+                            value={newMessage}
+                            onChange={(e) => setNewMessage(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (
+                                e.key === "Enter" &&
+                                !e.shiftKey &&
+                                newMessage.trim()
+                              ) {
+                                e.preventDefault();
+                                handleSendMessage();
+                              }
+                            }}
+                            className="flex-1"
+                            disabled={sendingMessage || isResolved}
+                            autoComplete="off"
+                          />
+                          <Button
+                            onClick={handleSendMessage}
+                            disabled={
+                              !newMessage.trim() || sendingMessage || isResolved
+                            }
+                            size="default"
+                            className="shrink-0"
+                          >
+                            {sendingMessage ? (
+                              <RefreshCw className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <>
+                                <Send className="w-4 h-4 mr-2" />
+                                Send
+                              </>
+                            )}
+                          </Button>
                         </div>
                       )}
                     </div>

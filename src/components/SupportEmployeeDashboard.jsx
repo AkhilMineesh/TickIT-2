@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -691,7 +691,7 @@ export default function SupportEmployeeDashboard() {
     const isResolved = ticket.status_id === 5 || ticket.status_id === 6;
     const ticketId = ticket.id;
     const newMessage = newMessages[ticketId] || "";
-    
+
     // Use callback ref to maintain focus
     const inputRefCallback = (node) => {
       if (node) {
@@ -982,7 +982,9 @@ export default function SupportEmployeeDashboard() {
               {isResolved ? (
                 <div className="flex items-center justify-center p-3 bg-muted rounded-lg border border-border">
                   <CheckCircle2 className="w-4 h-4 text-green-600 mr-2" />
-                  <p className="text-sm text-muted-foreground">Ticket already resolved</p>
+                  <p className="text-sm text-muted-foreground">
+                    Ticket already resolved
+                  </p>
                 </div>
               ) : (
                 <div className="flex gap-2 items-center">
@@ -996,22 +998,29 @@ export default function SupportEmployeeDashboard() {
                       const input = e.target;
                       const cursorPosition = input.selectionStart;
                       const value = input.value;
-                      
-                      setNewMessages(prev => ({
+
+                      setNewMessages((prev) => ({
                         ...prev,
-                        [ticketId]: value
+                        [ticketId]: value,
                       }));
-                      
+
                       // Restore cursor position after state update
                       setTimeout(() => {
                         if (inputRefs.current[ticketId]) {
-                          inputRefs.current[ticketId].setSelectionRange(cursorPosition, cursorPosition);
+                          inputRefs.current[ticketId].setSelectionRange(
+                            cursorPosition,
+                            cursorPosition
+                          );
                           inputRefs.current[ticketId].focus();
                         }
                       }, 0);
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey && newMessage.trim()) {
+                      if (
+                        e.key === "Enter" &&
+                        !e.shiftKey &&
+                        newMessage.trim()
+                      ) {
                         e.preventDefault();
                         handleSendMessage(ticket);
                       }
@@ -1022,7 +1031,9 @@ export default function SupportEmployeeDashboard() {
                   />
                   <Button
                     onClick={() => handleSendMessage(ticket)}
-                    disabled={!newMessage.trim() || sendingMessage || isResolved}
+                    disabled={
+                      !newMessage.trim() || sendingMessage || isResolved
+                    }
                     size="default"
                     className="shrink-0"
                   >
@@ -1044,83 +1055,86 @@ export default function SupportEmployeeDashboard() {
     );
   };
 
-  const handleSendMessage = useCallback(async (ticket) => {
-    const ticketId = ticket.id;
-    const newMessage = newMessages[ticketId] || "";
-    
-    if (!newMessage.trim() || !ticket || !user) return;
+  const handleSendMessage = useCallback(
+    async (ticket) => {
+      const ticketId = ticket.id;
+      const newMessage = newMessages[ticketId] || "";
 
-    setSendingMessage(true);
-    const message = {
-      message: newMessage.trim(),
-      senderType: "team",
-      senderName: user.full_name || user.email,
-      senderId: user.user_id,
-      timestamp: new Date().toISOString(),
-    };
+      if (!newMessage.trim() || !ticket || !user) return;
 
-    // Update local state immediately for optimistic UI
-    setConversations((prev) => ({
-      ...prev,
-      [ticketId]: [...(prev[ticketId] || []), message],
-    }));
+      setSendingMessage(true);
+      const message = {
+        message: newMessage.trim(),
+        senderType: "team",
+        senderName: user.full_name || user.email,
+        senderId: user.user_id,
+        timestamp: new Date().toISOString(),
+      };
 
-    // Check if message contains suggested actions (starting with "Action:" or numbered list)
-    const actionKeywords = [
-      "action:",
-      "suggestion:",
-      "recommendation:",
-      "step 1",
-      "1.",
-      "2.",
-      "3.",
-    ];
-    const messageLower = newMessage.toLowerCase();
-    const hasActionKeywords = actionKeywords.some((keyword) =>
-      messageLower.includes(keyword)
-    );
+      // Update local state immediately for optimistic UI
+      setConversations((prev) => ({
+        ...prev,
+        [ticketId]: [...(prev[ticketId] || []), message],
+      }));
 
-    // If message looks like a suggested action, extract and store it
-    if (hasActionKeywords) {
-      const actions = extractActionsFromMessage(newMessage.trim());
-      if (actions.length > 0) {
-        setSuggestedActions((prev) => ({
-          ...prev,
-          [ticketId]: [...(prev[ticketId] || []), ...actions],
-        }));
-      }
-    }
-
-    // TODO: Save to database/API
-    // For now, we'll just update local state
-    // In production, you'd want to:
-    // 1. Create a ticket_messages table
-    // 2. Store message in database
-    // 3. Update ticket comments field or create new message entry
-    // 4. Notify the requester
-
-    // Clear message for this ticket
-    setNewMessages((prev) => ({
-      ...prev,
-      [ticketId]: ""
-    }));
-    setSendingMessage(false);
-
-    // Refocus input after sending
-    setTimeout(() => {
-      const inputRef = inputRefs.current[ticketId];
-      if (inputRef?.current) {
-        inputRef.current.focus();
-      }
-      // Scroll to bottom after sending
-      const conversationContainers = document.querySelectorAll(
-        ".flex-1.overflow-y-auto.p-3"
+      // Check if message contains suggested actions (starting with "Action:" or numbered list)
+      const actionKeywords = [
+        "action:",
+        "suggestion:",
+        "recommendation:",
+        "step 1",
+        "1.",
+        "2.",
+        "3.",
+      ];
+      const messageLower = newMessage.toLowerCase();
+      const hasActionKeywords = actionKeywords.some((keyword) =>
+        messageLower.includes(keyword)
       );
-      conversationContainers.forEach((container) => {
-        container.scrollTop = container.scrollHeight;
-      });
-    }, 100);
-  }, [newMessages, user]);
+
+      // If message looks like a suggested action, extract and store it
+      if (hasActionKeywords) {
+        const actions = extractActionsFromMessage(newMessage.trim());
+        if (actions.length > 0) {
+          setSuggestedActions((prev) => ({
+            ...prev,
+            [ticketId]: [...(prev[ticketId] || []), ...actions],
+          }));
+        }
+      }
+
+      // TODO: Save to database/API
+      // For now, we'll just update local state
+      // In production, you'd want to:
+      // 1. Create a ticket_messages table
+      // 2. Store message in database
+      // 3. Update ticket comments field or create new message entry
+      // 4. Notify the requester
+
+      // Clear message for this ticket
+      setNewMessages((prev) => ({
+        ...prev,
+        [ticketId]: "",
+      }));
+      setSendingMessage(false);
+
+      // Refocus input after sending
+      setTimeout(() => {
+        const inputRef = inputRefs.current[ticketId];
+        if (inputRef?.current) {
+          inputRef.current.focus();
+        }
+        // Scroll to bottom after sending
+        const conversationContainers = document.querySelectorAll(
+          ".flex-1.overflow-y-auto.p-3"
+        );
+        conversationContainers.forEach((container) => {
+          container.scrollTop = container.scrollHeight;
+        });
+      }, 100);
+    },
+    [newMessages, user]
+  );
 
   const extractActionsFromMessage = (message) => {
     // Extract actions from message (numbered lists, action: format, etc.)
