@@ -569,113 +569,90 @@ export default function LandingPage() {
             </p>
           </div>
 
-          {/* ---------------- MODERN SERVICE DOMAINS (TICKIT) ---------------- */}
-          <section
-            id="services"
-            className="py-24 bg-gradient-to-b from-gray-50 to-gray-100 select-none relative overflow-hidden"
-          >
+          {/* Centered emoji timeline with alternating feature cards */}
+          <div className="relative max-w-5xl mx-auto px-4 md:px-10 py-10">
             {/* Floating decorative shapes */}
-            <div className="absolute top-0 left-0 w-64 h-64 bg-blue-200 rounded-full blur-3xl opacity-30 -z-10"></div>
-            <div className="absolute bottom-0 right-0 w-96 h-96 bg-pink-200 rounded-full blur-3xl opacity-30 -z-10"></div>
+            <div className="hidden md:block absolute -z-10 top-0 left-1/2 -translate-x-1/2 w-64 h-64 bg-blue-200 rounded-full blur-3xl opacity-30" />
+            <div className="hidden md:block absolute -z-10 bottom-0 left-1/2 -translate-x-1/2 w-80 h-80 bg-pink-200 rounded-full blur-3xl opacity-30" />
 
-            <div className="max-w-6xl mx-auto px-6 space-y-20">
-              {/* FEATURE 1 */}
-              <motion.div
-                initial={{ opacity: 0, x: -50 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.6 }}
-                className="flex flex-col md:flex-row items-center gap-8"
-              >
-                <div className="md:w-1/2 flex justify-center md:justify-start">
-                  <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-blue-600 to-blue-400 flex items-center justify-center text-white text-4xl shadow-xl">
-                    🎫
-                  </div>
-                </div>
-                <div className="md:w-1/2">
-                  <h3 className="text-3xl font-extrabold text-blue-900 mb-3">
-                    Unified Ticket Management
-                  </h3>
-                  <p className="text-gray-700 text-lg leading-relaxed">
-                    Streamlines ticket creation, tracking, and resolution in a
-                    single console — eliminating system switching and ensuring
-                    complete lifecycle visibility.
-                  </p>
-                </div>
-              </motion.div>
+            {/* Vertical line down the center */}
+            <div className="hidden md:block absolute left-1/2 top-0 bottom-0 w-[2px] -translate-x-1/2 bg-gradient-to-b from-blue-200 via-blue-400 to-blue-200" />
 
-              {/* FEATURE 2 */}
-              <motion.div
-                initial={{ opacity: 0, x: 50 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.6 }}
-                className="flex flex-col md:flex-row-reverse items-center gap-8"
-              >
-                <div className="md:w-1/2 flex justify-center md:justify-end">
-                  <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-purple-600 to-purple-400 flex items-center justify-center text-white text-4xl shadow-xl">
-                    🤖
-                  </div>
-                </div>
-                <div className="md:w-1/2">
-                  <h3 className="text-3xl font-extrabold text-purple-800 mb-3">
-                    Cognitive Ticket Intelligence
-                  </h3>
-                  <p className="text-gray-700 text-lg leading-relaxed">
-                    Auto-classifies and prioritizes tickets using NLP and ML —
-                    reducing manual effort and ensuring every request reaches
-                    the right desk at the right time.
-                  </p>
-                </div>
-              </motion.div>
+            <div className="space-y-16">
+              {[
+                {
+                  title: "Unified Ticket Management",
+                  description:
+                    "Streamlines ticket creation, tracking, and resolution in a single console — eliminating system switching and ensuring complete lifecycle visibility.",
+                  emoji: "🎫",
+                },
+                {
+                  title: "Cognitive Ticket Intelligence",
+                  description:
+                    "Auto-classifies and prioritizes tickets using NLP and ML — reducing manual effort and ensuring every request reaches the right desk at the right time.",
+                  emoji: "🤖",
+                },
+                {
+                  title: "Autonomous Routing Engine",
+                  description:
+                    "Distributes tickets intelligently based on skillset, workload, and history — minimizing SLA breaches and accelerating issue resolution.",
+                  emoji: "🔄",
+                },
+                {
+                  title: "Conversational Helpdesk Assistant",
+                  description:
+                    "Enables employees to resolve common tasks instantly — from password resets to software access — reducing dependency on IT teams.",
+                  emoji: "💬",
+                },
+              ].map((item, idx) => {
+                const isLeft = idx % 2 === 0;
 
-              {/* FEATURE 3 */}
-              <motion.div
-                initial={{ opacity: 0, x: -50 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.6 }}
-                className="flex flex-col md:flex-row items-center gap-8"
-              >
-                <div className="md:w-1/2 flex justify-center md:justify-start">
-                  <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-emerald-600 to-emerald-400 flex items-center justify-center text-white text-4xl shadow-xl">
-                    🔄
-                  </div>
-                </div>
-                <div className="md:w-1/2">
-                  <h3 className="text-3xl font-extrabold text-emerald-700 mb-3">
-                    Autonomous Routing Engine
-                  </h3>
-                  <p className="text-gray-700 text-lg leading-relaxed">
-                    Distributes tickets intelligently based on skillset,
-                    workload, and history — minimizing SLA breaches and
-                    accelerating issue resolution.
-                  </p>
-                </div>
-              </motion.div>
+                const titleColor =
+                  idx === 0
+                    ? "text-blue-900"
+                    : idx === 1
+                    ? "text-purple-800"
+                    : idx === 2
+                    ? "text-emerald-700"
+                    : "text-pink-700";
 
-              {/* FEATURE 4 */}
-              <motion.div
-                initial={{ opacity: 0, x: 50 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.6 }}
-                className="flex flex-col md:flex-row-reverse items-center gap-8"
-              >
-                <div className="md:w-1/2 flex justify-center md:justify-end">
-                  <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-pink-600 to-pink-400 flex items-center justify-center text-white text-4xl shadow-xl">
-                    💬
-                  </div>
-                </div>
-                <div className="md:w-1/2">
-                  <h3 className="text-3xl font-extrabold text-pink-700 mb-3">
-                    Conversational Helpdesk Assistant
-                  </h3>
-                  <p className="text-gray-700 text-lg leading-relaxed">
-                    Enables employees to resolve common tasks instantly — from
-                    password resets to software access — reducing dependency on
-                    IT teams.
-                  </p>
-                </div>
-              </motion.div>
+                return (
+                  <motion.div
+                    key={item.title}
+                    initial={{ opacity: 0, x: isLeft ? -40 : 40 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.6 }}
+                    className="relative flex flex-col md:flex-row items-center"
+                  >
+                    {/* Text card */}
+                    <div
+                      className={`w-full md:w-1/2 mt-16 md:mt-0 ${
+                        isLeft
+                          ? "md:pr-16 md:text-right"
+                          : "md:pl-16 md:ml-auto md:text-left"
+                      } text-center md:text-inherit`}
+                    >
+                      <h3
+                        className={`text-2xl md:text-3xl font-extrabold mb-3 ${titleColor}`}
+                      >
+                        {item.title}
+                      </h3>
+                      <p className="text-gray-700 text-base md:text-lg leading-relaxed">
+                        {item.description}
+                      </p>
+                    </div>
+
+                    {/* Center emoji */}
+                    <div className="absolute left-1/2 -translate-x-1/2 -top-2 md:top-1/2 md:-translate-y-1/2">
+                      <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-gradient-to-tr from-blue-600 to-blue-400 flex items-center justify-center text-white text-3xl md:text-4xl shadow-xl">
+                        {item.emoji}
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })}
             </div>
-          </section>
+          </div>
         </div>
       </section>
 
