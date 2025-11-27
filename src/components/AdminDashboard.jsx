@@ -3109,10 +3109,17 @@ export default function AdminDashboard({
             </motion.aside>
           )}
         </AnimatePresence>
+      </div>
 
       <main className="ml-64 mt-16 p-4">
         <AnimatePresence mode="wait">
-          <motion.div key={activeTab} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.3 }}>
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.3 }}
+          >
             {renderContent()}
           </motion.div>
         </AnimatePresence>
