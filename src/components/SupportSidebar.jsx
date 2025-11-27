@@ -138,7 +138,9 @@ export function SupportSidebar({ ...props }) {
                       className="overflow-x-hidden"
                     >
                       <Link href={item.url} className="overflow-x-hidden">
-                        <item.icon className="shrink-0" />
+                        <span className="flex items-center justify-center shrink-0">
+                          <item.icon className="h-4 w-4" />
+                        </span>
                         <span className="truncate">{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
@@ -159,7 +161,9 @@ export function SupportSidebar({ ...props }) {
                   <SidebarMenuItem key={item.title} className="overflow-x-hidden">
                     <SidebarMenuButton asChild tooltip={item.title} isActive={isActive} className="overflow-x-hidden">
                       <Link href={item.url} className="overflow-x-hidden">
-                        <item.icon className="shrink-0" />
+                        <span className="flex items-center justify-center shrink-0">
+                          <item.icon className="h-4 w-4" />
+                        </span>
                         <span className="truncate">{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
@@ -176,7 +180,9 @@ export function SupportSidebar({ ...props }) {
             <SidebarMenuItem key={item.title} className="overflow-x-hidden">
               <SidebarMenuButton asChild tooltip={item.title} className="overflow-x-hidden">
                 <Link href={item.url} className="overflow-x-hidden">
-                  <item.icon className="shrink-0" />
+                  <span className="flex items-center justify-center shrink-0">
+                    <item.icon className="h-4 w-4" />
+                  </span>
                   <span className="truncate">{item.title}</span>
                 </Link>
               </SidebarMenuButton>

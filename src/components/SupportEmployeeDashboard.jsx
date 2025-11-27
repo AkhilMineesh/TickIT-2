@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -48,8 +48,6 @@ import {
 } from "./ui/select";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "./ui/chart";
 import EnhancedTicketDetail from "./tickets/EnhancedTicketDetail";
-import { SupportSidebar } from "./SupportSidebar";
-import { SidebarProvider, SidebarInset } from "./ui/sidebar";
 import {
   Bar,
   Line,
@@ -58,13 +56,20 @@ import {
   CartesianGrid,
   LineChart,
   BarChart,
+  PieChart,
+  Pie,
   RadarChart,
+  RadialBarChart,
+  RadialBar,
   PolarGrid,
   PolarAngleAxis,
   PolarRadiusAxis,
   Radar,
+  AreaChart,
+  Area,
   Treemap,
   Cell,
+  Legend,
 } from "recharts";
 
 const COLORS = {
@@ -111,6 +116,8 @@ export default function SupportEmployeeDashboard() {
   const [slaDeadlines, setSlaDeadlines] = useState({}); // Store SLA deadlines by ticket ID
   const [showFullScreenConversation, setShowFullScreenConversation] =
     useState(null); // Ticket ID for full screen conversation
+  const isFetchingRef = useRef(false); // Prevent concurrent fetches
+  const lastFetchTimeRef = useRef(0); // Track last fetch time to debounce
 
   useEffect(() => {
     if (openTabs.length === 0) {
@@ -146,6 +153,20 @@ export default function SupportEmployeeDashboard() {
   // Fetch my assigned tickets - made available as a function for manual refresh
   const fetchTickets = useCallback(async () => {
     if (!user) return;
+
+    // Prevent concurrent fetches
+    if (isFetchingRef.current) {
+      return;
+    }
+
+    // Debounce: don't fetch if last fetch was less than 2 seconds ago
+    const now = Date.now();
+    if (now - lastFetchTimeRef.current < 2000) {
+      return;
+    }
+
+    isFetchingRef.current = true;
+    lastFetchTimeRef.current = now;
 
     try {
       setLoading(true);
@@ -293,13 +314,66 @@ export default function SupportEmployeeDashboard() {
           allSolmanTickets?.length || 0
         } total) (total: ${allTickets.length} tickets)`
       );
+
+      // Fetch conversations for all tickets (inline to avoid dependency issues)
+      if (allTickets.length > 0) {
+        try {
+          const conversationMap = {};
+          const actionsMap = {};
+
+          for (const ticket of allTickets) {
+            const ticketId = ticket.id;
+            // Determine ticket type: SAP tickets have requesttypes_id === 9
+            const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
+
+            const { data: messages, error } = await supabase
+              .from('ticket_conversations')
+              .select('*')
+              .eq('ticket_id', ticketId)
+              .eq('ticket_type', ticketType)
+              .order('created_at', { ascending: true });
+
+            if (!error && messages) {
+              conversationMap[ticketId] = messages.map((msg) => ({
+                message: msg.message,
+                senderType: msg.sender_type,
+                senderName: msg.sender_name || (msg.sender_type === 'team' ? user?.full_name : 'Requester'),
+                senderId: msg.sender_id,
+                timestamp: msg.created_at,
+              }));
+
+              // Also fetch suggested actions for this ticket
+              const { data: actions, error: actionsError } = await supabase
+                .from('ticket_suggested_actions')
+                .select('*')
+                .eq('ticket_id', ticketId)
+                .eq('ticket_type', ticketType)
+                .eq('is_completed', false)
+                .order('action_order', { ascending: true });
+
+              if (!actionsError && actions && actions.length > 0) {
+                actionsMap[ticketId] = actions.map(a => a.action_text);
+              }
+            }
+          }
+
+          setConversations((prev) => ({ ...prev, ...conversationMap }));
+          if (Object.keys(actionsMap).length > 0) {
+            setSuggestedActions((prev) => ({ ...prev, ...actionsMap }));
+          }
+        } catch (convError) {
+          console.error('Error fetching conversations:', convError);
+        }
+      }
     } catch (error) {
       console.error("Error:", error);
       setMyTickets([]);
     } finally {
       setLoading(false);
+      isFetchingRef.current = false;
     }
   }, [user, supabase]);
+
 
   // Set up auto-refresh and real-time subscriptions
   useEffect(() => {
@@ -307,11 +381,17 @@ export default function SupportEmployeeDashboard() {
       return;
     }
 
+    let isSubscribed = true;
+
     // Initial fetch
     fetchTickets();
 
     // Auto-refresh every 30 seconds
-    const interval = setInterval(fetchTickets, 30000);
+    const interval = setInterval(() => {
+      if (isSubscribed) {
+        fetchTickets();
+      }
+    }, 30000);
 
     // Real-time subscription for ticket_details updates
     // Listen to all events (*) to catch INSERT, UPDATE, DELETE
@@ -326,8 +406,15 @@ export default function SupportEmployeeDashboard() {
           filter: `_users_id_assign=eq.${user.user_id}`,
         },
         (payload) => {
-          console.log("Ticket details updated (real-time):", payload);
-          fetchTickets();
+          if (isSubscribed && !isFetchingRef.current) {
+            console.log("Ticket details updated (real-time):", payload);
+            // Debounce: wait a bit before fetching
+            setTimeout(() => {
+              if (isSubscribed) {
+                fetchTickets();
+              }
+            }, 1000);
+          }
         }
       )
       .subscribe();
@@ -346,18 +433,72 @@ export default function SupportEmployeeDashboard() {
         },
         (payload) => {
           // Listen to all Solman ticket changes and refresh (fetchTickets will filter by assignment)
-          console.log("Solman ticket updated (real-time):", payload);
-          fetchTickets();
+          if (isSubscribed && !isFetchingRef.current) {
+            console.log("Solman ticket updated (real-time):", payload);
+            // Debounce: wait a bit before fetching
+            setTimeout(() => {
+              if (isSubscribed) {
+                fetchTickets();
+              }
+            }, 1000);
+          }
+        }
+      )
+      .subscribe();
+
+    // Real-time subscription for ticket_conversations
+    // Listen for new messages on tickets assigned to this user
+    const conversationsSubscription = supabase
+      .channel(`ticket-conversations-${user.user_id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "ticket_conversations",
+        },
+        async (payload) => {
+          const newMessage = payload.new;
+          const ticketId = newMessage.ticket_id;
+          
+          // Update conversations state with new message
+          // We'll update state directly without checking ticket ownership first
+          // to avoid triggering fetchTickets unnecessarily
+          setConversations((prev) => {
+            const ticketConversations = prev[ticketId] || [];
+            // Avoid duplicates by checking message content and timestamp
+            const messageExists = ticketConversations.some(
+              (msg) => msg.message === newMessage.message && 
+                       msg.timestamp === newMessage.created_at
+            );
+            if (messageExists) return prev;
+
+            return {
+              ...prev,
+              [ticketId]: [
+                ...ticketConversations,
+                {
+                  message: newMessage.message,
+                  senderType: newMessage.sender_type,
+                  senderName: newMessage.sender_name || (newMessage.sender_type === 'team' ? user?.full_name : 'Requester'),
+                  senderId: newMessage.sender_id,
+                  timestamp: newMessage.created_at,
+                },
+              ],
+            };
+          });
         }
       )
       .subscribe();
 
     return () => {
+      isSubscribed = false;
       clearInterval(interval);
       ticketDetailsSubscription.unsubscribe();
       solmanSubscription.unsubscribe();
+      conversationsSubscription.unsubscribe();
     };
-  }, [mounted, user, fetchTickets]);
+  }, [mounted, user, fetchTickets]); // Keep fetchTickets but use flag to prevent re-execution
 
   // Filter tickets
   const filteredTickets = useMemo(() => {
@@ -492,17 +633,40 @@ export default function SupportEmployeeDashboard() {
   }, [stats, myTickets.length]);
 
   const treemapData = useMemo(() => {
+    if (!myTickets || myTickets.length === 0) {
+      return [];
+    }
+
     const categories = myTickets.reduce((acc, t) => {
-      const cat = t.itilcategory_label || "Uncategorized";
-      acc[cat] = (acc[cat] || 0) + 1;
+      // Try multiple possible category field names
+      const cat = 
+        t.itilcategory_label || 
+        t.itilcategory || 
+        t.category || 
+        t._itilcategories_id || 
+        (t.itilcategories_id ? `Category ${t.itilcategories_id}` : null) ||
+        "Uncategorized";
+      
+      const catName = (cat && typeof cat === 'string') ? cat.trim() : "Uncategorized";
+      
+      // Always add to accumulator, even if Uncategorized
+      if (catName) {
+        acc[catName] = (acc[catName] || 0) + 1;
+      }
       return acc;
     }, {});
 
-    return Object.entries(categories).map(([name, value], index) => ({
-      name,
-      value,
-      color: CHART_COLORS[index % CHART_COLORS.length],
-    }));
+    const result = Object.entries(categories)
+      .filter(([name, value]) => name && name.trim() && value > 0) // Ensure name is not empty and value > 0
+      .map(([name, value], index) => ({
+        name: name.trim(),
+        value,
+        color: CHART_COLORS[index % CHART_COLORS.length],
+        fill: CHART_COLORS[index % CHART_COLORS.length], // Also add fill for Treemap
+      }))
+      .sort((a, b) => b.value - a.value); // Sort by value descending
+
+    return result;
   }, [myTickets]);
 
   const composedData = useMemo(() => {
@@ -1051,8 +1215,13 @@ export default function SupportEmployeeDashboard() {
     if (!newMessage.trim() || !ticket || !user) return;
 
     setSendingMessage(true);
-    const message = {
-      message: newMessage.trim(),
+    
+    // Determine ticket type: SAP tickets have requesttypes_id === 9
+    const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
+    
+    const messageContent = newMessage.trim();
+    const messageData = {
+      message: messageContent,
       senderType: "team",
       senderName: user.full_name || user.email,
       senderId: user.user_id,
@@ -1062,8 +1231,74 @@ export default function SupportEmployeeDashboard() {
     // Update local state immediately for optimistic UI
     setConversations((prev) => ({
       ...prev,
-      [ticketId]: [...(prev[ticketId] || []), message],
+      [ticketId]: [...(prev[ticketId] || []), messageData],
     }));
+
+    try {
+      // Save message to database
+      const { data: savedMessage, error: saveError } = await supabase
+        .from('ticket_conversations')
+        .insert({
+          ticket_id: ticketId,
+          ticket_type: ticketType,
+          sender_id: String(user.user_id),
+          sender_type: 'team',
+          sender_name: user.full_name || user.email,
+          sender_email: user.email,
+          message: messageContent,
+          message_type: 'text',
+        })
+        .select()
+        .single();
+
+      if (saveError) {
+        console.error('Error saving message to database:', saveError);
+        // Revert optimistic update on error
+        setConversations((prev) => {
+          const ticketConversations = prev[ticketId] || [];
+          return {
+            ...prev,
+            [ticketId]: ticketConversations.slice(0, -1), // Remove last message
+          };
+        });
+        alert('Failed to send message. Please try again.');
+        setSendingMessage(false);
+        return;
+      }
+
+      // Update local state with saved message data
+      if (savedMessage) {
+        setConversations((prev) => {
+          const ticketConversations = prev[ticketId] || [];
+          // Replace the last message (optimistic) with the saved one
+          const updated = [...ticketConversations];
+          updated[updated.length - 1] = {
+            message: savedMessage.message,
+            senderType: savedMessage.sender_type,
+            senderName: savedMessage.sender_name || messageData.senderName,
+            senderId: savedMessage.sender_id,
+            timestamp: savedMessage.created_at,
+          };
+          return {
+            ...prev,
+            [ticketId]: updated,
+          };
+        });
+      }
+    } catch (error) {
+      console.error('Error sending message:', error);
+      // Revert optimistic update on error
+      setConversations((prev) => {
+        const ticketConversations = prev[ticketId] || [];
+        return {
+          ...prev,
+          [ticketId]: ticketConversations.slice(0, -1),
+        };
+      });
+      alert('Failed to send message. Please try again.');
+      setSendingMessage(false);
+      return;
+    }
 
     // Check if message contains suggested actions (starting with "Action:" or numbered list)
     const actionKeywords = [
@@ -1075,29 +1310,40 @@ export default function SupportEmployeeDashboard() {
       "2.",
       "3.",
     ];
-    const messageLower = newMessage.toLowerCase();
+    const messageLower = messageContent.toLowerCase();
     const hasActionKeywords = actionKeywords.some((keyword) =>
       messageLower.includes(keyword)
     );
 
     // If message looks like a suggested action, extract and store it
     if (hasActionKeywords) {
-      const actions = extractActionsFromMessage(newMessage.trim());
+      const actions = extractActionsFromMessage(messageContent);
       if (actions.length > 0) {
-        setSuggestedActions((prev) => ({
-          ...prev,
-          [ticketId]: [...(prev[ticketId] || []), ...actions],
-        }));
+        // Save suggested actions to database
+        try {
+          const actionInserts = actions.map((action, index) => ({
+            ticket_id: ticketId,
+            ticket_type: ticketType,
+            action_text: action,
+            action_order: index + 1,
+            source_message_id: savedMessage?.id,
+          }));
+
+          const { error: actionError } = await supabase
+            .from('ticket_suggested_actions')
+            .insert(actionInserts);
+
+          if (!actionError) {
+            setSuggestedActions((prev) => ({
+              ...prev,
+              [ticketId]: [...(prev[ticketId] || []), ...actions],
+            }));
+          }
+        } catch (error) {
+          console.error('Error saving suggested actions:', error);
+        }
       }
     }
-
-    // TODO: Save to database/API
-    // For now, we'll just update local state
-    // In production, you'd want to:
-    // 1. Create a ticket_messages table
-    // 2. Store message in database
-    // 3. Update ticket comments field or create new message entry
-    // 4. Notify the requester
 
     // Clear message for this ticket
     setNewMessages((prev) => ({
@@ -1263,6 +1509,76 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
 
       const kbData = await kbResponse.json();
 
+      // Determine ticket type
+      const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
+
+      // Parse resolution steps from content (extract steps from markdown or plain text)
+      const resolutionSteps = [];
+      const contentLines = (resolutionData.content || conversationText).split('\n');
+      let currentStep = null;
+      
+      contentLines.forEach((line) => {
+        const stepMatch = line.match(/^(\d+)[\.\)]\s*(.+)/);
+        if (stepMatch) {
+          if (currentStep) resolutionSteps.push(currentStep);
+          currentStep = {
+            step: parseInt(stepMatch[1]),
+            description: stepMatch[2].trim(),
+            action_taken: stepMatch[2].trim(),
+          };
+        } else if (currentStep && line.trim()) {
+          currentStep.action_taken += ' ' + line.trim();
+        }
+      });
+      if (currentStep) resolutionSteps.push(currentStep);
+
+      // If no structured steps found, create one from the summary
+      if (resolutionSteps.length === 0) {
+        resolutionSteps.push({
+          step: 1,
+          description: resolutionData.summary || "Resolution completed",
+          action_taken: resolutionData.content || conversationText,
+        });
+      }
+
+      // Save resolution summary to database
+      try {
+        const { data: resolutionSummary, error: resolutionError } = await supabase
+          .from('ticket_resolution_summaries')
+          .insert({
+            ticket_id: ticket.id,
+            ticket_type: ticketType,
+            conversation_summary: resolutionData.summary || conversationText.substring(0, 500),
+            resolution_steps: resolutionSteps,
+            root_cause: resolutionData.root_cause || "See conversation history",
+            key_findings: resolutionData.tags || [],
+            resolved_by: String(user.user_id),
+            resolved_at: new Date().toISOString(),
+            ai_model: 'gpt-4', // Update based on your API
+            ai_confidence_score: 0.9,
+            status: 'approved',
+          })
+          .select()
+          .single();
+
+        if (!resolutionError && resolutionSummary && kbData?.article?.id) {
+          // Link KB article to resolution
+          await supabase
+            .from('kb_articles_from_resolutions')
+            .insert({
+              kb_article_id: kbData.article.id,
+              resolution_summary_id: resolutionSummary.id,
+              ticket_id: ticket.id,
+              ticket_type: ticketType,
+              created_by: String(user.user_id),
+              auto_generated: true,
+            });
+        }
+      } catch (error) {
+        console.error('Error saving resolution summary:', error);
+        // Continue even if saving summary fails
+      }
+
       // Update ticket status to solved
       try {
         await fetch("/api/tickets/update-status", {
@@ -1365,10 +1681,8 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
   }
 
   return (
-    <SidebarProvider>
-      <SupportSidebar />
-      <SidebarInset>
-        <div className="h-screen bg-background flex flex-col overflow-hidden">
+    <>
+    <div className="h-screen bg-background flex flex-col overflow-hidden">
           <div className="bg-card text-foreground border-b border-border shrink-0">
             <div className="flex items-center justify-between px-4 py-2 gap-4">
               <div className="flex items-center gap-3">
@@ -1588,14 +1902,51 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                           </BarChart>
                         )}
                         {trendMode === "category" && (
-                          <Treemap
+                          <AreaChart
                             data={treemapData}
-                            dataKey="value"
-                            stroke="#fff"
-                            fill="#8884d8"
+                            margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
                           >
+                            <defs>
+                              {treemapData.map((entry, index) => (
+                                <linearGradient
+                                  key={`gradient-${index}`}
+                                  id={`color${index}`}
+                                  x1="0"
+                                  y1="0"
+                                  x2="0"
+                                  y2="1"
+                                >
+                                  <stop
+                                    offset="5%"
+                                    stopColor={entry.color || entry.fill || CHART_COLORS[index % CHART_COLORS.length]}
+                                    stopOpacity={0.8}
+                                  />
+                                  <stop
+                                    offset="95%"
+                                    stopColor={entry.color || entry.fill || CHART_COLORS[index % CHART_COLORS.length]}
+                                    stopOpacity={0}
+                                  />
+                                </linearGradient>
+                              ))}
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                            <XAxis 
+                              dataKey="name" 
+                              tick={{ fontSize: 10 }}
+                              angle={-45}
+                              textAnchor="end"
+                              height={80}
+                            />
+                            <YAxis tick={{ fontSize: 10 }} />
                             <ChartTooltip content={<ChartTooltipContent />} />
-                          </Treemap>
+                            <Area
+                              type="monotone"
+                              dataKey="value"
+                              stroke={CHART_COLORS[0]}
+                              fill={`url(#color0)`}
+                              strokeWidth={2}
+                            />
+                          </AreaChart>
                         )}
                       </ChartContainer>
                     </CardContent>
@@ -1618,25 +1969,6 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                         Solved:{" "}
                         <strong className="text-chart-5">{stats.solved}</strong>
                       </span>
-                    </div>
-                  )}
-                  {trendMode === "status" && (
-                    <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground">
-                      {["new", "processing", "pending", "solved", "closed"].map(
-                        (name) => (
-                          <span
-                            key={name}
-                            className="flex flex-col gap-1 px-3 py-2 bg-muted rounded-xl items-center"
-                          >
-                            <span className="text-[10px] uppercase tracking-wider">
-                              {name}
-                            </span>
-                            <strong className="text-sm text-foreground">
-                              {stats[name] ?? 0}
-                            </strong>
-                          </span>
-                        )
-                      )}
                     </div>
                   )}
                   {trendMode === "category" && (
@@ -1668,22 +2000,31 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                   openTabs.map((tab) => {
                     const isActive = tab.id === activeTabId;
                     return (
-                      <Button
+                      <div
                         key={tab.id}
-                        variant={isActive ? "secondary" : "ghost"}
-                        size="sm"
-                        onClick={() => setActiveTabId(tab.id)}
-                        className="flex items-center gap-1 rounded-full"
+                        className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                          isActive
+                            ? "bg-secondary text-secondary-foreground"
+                            : "bg-muted text-muted-foreground hover:bg-muted/80"
+                        }`}
                       >
-                        <span>{tab.title}</span>
-                        <X
-                          className="w-3 h-3"
-                          onClick={(event) => {
-                            event.stopPropagation();
+                        <button
+                          onClick={() => setActiveTabId(tab.id)}
+                          className="flex-1 text-left"
+                        >
+                          <span>{tab.title}</span>
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
                             closeTab(tab.id);
                           }}
-                        />
-                      </Button>
+                          className="ml-1 p-0.5 hover:bg-background/50 rounded transition-colors"
+                          aria-label="Close tab"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
                     );
                   })
                 )}
@@ -1703,7 +2044,6 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
             </section>
           </div>
         </div>
-      </SidebarInset>
 
       {/* Full Screen Conversation Modal */}
       <AnimatePresence>
@@ -1885,15 +2225,32 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                   <div className="border-t border-border bg-background p-4 shrink-0">
                     <div className="flex gap-3 items-center max-w-4xl mx-auto">
                       <Input
+                        key={`modal-input-${ticket.id}`}
                         type="text"
                         placeholder="Type a message..."
-                        value={newMessage}
-                        onChange={(e) => setNewMessage(e.target.value)}
+                        value={newMessages[ticket.id] || ""}
+                        onChange={(e) => {
+                          const { value, selectionStart } = e.target;
+                          setNewMessages(prev => ({
+                            ...prev,
+                            [ticket.id]: value
+                          }));
+                          // Restore cursor position after state update
+                          setTimeout(() => {
+                            const input = e.target;
+                            if (input) {
+                              input.selectionStart = selectionStart;
+                              input.selectionEnd = selectionStart;
+                              input.focus();
+                            }
+                          }, 0);
+                        }}
                         onKeyDown={(e) => {
+                          const currentMessage = newMessages[ticket.id] || "";
                           if (
                             e.key === "Enter" &&
                             !e.shiftKey &&
-                            newMessage.trim()
+                            currentMessage.trim()
                           ) {
                             e.preventDefault();
                             handleSendMessage(ticket);
@@ -1901,10 +2258,11 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                         }}
                         className="flex-1"
                         disabled={sendingMessage}
+                        autoComplete="off"
                       />
                       <Button
                         onClick={() => handleSendMessage(ticket)}
-                        disabled={!newMessage.trim() || sendingMessage}
+                        disabled={!newMessages[ticket.id]?.trim() || sendingMessage}
                         size="default"
                         className="shrink-0"
                       >
@@ -1924,6 +2282,6 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
             );
           })()}
       </AnimatePresence>
-    </SidebarProvider>
+    </>
   );
 }
