@@ -1176,7 +1176,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
           <div className="flex-1 min-h-0 overflow-hidden grid gap-0" style={gridStyle}>
 
           <div className="flex flex-col gap-0 h-full overflow-hidden">
-            <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden pb-2">
+            <section className="flex-[0.5] bg-card border border-border  shadow flex flex-col min-h-0 overflow-hidden pb-2">
               <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
                 <div>
                   <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Assigned Tickets</p>
@@ -1266,7 +1266,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
               </div>
             </section>
 
-            <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
+            <section className="flex-[0.5] bg-card border border-border shadow flex flex-col min-h-0 overflow-hidden">
               <div className="px-5 py-3 border-b border-border shrink-0">
                 <div className="flex items-center justify-between">
                   <div>
@@ -1358,7 +1358,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
             </section>
           </div>
 
-          <section className="bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
+          <section className="bg-card border border-border shadow flex flex-col min-h-0 overflow-hidden">
             <div className="flex items-center gap-2 border-b border-border px-3 py-2 overflow-x-auto shrink-0">
               {openTabs.length === 0 ? (
                 <span className="text-xs text-muted-foreground">Open a ticket to begin.</span>
