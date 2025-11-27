@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   IconChartBar,
   IconDashboard,
@@ -42,69 +42,73 @@ export function AppSidebar({ ...props }) {
     setUser(getUser());
   }, []);
 
-  const data = {
-    user: {
-      name: mounted ? user?.full_name || "User" : "User",
-      email: mounted ? user?.email || "user@example.com" : "user@example.com",
-      avatar: "/profile.png",
-    },
-    navMain: [
-      {
-        title: "Dashboard",
-        url: "/dashboard",
-        icon: IconDashboard,
+  // Memoize navigation data to prevent hydration mismatches
+  const data = useMemo(
+    () => ({
+      user: {
+        name: mounted ? user?.full_name || "User" : "User",
+        email: mounted ? user?.email || "user@example.com" : "user@example.com",
+        avatar: "/profile.png",
       },
-      {
-        title: "Tickets",
-        url: "/dashboard/tickets",
-        icon: IconTicket,
-      },
-      {
-        title: "Analytics",
-        url: "/dashboard/reports",
-        icon: IconChartBar,
-      },
-      {
-        title: "Team",
-        url: "/dashboard/team",
-        icon: IconUsers,
-      },
-      {
-        title: "Knowledge Base",
-        url: "/dashboard/knowledge-base",
-        icon: IconBook,
-      },
-    ],
-    navSecondary: [
-      {
-        title: "Settings",
-        url: "/admin",
-        icon: IconSettings,
-      },
-      {
-        title: "Get Help",
-        url: "#",
-        icon: IconHelp,
-      },
-      {
-        title: "Search",
-        url: "#",
-        icon: IconSearch,
-      },
-    ],
-    documents: [
-      {
-        name: "IT Operational Analytics",
-        url: "/dashboard/reports",
-        icon: IconReport,
-      },
-      {
-        name: "Ticket Details",
-        url: "/dashboard/tickets",
-        icon: IconListDetails,
-      },
-    ],
-  };
+      navMain: [
+        {
+          title: "Dashboard",
+          url: "/dashboard",
+          icon: IconDashboard,
+        },
+        {
+          title: "Tickets",
+          url: "/dashboard/tickets",
+          icon: IconTicket,
+        },
+        {
+          title: "Analytics",
+          url: "/dashboard/reports",
+          icon: IconChartBar,
+        },
+        {
+          title: "Team",
+          url: "/dashboard/team",
+          icon: IconUsers,
+        },
+        {
+          title: "Knowledge Base",
+          url: "/dashboard/knowledge-base",
+          icon: IconBook,
+        },
+      ],
+      navSecondary: [
+        {
+          title: "Settings",
+          url: "/admin",
+          icon: IconSettings,
+        },
+        {
+          title: "Get Help",
+          url: "#",
+          icon: IconHelp,
+        },
+        {
+          title: "Search",
+          url: "#",
+          icon: IconSearch,
+        },
+      ],
+      documents: [
+        {
+          name: "IT Operational Analytics",
+          url: "/dashboard/operational-analytics",
+          icon: IconReport,
+        },
+        {
+          name: "Ticket Details",
+          url: "/dashboard/tickets",
+          icon: IconListDetails,
+        },
+      ],
+    }),
+    [mounted, user]
+  ); // Depend on mounted and user for user data, but URLs are stable
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>

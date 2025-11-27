@@ -589,7 +589,7 @@ export default function EmployeeDashboard() {
      ----------------------------- */
   const handleTicketClick = useCallback(
     (ticket) => {
-      router.push(`/dashboard/tickets/${ticket.id}`);
+      router.push(`/employee/tickets/${ticket.id}`);
     },
     [router]
   );

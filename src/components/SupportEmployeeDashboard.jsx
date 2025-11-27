@@ -855,7 +855,7 @@ export default function SupportEmployeeDashboard() {
     const isResolved = ticket.status_id === 5 || ticket.status_id === 6;
     const ticketId = ticket.id;
     const newMessage = newMessages[ticketId] || "";
-    
+
     // Use callback ref to maintain focus
     const inputRefCallback = (node) => {
       if (node) {
@@ -1146,7 +1146,9 @@ export default function SupportEmployeeDashboard() {
               {isResolved ? (
                 <div className="flex items-center justify-center p-3 bg-muted rounded-lg border border-border">
                   <CheckCircle2 className="w-4 h-4 text-green-600 mr-2" />
-                  <p className="text-sm text-muted-foreground">Ticket already resolved</p>
+                  <p className="text-sm text-muted-foreground">
+                    Ticket already resolved
+                  </p>
                 </div>
               ) : (
                 <div className="flex gap-2 items-center">
@@ -1160,22 +1162,29 @@ export default function SupportEmployeeDashboard() {
                       const input = e.target;
                       const cursorPosition = input.selectionStart;
                       const value = input.value;
-                      
-                      setNewMessages(prev => ({
+
+                      setNewMessages((prev) => ({
                         ...prev,
-                        [ticketId]: value
+                        [ticketId]: value,
                       }));
-                      
+
                       // Restore cursor position after state update
                       setTimeout(() => {
                         if (inputRefs.current[ticketId]) {
-                          inputRefs.current[ticketId].setSelectionRange(cursorPosition, cursorPosition);
+                          inputRefs.current[ticketId].setSelectionRange(
+                            cursorPosition,
+                            cursorPosition
+                          );
                           inputRefs.current[ticketId].focus();
                         }
                       }, 0);
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey && newMessage.trim()) {
+                      if (
+                        e.key === "Enter" &&
+                        !e.shiftKey &&
+                        newMessage.trim()
+                      ) {
                         e.preventDefault();
                         handleSendMessage(ticket);
                       }
@@ -1186,7 +1195,9 @@ export default function SupportEmployeeDashboard() {
                   />
                   <Button
                     onClick={() => handleSendMessage(ticket)}
-                    disabled={!newMessage.trim() || sendingMessage || isResolved}
+                    disabled={
+                      !newMessage.trim() || sendingMessage || isResolved
+                    }
                     size="default"
                     className="shrink-0"
                   >
@@ -1208,11 +1219,12 @@ export default function SupportEmployeeDashboard() {
     );
   };
 
-  const handleSendMessage = useCallback(async (ticket) => {
-    const ticketId = ticket.id;
-    const newMessage = newMessages[ticketId] || "";
-    
-    if (!newMessage.trim() || !ticket || !user) return;
+  const handleSendMessage = useCallback(
+    async (ticket) => {
+      const ticketId = ticket.id;
+      const newMessage = newMessages[ticketId] || "";
+
+      if (!newMessage.trim() || !ticket || !user) return;
 
     setSendingMessage(true);
     
@@ -1345,28 +1357,30 @@ export default function SupportEmployeeDashboard() {
       }
     }
 
-    // Clear message for this ticket
-    setNewMessages((prev) => ({
-      ...prev,
-      [ticketId]: ""
-    }));
-    setSendingMessage(false);
+      // Clear message for this ticket
+      setNewMessages((prev) => ({
+        ...prev,
+        [ticketId]: "",
+      }));
+      setSendingMessage(false);
 
-    // Refocus input after sending
-    setTimeout(() => {
-      const inputRef = inputRefs.current[ticketId];
-      if (inputRef?.current) {
-        inputRef.current.focus();
-      }
-      // Scroll to bottom after sending
-      const conversationContainers = document.querySelectorAll(
-        ".flex-1.overflow-y-auto.p-3"
-      );
-      conversationContainers.forEach((container) => {
-        container.scrollTop = container.scrollHeight;
-      });
-    }, 100);
-  }, [newMessages, user]);
+      // Refocus input after sending
+      setTimeout(() => {
+        const inputRef = inputRefs.current[ticketId];
+        if (inputRef?.current) {
+          inputRef.current.focus();
+        }
+        // Scroll to bottom after sending
+        const conversationContainers = document.querySelectorAll(
+          ".flex-1.overflow-y-auto.p-3"
+        );
+        conversationContainers.forEach((container) => {
+          container.scrollTop = container.scrollHeight;
+        });
+      }, 100);
+    },
+    [newMessages, user]
+  );
 
   const extractActionsFromMessage = (message) => {
     // Extract actions from message (numbered lists, action: format, etc.)
