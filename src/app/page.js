@@ -4,7 +4,6 @@ import { useEffect, useState, useRef } from "react";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import TextAnimate from "@/components/ui/text-animate";
 import { Lock, Ticket, ShieldCheck, CheckCircle, FileText, FileEdit, FolderOpen, RefreshCw, Flag, Zap, Bot, BarChart3, Shield, ArrowRight } from "lucide-react";
-import { LayoutTextFlip } from "@/components/ui/layout-text-flip";
 function Splash({ onFinish }) {
   useEffect(() => {
     const t = setTimeout(() => onFinish(), 1600);
