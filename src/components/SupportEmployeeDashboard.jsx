@@ -1,28 +1,79 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import { useRouter, usePathname } from "next/navigation";
 import {
   Ticket,
-  Clock,
   CheckCircle2,
   AlertCircle,
   User,
   Search,
   LayoutDashboard,
   ArrowRight,
-  Filter,
+  Clock,
+  Activity,
   X,
   BookCopy,
+  RefreshCw,
+  AlertTriangle,
+  CircleDot,
+  Calendar,
+  Mail,
+  MessageSquare,
+  Globe,
+  Send,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
-import EnhancedTicketDetail from "./tickets/EnhancedTicketDetail";
 import NotificationBell from "./NotificationBell";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "./ui/chart";
+import EnhancedTicketDetail from "./tickets/EnhancedTicketDetail";
+import { SupportSidebar } from "./SupportSidebar";
+import { SidebarProvider, SidebarInset } from "./ui/sidebar";
+import {
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  LineChart,
+  BarChart,
+  RadarChart,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
+  Radar,
+  Treemap,
+  Cell,
+} from "recharts";
+
+const COLORS = {
+  new: "#3b82f6",
+  processing: "#f59e0b",
+  pending: "#f97316",
+  solved: "#10b981",
+  closed: "#6b7280",
+};
+
+const CHART_COLORS = ["#3b82f6", "#f59e0b", "#f97316", "#10b981", "#6b7280", "#8b5cf6"];
+
+const gridStyle = {
+  gridTemplateColumns: "35% 65%",
+};
 
 export default function SupportEmployeeDashboard() {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState(null);
   const [myTickets, setMyTickets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -30,8 +81,25 @@ export default function SupportEmployeeDashboard() {
   const [filterStatus, setFilterStatus] = useState("all"); // all, new, processing, pending, solved, closed
   const [filterSource, setFilterSource] = useState("all"); // all, chat, email, glpi
   const [filterDateRange, setFilterDateRange] = useState("all"); // all, 24h, 7days, 30days
-  const [selectedTicket, setSelectedTicket] = useState(null);
+  const [openTabs, setOpenTabs] = useState([]);
+  const [activeTabId, setActiveTabId] = useState(null);
   const [mounted, setMounted] = useState(false);
+  const [trendMode, setTrendMode] = useState("activity");
+  const [conversations, setConversations] = useState({}); // Store conversations by ticket ID
+  const [newMessage, setNewMessage] = useState("");
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const [suggestedActions, setSuggestedActions] = useState({}); // Store suggested actions by ticket ID
+  const [resolving, setResolving] = useState(false);
+
+  useEffect(() => {
+    if (openTabs.length === 0) {
+      setActiveTabId(null);
+      return;
+    }
+    if (!openTabs.some((tab) => tab.id === activeTabId)) {
+      setActiveTabId(openTabs[openTabs.length - 1].id);
+    }
+  }, [openTabs, activeTabId]);
 
   // Handle client-side only operations
   useEffect(() => {
@@ -75,13 +143,13 @@ export default function SupportEmployeeDashboard() {
       // To avoid glpi_id dependency, fetch all tickets and filter client-side
       let allTicketDetails = [];
       let ticketsError = null;
-      
+
       try {
         const result = await supabase
           .from("ticket_details")
           .select("*")
           .order("created_at", { ascending: false });
-        
+
         allTicketDetails = result.data || [];
         ticketsError = result.error;
       } catch (err) {
@@ -124,7 +192,7 @@ export default function SupportEmployeeDashboard() {
       const solmanTickets = (allSolmanTickets || []).filter((ticket) => {
         const assignedTo = ticket.assigned_to;
         if (!assignedTo) return false; // Skip unassigned tickets
-        
+
         const assignedToStr = String(assignedTo).toLowerCase();
         return (
           assignedToStr === String(userId).toLowerCase() ||
@@ -153,7 +221,7 @@ export default function SupportEmployeeDashboard() {
             ? 6
             : 1,
         status_label: ticket.status || "New",
-        requesttypes_id: 9, 
+        requesttypes_id: 9,
         requesttypes_label: "Solman",
         priority_id:
           ticket.priority === "Very High"
@@ -200,7 +268,9 @@ export default function SupportEmployeeDashboard() {
           myAssignedTickets?.length || 0
         } ticket_details (assigned to user) and ${
           normalizedSolmanTickets.length
-        } solman_tickets (assigned to user, filtered from ${allSolmanTickets?.length || 0} total) (total: ${allTickets.length} tickets)`
+        } solman_tickets (assigned to user, filtered from ${
+          allSolmanTickets?.length || 0
+        } total) (total: ${allTickets.length} tickets)`
       );
     } catch (error) {
       console.error("Error:", error);
@@ -358,28 +428,158 @@ export default function SupportEmployeeDashboard() {
     );
   }, [myTickets]);
 
-  const handleTicketClick = useCallback((ticket) => {
-    setSelectedTicket(ticket);
-  }, []);
+  const chartData = useMemo(() => {
+    const last7Days = Array.from({ length: 7 }, (_, i) => {
+      const date = new Date();
+      date.setDate(date.getDate() - (6 - i));
+      return date.toISOString().split("T")[0];
+    });
 
-  const handleCloseOverlay = useCallback(() => {
-    setSelectedTicket(null);
-  }, []);
+    return last7Days.map((date) => {
+      const dayTickets = myTickets.filter((t) => {
+        const ticketDate = new Date(t.created_at).toISOString().split("T")[0];
+        return ticketDate === date;
+      });
+
+      return {
+        date: new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        new: dayTickets.filter((t) => t.status_id === 1).length,
+        processing: dayTickets.filter((t) => t.status_id === 2).length,
+        pending: dayTickets.filter((t) => t.status_id === 4).length,
+        solved: dayTickets.filter((t) => t.status_id === 5).length,
+        closed: dayTickets.filter((t) => t.status_id === 6).length,
+      };
+    });
+  }, [myTickets]);
+
+  const radarData = useMemo(() => {
+    const total = myTickets.length || 1;
+    return [
+      { subject: "New", A: (stats.new / total) * 100, fullMark: 100 },
+      { subject: "Processing", A: (stats.processing / total) * 100, fullMark: 100 },
+      { subject: "Pending", A: (stats.pending / total) * 100, fullMark: 100 },
+      { subject: "Solved", A: (stats.solved / total) * 100, fullMark: 100 },
+      { subject: "Closed", A: (stats.closed / total) * 100, fullMark: 100 },
+    ];
+  }, [stats, myTickets.length]);
+
+  const treemapData = useMemo(() => {
+    const categories = myTickets.reduce((acc, t) => {
+      const cat = t.itilcategory_label || "Uncategorized";
+      acc[cat] = (acc[cat] || 0) + 1;
+      return acc;
+    }, {});
+
+    return Object.entries(categories).map(([name, value], index) => ({
+      name,
+      value,
+      color: CHART_COLORS[index % CHART_COLORS.length],
+    }));
+  }, [myTickets]);
+
+  const composedData = useMemo(() => {
+    return chartData.map((day) => ({
+      ...day,
+      total: day.new + day.processing + day.pending + day.solved + day.closed,
+      avg: Math.round(
+        (day.new + day.processing + day.pending + day.solved + day.closed) / 5
+      ),
+    }));
+  }, [chartData]);
+
+  const statusChartData = useMemo(() => {
+    return [
+      { subject: "New", value: stats.new, color: COLORS.new },
+      { subject: "Processing", value: stats.processing, color: COLORS.processing },
+      { subject: "Pending", value: stats.pending, color: COLORS.pending },
+      { subject: "Solved", value: stats.solved, color: COLORS.solved },
+      { subject: "Closed", value: stats.closed, color: COLORS.closed },
+    ];
+  }, [stats]);
+
+  const trendOptions = [
+    { id: "activity", label: "Activity" },
+    { id: "status", label: "Status" },
+    { id: "category", label: "Categories" },
+  ];
+
+  const activeTab = openTabs.find((tab) => tab.id === activeTabId) || null;
+
+  const handleTicketClick = useCallback(
+    (ticket) => {
+      setOpenTabs((prev) => {
+        const alreadyOpen = prev.some((tab) => tab.id === ticket.id);
+        if (alreadyOpen) {
+          return prev;
+        }
+        return [...prev, { id: ticket.id, title: `#${ticket.id}`, ticket }];
+      });
+      setActiveTabId(ticket.id);
+    },
+    []
+  );
+
+  const closeTab = useCallback(
+    (ticketId) => {
+      setOpenTabs((prev) => {
+        const remaining = prev.filter((tab) => tab.id !== ticketId);
+        if (activeTabId === ticketId) {
+          const nextTab = remaining[remaining.length - 1];
+          setActiveTabId(nextTab ? nextTab.id : null);
+        }
+        return remaining;
+      });
+    },
+    [activeTabId]
+  );
 
   const getStatusColor = (statusId) => {
     const colors = {
-      1: "bg-blue-100 text-blue-700", // New
-      2: "bg-yellow-100 text-yellow-700", // Processing
-      3: "bg-purple-100 text-purple-700", // Planned
-      4: "bg-orange-100 text-orange-700", // Pending
-      5: "bg-green-100 text-green-700", // Solved
-      6: "bg-gray-100 text-gray-700", // Closed
+      1: "bg-chart-1/10 text-chart-1 border border-chart-1/20", // New
+      2: "bg-chart-2/10 text-chart-2 border border-chart-2/20", // Processing
+      3: "bg-chart-3/10 text-chart-3 border border-chart-3/20", // Planned
+      4: "bg-chart-4/10 text-chart-4 border border-chart-4/20", // Pending
+      5: "bg-chart-5/10 text-chart-5 border border-chart-5/20", // Solved
+      6: "bg-muted text-muted-foreground border border-border", // Closed
     };
-    return colors[statusId] || "bg-gray-100 text-gray-700";
+    return colors[statusId] || "bg-muted text-muted-foreground border border-border";
+  };
+
+  const getStatusIcon = (statusId) => {
+    const icons = {
+      1: AlertCircle,
+      2: Clock,
+      3: CircleDot,
+      4: AlertTriangle,
+      5: CheckCircle2,
+      6: CheckCircle2,
+    };
+    return icons[statusId] || CircleDot;
+  };
+
+  const getPriorityColor = (priorityId) => {
+    const colors = {
+      5: "bg-destructive/10 text-destructive border border-destructive/20",
+      4: "bg-chart-4/10 text-chart-4 border border-chart-4/20",
+      3: "bg-chart-2/10 text-chart-2 border border-chart-2/20",
+      2: "bg-chart-1/10 text-chart-1 border border-chart-1/20",
+      1: "bg-muted text-muted-foreground border border-border",
+    };
+    return colors[priorityId] || "bg-muted text-muted-foreground border border-border";
+  };
+
+  const getPriorityLabel = (priorityId) => {
+    const labels = {
+      5: "Very High",
+      4: "High",
+      3: "Medium",
+      2: "Low",
+      1: "Very Low",
+    };
+    return labels[priorityId] || "Medium";
   };
 
   const getSourceLabel = (requesttypesId) => {
-    // Check if this is a Solman ticket first
     const sources = {
       2: "Email",
       7: "Chat",
@@ -389,301 +589,767 @@ export default function SupportEmployeeDashboard() {
     return sources[requesttypesId] || "Unknown";
   };
 
+  const getSourceIcon = (requesttypesId) => {
+    const icons = {
+      2: Mail,
+      7: MessageSquare,
+      8: Globe,
+      9: Activity,
+    };
+    return icons[requesttypesId] || Ticket;
+  };
+
+  const InlineTicketDetail = ({ ticket }) => {
+    if (!ticket) {
+      return null;
+    }
+
+    const StatusIcon = getStatusIcon(ticket.status_id);
+    const SourceIcon = getSourceIcon(ticket.requesttypes_id);
+    const priorityId = ticket.priority_id || 3;
+    const priorityLabel = ticket.priority_label || getPriorityLabel(priorityId);
+    const created = ticket.created_at
+      ? new Date(ticket.created_at).toLocaleString()
+      : "N/A";
+    const updated = ticket.updated_at
+      ? new Date(ticket.updated_at).toLocaleString()
+      : "N/A";
+
+    return (
+      <div className="flex h-full flex-col gap-4 overflow-hidden">
+        {/* Ticket Details Section - 50% */}
+        <div className="flex flex-col flex-[0.5] min-h-0 overflow-hidden">
+          <div className="border-b border-border pb-4 space-y-3 shrink-0">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">Ticket {ticket.requesttypes_label || "GLPI"}</p>
+                <h2 className="text-xl font-semibold text-foreground line-clamp-2">{ticket.name || ticket.title}</h2>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <Badge variant="outline" className={getStatusColor(ticket.status_id)}>
+                  <StatusIcon className="w-3 h-3" />
+                  {ticket.status_label || "Unknown"}
+                </Badge>
+                <Badge variant="outline" className="bg-muted text-muted-foreground border-border">
+                  <Activity className="w-3 h-3" />
+                  {ticket.requesttypes_label || "Source"}
+                </Badge>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
+              <span className="inline-flex items-center gap-1">
+                <CircleDot className="w-3 h-3" />
+                Priority: {priorityLabel}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="w-3 h-3" />
+                Created: {created}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <RefreshCw className="w-3 h-3" />
+                Updated: {updated}
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-4 flex-1 overflow-y-auto min-h-0">
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-foreground">Description</h3>
+              <p className="text-sm leading-relaxed text-muted-foreground">{ticket.content || ticket.description || "No description available."}</p>
+            </section>
+
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-foreground">Requester</h3>
+              <p className="text-sm text-muted-foreground">
+                {ticket.users?.full_name || ticket.users?.email || ticket._users_requester_label || "Unknown"}
+              </p>
+            </section>
+          </div>
+        </div>
+
+        {/* Conversation Section - 50% */}
+        <div className="border-t border-border pt-3 flex flex-col flex-[0.5] min-h-0 overflow-hidden">
+          <div className="flex items-center justify-between mb-2 shrink-0">
+            <h3 className="text-sm font-semibold text-foreground">Conversation</h3>
+            {ticket.status_id !== 5 && ticket.status_id !== 6 && (
+              <Button
+                onClick={() => handleResolveTicket(ticket)}
+                disabled={resolving || (conversations[ticket.id]?.length || 0) === 0}
+                variant="default"
+                size="sm"
+              >
+                {resolving ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                    Resolving...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 mr-2" />
+                    Resolve
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+
+          {/* Suggested Actions Section (for team members) */}
+          {user && suggestedActions[ticket.id] && suggestedActions[ticket.id].length > 0 && (
+            <div className="mb-2 p-2 bg-muted/50 rounded-lg border border-border shrink-0">
+              <div className="flex items-center gap-2 mb-1.5">
+                <AlertCircle className="w-3.5 h-3.5 text-primary" />
+                <h4 className="text-xs font-semibold text-foreground">Suggested Actions</h4>
+              </div>
+              <div className="space-y-1.5">
+                {suggestedActions[ticket.id].map((action, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-start gap-2 p-1.5 bg-background rounded border border-border"
+                  >
+                    <span className="text-xs font-medium text-primary shrink-0 mt-0.5">{idx + 1}.</span>
+                    <span className="text-xs text-foreground">{action}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          
+          {/* Chat Container */}
+          <div className="flex-1 flex flex-col border border-border rounded-lg bg-card overflow-hidden min-h-0">
+            {/* Messages Area */}
+            <div 
+              className="flex-1 overflow-y-auto p-3 space-y-3 bg-muted/30 min-h-0"
+            >
+              {conversations[ticket.id] && conversations[ticket.id].length > 0 ? (
+                conversations[ticket.id].map((msg, idx) => {
+                  const isTeam = msg.senderType === "team";
+                  const showDateSeparator = idx === 0 || 
+                    new Date(msg.timestamp).toDateString() !== 
+                    new Date(conversations[ticket.id][idx - 1].timestamp).toDateString();
+                  
+                  return (
+                    <div key={idx} className="w-full">
+                      {/* Date Separator */}
+                      {showDateSeparator && (
+                        <div className="flex items-center justify-center my-2">
+                          <div className="text-xs text-muted-foreground bg-background px-2 py-0.5 rounded-full border border-border">
+                            {new Date(msg.timestamp).toLocaleDateString("en-US", {
+                              weekday: "long",
+                              year: "numeric",
+                              month: "long",
+                              day: "numeric",
+                            })}
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Message Bubble */}
+                      <div className={`flex gap-3 ${isTeam ? "justify-end" : "justify-start"}`}>
+                        {!isTeam && (
+                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                            <User className="w-4 h-4 text-primary" />
+                          </div>
+                        )}
+                        <div className={`flex flex-col max-w-[70%] ${isTeam ? "items-end" : "items-start"}`}>
+                          <div className="flex items-center gap-2 mb-1 px-1">
+                            <span className="text-xs font-medium text-foreground">
+                              {msg.senderName || (isTeam ? user?.full_name || "Team Member" : "Requester")}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {new Date(msg.timestamp).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          </div>
+                          <div
+                            className={`rounded-2xl px-4 py-2.5 shadow-sm ${
+                              isTeam
+                                ? "bg-primary text-primary-foreground rounded-tr-sm"
+                                : "bg-background text-foreground border border-border rounded-tl-sm"
+                            }`}
+                          >
+                            <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.message}</p>
+                          </div>
+                        </div>
+                        {isTeam && (
+                          <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                            <User className="w-4 h-4 text-primary" />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="flex items-center justify-center h-full min-h-[150px]">
+                  <div className="text-center">
+                    <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-2">
+                      <MessageSquare className="w-6 h-6 text-muted-foreground" />
+                    </div>
+                    <p className="text-xs font-medium text-foreground mb-0.5">No messages yet</p>
+                    <p className="text-xs text-muted-foreground">Start a conversation with the requester</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Message Input Bar */}
+            <div className="border-t border-border bg-background p-2 shrink-0">
+              <div className="flex gap-2 items-center">
+                <Input
+                  type="text"
+                  placeholder="Type a message..."
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && newMessage.trim()) {
+                      e.preventDefault();
+                      handleSendMessage(ticket);
+                    }
+                  }}
+                  className="flex-1"
+                  disabled={sendingMessage}
+                />
+                <Button
+                  onClick={() => handleSendMessage(ticket)}
+                  disabled={!newMessage.trim() || sendingMessage}
+                  size="default"
+                  className="shrink-0"
+                >
+                  {sendingMessage ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4 mr-2" />
+                      Send
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const handleSendMessage = async (ticket) => {
+    if (!newMessage.trim() || !ticket || !user) return;
+
+    setSendingMessage(true);
+    const message = {
+      message: newMessage.trim(),
+      senderType: "team",
+      senderName: user.full_name || user.email,
+      senderId: user.user_id,
+      timestamp: new Date().toISOString(),
+    };
+
+    // Update local state immediately for optimistic UI
+    setConversations((prev) => ({
+      ...prev,
+      [ticket.id]: [...(prev[ticket.id] || []), message],
+    }));
+
+    // Check if message contains suggested actions (starting with "Action:" or numbered list)
+    const actionKeywords = ["action:", "suggestion:", "recommendation:", "step 1", "1.", "2.", "3."];
+    const messageLower = newMessage.toLowerCase();
+    const hasActionKeywords = actionKeywords.some(keyword => messageLower.includes(keyword));
+
+    // If message looks like a suggested action, extract and store it
+    if (hasActionKeywords) {
+      const actions = extractActionsFromMessage(newMessage.trim());
+      if (actions.length > 0) {
+        setSuggestedActions((prev) => ({
+          ...prev,
+          [ticket.id]: [...(prev[ticket.id] || []), ...actions],
+        }));
+      }
+    }
+
+    // TODO: Save to database/API
+    // For now, we'll just update local state
+    // In production, you'd want to:
+    // 1. Create a ticket_messages table
+    // 2. Store message in database
+    // 3. Update ticket comments field or create new message entry
+    // 4. Notify the requester
+
+    setNewMessage("");
+    setSendingMessage(false);
+
+    // Scroll to bottom after sending
+    setTimeout(() => {
+      const conversationContainers = document.querySelectorAll(
+        ".flex-1.overflow-y-auto.p-4"
+      );
+      conversationContainers.forEach((container) => {
+        container.scrollTop = container.scrollHeight;
+      });
+    }, 100);
+  };
+
+  const extractActionsFromMessage = (message) => {
+    // Extract actions from message (numbered lists, action: format, etc.)
+    const actions = [];
+    const lines = message.split("\n");
+    
+    for (const line of lines) {
+      const trimmed = line.trim();
+      // Match numbered lists (1., 2., etc.) or action: format
+      if (/^\d+\.\s/.test(trimmed) || /^action:\s*/i.test(trimmed) || /^suggestion:\s*/i.test(trimmed)) {
+        const action = trimmed.replace(/^\d+\.\s*/, "").replace(/^action:\s*/i, "").replace(/^suggestion:\s*/i, "").trim();
+        if (action) actions.push(action);
+      }
+    }
+    
+    return actions;
+  };
+
+  const handleResolveTicket = async (ticket) => {
+    if (!ticket || !user || resolving) return;
+    
+    const ticketConversations = conversations[ticket.id] || [];
+    if (ticketConversations.length === 0) {
+      alert("Please have at least one conversation message before resolving.");
+      return;
+    }
+
+    setResolving(true);
+
+    try {
+      // Build conversation context for AI summarization
+      const conversationText = ticketConversations
+        .map((msg) => `${msg.senderName}: ${msg.message}`)
+        .join("\n\n");
+
+      const ticketContext = `
+Ticket Title: ${ticket.name || ticket.title}
+Ticket Description: ${ticket.content || ticket.description}
+Requester: ${ticket.users?.full_name || ticket._users_requester_label || "Unknown"}
+
+Conversation History:
+${conversationText}
+
+Suggested Actions:
+${(suggestedActions[ticket.id] || []).join("\n")}
+`;
+
+      // Call AI to summarize and create resolution steps
+      const response = await fetch("/api/chatreq", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: `Summarize the following ticket resolution conversation and convert it into structured resolution steps suitable for a Knowledge Base article:\n\n${ticketContext}\n\nPlease provide:\n1. A clear title for the KB article\n2. A brief summary\n3. Detailed step-by-step resolution instructions\n4. Relevant category and tags\nFormat the response as JSON with: title, summary, content (markdown formatted steps), category, tags (array)`,
+          source: "support_dashboard",
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to generate resolution summary");
+      }
+
+      const aiResponse = await response.json();
+      let resolutionData;
+
+      // Parse AI response (could be JSON or text)
+      try {
+        if (typeof aiResponse.response === "string") {
+          // Try to extract JSON from response
+          const jsonMatch = aiResponse.response.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            resolutionData = JSON.parse(jsonMatch[0]);
+          } else {
+            // If no JSON, create structure from text
+            resolutionData = {
+              title: `Resolution: ${ticket.name || ticket.title}`,
+              summary: aiResponse.response.substring(0, 200),
+              content: aiResponse.response,
+              category: ticket.itilcategory_label || "General",
+              tags: [ticket.requesttypes_label || "Support"].filter(Boolean),
+            };
+          }
+        } else {
+          resolutionData = aiResponse.response;
+        }
+      } catch (parseError) {
+        console.error("Error parsing AI response:", parseError);
+        // Fallback structure
+        resolutionData = {
+          title: `Resolution: ${ticket.name || ticket.title}`,
+          summary: "Ticket resolution steps",
+          content: conversationText,
+          category: ticket.itilcategory_label || "General",
+          tags: [ticket.requesttypes_label || "Support"].filter(Boolean),
+        };
+      }
+
+      // Create Knowledge Base article
+      const kbResponse = await fetch("/api/knowledge-base/articles/from-ticket", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: resolutionData.title || `Resolution: ${ticket.name || ticket.title}`,
+          content: resolutionData.content || conversationText,
+          summary: resolutionData.summary || "Resolution steps for this ticket",
+          category: resolutionData.category || ticket.itilcategory_label || "General",
+          tags: resolutionData.tags || [ticket.requesttypes_label || "Support"].filter(Boolean),
+          status: "published",
+        }),
+      });
+
+      if (!kbResponse.ok) {
+        const errorData = await kbResponse.json();
+        throw new Error(errorData.error || "Failed to create Knowledge Base article");
+      }
+
+      const kbData = await kbResponse.json();
+
+      // Update ticket status to solved
+      try {
+        await fetch("/api/tickets/update-status", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            ticketId: ticket.id,
+            status: 5, // Solved
+            source: ticket.requesttypes_label || "glpi",
+          }),
+        });
+      } catch (statusError) {
+        console.error("Error updating ticket status:", statusError);
+        // Don't fail the whole process if status update fails
+      }
+
+      // Show success message
+      alert(`Ticket resolved successfully! Knowledge Base article created: "${kbData.article?.title || 'Resolution Article'}"`);
+
+      // Refresh tickets to reflect status change
+      await fetchTickets();
+    } catch (error) {
+      console.error("Error resolving ticket:", error);
+      alert(`Error resolving ticket: ${error.message}`);
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  // Auto-scroll to bottom when conversations change
+  useEffect(() => {
+    if (activeTabId && conversations[activeTabId]) {
+      setTimeout(() => {
+        const conversationContainers = document.querySelectorAll(
+          ".flex-1.overflow-y-auto.p-4"
+        );
+        conversationContainers.forEach((container) => {
+          container.scrollTop = container.scrollHeight;
+        });
+      }, 100);
+    }
+  }, [conversations, activeTabId]);
+
+  // Calculate additional stats
+  const additionalStats = useMemo(() => {
+    const activeTickets = myTickets.filter(t => t.status_id !== 5 && t.status_id !== 6).length;
+    const highPriorityCount = myTickets.filter(t => t.priority_id >= 4).length;
+    const todayCount = myTickets.filter(t => {
+      const today = new Date();
+      const ticketDate = new Date(t.created_at);
+      return ticketDate.toDateString() === today.toDateString();
+    }).length;
+    
+    return { activeTickets, highPriorityCount, todayCount };
+  }, [myTickets]);
+
+  // Get current page title based on pathname
+  const getCurrentPageTitle = () => {
+    if (pathname === "/support/team" || pathname?.includes("/team")) {
+      return "Team";
+    } else if (pathname === "/support/analytics" || pathname?.includes("/analytics")) {
+      return "Analytics";
+    } else if (pathname === "/support/reports" || pathname?.includes("/reports")) {
+      return "Reports";
+    } else if (pathname === "/kb" || pathname?.startsWith("/kb")) {
+      return "Knowledge Base";
+    } else if (pathname === "/support" || pathname?.startsWith("/support")) {
+      return "Dashboard";
+    }
+    return "Dashboard";
+  };
+
   if (!mounted) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
+      <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center">
-          <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-blue-600 border-r-transparent"></div>
-          <p className="mt-4 text-gray-600">Loading...</p>
+          <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"></div>
+          <p className="mt-4 text-muted-foreground font-medium">Loading dashboard...</p>
         </div>
       </div>
     );
   }
-  console.log(myTickets);
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">
-                Support Dashboard
-              </h1>
-              <p className="text-sm text-gray-600 mt-1">
-                Welcome, {user?.full_name || user?.email || "User"} | Viewing
-                all assigned tickets (Regular + SAP)
-              </p>
-            </div>
-            <div className="flex items-center gap-4">
-              {/* Knowledge Base Link */}
-              <button
-                onClick={() => router.push("/kb")}
-                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-              >
-                <BookCopy className="w-4 h-4" />
-                Knowledge Base
-              </button>
-              {/* Notification Bell for SLA breaches */}
-              {user?.user_id && <NotificationBell userId={user.user_id} />}
-              <button
-                onClick={() => {
-                  clearUser();
-                  router.push("/login");
-                }}
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-lg shadow-sm p-4 border border-gray-200"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Total</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {stats.total}
-                </p>
+    <SidebarProvider>
+      <SupportSidebar />
+      <SidebarInset>
+        <div className="h-screen bg-background flex flex-col overflow-hidden">
+          <div className="bg-card text-foreground border-b border-border shrink-0">
+            <div className="flex items-center justify-between px-4 py-2 gap-4">
+              <div className="flex items-center gap-3">
+                <div className="text-lg font-semibold text-black uppercase tracking-wider">
+                  {getCurrentPageTitle()}
+                </div>
               </div>
-              <Ticket className="w-8 h-8 text-gray-400" />
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="bg-white rounded-lg shadow-sm p-4 border border-gray-200"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">New</p>
-                <p className="text-2xl font-bold text-blue-600">{stats.new}</p>
-              </div>
-              <AlertCircle className="w-8 h-8 text-blue-400" />
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="bg-white rounded-lg shadow-sm p-4 border border-gray-200"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Processing</p>
-                <p className="text-2xl font-bold text-yellow-600">
-                  {stats.processing}
-                </p>
-              </div>
-              <Clock className="w-8 h-8 text-yellow-400" />
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="bg-white rounded-lg shadow-sm p-4 border border-gray-200"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Pending</p>
-                <p className="text-2xl font-bold text-orange-600">
-                  {stats.pending}
-                </p>
-              </div>
-              <Clock className="w-8 h-8 text-orange-400" />
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="bg-white rounded-lg shadow-sm p-4 border border-gray-200"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Solved</p>
-                <p className="text-2xl font-bold text-green-600">
-                  {stats.solved}
-                </p>
-              </div>
-              <CheckCircle2 className="w-8 h-8 text-green-400" />
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 }}
-            className="bg-white rounded-lg shadow-sm p-4 border border-gray-200"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Closed</p>
-                <p className="text-2xl font-bold text-gray-600">
-                  {stats.closed}
-                </p>
-              </div>
-              <CheckCircle2 className="w-8 h-8 text-gray-400" />
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Filters and Search */}
-        <div className="bg-white rounded-lg shadow-sm p-4 mb-6 border border-gray-200">
-          <div className="flex flex-col md:flex-row gap-4">
-            {/* Search */}
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search tickets..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
-                />
-              </div>
-            </div>
-
-            {/* Filters */}
-            <div className="flex gap-2">
-              {/* Date Range Filter */}
-              <select
-                value={filterDateRange}
-                onChange={(e) => setFilterDateRange(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
-              >
-                <option value="all">All Time</option>
-                <option value="24h">Last 24 hours</option>
-                <option value="7days">Last 7 days</option>
-                <option value="30days">Last 30 days</option>
-              </select>
-
-              {/* Status Filter */}
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
-              >
-                <option value="all">All Status</option>
-                <option value="new">New</option>
-                <option value="processing">Processing</option>
-                <option value="pending">Pending</option>
-                <option value="solved">Solved</option>
-                <option value="closed">Closed</option>
-              </select>
-
-              {/* Source Filter */}
-              <select
-                value={filterSource}
-                onChange={(e) => setFilterSource(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
-              >
-                <option value="all">All Sources</option>
-                <option value="chat">Chat</option>
-                <option value="email">Email</option>
-                <option value="glpi">GLPI</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Tickets List */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-          {loading ? (
-            <div className="p-8 text-center">
-              <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-blue-600 border-r-transparent"></div>
-              <p className="mt-4 text-gray-600">Loading tickets...</p>
-            </div>
-          ) : filteredTickets.length === 0 ? (
-            <div className="p-8 text-center">
-              <Ticket className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-600">
-                {myTickets.length === 0
-                  ? "No tickets assigned to you yet."
-                  : "No tickets match your filters."}
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-gray-200">
-              {filteredTickets.map((ticket) => (
-                <motion.div
-                  key={ticket.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="p-4 hover:bg-gray-50 cursor-pointer transition-colors"
-                  onClick={() => handleTicketClick(ticket)}
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchTickets}
+                  disabled={loading}
+                  className="text-xs"
                 >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="text-lg font-semibold text-gray-900">
-                          #{ticket.id} - {ticket.name}
-                        </h3>
-                        <span
-                          className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(
-                            ticket.status_id
-                          )}`}
-                        >
-                          {ticket.status_label || "Unknown"}
-                        </span>
-                        <span className="px-2 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-700">
-                          {getSourceLabel(ticket.requesttypes_id, ticket)}
-                        </span>
-                      </div>
-                      <p className="text-sm text-gray-600 line-clamp-2">
-                        {ticket.content}
-                      </p>
-                      <div className="flex items-center gap-4 mt-2 text-xs text-gray-500">
-                        <span>
-                          Created:{" "}
-                          {new Date(ticket.created_at).toLocaleDateString()}
-                        </span>
-                        {ticket.users && (
-                          <span>
-                            Requester:{" "}
-                            {ticket.users.full_name || ticket.users.email}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0 ml-4" />
-                  </div>
-                </motion.div>
-              ))}
+                  <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+                  Refresh
+                </Button>
+                {user?.user_id && <NotificationBell userId={user.user_id} />}
+              </div>
             </div>
-          )}
-        </div>
-      </div>
+          </div>
 
-      {/* Ticket Detail Overlay */}
-      <AnimatePresence>
-        {selectedTicket && (
-          <EnhancedTicketDetail
-            ticket={selectedTicket}
-            onClose={handleCloseOverlay}
-            source={
-              selectedTicket?.requesttypes_label
-            }
-          />
-        )}
-      </AnimatePresence>
-    </div>
+          <div className="flex-1 min-h-0 overflow-hidden grid gap-0" style={gridStyle}>
+
+          <div className="flex flex-col gap-0 h-full overflow-hidden">
+            <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden pb-2">
+              <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
+                <div>
+                  <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Assigned Tickets</p>
+                  <h2 className="text-lg font-semibold text-foreground">Ticket Queue</h2>
+                </div>
+                <span className="text-xs text-muted-foreground">Showing {filteredTickets.length} of {myTickets.length}</span>
+              </div>
+              <div
+                className="flex-1 overflow-y-auto px-3 py-4 space-y-3 min-h-0"
+              >
+                {loading ? (
+                  <div className="flex h-full items-center justify-center">
+                    <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
+                  </div>
+                ) : filteredTickets.length === 0 ? (
+                  <div className="flex h-full flex-col items-center justify-center text-center text-sm text-muted-foreground space-y-2">
+                    <Ticket className="w-10 h-10 text-muted-foreground" />
+                    <p>{myTickets.length === 0 ? 'No tickets assigned yet.' : 'No tickets match the current filters.'}</p>
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() => {
+                        setFilterStatus("all");
+                        setFilterSource("all");
+                        setFilterDateRange("all");
+                        setSearchTerm("");
+                      }}
+                    >
+                      Clear Filters
+                    </Button>
+                  </div>
+                ) : (
+                  filteredTickets.map((ticket, index) => {
+                    const StatusIcon = getStatusIcon(ticket.status_id);
+                    const SourceIcon = getSourceIcon(ticket.requesttypes_id);
+                    const priorityId = ticket.priority_id || 3;
+
+                    return (
+                      <motion.div
+                        key={ticket.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.02 }}
+                        className="border border-border rounded-2xl p-4 space-y-2 bg-card hover:shadow-lg cursor-pointer"
+                        onClick={() => handleTicketClick(ticket)}
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-sm font-semibold text-foreground">#{ticket.id}</h3>
+                            <p className="text-sm text-muted-foreground line-clamp-1">{ticket.name || 'Untitled Ticket'}</p>
+                          </div>
+                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{ticket.requesttypes_label || 'Source'}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <Badge variant="outline" className={getStatusColor(ticket.status_id)}>
+                            <StatusIcon className="w-3 h-3" />
+                            {ticket.status_label || 'Unknown'}
+                          </Badge>
+                          <Badge variant="outline" className={getPriorityColor(priorityId)}>
+                            <AlertTriangle className="w-3 h-3" />
+                            {getPriorityLabel(priorityId)}
+                          </Badge>
+                          <span className="flex items-center gap-1">
+                            <SourceIcon className="w-3 h-3" />
+                            {getSourceLabel(ticket.requesttypes_id)}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-3 h-3" />
+                            {new Date(ticket.created_at).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                            })}
+                          </span>
+                          {ticket.users && (
+                            <span className="flex items-center gap-1">
+                              <User className="w-3 h-3" />
+                              {ticket.users.full_name || ticket.users.email || 'Unknown'}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground line-clamp-2">{ticket.content || 'No description available'}</p>
+                      </motion.div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+
+            <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
+              <div className="px-5 py-3 border-b border-border shrink-0">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Insights</p>
+                    <h2 className="text-lg font-semibold text-foreground">Ticket Trends</h2>
+                  </div>
+                  <div className="flex gap-2">
+                    {trendOptions.map((option) => (
+                      <Button
+                        key={option.id}
+                        variant={trendMode === option.id ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setTrendMode(option.id)}
+                        className="text-xs"
+                      >
+                        {option.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="flex-1 p-3 min-h-0 overflow-hidden">
+                <Card className="h-full shadow-none border-0">
+                  <CardContent className="h-full p-0">
+                    <ChartContainer config={{}} className="h-full w-full">
+                      {trendMode === "activity" && (
+                        <LineChart data={composedData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                          <YAxis tick={{ fontSize: 10 }} />
+                          <ChartTooltip content={<ChartTooltipContent />} />
+                          <Line dataKey="total" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />
+                          <Line dataKey="avg" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} />
+                        </LineChart>
+                      )}
+                      {trendMode === "status" && (
+                        <BarChart data={statusChartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis dataKey="subject" tick={{ fontSize: 10 }} />
+                          <YAxis tick={{ fontSize: 10 }} />
+                          <ChartTooltip content={<ChartTooltipContent />} />
+                          <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                            {statusChartData.map((entry) => (
+                              <Cell key={entry.subject} fill={entry.color} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      )}
+                      {trendMode === "category" && (
+                        <Treemap data={treemapData} dataKey="value" stroke="#fff" fill="#8884d8">
+                          <ChartTooltip content={<ChartTooltipContent />} />
+                        </Treemap>
+                      )}
+                    </ChartContainer>
+                  </CardContent>
+                </Card>
+              </div>
+              <div className="px-5 pb-4">
+                {trendMode === "activity" && (
+                  <div className="text-xs text-muted-foreground flex gap-6">
+                    <span>Total this week: <strong className="text-foreground">{stats.total}</strong></span>
+                    <span>New: <strong className="text-chart-1">{stats.new}</strong></span>
+                    <span>Solved: <strong className="text-chart-5">{stats.solved}</strong></span>
+                  </div>
+                )}
+                {trendMode === "status" && (
+                  <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground">
+                    {["new","processing","pending","solved","closed"].map((name) => (
+                      <span key={name} className="flex flex-col gap-1 px-3 py-2 bg-muted rounded-xl items-center">
+                        <span className="text-[10px] uppercase tracking-wider">{name}</span>
+                        <strong className="text-sm text-foreground">
+                          {stats[name] ?? 0}
+                        </strong>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {trendMode === "category" && (
+                  <div className="text-xs text-muted-foreground grid grid-cols-2 gap-2">
+                    {treemapData.slice(0, 4).map((entry) => (
+                      <div key={entry.name} className="flex items-center justify-between bg-muted px-3 py-2 rounded-xl">
+                        <span className="truncate">{entry.name}</span>
+                        <strong className="text-foreground">{entry.value}</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+
+          <section className="bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
+            <div className="flex items-center gap-2 border-b border-border px-3 py-2 overflow-x-auto shrink-0">
+              {openTabs.length === 0 ? (
+                <span className="text-xs text-muted-foreground">Open a ticket to begin.</span>
+              ) : (
+                openTabs.map((tab) => {
+                  const isActive = tab.id === activeTabId;
+                  return (
+                    <Button
+                      key={tab.id}
+                      variant={isActive ? "secondary" : "ghost"}
+                      size="sm"
+                      onClick={() => setActiveTabId(tab.id)}
+                      className="flex items-center gap-1 rounded-full"
+                    >
+                      <span>{tab.title}</span>
+                      <X
+                        className="w-3 h-3"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          closeTab(tab.id);
+                        }}
+                      />
+                    </Button>
+                  );
+                })
+              )}
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 min-h-0">
+              {activeTab ? (
+                <InlineTicketDetail ticket={activeTab.ticket} />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center text-sm text-muted-foreground">
+                  <p className="text-sm">No ticket open.</p>
+                  <p className="text-xs">Click a ticket from the list to open it in a tab.</p>
+                </div>
+              )}
+            </div>
+          </section>
+          </div>
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

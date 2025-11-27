@@ -99,3 +99,4 @@ event: "*",  // Listen to all events (INSERT, UPDATE, DELETE)
 **Cleaned**: Removed unused `refreshing` state and `RefreshCw` import
 **Kept**: Better `useCallback` approach and more informative welcome message
 **Result**: Code is now cleaner and more responsive to ticket changes
+
