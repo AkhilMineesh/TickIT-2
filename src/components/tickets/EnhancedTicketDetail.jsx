@@ -224,67 +224,146 @@ export default function EnhancedTicketDetail({
     fetchSlaDeadline();
   }, [ticket?.id, source]);
 
-  // Initialize conversations from ticket comments
+  // Fetch conversations from database
   // Use ref to track if conversations have been initialized to prevent re-initialization
   const conversationsInitializedRef = useRef(null);
 
   useEffect(() => {
     if (!ticket) return;
 
-    // Only initialize conversations once per ticket ID
+    // Only fetch conversations once per ticket ID
     const ticketId = ticket.id;
     if (conversationsInitializedRef.current === ticketId) {
       return; // Already initialized for this ticket
     }
 
-    // Initialize with ticket description as first user message if exists
-    const initialMessages = [];
+    const fetchConversations = async () => {
+      try {
+        // Determine ticket type: 'glpi' or 'sap'
+        const ticketType = ticket._is_solman ? "sap" : "glpi";
 
-    // Add ticket description as requester's initial message
-    const description =
-      ticket.description ||
-      ticket.content ||
-      ticket.content_text ||
-      ticket.body;
-    const requesterName =
-      ticket.users?.full_name ||
-      ticket.users?.email?.split("@")[0] ||
-      ticket._users_requester_label ||
-      "Requester";
+        // Fetch conversations from database
+        const { data: dbConversations, error } = await supabase
+          .from("ticket_conversations")
+          .select("*")
+          .eq("ticket_id", ticketId)
+          .eq("ticket_type", ticketType)
+          .eq("is_deleted", false)
+          .order("created_at", { ascending: true });
 
-    if (description && description !== "No description provided") {
-      initialMessages.push({
-        message: description,
-        senderType: "user",
-        senderName: requesterName,
-        senderId: ticket._users_requester_id || null,
-        timestamp: ticket.created_at || new Date().toISOString(),
-      });
-    }
+        if (error) {
+          console.error("Error fetching conversations:", error);
+          return;
+        }
 
-    // Add existing comments as messages
-    if (ticket.comments) {
-      const commentParts = ticket.comments.split("\n\n").filter(Boolean);
-      commentParts.forEach((comment) => {
-        // Try to parse if it's structured, otherwise treat as team message
-        const timestamp = ticket.updated_at || new Date().toISOString();
-        const isTeamMessage =
-          comment.includes("Support:") || comment.includes("Team:");
+        // Transform database conversations to component format
+        const formattedConversations = (dbConversations || []).map((conv) => ({
+          id: conv.id,
+          message: conv.message,
+          senderType:
+            conv.sender_type === "requester" ? "user" : conv.sender_type, // Map 'requester' to 'user' for UI
+          senderName: conv.sender_name || "Unknown",
+          senderId: conv.sender_id,
+          timestamp: conv.created_at,
+          messageType: conv.message_type,
+          isEdited: conv.is_edited,
+          editedAt: conv.edited_at,
+        }));
 
-        initialMessages.push({
-          message: comment.replace(/^(Support:|Team:)\s*/, "").trim(),
-          senderType: isTeamMessage ? "team" : "user",
-          senderName: isTeamMessage
-            ? user?.full_name || "Support Team"
-            : requesterName,
-          senderId: isTeamMessage ? user?.user_id || null : null,
-          timestamp: timestamp,
-        });
-      });
-    }
+        // If no conversations exist, initialize with ticket description as first message
+        if (formattedConversations.length === 0) {
+          const description =
+            ticket.description ||
+            ticket.content ||
+            ticket.content_text ||
+            ticket.body;
+          const requesterName =
+            ticket.users?.full_name ||
+            ticket.users?.email?.split("@")[0] ||
+            ticket._users_requester_label ||
+            "Requester";
 
-    setConversations(initialMessages);
-    conversationsInitializedRef.current = ticketId;
+          if (description && description !== "No description provided") {
+            // Create initial conversation message in database
+            const { error: insertError } = await supabase
+              .from("ticket_conversations")
+              .insert({
+                ticket_id: ticketId,
+                ticket_type: ticketType,
+                sender_id: ticket._users_requester_id || null,
+                sender_type: "requester",
+                sender_name: requesterName,
+                sender_email: ticket.users?.email || null,
+                message: description,
+                message_type: "text",
+              });
+
+            if (!insertError) {
+              formattedConversations.push({
+                message: description,
+                senderType: "user",
+                senderName: requesterName,
+                senderId: ticket._users_requester_id || null,
+                timestamp: ticket.created_at || new Date().toISOString(),
+              });
+            }
+          }
+        }
+
+        setConversations(formattedConversations);
+        conversationsInitializedRef.current = ticketId;
+      } catch (error) {
+        console.error("Error initializing conversations:", error);
+      }
+    };
+
+    fetchConversations();
+
+    // Set up real-time subscription for new messages
+    const ticketType = ticket._is_solman ? "sap" : "glpi";
+    const channelName = `ticket_conversations_${ticketId}_${ticketType}`;
+
+    const channel = supabase
+      .channel(channelName)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "ticket_conversations",
+          filter: `ticket_id=eq.${ticketId} AND ticket_type=eq.${ticketType}`,
+        },
+        (payload) => {
+          const newConv = payload.new;
+          // Only add if it's not already in conversations (avoid duplicates)
+          setConversations((prev) => {
+            const exists = prev.some((c) => c.id === newConv.id);
+            if (exists) return prev;
+            return [
+              ...prev,
+              {
+                id: newConv.id,
+                message: newConv.message,
+                senderType:
+                  newConv.sender_type === "requester"
+                    ? "user"
+                    : newConv.sender_type,
+                senderName: newConv.sender_name || "Unknown",
+                senderId: newConv.sender_id,
+                timestamp: newConv.created_at,
+                messageType: newConv.message_type,
+                isEdited: newConv.is_edited,
+                editedAt: newConv.edited_at,
+              },
+            ];
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticket?.id]); // Only depend on ticket ID to initialize once per ticket
 
@@ -300,36 +379,112 @@ export default function EnhancedTicketDetail({
     if (!newMessage.trim() || !ticket || !user || sendingMessage) return;
 
     setSendingMessage(true);
-    const message = {
-      message: newMessage.trim(),
-      senderType:
-        user.role === "support employee" || user.role === "support_employee"
-          ? "team"
-          : "user",
+    const messageText = newMessage.trim();
+
+    // Determine ticket type and sender type
+    const ticketType = ticket._is_solman ? "sap" : "glpi";
+    const isSupportEmployee =
+      user.role === "support employee" || user.role === "support_employee";
+    const senderType = isSupportEmployee ? "team" : "requester";
+
+    // Check if message contains action keywords
+    const actionKeywords = [
+      "action:",
+      "suggestion:",
+      "recommendation:",
+      "step 1",
+      "1.",
+      "2.",
+      "3.",
+    ];
+    const messageLower = messageText.toLowerCase();
+    const hasActionKeywords = actionKeywords.some((keyword) =>
+      messageLower.includes(keyword)
+    );
+    const messageType = hasActionKeywords ? "action" : "text";
+
+    // Create optimistic message for immediate UI update
+    const optimisticMessage = {
+      id: `temp-${Date.now()}`,
+      message: messageText,
+      senderType: senderType === "requester" ? "user" : senderType,
       senderName: user.full_name || user.email,
       senderId: user.user_id,
       timestamp: new Date().toISOString(),
+      messageType: messageType,
     };
 
     // Update local state immediately for optimistic UI
-    setConversations((prev) => [...prev, message]);
+    setConversations((prev) => [...prev, optimisticMessage]);
 
-    // TODO: Save to database/API
-    // In production, you'd want to:
-    // 1. Create a ticket_messages table or update comments field
-    // 2. Store message in database
-    // 3. Notify the requester
+    try {
+      // Save message to database
+      const { data: savedMessage, error } = await supabase
+        .from("ticket_conversations")
+        .insert({
+          ticket_id: ticket.id,
+          ticket_type: ticketType,
+          sender_id: user.user_id,
+          sender_type: senderType,
+          sender_name: user.full_name || null,
+          sender_email: user.email || null,
+          message: messageText,
+          message_type: messageType,
+        })
+        .select()
+        .single();
 
-    // Clear message input
-    setNewMessage("");
-    setSendingMessage(false);
-
-    // Refocus input after sending
-    setTimeout(() => {
-      if (inputRef.current) {
-        inputRef.current.focus();
+      if (error) {
+        console.error("Error saving message:", error);
+        // Remove optimistic message on error
+        setConversations((prev) =>
+          prev.filter((m) => m.id !== optimisticMessage.id)
+        );
+        alert("Failed to send message. Please try again.");
+        setSendingMessage(false);
+        return;
       }
-    }, 100);
+
+      // Replace optimistic message with saved message
+      setConversations((prev) =>
+        prev.map((m) =>
+          m.id === optimisticMessage.id
+            ? {
+                id: savedMessage.id,
+                message: savedMessage.message,
+                senderType:
+                  savedMessage.sender_type === "requester"
+                    ? "user"
+                    : savedMessage.sender_type,
+                senderName: savedMessage.sender_name || "Unknown",
+                senderId: savedMessage.sender_id,
+                timestamp: savedMessage.created_at,
+                messageType: savedMessage.message_type,
+                isEdited: savedMessage.is_edited,
+                editedAt: savedMessage.edited_at,
+              }
+            : m
+        )
+      );
+    } catch (error) {
+      console.error("Error sending message:", error);
+      // Remove optimistic message on error
+      setConversations((prev) =>
+        prev.filter((m) => m.id !== optimisticMessage.id)
+      );
+      alert("Failed to send message. Please try again.");
+    } finally {
+      // Clear message input
+      setNewMessage("");
+      setSendingMessage(false);
+
+      // Refocus input after sending
+      setTimeout(() => {
+        if (inputRef.current) {
+          inputRef.current.focus();
+        }
+      }, 100);
+    }
   }, [newMessage, ticket, user, sendingMessage]);
 
   const {
@@ -988,7 +1143,10 @@ export default function EnhancedTicketDetail({
                                 ).toDateString();
 
                             return (
-                              <div key={idx} className="w-full">
+                              <div
+                                key={msg.id || `msg-${idx}`}
+                                className="w-full"
+                              >
                                 {/* Date Separator */}
                                 {showDateSeparator && (
                                   <div className="flex items-center justify-center my-4">
@@ -1008,20 +1166,24 @@ export default function EnhancedTicketDetail({
                                 {/* Message Bubble */}
                                 <div
                                   className={`flex gap-3 ${
-                                    isTeam ? "justify-end" : "justify-start"
+                                    isTeam ? "justify-start" : "justify-end"
                                   }`}
                                 >
-                                  {!isTeam && (
+                                  {isTeam && (
                                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                                       <User className="w-4 h-4 text-primary" />
                                     </div>
                                   )}
                                   <div
                                     className={`flex flex-col max-w-[70%] ${
-                                      isTeam ? "items-end" : "items-start"
+                                      isTeam ? "items-start" : "items-end"
                                     }`}
                                   >
-                                    <div className="flex items-center gap-2 mb-1 px-1">
+                                    <div
+                                      className={`flex items-center gap-2 mb-1 px-1 ${
+                                        isTeam ? "" : "flex-row-reverse"
+                                      }`}
+                                    >
                                       <span className="text-xs font-medium text-foreground">
                                         {msg.senderName ||
                                           (isTeam
@@ -1040,8 +1202,8 @@ export default function EnhancedTicketDetail({
                                     <div
                                       className={`rounded-2xl px-4 py-2.5 shadow-sm ${
                                         isTeam
-                                          ? "bg-primary text-primary-foreground rounded-tr-sm"
-                                          : "bg-background text-foreground border border-border rounded-tl-sm"
+                                          ? "bg-background text-foreground border border-border rounded-tl-sm"
+                                          : "bg-primary text-primary-foreground rounded-tr-sm"
                                       }`}
                                     >
                                       <p className="text-sm whitespace-pre-wrap leading-relaxed">
@@ -1049,7 +1211,7 @@ export default function EnhancedTicketDetail({
                                       </p>
                                     </div>
                                   </div>
-                                  {isTeam && (
+                                  {!isTeam && (
                                     <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
                                       <User className="w-4 h-4 text-primary" />
                                     </div>
