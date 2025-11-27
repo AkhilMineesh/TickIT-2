@@ -256,21 +256,43 @@ export default function EnhancedTicketDetail({
           return;
         }
 
-        // Transform database conversations to component format
-        const formattedConversations = (dbConversations || []).map((conv) => ({
-          id: conv.id,
-          message: conv.message,
-          senderType:
-            conv.sender_type === "requester" ? "user" : conv.sender_type, // Map 'requester' to 'user' for UI
-          senderName: conv.sender_name || "Unknown",
-          senderId: conv.sender_id,
-          timestamp: conv.created_at,
-          messageType: conv.message_type,
-          isEdited: conv.is_edited,
-          editedAt: conv.edited_at,
-        }));
+        // Transform database conversations to component format and deduplicate
+        const seenIds = new Set();
+        const seenMessages = new Set();
+        let formattedConversations = (dbConversations || [])
+          .filter((conv) => {
+            // Deduplicate by ID
+            if (seenIds.has(conv.id)) {
+              return false;
+            }
+            seenIds.add(conv.id);
+
+            // Also deduplicate by message content and sender within a short time window
+            const messageKey = `${conv.message?.substring(0, 100)}_${
+              conv.sender_id
+            }_${conv.sender_type}`;
+            if (seenMessages.has(messageKey)) {
+              return false;
+            }
+            seenMessages.add(messageKey);
+
+            return true;
+          })
+          .map((conv) => ({
+            id: conv.id,
+            message: conv.message,
+            senderType:
+              conv.sender_type === "requester" ? "user" : conv.sender_type, // Map 'requester' to 'user' for UI
+            senderName: conv.sender_name || "Unknown",
+            senderId: conv.sender_id,
+            timestamp: conv.created_at,
+            messageType: conv.message_type,
+            isEdited: conv.is_edited,
+            editedAt: conv.edited_at,
+          }));
 
         // If no conversations exist, initialize with ticket description as first message
+        // Check if a conversation with similar content already exists to avoid duplicates
         if (formattedConversations.length === 0) {
           const description =
             ticket.description ||
@@ -284,28 +306,92 @@ export default function EnhancedTicketDetail({
             "Requester";
 
           if (description && description !== "No description provided") {
-            // Create initial conversation message in database
-            const { error: insertError } = await supabase
+            // First check if a message with similar content already exists
+            const { data: existingMessages } = await supabase
               .from("ticket_conversations")
-              .insert({
-                ticket_id: ticketId,
-                ticket_type: ticketType,
-                sender_id: ticket._users_requester_id || null,
-                sender_type: "requester",
-                sender_name: requesterName,
-                sender_email: ticket.users?.email || null,
-                message: description,
-                message_type: "text",
-              });
+              .select("id, message")
+              .eq("ticket_id", ticketId)
+              .eq("ticket_type", ticketType)
+              .eq("is_deleted", false)
+              .limit(1);
 
-            if (!insertError) {
-              formattedConversations.push({
-                message: description,
-                senderType: "user",
-                senderName: requesterName,
-                senderId: ticket._users_requester_id || null,
-                timestamp: ticket.created_at || new Date().toISOString(),
-              });
+            // Only insert if no similar message exists
+            const hasSimilarMessage = existingMessages?.some((msg) => {
+              const msgText = msg.message?.trim() || "";
+              const descText = description.trim().substring(0, 100); // Check first 100 chars
+              return msgText.includes(descText) || descText.includes(msgText);
+            });
+
+            if (!hasSimilarMessage) {
+              // Create initial conversation message in database
+              const { data: insertedMessage, error: insertError } =
+                await supabase
+                  .from("ticket_conversations")
+                  .insert({
+                    ticket_id: ticketId,
+                    ticket_type: ticketType,
+                    sender_id: ticket._users_requester_id || null,
+                    sender_type: "requester",
+                    sender_name: requesterName,
+                    sender_email: ticket.users?.email || null,
+                    message: description,
+                    message_type: "text",
+                  })
+                  .select()
+                  .single();
+
+              if (!insertError && insertedMessage) {
+                // Add the inserted message with its ID to prevent duplicates
+                formattedConversations = [
+                  {
+                    id: insertedMessage.id,
+                    message: insertedMessage.message,
+                    senderType: "user",
+                    senderName: insertedMessage.sender_name || requesterName,
+                    senderId: insertedMessage.sender_id,
+                    timestamp: insertedMessage.created_at,
+                    messageType: insertedMessage.message_type,
+                    isEdited: insertedMessage.is_edited,
+                    editedAt: insertedMessage.edited_at,
+                  },
+                ];
+              }
+            } else {
+              // If similar message exists, refetch to get all conversations
+              const { data: refetchedConversations } = await supabase
+                .from("ticket_conversations")
+                .select("*")
+                .eq("ticket_id", ticketId)
+                .eq("ticket_type", ticketType)
+                .eq("is_deleted", false)
+                .order("created_at", { ascending: true });
+
+              if (refetchedConversations && refetchedConversations.length > 0) {
+                // Deduplicate refetched conversations
+                const refetchSeenIds = new Set();
+                formattedConversations = refetchedConversations
+                  .filter((conv) => {
+                    if (refetchSeenIds.has(conv.id)) {
+                      return false;
+                    }
+                    refetchSeenIds.add(conv.id);
+                    return true;
+                  })
+                  .map((conv) => ({
+                    id: conv.id,
+                    message: conv.message,
+                    senderType:
+                      conv.sender_type === "requester"
+                        ? "user"
+                        : conv.sender_type,
+                    senderName: conv.sender_name || "Unknown",
+                    senderId: conv.sender_id,
+                    timestamp: conv.created_at,
+                    messageType: conv.message_type,
+                    isEdited: conv.is_edited,
+                    editedAt: conv.edited_at,
+                  }));
+              }
             }
           }
         }
@@ -335,27 +421,45 @@ export default function EnhancedTicketDetail({
         },
         (payload) => {
           const newConv = payload.new;
-          
-          console.log("New conversation message received (real-time) in EnhancedTicketDetail:", {
-            ticketId,
-            senderType: newConv.sender_type,
-            messagePreview: newConv.message?.substring(0, 50),
-          });
+
+          console.log(
+            "New conversation message received (real-time) in EnhancedTicketDetail:",
+            {
+              ticketId,
+              senderType: newConv.sender_type,
+              messagePreview: newConv.message?.substring(0, 50),
+            }
+          );
 
           // Only add if it's not already in conversations (avoid duplicates)
           setConversations((prev) => {
-            const exists = prev.some(
-              (c) => 
-                c.id === newConv.id || 
-                (c.message === newConv.message && 
-                 c.senderId === newConv.sender_id &&
-                 c.timestamp === newConv.created_at)
-            );
-            if (exists) {
-              console.log("Duplicate message detected, skipping");
+            // Check for duplicates by ID first (most reliable)
+            const existsById = prev.some((c) => c.id === newConv.id);
+            if (existsById) {
+              console.log("Duplicate message detected by ID, skipping");
               return prev;
             }
-            
+
+            // Also check for duplicates by content and sender within a short time window
+            // This prevents duplicate messages that might have been inserted twice
+            const timeWindow = 5000; // 5 seconds
+            const existsByContent = prev.some((c) => {
+              const timeDiff = Math.abs(
+                new Date(c.timestamp).getTime() -
+                  new Date(newConv.created_at).getTime()
+              );
+              return (
+                c.message === newConv.message &&
+                c.senderId === newConv.sender_id &&
+                timeDiff < timeWindow
+              );
+            });
+
+            if (existsByContent) {
+              console.log("Duplicate message detected by content, skipping");
+              return prev;
+            }
+
             console.log("Adding new message to conversations");
             return [
               ...prev,
@@ -387,10 +491,13 @@ export default function EnhancedTicketDetail({
         },
         (payload) => {
           const updatedConv = payload.new;
-          
-          console.log("Conversation message updated (real-time) in EnhancedTicketDetail:", {
-            messageId: updatedConv.id,
-          });
+
+          console.log(
+            "Conversation message updated (real-time) in EnhancedTicketDetail:",
+            {
+              messageId: updatedConv.id,
+            }
+          );
 
           // Update the specific message in conversations
           setConversations((prev) => {
@@ -411,9 +518,14 @@ export default function EnhancedTicketDetail({
         }
       )
       .subscribe((status) => {
-        console.log("Conversations subscription status in EnhancedTicketDetail:", status);
+        console.log(
+          "Conversations subscription status in EnhancedTicketDetail:",
+          status
+        );
         if (status === "SUBSCRIBED") {
-          console.log("✅ Successfully subscribed to ticket_conversations real-time updates");
+          console.log(
+            "✅ Successfully subscribed to ticket_conversations real-time updates"
+          );
         } else if (status === "CHANNEL_ERROR") {
           console.error("❌ Error subscribing to ticket_conversations");
         }

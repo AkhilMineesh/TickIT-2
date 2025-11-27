@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Button } from "@/components/ui/button";
 import NotificationBell from "@/components/NotificationBell";
 import { getUser } from "@/lib/auth";
 import { useEffect, useState } from "react";
@@ -49,16 +48,6 @@ export function SiteHeader() {
           {showNotificationBell && (
             <NotificationBell userId={notificationUserId} />
           )}
-          <Button variant="ghost" asChild size="sm" className="hidden sm:flex">
-            <a
-              href="https://github.com/shadcn-ui/ui/tree/main/apps/v4/app/(examples)/dashboard"
-              rel="noopener noreferrer"
-              target="_blank"
-              className="dark:text-foreground"
-            >
-              GitHub
-            </a>
-          </Button>
         </div>
       </div>
     </header>

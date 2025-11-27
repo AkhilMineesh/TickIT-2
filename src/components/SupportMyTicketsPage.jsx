@@ -26,7 +26,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
 
 const getStatusIcon = (statusId) => {
   const icons = {
@@ -303,7 +309,9 @@ export default function SupportMyTicketsPage() {
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center">
           <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"></div>
-          <p className="mt-4 text-muted-foreground font-medium">Loading tickets...</p>
+          <p className="mt-4 text-muted-foreground font-medium">
+            Loading tickets...
+          </p>
         </div>
       </div>
     );
@@ -311,199 +319,212 @@ export default function SupportMyTicketsPage() {
 
   return (
     <div className="h-screen bg-background flex flex-col overflow-hidden">
-          <div className="bg-card text-foreground border-b border-border shrink-0">
-            <div className="flex items-center justify-between px-4 py-2 gap-4">
-              <div className="flex items-center gap-3">
-                <div className="text-lg font-semibold text-black uppercase tracking-wider">
-                  {getCurrentPageTitle()}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={fetchTickets}
-                  disabled={loading}
-                  className="text-xs"
-                >
-                  <RefreshCw className={`w-3 h-3 mr-2 ${loading ? 'animate-spin' : ''}`} />
-                  Refresh
-                </Button>
-                {user?.user_id && <NotificationBell userId={user.user_id} />}
-              </div>
+      <div className="bg-card text-foreground border-b border-border shrink-0">
+        <div className="flex items-center justify-between px-4 py-2 gap-4">
+          <div className="flex items-center gap-3">
+            <div className="text-lg font-semibold text-black uppercase tracking-wider">
+              {getCurrentPageTitle()}
             </div>
           </div>
-
-          <div className="flex-1 overflow-hidden flex flex-col">
-            {/* Filters */}
-            <Card className="rounded-none border-x-0 border-t-0 shadow-none shrink-0">
-              <CardContent className="pt-4 pb-3">
-                <div className="flex flex-col lg:flex-row gap-3">
-                  <div className="flex-1">
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        type="text"
-                        placeholder="Search tickets..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pl-10"
-                      />
-                      {searchTerm && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="absolute right-1 top-1/2 transform -translate-y-1/2 h-6 w-6"
-                          onClick={() => setSearchTerm("")}
-                        >
-                          <X className="h-3 w-3" />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Select value={filterDateRange} onValueChange={setFilterDateRange}>
-                      <SelectTrigger className="w-[140px]">
-                        <SelectValue placeholder="Time Range" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Time</SelectItem>
-                        <SelectItem value="24h">Last 24h</SelectItem>
-                        <SelectItem value="7days">Last 7 days</SelectItem>
-                        <SelectItem value="30days">Last 30 days</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Select value={filterStatus} onValueChange={setFilterStatus}>
-                      <SelectTrigger className="w-[140px]">
-                        <SelectValue placeholder="Status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Status</SelectItem>
-                        <SelectItem value="new">New</SelectItem>
-                        <SelectItem value="processing">Processing</SelectItem>
-                        <SelectItem value="pending">Pending</SelectItem>
-                        <SelectItem value="solved">Solved</SelectItem>
-                        <SelectItem value="closed">Closed</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Select value={filterSource} onValueChange={setFilterSource}>
-                      <SelectTrigger className="w-[140px]">
-                        <SelectValue placeholder="Source" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Sources</SelectItem>
-                        <SelectItem value="chat">Chat</SelectItem>
-                        <SelectItem value="email">Email</SelectItem>
-                        <SelectItem value="glpi">GLPI</SelectItem>
-                        <SelectItem value="solman">Solman</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Tickets List */}
-            <div className="flex-1 overflow-y-auto">
-              {loading ? (
-                <div className="flex h-full items-center justify-center">
-                  <RefreshCw className="w-8 h-8 animate-spin text-muted-foreground" />
-                </div>
-              ) : filteredTickets.length === 0 ? (
-                <div className="flex h-full flex-col items-center justify-center text-center p-8">
-                  <Ticket className="w-12 h-12 text-muted-foreground mb-3" />
-                  <p className="text-sm font-medium text-foreground mb-1">
-                    {myTickets.length === 0 ? "No tickets assigned yet" : "No tickets match your filters"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {myTickets.length === 0 
-                      ? "Tickets assigned to you will appear here"
-                      : "Try adjusting your search or filters"}
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-border">
-                  {filteredTickets.map((ticket, index) => {
-                    const StatusIcon = getStatusIcon(ticket.status_id);
-                    const SourceIcon = getSourceIcon(ticket.requesttypes_id);
-                    const priorityId = ticket.priority_id || 3;
-                    const priorityLabel = getPriorityLabel(priorityId);
-                    const created = ticket.created_at
-                      ? new Date(ticket.created_at).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })
-                      : "N/A";
-
-                    return (
-                      <motion.div
-                        key={ticket.id}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: index * 0.02 }}
-                        className="p-4 hover:bg-accent cursor-pointer transition-colors"
-                      >
-                        <div className="flex items-start justify-between gap-3 mb-2">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
-                              <span className="text-sm font-semibold text-foreground">
-                                #{ticket.id}
-                              </span>
-                              <Badge
-                                variant="outline"
-                                className={`${getStatusColor(ticket.status_id)} text-xs`}
-                              >
-                                <StatusIcon className="w-3 h-3 mr-1" />
-                                {ticket.status_label || "Unknown"}
-                              </Badge>
-                              <Badge
-                                variant="outline"
-                                className="bg-muted text-muted-foreground border-border text-xs"
-                              >
-                                <SourceIcon className="w-3 h-3 mr-1" />
-                                {ticket.requesttypes_label || "Source"}
-                              </Badge>
-                            </div>
-                            <p className="text-sm text-foreground font-medium line-clamp-1 mb-1">
-                              {ticket.name || ticket.title || "Untitled Ticket"}
-                            </p>
-                            <p className="text-xs text-muted-foreground line-clamp-2">
-                              {ticket.content || ticket.description || "No description"}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3 text-xs text-muted-foreground mt-2">
-                          <span className="inline-flex items-center gap-1">
-                            <CircleDot className="w-3 h-3" />
-                            {priorityLabel}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
-                            {created}
-                          </span>
-                          {ticket._users_requester_label && (
-                            <span className="inline-flex items-center gap-1">
-                              <User className="w-3 h-3" />
-                              {ticket._users_requester_label}
-                            </span>
-                          )}
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Footer with count */}
-            <div className="border-t border-border px-4 py-2 bg-card shrink-0">
-              <p className="text-xs text-muted-foreground text-center">
-                Showing {filteredTickets.length} of {myTickets.length} tickets
-              </p>
-            </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={fetchTickets}
+              disabled={loading}
+              className="text-xs"
+            >
+              <RefreshCw
+                className={`w-3 h-3 mr-2 ${loading ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </Button>
+            {user?.user_id && <NotificationBell userId={user.user_id} />}
           </div>
         </div>
+      </div>
+
+      <div className="flex-1 overflow-hidden flex flex-col">
+        {/* Filters */}
+        <Card className="rounded-none border-x-0 border-t-0 shadow-none shrink-0">
+          <CardContent className="pt-4 pb-3">
+            <div className="flex flex-col lg:flex-row gap-3">
+              <div className="flex-1">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    type="text"
+                    placeholder="Search tickets..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10"
+                  />
+                  {searchTerm && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-1 top-1/2 transform -translate-y-1/2 h-6 w-6"
+                      onClick={() => setSearchTerm("")}
+                    >
+                      <X className="h-3 w-3" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Select
+                  value={filterDateRange}
+                  onValueChange={setFilterDateRange}
+                >
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue placeholder="Time Range" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Time</SelectItem>
+                    <SelectItem value="24h">Last 24h</SelectItem>
+                    <SelectItem value="7days">Last 7 days</SelectItem>
+                    <SelectItem value="30days">Last 30 days</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={filterStatus} onValueChange={setFilterStatus}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="new">New</SelectItem>
+                    <SelectItem value="processing">Processing</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="solved">Solved</SelectItem>
+                    <SelectItem value="closed">Closed</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={filterSource} onValueChange={setFilterSource}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue placeholder="Source" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Sources</SelectItem>
+                    <SelectItem value="chat">Chat</SelectItem>
+                    <SelectItem value="email">Email</SelectItem>
+                    <SelectItem value="glpi">GLPI</SelectItem>
+                    <SelectItem value="solman">Solman</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Tickets List */}
+        <div className="flex-1 overflow-y-auto">
+          {loading ? (
+            <div className="flex h-full items-center justify-center">
+              <RefreshCw className="w-8 h-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : filteredTickets.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center text-center p-8">
+              <Ticket className="w-12 h-12 text-muted-foreground mb-3" />
+              <p className="text-sm font-medium text-foreground mb-1">
+                {myTickets.length === 0
+                  ? "No tickets assigned yet"
+                  : "No tickets match your filters"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {myTickets.length === 0
+                  ? "Tickets assigned to you will appear here"
+                  : "Try adjusting your search or filters"}
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {filteredTickets.map((ticket, index) => {
+                const StatusIcon = getStatusIcon(ticket.status_id);
+                const SourceIcon = getSourceIcon(ticket.requesttypes_id);
+                const priorityId = ticket.priority_id || 3;
+                const priorityLabel = getPriorityLabel(priorityId);
+                const created = ticket.created_at
+                  ? new Date(ticket.created_at).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })
+                  : "N/A";
+
+                return (
+                  <motion.div
+                    key={ticket.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.02 }}
+                    onClick={() =>
+                      router.push(`/support/my-tickets/${ticket.id}`)
+                    }
+                    className="p-4 hover:bg-accent cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-3 mb-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-sm font-semibold text-foreground">
+                            #{ticket.id}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className={`${getStatusColor(
+                              ticket.status_id
+                            )} text-xs`}
+                          >
+                            <StatusIcon className="w-3 h-3 mr-1" />
+                            {ticket.status_label || "Unknown"}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className="bg-muted text-muted-foreground border-border text-xs"
+                          >
+                            <SourceIcon className="w-3 h-3 mr-1" />
+                            {ticket.requesttypes_label || "Source"}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-foreground font-medium line-clamp-1 mb-1">
+                          {ticket.name || ticket.title || "Untitled Ticket"}
+                        </p>
+                        <p className="text-xs text-muted-foreground line-clamp-2">
+                          {ticket.content ||
+                            ticket.description ||
+                            "No description"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground mt-2">
+                      <span className="inline-flex items-center gap-1">
+                        <CircleDot className="w-3 h-3" />
+                        {priorityLabel}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="w-3 h-3" />
+                        {created}
+                      </span>
+                      {ticket._users_requester_label && (
+                        <span className="inline-flex items-center gap-1">
+                          <User className="w-3 h-3" />
+                          {ticket._users_requester_label}
+                        </span>
+                      )}
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Footer with count */}
+        <div className="border-t border-border px-4 py-2 bg-card shrink-0">
+          <p className="text-xs text-muted-foreground text-center">
+            Showing {filteredTickets.length} of {myTickets.length} tickets
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
-
