@@ -254,18 +254,25 @@ function validateAndCompleteTicket(
     submissionText = "Submitted via GLPI Website";
   }
 
+  // Determine team assignment
+  const teamId = parsed._groups_id_assign || parsed._groups_assign_id || detectGroupFromCategory(parsed.itilcategories_id);
+  
+  // If ticket has a team assignment, it will be auto-assigned immediately
+  // So set status to "Processing (assigned)" (2) instead of "New" (1)
+  const initialStatus = teamId ? 2 : 1; // 2 = Processing (assigned), 1 = New
+
   // Ensure all critical fields are present with sensible defaults
   const defaults = {
     name: `Support Request: ${userMessage.substring(0, 70)}`,
     content: `Original request: "${userMessage}"\n\n${submissionText}`,
-    status: 1, // new
+    status: initialStatus, // Processing if team assigned, New otherwise
     requesttypes_id: requestTypeId || 1,
     urgency: 3, // medium
     impact: 3, // medium
     priority: calculatePriority(parsed.urgency || 3, parsed.impact || 3),
     itilcategories_id: 12, // General IT
     _users_id_requester: userEmail,
-    _groups_id_assign: detectGroupFromCategory(parsed.itilcategories_id),
+    _groups_id_assign: teamId,
     type: 1, // incident
     actiontime: 30,
     global_validation: 1, // waiting approval
@@ -282,6 +289,10 @@ function validateAndCompleteTicket(
     priority:
       parsed.priority ||
       calculatePriority(parsed.urgency || 3, parsed.impact || 3),
+    // Override status if team is assigned (tickets are auto-assigned immediately)
+    status: (parsed._groups_id_assign || parsed._groups_assign_id || teamId) ? (parsed.status || 2) : (parsed.status || 1),
+    // Ensure team assignment is set
+    _groups_id_assign: parsed._groups_id_assign || parsed._groups_assign_id || teamId,
   };
 
   // Ensure request source is set if provided (override AI if needed)

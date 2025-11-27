@@ -40,20 +40,20 @@ const getStatusBadge = (status) => {
     return (
       <Badge
         variant="outline"
-        className="text-green-600 border-green-200 bg-green-50 whitespace-nowrap"
+        className="text-green-600 border-green-200 bg-green-50 whitespace-nowrap px-2 py-1 text-xs"
       >
-        <IconCircleCheckFilled className="fill-green-500 size-3 mr-1" />
-        {status}
+        <IconCircleCheckFilled className="fill-green-500 size-3 mr-1 flex-shrink-0" />
+        <span className="truncate">{status}</span>
       </Badge>
     );
   }
   return (
     <Badge
       variant="outline"
-      className="text-muted-foreground whitespace-nowrap"
+      className="text-muted-foreground whitespace-nowrap px-2 py-1 text-xs"
     >
-      <IconLoader className="size-3 mr-1 animate-spin" />
-      {status}
+      <IconLoader className="size-3 mr-1 animate-spin flex-shrink-0" />
+      <span className="truncate">{status}</span>
     </Badge>
   );
 };
@@ -64,9 +64,9 @@ const getPriorityBadge = (priority) => {
     return (
       <Badge
         variant="outline"
-        className="text-red-600 border-red-200 bg-red-50 whitespace-nowrap"
+        className="text-red-600 border-red-200 bg-red-50 whitespace-nowrap px-2 py-1 text-xs"
       >
-        {priority}
+        <span className="truncate">{priority}</span>
       </Badge>
     );
   }
@@ -74,18 +74,18 @@ const getPriorityBadge = (priority) => {
     return (
       <Badge
         variant="outline"
-        className="text-yellow-600 border-yellow-200 bg-yellow-50 whitespace-nowrap"
+        className="text-yellow-600 border-yellow-200 bg-yellow-50 whitespace-nowrap px-2 py-1 text-xs"
       >
-        {priority}
+        <span className="truncate">{priority}</span>
       </Badge>
     );
   }
   return (
     <Badge
       variant="outline"
-      className="text-muted-foreground whitespace-nowrap"
+      className="text-muted-foreground whitespace-nowrap px-2 py-1 text-xs"
     >
-      {priority}
+      <span className="truncate">{priority}</span>
     </Badge>
   );
 };
@@ -215,12 +215,14 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
     fetchSlaAndReassignmentData();
   }, [isAdmin, tickets]);
 
-  // Check if response SLA is breached
-  const isResponseSlaBreached = React.useCallback(
+  // Check if resolution SLA is breached (only resolution, not response)
+  const isSlaBreached = React.useCallback(
     (ticket) => {
       const slaData = slaTrackingMap[ticket.id];
       if (!slaData) return false;
-      return slaData.response_status === "breached";
+      // Show reassign button only if resolution SLA is breached
+      // Response SLA breaches are not shown (user doesn't want response breach alerts)
+      return slaData.resolution_status === "breached";
     },
     [slaTrackingMap]
   );
@@ -269,15 +271,11 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
           },
         }));
 
-        // Show success message
+        // Show success message (persists until manually dismissed)
         setReassignSuccessMessage(
           `Ticket #${ticketId} has been reassigned to ${memberName}`
         );
-
-        // Auto-dismiss message after 5 seconds
-        setTimeout(() => {
-          setReassignSuccessMessage(null);
-        }, 5000);
+        // Don't auto-dismiss - let it stay visible
       }
 
       setReassignModalOpen(false);
@@ -332,8 +330,10 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         accessorKey: "status_label",
         header: "Status",
         cell: ({ row }) => (
-          <div className="py-2 min-w-[100px] max-w-[130px]">
-            {getStatusBadge(row.original.status_label)}
+          <div className="py-2 min-w-[140px] max-w-[180px]">
+            <div className="flex items-center">
+              {getStatusBadge(row.original.status_label)}
+            </div>
           </div>
         ),
       },
@@ -341,8 +341,10 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         accessorKey: "priority_label",
         header: "Priority",
         cell: ({ row }) => (
-          <div className="py-2 min-w-[90px] max-w-[120px]">
-            {getPriorityBadge(row.original.priority_label)}
+          <div className="py-2 min-w-[110px] max-w-[150px]">
+            <div className="flex items-center">
+              {getPriorityBadge(row.original.priority_label)}
+            </div>
           </div>
         ),
       },
@@ -366,10 +368,14 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
               cell: ({ row }) => {
                 const ticket = row.original;
                 const isReassigned = reassignmentMap[ticket.id];
+                // Only admins can reassign, and only if:
+                // 1. Ticket is not solved/closed
+                // 2. SLA is breached (response OR resolution)
+                // 3. Ticket hasn't been reassigned before
                 const canReassign =
                   ticket.status_id !== 5 &&
                   ticket.status_id !== 6 &&
-                  isResponseSlaBreached(ticket) &&
+                  isSlaBreached(ticket) &&
                   !isReassigned;
 
                 return (
@@ -409,7 +415,7 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
       mounted,
       isAdmin,
       reassignmentMap,
-      isResponseSlaBreached,
+      isSlaBreached,
       handleReassignClick,
     ]
   );
@@ -520,7 +526,10 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
                         onClick={() => onTicketClick?.(row.original)}
                       >
                         {row.getVisibleCells().map((cell) => (
-                          <TableCell key={cell.id} className="px-3 py-2">
+                          <TableCell
+                            key={cell.id}
+                            className="px-3 py-2 align-top"
+                          >
                             {flexRender(
                               cell.column.columnDef.cell,
                               cell.getContext()

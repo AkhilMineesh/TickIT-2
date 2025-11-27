@@ -168,7 +168,7 @@ class WorkloadCalculatorService {
       const { data: members, error } = await supabase
         .from(USER_TABLE)
         .select(
-          "user_id, full_name, email, team_id, is_available, is_team_head, glpi_user_id, role"
+          "user_id, full_name, email, team_id, is_available, is_team_head, glpi_id, role"
         )
         .eq("team_id", teamId)
         .eq("is_available", true) // Only available members
@@ -219,12 +219,14 @@ class WorkloadCalculatorService {
             return null;
           }
 
-          const userId = member.glpi_user_id || member.user_id;
+          // Always use user_id for assignment (not glpi_id)
+          // The _users_id_assign column references users.user_id
+          const userId = member.user_id;
           const workload = await this.calculateMemberWorkload(userId);
           return {
             ...member,
             workload,
-            userId, // Use this for assignment
+            userId, // Use this for assignment - this is user_id
           };
         })
       );
@@ -284,7 +286,8 @@ class WorkloadCalculatorService {
         members
           .filter((member) => member.role === "support employee") // Only support employees for workload stats
           .map(async (member) => {
-            const userId = member.glpi_user_id || member.user_id;
+            // Always use user_id for workload calculation (not glpi_id)
+            const userId = member.user_id;
             const workload = await this.calculateMemberWorkload(userId);
             return {
               ...member,
