@@ -448,48 +448,179 @@ export default function SupportEmployeeDashboard() {
 
     // Real-time subscription for ticket_conversations
     // Listen for new messages on tickets assigned to this user
+    console.log("Setting up conversations subscription for user:", user.user_id);
+    
     const conversationsSubscription = supabase
-      .channel(`ticket-conversations-${user.user_id}`)
+      .channel(`ticket-conversations-${user.user_id}-${Date.now()}`)
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
           table: "ticket_conversations",
+          // No filter - listen to all messages, we'll filter by ticket ownership client-side
         },
-        async (payload) => {
+        (payload) => {
+          console.log("📨 Raw INSERT event received:", payload);
+          
+          if (!isSubscribed) {
+            console.log("⚠️ Subscription not active, ignoring message");
+            return;
+          }
+          
           const newMessage = payload.new;
+          if (!newMessage) {
+            console.error("❌ No message data in payload");
+            return;
+          }
+          
           const ticketId = newMessage.ticket_id;
           
-          // Update conversations state with new message
-          // We'll update state directly without checking ticket ownership first
-          // to avoid triggering fetchTickets unnecessarily
+          console.log("New conversation message received (real-time):", {
+            ticketId,
+            ticketType: newMessage.ticket_type,
+            senderType: newMessage.sender_type,
+            senderId: newMessage.sender_id,
+            messagePreview: newMessage.message?.substring(0, 50),
+          });
+
+          // Update conversations state with new message immediately
+          // We'll update regardless of ticket ownership since the user might have the ticket open
           setConversations((prev) => {
             const ticketConversations = prev[ticketId] || [];
-            // Avoid duplicates by checking message content and timestamp
+            
+            // Avoid duplicates by checking message content, sender, and timestamp
             const messageExists = ticketConversations.some(
-              (msg) => msg.message === newMessage.message && 
-                       msg.timestamp === newMessage.created_at
+              (msg) => 
+                msg.message === newMessage.message && 
+                msg.senderId === newMessage.sender_id &&
+                msg.timestamp === newMessage.created_at
             );
-            if (messageExists) return prev;
+            
+            if (messageExists) {
+              console.log("Duplicate message detected, skipping");
+              return prev;
+            }
+
+            const formattedMessage = {
+              message: newMessage.message,
+              senderType: newMessage.sender_type,
+              senderName: newMessage.sender_name || (newMessage.sender_type === 'team' ? user?.full_name : 'Requester'),
+              senderId: newMessage.sender_id,
+              timestamp: newMessage.created_at,
+            };
+
+            console.log("✅ Adding new message to conversations:", formattedMessage);
 
             return {
               ...prev,
-              [ticketId]: [
-                ...ticketConversations,
-                {
-                  message: newMessage.message,
-                  senderType: newMessage.sender_type,
-                  senderName: newMessage.sender_name || (newMessage.sender_type === 'team' ? user?.full_name : 'Requester'),
-                  senderId: newMessage.sender_id,
-                  timestamp: newMessage.created_at,
-                },
-              ],
+              [ticketId]: [...ticketConversations, formattedMessage],
+            };
+          });
+
+          // Also check if this message contains suggested actions
+          const messageLower = (newMessage.message || '').toLowerCase();
+          const actionKeywords = [
+            "action:",
+            "suggestion:",
+            "recommendation:",
+            "step 1",
+            "1.",
+            "2.",
+            "3.",
+          ];
+          const hasActionKeywords = actionKeywords.some((keyword) =>
+            messageLower.includes(keyword)
+          );
+
+          if (hasActionKeywords && newMessage.sender_type === 'team') {
+            // Extract actions from the message
+            const actions = extractActionsFromMessage(newMessage.message);
+            if (actions.length > 0) {
+              setSuggestedActions((prev) => ({
+                ...prev,
+                [ticketId]: [...(prev[ticketId] || []), ...actions],
+              }));
+            }
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "ticket_conversations",
+        },
+        (payload) => {
+          console.log("📝 Raw UPDATE event received:", payload);
+          
+          if (!isSubscribed) {
+            console.log("⚠️ Subscription not active, ignoring update");
+            return;
+          }
+          
+          const updatedMessage = payload.new;
+          if (!updatedMessage) {
+            console.error("❌ No message data in update payload");
+            return;
+          }
+          
+          const ticketId = updatedMessage.ticket_id;
+          
+          console.log("Conversation message updated (real-time):", {
+            ticketId,
+            messageId: updatedMessage.id,
+          });
+
+          // Update the specific message in conversations
+          setConversations((prev) => {
+            const ticketConversations = prev[ticketId] || [];
+            if (!ticketConversations.length) {
+              console.log(`⚠️ No conversations found for ticket ${ticketId}, skipping update`);
+              return prev;
+            }
+
+            const updatedConversations = ticketConversations.map((msg) => {
+              // Match by timestamp (created_at) since we don't store message ID
+              if (msg.timestamp === updatedMessage.created_at) {
+                console.log("✅ Updating message in conversations");
+                return {
+                  ...msg,
+                  message: updatedMessage.message,
+                  is_edited: updatedMessage.is_edited || false,
+                };
+              }
+              return msg;
+            });
+
+            return {
+              ...prev,
+              [ticketId]: updatedConversations,
             };
           });
         }
       )
-      .subscribe();
+      .subscribe((status, err) => {
+        console.log("🔔 Conversations subscription status:", status, err);
+        if (status === "SUBSCRIBED") {
+          console.log("✅ Successfully subscribed to ticket_conversations real-time updates");
+          console.log("📋 Channel name:", `ticket-conversations-${user.user_id}-${Date.now()}`);
+          console.log("🧪 To test: Send a message from another window and check console logs");
+        } else if (status === "CHANNEL_ERROR") {
+          console.error("❌ Error subscribing to ticket_conversations:", err);
+          console.error("💡 Troubleshooting steps:");
+          console.error("   1. Run the migration: 011_enable_realtime_conversations.sql");
+          console.error("   2. Check Supabase Dashboard > Database > Replication");
+          console.error("   3. Verify ticket_conversations table is enabled for real-time");
+        } else if (status === "TIMED_OUT") {
+          console.error("⏱️ Subscription timed out - check network connection");
+        } else if (status === "CLOSED") {
+          console.warn("⚠️ Subscription closed");
+        } else {
+          console.warn("⚠️ Unknown subscription status:", status);
+        }
+      });
 
     return () => {
       isSubscribed = false;
@@ -1042,7 +1173,10 @@ export default function SupportEmployeeDashboard() {
           {/* Chat Container */}
           <div className="flex-1 flex flex-col border border-border rounded-lg bg-card overflow-hidden min-h-0">
             {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-muted/30 min-h-0">
+            <div 
+              className="flex-1 overflow-y-auto p-3 space-y-3 bg-muted/30 min-h-0"
+              data-conversation-container
+            >
               {conversations[ticket.id] &&
               conversations[ticket.id].length > 0 ? (
                 conversations[ticket.id].map((msg, idx) => {
@@ -1632,10 +1766,19 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
   useEffect(() => {
     if (activeTabId && conversations[activeTabId]) {
       setTimeout(() => {
+        // Scroll inline conversation containers
         const conversationContainers = document.querySelectorAll(
           ".flex-1.overflow-y-auto.p-3"
         );
         conversationContainers.forEach((container) => {
+          container.scrollTop = container.scrollHeight;
+        });
+        
+        // Scroll full-screen conversation modal if open
+        const fullScreenContainers = document.querySelectorAll(
+          "[data-conversation-container]"
+        );
+        fullScreenContainers.forEach((container) => {
           container.scrollTop = container.scrollHeight;
         });
       }, 100);
@@ -2132,7 +2275,10 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                     )}
 
                   {/* Messages Area */}
-                  <div className="flex-1 overflow-y-auto p-6 bg-muted/30">
+                  <div 
+                    className="flex-1 overflow-y-auto p-6 bg-muted/30"
+                    data-conversation-container
+                  >
                     {conversations[ticket.id] &&
                     conversations[ticket.id].length > 0 ? (
                       <div className="space-y-4 max-w-4xl mx-auto">
