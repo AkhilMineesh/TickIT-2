@@ -315,7 +315,7 @@ export async function processUserRequest(
                 ? {
                     userId: member.userId,
                     user_id: member.user_id,
-                    glpi_user_id: member.glpi_user_id,
+                    glpi_id: member.glpi_id,
                     full_name: member.full_name,
                     role: member.role,
                     workload: member.workload,
@@ -324,8 +324,9 @@ export async function processUserRequest(
             );
 
             if (member && member.role === "support employee") {
-              // getLeastBusyMember returns userId field (set from glpi_user_id || user_id)
+              // getLeastBusyMember returns userId field (set from user_id)
               // This is the correct field to use for assignment
+              // The _users_id_assign column references users.user_id, not glpi_id
               const userId = member.userId;
 
               if (!userId) {
