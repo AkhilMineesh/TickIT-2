@@ -123,7 +123,7 @@ export default function EmployeeTicketDetailPage() {
   }, [ticketId]);
 
   const handleClose = () => {
-    router.push("/employee");
+    router.push("/employee/tickets");
   };
 
   if (loading) {
