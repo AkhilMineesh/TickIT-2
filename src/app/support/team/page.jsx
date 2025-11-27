@@ -4,3 +4,4 @@ export default function TeamPage() {
   return <SupportTeamPage />;
 }
 
+
