@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -86,8 +86,9 @@ export default function SupportEmployeeDashboard() {
   const [mounted, setMounted] = useState(false);
   const [trendMode, setTrendMode] = useState("activity");
   const [conversations, setConversations] = useState({}); // Store conversations by ticket ID
-  const [newMessage, setNewMessage] = useState("");
+  const [newMessages, setNewMessages] = useState({}); // Store message input by ticket ID
   const [sendingMessage, setSendingMessage] = useState(false);
+  const inputRefs = useRef({}); // Store refs by ticket ID
   const [suggestedActions, setSuggestedActions] = useState({}); // Store suggested actions by ticket ID
   const [resolving, setResolving] = useState(false);
 
@@ -599,11 +600,21 @@ export default function SupportEmployeeDashboard() {
     return icons[requesttypesId] || Ticket;
   };
 
-  const InlineTicketDetail = ({ ticket }) => {
+  const InlineTicketDetail = ({ ticket, newMessages, setNewMessages, handleSendMessage, sendingMessage, user, conversations, suggestedActions }) => {
     if (!ticket) {
       return null;
     }
 
+    const isResolved = ticket.status_id === 5 || ticket.status_id === 6;
+    const ticketId = ticket.id;
+    const newMessage = newMessages[ticketId] || "";
+    
+    // Use callback ref to maintain focus
+    const inputRefCallback = (node) => {
+      if (node) {
+        inputRefs.current[ticketId] = node;
+      }
+    };
     const StatusIcon = getStatusIcon(ticket.status_id);
     const SourceIcon = getSourceIcon(ticket.requesttypes_id);
     const priorityId = ticket.priority_id || 3;
@@ -796,37 +807,64 @@ export default function SupportEmployeeDashboard() {
 
             {/* Message Input Bar */}
             <div className="border-t border-border bg-background p-2 shrink-0">
-              <div className="flex gap-2 items-center">
-                <Input
-                  type="text"
-                  placeholder="Type a message..."
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey && newMessage.trim()) {
-                      e.preventDefault();
-                      handleSendMessage(ticket);
-                    }
-                  }}
-                  className="flex-1"
-                  disabled={sendingMessage}
-                />
-                <Button
-                  onClick={() => handleSendMessage(ticket)}
-                  disabled={!newMessage.trim() || sendingMessage}
-                  size="default"
-                  className="shrink-0"
-                >
-                  {sendingMessage ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <>
-                      <Send className="w-4 h-4 mr-2" />
-                      Send
-                    </>
-                  )}
-                </Button>
-              </div>
+              {isResolved ? (
+                <div className="flex items-center justify-center p-3 bg-muted rounded-lg border border-border">
+                  <CheckCircle2 className="w-4 h-4 text-green-600 mr-2" />
+                  <p className="text-sm text-muted-foreground">Ticket already resolved</p>
+                </div>
+              ) : (
+                <div className="flex gap-2 items-center">
+                  <input
+                    key={`input-${ticketId}`}
+                    ref={inputRefCallback}
+                    type="text"
+                    placeholder="Type a message..."
+                    value={newMessage}
+                    onChange={(e) => {
+                      const input = e.target;
+                      const cursorPosition = input.selectionStart;
+                      const value = input.value;
+                      
+                      setNewMessages(prev => ({
+                        ...prev,
+                        [ticketId]: value
+                      }));
+                      
+                      // Restore cursor position after state update
+                      setTimeout(() => {
+                        if (inputRefs.current[ticketId]) {
+                          inputRefs.current[ticketId].setSelectionRange(cursorPosition, cursorPosition);
+                          inputRefs.current[ticketId].focus();
+                        }
+                      }, 0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey && newMessage.trim()) {
+                        e.preventDefault();
+                        handleSendMessage(ticket);
+                      }
+                    }}
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 flex-1"
+                    disabled={sendingMessage || isResolved}
+                    autoComplete="off"
+                  />
+                  <Button
+                    onClick={() => handleSendMessage(ticket)}
+                    disabled={!newMessage.trim() || sendingMessage || isResolved}
+                    size="default"
+                    className="shrink-0"
+                  >
+                    {sendingMessage ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <>
+                        <Send className="w-4 h-4 mr-2" />
+                        Send
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -834,7 +872,10 @@ export default function SupportEmployeeDashboard() {
     );
   };
 
-  const handleSendMessage = async (ticket) => {
+  const handleSendMessage = useCallback(async (ticket) => {
+    const ticketId = ticket.id;
+    const newMessage = newMessages[ticketId] || "";
+    
     if (!newMessage.trim() || !ticket || !user) return;
 
     setSendingMessage(true);
@@ -849,7 +890,7 @@ export default function SupportEmployeeDashboard() {
     // Update local state immediately for optimistic UI
     setConversations((prev) => ({
       ...prev,
-      [ticket.id]: [...(prev[ticket.id] || []), message],
+      [ticketId]: [...(prev[ticketId] || []), message],
     }));
 
     // Check if message contains suggested actions (starting with "Action:" or numbered list)
@@ -863,7 +904,7 @@ export default function SupportEmployeeDashboard() {
       if (actions.length > 0) {
         setSuggestedActions((prev) => ({
           ...prev,
-          [ticket.id]: [...(prev[ticket.id] || []), ...actions],
+          [ticketId]: [...(prev[ticketId] || []), ...actions],
         }));
       }
     }
@@ -876,19 +917,28 @@ export default function SupportEmployeeDashboard() {
     // 3. Update ticket comments field or create new message entry
     // 4. Notify the requester
 
-    setNewMessage("");
+    // Clear message for this ticket
+    setNewMessages((prev) => ({
+      ...prev,
+      [ticketId]: ""
+    }));
     setSendingMessage(false);
 
-    // Scroll to bottom after sending
+    // Refocus input after sending
     setTimeout(() => {
+      const inputRef = inputRefs.current[ticketId];
+      if (inputRef?.current) {
+        inputRef.current.focus();
+      }
+      // Scroll to bottom after sending
       const conversationContainers = document.querySelectorAll(
-        ".flex-1.overflow-y-auto.p-4"
+        ".flex-1.overflow-y-auto.p-3"
       );
       conversationContainers.forEach((container) => {
         container.scrollTop = container.scrollHeight;
       });
     }, 100);
-  };
+  }, [newMessages, user]);
 
   const extractActionsFromMessage = (message) => {
     // Extract actions from message (numbered lists, action: format, etc.)
@@ -1046,7 +1096,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
     if (activeTabId && conversations[activeTabId]) {
       setTimeout(() => {
         const conversationContainers = document.querySelectorAll(
-          ".flex-1.overflow-y-auto.p-4"
+          ".flex-1.overflow-y-auto.p-3"
         );
         conversationContainers.forEach((container) => {
           container.scrollTop = container.scrollHeight;
@@ -1316,29 +1366,46 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                 openTabs.map((tab) => {
                   const isActive = tab.id === activeTabId;
                   return (
-                    <Button
+                    <div
                       key={tab.id}
-                      variant={isActive ? "secondary" : "ghost"}
-                      size="sm"
-                      onClick={() => setActiveTabId(tab.id)}
-                      className="flex items-center gap-1 rounded-full"
+                      className="flex items-center gap-1"
                     >
-                      <span>{tab.title}</span>
-                      <X
-                        className="w-3 h-3"
-                        onClick={(event) => {
-                          event.stopPropagation();
+                      <Button
+                        variant={isActive ? "secondary" : "ghost"}
+                        size="sm"
+                        onClick={() => setActiveTabId(tab.id)}
+                        className="flex items-center gap-1 rounded-full"
+                      >
+                        <span>{tab.title}</span>
+                      </Button>
+                      <button
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
                           closeTab(tab.id);
                         }}
-                      />
-                    </Button>
+                        className="ml-1 p-1 hover:bg-muted rounded-full transition-colors flex items-center justify-center"
+                        aria-label="Close tab"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
                   );
                 })
               )}
             </div>
             <div className="flex-1 overflow-y-auto p-4 min-h-0">
               {activeTab ? (
-                <InlineTicketDetail ticket={activeTab.ticket} />
+                <InlineTicketDetail 
+                  ticket={activeTab.ticket}
+                  newMessages={newMessages}
+                  setNewMessages={setNewMessages}
+                  handleSendMessage={handleSendMessage}
+                  sendingMessage={sendingMessage}
+                  user={user}
+                  conversations={conversations}
+                  suggestedActions={suggestedActions}
+                />
               ) : (
                 <div className="flex h-full flex-col items-center justify-center text-sm text-muted-foreground">
                   <p className="text-sm">No ticket open.</p>
