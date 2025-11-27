@@ -1,9 +1,26 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, FileText, CheckCircle, AlertCircle, Save } from "lucide-react";
-import { motion } from "framer-motion";
+import { FileText, AlertCircle, Save } from "lucide-react";
 import { getUser } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 /**
  * CreateKBFromTicketModal Component
@@ -96,14 +113,32 @@ Add any additional context, related articles, or helpful resources here.
   const formatResolutionSteps = (resolution) => {
     if (!resolution) return "No resolution steps provided.";
 
+    // Handle array format (from aiResolutionSteps)
+    if (Array.isArray(resolution)) {
+      return resolution
+        .map((step, index) => {
+          const stepNum = step.step || index + 1;
+          const desc = step.description || step.action_taken || "";
+          const action = step.action_taken || "";
+          if (action && action !== desc) {
+            return `${stepNum}. ${desc}\n   ${action}`;
+          }
+          return `${stepNum}. ${desc}`;
+        })
+        .join("\n\n");
+    }
+
+    // Handle string format
+    const resolutionStr = String(resolution);
+
     // Check if resolution is already formatted (has numbered steps)
     if (
-      resolution.includes("\n") ||
-      resolution.includes("1.") ||
-      resolution.includes("-")
+      resolutionStr.includes("\n") ||
+      resolutionStr.includes("1.") ||
+      resolutionStr.includes("-")
     ) {
       // Split by newlines and format each line
-      const lines = resolution.split("\n").filter((line) => line.trim());
+      const lines = resolutionStr.split("\n").filter((line) => line.trim());
       return lines
         .map((line, index) => {
           const trimmed = line.trim();
@@ -118,7 +153,7 @@ Add any additional context, related articles, or helpful resources here.
     }
 
     // If it's a single paragraph, format it as steps
-    const sentences = resolution.split(/[.!?]+/).filter((s) => s.trim());
+    const sentences = resolutionStr.split(/[.!?]+/).filter((s) => s.trim());
     return sentences
       .map((sentence, index) => `${index + 1}. ${sentence.trim()}.`)
       .join("\n");
@@ -213,122 +248,102 @@ Add any additional context, related articles, or helpful resources here.
   if (!isOpen) return null;
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-transparent p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
-      }}
-    >
-      <motion.div
-        initial={{ scale: 0.95, opacity: 0, y: 20 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        exit={{ scale: 0.95, opacity: 0, y: 20 }}
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
         {/* Header */}
-        <div className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white p-6 flex items-center justify-between">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
           <div className="flex items-center gap-3">
-            <FileText className="w-6 h-6" />
-            <div>
-              <h2 className="text-2xl font-bold">
+            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+              <FileText className="w-5 h-5 text-primary" />
+            </div>
+            <div className="flex-1">
+              <DialogTitle className="text-2xl font-bold text-foreground">
                 Create Knowledge Base Article
-              </h2>
-              <p className="text-purple-100 text-sm mt-1">
+              </DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground mt-1">
                 From Ticket #{ticketId}
-              </p>
+              </DialogDescription>
             </div>
           </div>
-          <button
-            onClick={handleClose}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-          >
-            <X className="w-6 h-6" />
-          </button>
-        </div>
+        </DialogHeader>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6">
-          {error && (
-            <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="text-red-800 font-medium">Error</p>
-                <p className="text-red-600 text-sm">{error}</p>
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
+          <div className="px-6 pt-6 pb-4 space-y-6">
+            {error && (
+              <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-destructive font-medium">Error</p>
+                  <p className="text-destructive/80 text-sm">{error}</p>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <div className="space-y-6">
             {/* Title */}
-            <div>
+            <div className="space-y-2">
               <label
                 htmlFor="kb_title"
-                className="block text-sm font-semibold text-gray-700 mb-2"
+                className="block text-sm font-semibold text-foreground"
               >
-                Article Title <span className="text-red-500">*</span>
+                Article Title <span className="text-destructive">*</span>
               </label>
-              <input
+              <Input
                 id="kb_title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-black"
                 placeholder="Enter article title"
               />
             </div>
 
             {/* Summary */}
-            <div>
+            <div className="space-y-2">
               <label
                 htmlFor="kb_summary"
-                className="block text-sm font-semibold text-gray-700 mb-2"
+                className="block text-sm font-semibold text-foreground"
               >
                 Summary
               </label>
-              <textarea
+              <Textarea
                 id="kb_summary"
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
                 rows={3}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 resize-none text-black"
                 placeholder="Brief summary of the article (optional)"
               />
             </div>
 
             {/* Content */}
-            <div>
+            <div className="space-y-2">
               <label
                 htmlFor="kb_content"
-                className="block text-sm font-semibold text-gray-700 mb-2"
+                className="block text-sm font-semibold text-foreground"
               >
-                Article Content <span className="text-red-500">*</span>
+                Article Content <span className="text-destructive">*</span>
               </label>
-              <p className="text-xs text-gray-500 mb-2">
+              <p className="text-xs text-muted-foreground">
                 The resolution steps have been pre-populated. You can edit and
                 enhance the content.
               </p>
-              <textarea
+              <Textarea
                 id="kb_content"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 required
                 rows={15}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 resize-none font-mono text-sm text-black"
+                className="font-mono text-sm"
                 placeholder="Article content (Markdown supported)"
               />
             </div>
 
             {/* Category and Tags */}
             <div className="grid grid-cols-2 gap-4">
-              <div>
+              <div className="space-y-2">
                 <label
                   htmlFor="kb_category"
-                  className="block text-sm font-semibold text-gray-700 mb-2"
+                  className="block text-sm font-semibold text-foreground"
                 >
                   Category
                 </label>
@@ -336,7 +351,7 @@ Add any additional context, related articles, or helpful resources here.
                   id="kb_category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-black"
+                  className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
                 >
                   <option value="General">General</option>
                   <option value="VPN Access">VPN Access</option>
@@ -357,29 +372,28 @@ Add any additional context, related articles, or helpful resources here.
                 </select>
               </div>
 
-              <div>
+              <div className="space-y-2">
                 <label
                   htmlFor="kb_tags"
-                  className="block text-sm font-semibold text-gray-700 mb-2"
+                  className="block text-sm font-semibold text-foreground"
                 >
                   Tags (comma-separated)
                 </label>
-                <input
+                <Input
                   id="kb_tags"
                   type="text"
                   value={tags}
                   onChange={(e) => setTags(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-black"
                   placeholder="tag1, tag2, tag3"
                 />
               </div>
             </div>
 
             {/* Status */}
-            <div>
+            <div className="space-y-2">
               <label
                 htmlFor="kb_status"
-                className="block text-sm font-semibold text-gray-700 mb-2"
+                className="block text-sm font-semibold text-foreground"
               >
                 Status
               </label>
@@ -387,7 +401,7 @@ Add any additional context, related articles, or helpful resources here.
                 id="kb_status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-black"
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
               >
                 <option value="draft">Draft</option>
                 <option value="published">Published</option>
@@ -395,44 +409,45 @@ Add any additional context, related articles, or helpful resources here.
               </select>
             </div>
           </div>
-        </form>
 
-        {/* Footer */}
-        <div className="border-t border-gray-200 p-6 bg-gray-50 flex items-center justify-between">
-          <p className="text-sm text-gray-600">
-            <AlertCircle className="w-4 h-4 inline mr-1" />
-            This will create a new knowledge base article
-          </p>
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={submitting}
-              className="px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              onClick={handleSubmit}
-              disabled={!title.trim() || !content.trim() || submitting}
-              className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2 font-medium"
-            >
-              {submitting ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  Creating...
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4" />
-                  Create Article
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      </motion.div>
-    </motion.div>
+          {/* Footer */}
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted/30">
+            <div className="flex items-center justify-between w-full">
+              <p className="text-sm text-muted-foreground flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" />
+                This will create a new knowledge base article
+              </p>
+              <div className="flex gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleClose}
+                  disabled={submitting}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  onClick={handleSubmit}
+                  disabled={!title.trim() || !content.trim() || submitting}
+                >
+                  {submitting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
+                      Creating...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-4 h-4" />
+                      Create Article
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
