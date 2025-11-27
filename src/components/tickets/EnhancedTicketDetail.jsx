@@ -1,14 +1,25 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
-import { CheckCircle, Maximize2, X } from "lucide-react";
+import {
+  CheckCircle,
+  Maximize2,
+  X,
+  User,
+  MessageSquare,
+  Send,
+  RefreshCw,
+  CheckCircle2,
+} from "lucide-react";
 import SlaStatusCard from "../sla/SlaStatusCard";
 import { getUser } from "@/lib/auth";
 import ResolutionFormModal from "./ResolutionFormModal";
 import CreateKBFromTicketModal from "./CreateKBFromTicketModal";
 import { supabase } from "@/lib/supabaseClient";
+import { Input } from "../ui/input";
+import { Button } from "../ui/button";
 
 const getStatusBadgeClass = (status) => {
   const normalized = (status || "").toLowerCase();
@@ -156,6 +167,22 @@ export default function EnhancedTicketDetail({
   );
   const [slaDeadline, setSlaDeadline] = useState(null);
   const [showFullScreenComments, setShowFullScreenComments] = useState(false);
+  // Conversation state
+  const [conversations, setConversations] = useState([]);
+  const [newMessage, setNewMessage] = useState("");
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const inputRef = useRef(null);
+  const messagesEndRef = useRef(null);
+
+  // Get user early so it can be used in useEffect hooks
+  // Memoize user to prevent infinite re-renders - use specific properties for dependency
+  const userData = getUser();
+  const userId = userData?.user_id;
+  const userFullName = userData?.full_name;
+  const userRole = userData?.role;
+
+  // Memoize user object to prevent recreation on every render
+  const user = useMemo(() => userData, [userId, userFullName, userRole]);
 
   // Effect to open KB modal when kbTicket is set
   useEffect(() => {
@@ -196,6 +223,328 @@ export default function EnhancedTicketDetail({
 
     fetchSlaDeadline();
   }, [ticket?.id, source]);
+
+  // Fetch conversations from database
+  // Use ref to track if conversations have been initialized to prevent re-initialization
+  const conversationsInitializedRef = useRef(null);
+
+  useEffect(() => {
+    if (!ticket) return;
+
+    // Only fetch conversations once per ticket ID
+    const ticketId = ticket.id;
+    if (conversationsInitializedRef.current === ticketId) {
+      return; // Already initialized for this ticket
+    }
+
+    const fetchConversations = async () => {
+      try {
+        // Determine ticket type: 'glpi' or 'sap'
+        const ticketType = ticket._is_solman ? "sap" : "glpi";
+
+        // Fetch conversations from database
+        const { data: dbConversations, error } = await supabase
+          .from("ticket_conversations")
+          .select("*")
+          .eq("ticket_id", ticketId)
+          .eq("ticket_type", ticketType)
+          .eq("is_deleted", false)
+          .order("created_at", { ascending: true });
+
+        if (error) {
+          console.error("Error fetching conversations:", error);
+          return;
+        }
+
+        // Transform database conversations to component format
+        const formattedConversations = (dbConversations || []).map((conv) => ({
+          id: conv.id,
+          message: conv.message,
+          senderType:
+            conv.sender_type === "requester" ? "user" : conv.sender_type, // Map 'requester' to 'user' for UI
+          senderName: conv.sender_name || "Unknown",
+          senderId: conv.sender_id,
+          timestamp: conv.created_at,
+          messageType: conv.message_type,
+          isEdited: conv.is_edited,
+          editedAt: conv.edited_at,
+        }));
+
+        // If no conversations exist, initialize with ticket description as first message
+        if (formattedConversations.length === 0) {
+          const description =
+            ticket.description ||
+            ticket.content ||
+            ticket.content_text ||
+            ticket.body;
+          const requesterName =
+            ticket.users?.full_name ||
+            ticket.users?.email?.split("@")[0] ||
+            ticket._users_requester_label ||
+            "Requester";
+
+          if (description && description !== "No description provided") {
+            // Create initial conversation message in database
+            const { error: insertError } = await supabase
+              .from("ticket_conversations")
+              .insert({
+                ticket_id: ticketId,
+                ticket_type: ticketType,
+                sender_id: ticket._users_requester_id || null,
+                sender_type: "requester",
+                sender_name: requesterName,
+                sender_email: ticket.users?.email || null,
+                message: description,
+                message_type: "text",
+              });
+
+            if (!insertError) {
+              formattedConversations.push({
+                message: description,
+                senderType: "user",
+                senderName: requesterName,
+                senderId: ticket._users_requester_id || null,
+                timestamp: ticket.created_at || new Date().toISOString(),
+              });
+            }
+          }
+        }
+
+        setConversations(formattedConversations);
+        conversationsInitializedRef.current = ticketId;
+      } catch (error) {
+        console.error("Error initializing conversations:", error);
+      }
+    };
+
+    fetchConversations();
+
+    // Set up real-time subscription for new messages
+    const ticketType = ticket._is_solman ? "sap" : "glpi";
+    const channelName = `ticket_conversations_${ticketId}_${ticketType}`;
+
+    const channel = supabase
+      .channel(channelName)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "ticket_conversations",
+          filter: `ticket_id=eq.${ticketId} AND ticket_type=eq.${ticketType}`,
+        },
+        (payload) => {
+          const newConv = payload.new;
+          
+          console.log("New conversation message received (real-time) in EnhancedTicketDetail:", {
+            ticketId,
+            senderType: newConv.sender_type,
+            messagePreview: newConv.message?.substring(0, 50),
+          });
+
+          // Only add if it's not already in conversations (avoid duplicates)
+          setConversations((prev) => {
+            const exists = prev.some(
+              (c) => 
+                c.id === newConv.id || 
+                (c.message === newConv.message && 
+                 c.senderId === newConv.sender_id &&
+                 c.timestamp === newConv.created_at)
+            );
+            if (exists) {
+              console.log("Duplicate message detected, skipping");
+              return prev;
+            }
+            
+            console.log("Adding new message to conversations");
+            return [
+              ...prev,
+              {
+                id: newConv.id,
+                message: newConv.message,
+                senderType:
+                  newConv.sender_type === "requester"
+                    ? "user"
+                    : newConv.sender_type,
+                senderName: newConv.sender_name || "Unknown",
+                senderId: newConv.sender_id,
+                timestamp: newConv.created_at,
+                messageType: newConv.message_type,
+                isEdited: newConv.is_edited,
+                editedAt: newConv.edited_at,
+              },
+            ];
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "ticket_conversations",
+          filter: `ticket_id=eq.${ticketId} AND ticket_type=eq.${ticketType}`,
+        },
+        (payload) => {
+          const updatedConv = payload.new;
+          
+          console.log("Conversation message updated (real-time) in EnhancedTicketDetail:", {
+            messageId: updatedConv.id,
+          });
+
+          // Update the specific message in conversations
+          setConversations((prev) => {
+            const updated = prev.map((c) => {
+              if (c.id === updatedConv.id) {
+                return {
+                  ...c,
+                  message: updatedConv.message,
+                  messageType: updatedConv.message_type,
+                  isEdited: updatedConv.is_edited,
+                  editedAt: updatedConv.edited_at,
+                };
+              }
+              return c;
+            });
+            return updated;
+          });
+        }
+      )
+      .subscribe((status) => {
+        console.log("Conversations subscription status in EnhancedTicketDetail:", status);
+        if (status === "SUBSCRIBED") {
+          console.log("✅ Successfully subscribed to ticket_conversations real-time updates");
+        } else if (status === "CHANNEL_ERROR") {
+          console.error("❌ Error subscribing to ticket_conversations");
+        }
+      });
+
+    return () => {
+      console.log("Cleaning up conversation subscription");
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticket?.id]); // Only depend on ticket ID to initialize once per ticket
+
+  // Auto-scroll to bottom when conversations change
+  useEffect(() => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [conversations]);
+
+  // Handle sending messages
+  const handleSendMessage = useCallback(async () => {
+    if (!newMessage.trim() || !ticket || !user || sendingMessage) return;
+
+    setSendingMessage(true);
+    const messageText = newMessage.trim();
+
+    // Determine ticket type and sender type
+    const ticketType = ticket._is_solman ? "sap" : "glpi";
+    const isSupportEmployee =
+      user.role === "support employee" || user.role === "support_employee";
+    const senderType = isSupportEmployee ? "team" : "requester";
+
+    // Check if message contains action keywords
+    const actionKeywords = [
+      "action:",
+      "suggestion:",
+      "recommendation:",
+      "step 1",
+      "1.",
+      "2.",
+      "3.",
+    ];
+    const messageLower = messageText.toLowerCase();
+    const hasActionKeywords = actionKeywords.some((keyword) =>
+      messageLower.includes(keyword)
+    );
+    const messageType = hasActionKeywords ? "action" : "text";
+
+    // Create optimistic message for immediate UI update
+    const optimisticMessage = {
+      id: `temp-${Date.now()}`,
+      message: messageText,
+      senderType: senderType === "requester" ? "user" : senderType,
+      senderName: user.full_name || user.email,
+      senderId: user.user_id,
+      timestamp: new Date().toISOString(),
+      messageType: messageType,
+    };
+
+    // Update local state immediately for optimistic UI
+    setConversations((prev) => [...prev, optimisticMessage]);
+
+    try {
+      // Save message to database
+      const { data: savedMessage, error } = await supabase
+        .from("ticket_conversations")
+        .insert({
+          ticket_id: ticket.id,
+          ticket_type: ticketType,
+          sender_id: user.user_id,
+          sender_type: senderType,
+          sender_name: user.full_name || null,
+          sender_email: user.email || null,
+          message: messageText,
+          message_type: messageType,
+        })
+        .select()
+        .single();
+
+      if (error) {
+        console.error("Error saving message:", error);
+        // Remove optimistic message on error
+        setConversations((prev) =>
+          prev.filter((m) => m.id !== optimisticMessage.id)
+        );
+        alert("Failed to send message. Please try again.");
+        setSendingMessage(false);
+        return;
+      }
+
+      // Replace optimistic message with saved message
+      setConversations((prev) =>
+        prev.map((m) =>
+          m.id === optimisticMessage.id
+            ? {
+                id: savedMessage.id,
+                message: savedMessage.message,
+                senderType:
+                  savedMessage.sender_type === "requester"
+                    ? "user"
+                    : savedMessage.sender_type,
+                senderName: savedMessage.sender_name || "Unknown",
+                senderId: savedMessage.sender_id,
+                timestamp: savedMessage.created_at,
+                messageType: savedMessage.message_type,
+                isEdited: savedMessage.is_edited,
+                editedAt: savedMessage.edited_at,
+              }
+            : m
+        )
+      );
+    } catch (error) {
+      console.error("Error sending message:", error);
+      // Remove optimistic message on error
+      setConversations((prev) =>
+        prev.filter((m) => m.id !== optimisticMessage.id)
+      );
+      alert("Failed to send message. Please try again.");
+    } finally {
+      // Clear message input
+      setNewMessage("");
+      setSendingMessage(false);
+
+      // Refocus input after sending
+      setTimeout(() => {
+        if (inputRef.current) {
+          inputRef.current.focus();
+        }
+      }, 100);
+    }
+  }, [newMessage, ticket, user, sendingMessage]);
 
   const {
     id,
@@ -279,7 +628,6 @@ export default function EnhancedTicketDetail({
     currentStatus?.toLowerCase().includes("closed");
 
   // Check if current user can resolve this ticket
-  const user = getUser();
   const canResolve = canUserResolveTicket(user, ticket);
 
   // Debug logging to help diagnose button visibility
@@ -827,6 +1175,177 @@ export default function EnhancedTicketDetail({
                               {comments}
                             </p>
                           </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Conversation Section */}
+                <div className="mt-6">
+                  <h3 className="font-semibold text-foreground text-base mb-3 flex items-center gap-2">
+                    <span className="w-1 h-5 bg-primary rounded"></span>
+                    Conversation
+                  </h3>
+                  <div className="bg-card border rounded-lg flex flex-col overflow-hidden min-h-[500px] max-h-[600px]">
+                    {/* Messages Area */}
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-muted/30 min-h-0">
+                      {conversations && conversations.length > 0 ? (
+                        <div className="space-y-4">
+                          {conversations.map((msg, idx) => {
+                            const isTeam = msg.senderType === "team";
+                            const showDateSeparator =
+                              idx === 0 ||
+                              new Date(msg.timestamp).toDateString() !==
+                                new Date(
+                                  conversations[idx - 1].timestamp
+                                ).toDateString();
+
+                            return (
+                              <div
+                                key={msg.id || `msg-${idx}`}
+                                className="w-full"
+                              >
+                                {/* Date Separator */}
+                                {showDateSeparator && (
+                                  <div className="flex items-center justify-center my-4">
+                                    <div className="text-xs text-muted-foreground bg-background px-3 py-1 rounded-full border border-border">
+                                      {new Date(
+                                        msg.timestamp
+                                      ).toLocaleDateString("en-US", {
+                                        weekday: "long",
+                                        year: "numeric",
+                                        month: "long",
+                                        day: "numeric",
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Message Bubble */}
+                                <div
+                                  className={`flex gap-3 ${
+                                    isTeam ? "justify-start" : "justify-end"
+                                  }`}
+                                >
+                                  {isTeam && (
+                                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                                      <User className="w-4 h-4 text-primary" />
+                                    </div>
+                                  )}
+                                  <div
+                                    className={`flex flex-col max-w-[70%] ${
+                                      isTeam ? "items-start" : "items-end"
+                                    }`}
+                                  >
+                                    <div
+                                      className={`flex items-center gap-2 mb-1 px-1 ${
+                                        isTeam ? "" : "flex-row-reverse"
+                                      }`}
+                                    >
+                                      <span className="text-xs font-medium text-foreground">
+                                        {msg.senderName ||
+                                          (isTeam
+                                            ? "Support Team"
+                                            : "Requester")}
+                                      </span>
+                                      <span className="text-xs text-muted-foreground">
+                                        {new Date(
+                                          msg.timestamp
+                                        ).toLocaleTimeString([], {
+                                          hour: "2-digit",
+                                          minute: "2-digit",
+                                        })}
+                                      </span>
+                                    </div>
+                                    <div
+                                      className={`rounded-2xl px-4 py-2.5 shadow-sm ${
+                                        isTeam
+                                          ? "bg-background text-foreground border border-border rounded-tl-sm"
+                                          : "bg-primary text-primary-foreground rounded-tr-sm"
+                                      }`}
+                                    >
+                                      <p className="text-sm whitespace-pre-wrap leading-relaxed">
+                                        {msg.message}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  {!isTeam && (
+                                    <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                                      <User className="w-4 h-4 text-primary" />
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                          <div ref={messagesEndRef} />
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center h-full min-h-[300px]">
+                          <div className="text-center">
+                            <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-2">
+                              <MessageSquare className="w-6 h-6 text-muted-foreground" />
+                            </div>
+                            <p className="text-xs font-medium text-foreground mb-0.5">
+                              No messages yet
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Start a conversation
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Message Input Bar */}
+                    <div className="border-t border-border bg-background p-3 shrink-0">
+                      {isResolved ? (
+                        <div className="flex items-center justify-center p-3 bg-muted rounded-lg border border-border">
+                          <CheckCircle2 className="w-4 h-4 text-green-600 mr-2" />
+                          <p className="text-sm text-muted-foreground">
+                            Ticket already resolved
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="flex gap-2 items-center">
+                          <Input
+                            ref={inputRef}
+                            type="text"
+                            placeholder="Type a message..."
+                            value={newMessage}
+                            onChange={(e) => setNewMessage(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (
+                                e.key === "Enter" &&
+                                !e.shiftKey &&
+                                newMessage.trim()
+                              ) {
+                                e.preventDefault();
+                                handleSendMessage();
+                              }
+                            }}
+                            className="flex-1"
+                            disabled={sendingMessage || isResolved}
+                            autoComplete="off"
+                          />
+                          <Button
+                            onClick={handleSendMessage}
+                            disabled={
+                              !newMessage.trim() || sendingMessage || isResolved
+                            }
+                            size="default"
+                            className="shrink-0"
+                          >
+                            {sendingMessage ? (
+                              <RefreshCw className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <>
+                                <Send className="w-4 h-4 mr-2" />
+                                Send
+                              </>
+                            )}
+                          </Button>
                         </div>
                       )}
                     </div>

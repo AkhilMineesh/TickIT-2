@@ -18,8 +18,6 @@ import {
 import { supabase } from "@/lib/supabaseClient";
 import { getUser } from "@/lib/auth";
 import NotificationBell from "./NotificationBell";
-import { SupportSidebar } from "./SupportSidebar";
-import { SidebarProvider, SidebarInset } from "./ui/sidebar";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -147,10 +145,7 @@ export default function SupportTeamPage() {
   }
 
   return (
-    <SidebarProvider>
-      <SupportSidebar />
-      <SidebarInset>
-        <div className="h-screen bg-background flex flex-col overflow-hidden">
+    <div className="h-screen bg-background flex flex-col overflow-hidden">
           <div className="bg-card text-foreground border-b border-border shrink-0">
             <div className="flex items-center justify-between px-4 py-2 gap-4">
               <div className="flex items-center gap-3">
@@ -291,9 +286,9 @@ export default function SupportTeamPage() {
             </div>
           </div>
         </div>
-      </SidebarInset>
-    </SidebarProvider>
   );
 }
+
+
 
 
