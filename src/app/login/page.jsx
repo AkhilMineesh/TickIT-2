@@ -12,7 +12,7 @@ export default function LoginPage() {
         className="absolute inset-0"
         quantity={80}
         ease={80}
-        color="#3b82f6"
+        color="#000000"
         size={0.5}
       />
 
