@@ -118,13 +118,18 @@ export async function POST(request) {
     let autoAssignmentResult = null;
     if (!assigned_to) {
       try {
-        console.log('🤖 Checking if ticket needs auto-assignment...');
-        const { ticketAutoAssignment } = await import("@/services/ticket-auto-assignment.service");
-        const assignment = await ticketAutoAssignment.checkAndAssign({
-          ...ticketData,
-          id: null, // New ticket, no ID yet
-        }, 'solman');
-        
+        console.log("🤖 Checking if ticket needs auto-assignment...");
+        const { ticketAutoAssignment } = await import(
+          "@/services/ticket-auto-assignment.service"
+        );
+        const assignment = await ticketAutoAssignment.checkAndAssign(
+          {
+            ...ticketData,
+            id: null, // New ticket, no ID yet
+          },
+          "solman"
+        );
+
         if (assignment.assigned && assignment.team_id) {
           // Store assignment info for response (don't insert into DB - schema doesn't support it)
           autoAssignmentResult = {
@@ -133,30 +138,38 @@ export async function POST(request) {
             confidence: assignment.confidence,
             reasoning: assignment.reasoning,
           };
-          console.log(`✅ Auto-assigned ticket to Team ${assignment.team_id} (${assignment.team_name})`);
-          console.log(`   Confidence: ${assignment.confidence || 'N/A'}% | Reasoning: ${assignment.reasoning || 'N/A'}`);
-          
+          console.log(
+            `✅ Auto-assigned ticket to Team ${assignment.team_id} (${assignment.team_name})`
+          );
+          console.log(
+            `   Confidence: ${assignment.confidence || "N/A"}% | Reasoning: ${
+              assignment.reasoning || "N/A"
+            }`
+          );
+
           // Update category if suggested (this field exists in Solman schema)
           if (assignment.suggested_category_id) {
             const categoryMap = {
-              1: 'VPN Access',
-              2: 'Network Issues',
-              3: 'Software Installation',
-              4: 'Hardware Repair',
-              5: 'Phone/Telecom',
-              6: 'Permissions & Access',
-              7: 'Database Issues',
-              8: 'Server Issues',
-              9: 'Security Incidents',
-              10: 'Application Access/Onboarding',
-              11: 'System Integration',
-              12: 'General IT',
+              1: "VPN Access",
+              2: "Network Issues",
+              3: "Software Installation",
+              4: "Hardware Repair",
+              5: "Phone/Telecom",
+              6: "Permissions & Access",
+              7: "Database Issues",
+              8: "Server Issues",
+              9: "Security Incidents",
+              10: "Application Access/Onboarding",
+              11: "System Integration",
+              12: "General IT",
             };
-            ticketData.category = categoryMap[assignment.suggested_category_id] || ticketData.category;
+            ticketData.category =
+              categoryMap[assignment.suggested_category_id] ||
+              ticketData.category;
           }
         }
       } catch (error) {
-        console.error('❌ Error in auto-assignment:', error);
+        console.error("❌ Error in auto-assignment:", error);
         // Continue with ticket creation even if auto-assignment fails
       }
     }
@@ -179,30 +192,37 @@ export async function POST(request) {
     let memberAssignmentResult = null;
     if (autoAssignmentResult && autoAssignmentResult.team_id && data?.id) {
       try {
-        console.log(`👤 Assigning Solman ticket ${data.id} to least busy member of Team ${autoAssignmentResult.team_id}...`);
-        const { workloadCalculator } = await import("@/services/workload-calculator.service");
-        const leastBusyMember = await workloadCalculator.getLeastBusyMember(autoAssignmentResult.team_id);
-        
+        console.log(
+          `👤 Assigning Solman ticket ${data.id} to least busy member of Team ${autoAssignmentResult.team_id}...`
+        );
+        const { workloadCalculator } = await import(
+          "@/services/workload-calculator.service"
+        );
+        const leastBusyMember = await workloadCalculator.getLeastBusyMember(
+          autoAssignmentResult.team_id
+        );
+
         if (leastBusyMember) {
-          // Use user_id or glpi_user_id for assignment
-          const assigneeUserId = leastBusyMember.glpi_user_id || leastBusyMember.user_id;
-          
+          // Use user_id or glpi_id for assignment
+          const assigneeUserId =
+            leastBusyMember.glpi_id || leastBusyMember.user_id;
+
           // Prepare update data
           const updateData = {
             assigned_to: assigneeUserId,
-            status: 'Processing (assigned)', // Update status to indicate assignment
+            status: "Processing (assigned)", // Update status to indicate assignment
             updated_at: new Date().toISOString(),
           };
 
           // Update group_assigned_id if the field exists in schema (for team assignment)
           // Check if group_assigned_id field exists by trying to update it
           updateData.group_assigned_id = autoAssignmentResult.team_id;
-          
+
           // Update ticket with assignment
           const { data: updatedTicket, error: updateError } = await supabase
             .from(SOLMAN_TABLE)
             .update(updateData)
-            .eq('id', data.id)
+            .eq("id", data.id)
             .select()
             .single();
 
@@ -215,28 +235,38 @@ export async function POST(request) {
               team_id: autoAssignmentResult.team_id,
               team_name: autoAssignmentResult.team_name,
             };
-            console.log(`✅ Assigned Solman ticket ${data.id} to ${leastBusyMember.full_name} (${assigneeUserId}, workload: ${leastBusyMember.workload})`);
-            console.log(`   Team: ${autoAssignmentResult.team_name} (ID: ${autoAssignmentResult.team_id})`);
+            console.log(
+              `✅ Assigned Solman ticket ${data.id} to ${leastBusyMember.full_name} (${assigneeUserId}, workload: ${leastBusyMember.workload})`
+            );
+            console.log(
+              `   Team: ${autoAssignmentResult.team_name} (ID: ${autoAssignmentResult.team_id})`
+            );
             // Update data with latest ticket info
             data.assigned_to = assigneeUserId;
-            data.status = 'Processing (assigned)';
+            data.status = "Processing (assigned)";
             if (updatedTicket.group_assigned_id !== undefined) {
               data.group_assigned_id = updatedTicket.group_assigned_id;
             }
           } else {
             // If group_assigned_id doesn't exist, try without it
-            if (updateError && updateError.message?.includes('group_assigned_id')) {
-              console.warn(`⚠️ group_assigned_id field not found, updating without it...`);
-              const { data: updatedTicket2, error: updateError2 } = await supabase
-                .from(SOLMAN_TABLE)
-                .update({
-                  assigned_to: assigneeUserId,
-                  status: 'Processing (assigned)',
-                  updated_at: new Date().toISOString(),
-                })
-                .eq('id', data.id)
-                .select()
-                .single();
+            if (
+              updateError &&
+              updateError.message?.includes("group_assigned_id")
+            ) {
+              console.warn(
+                `⚠️ group_assigned_id field not found, updating without it...`
+              );
+              const { data: updatedTicket2, error: updateError2 } =
+                await supabase
+                  .from(SOLMAN_TABLE)
+                  .update({
+                    assigned_to: assigneeUserId,
+                    status: "Processing (assigned)",
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq("id", data.id)
+                  .select()
+                  .single();
 
               if (!updateError2 && updatedTicket2) {
                 memberAssignmentResult = {
@@ -247,32 +277,48 @@ export async function POST(request) {
                   team_id: autoAssignmentResult.team_id,
                   team_name: autoAssignmentResult.team_name,
                 };
-                console.log(`✅ Assigned Solman ticket ${data.id} to ${leastBusyMember.full_name} (${assigneeUserId})`);
+                console.log(
+                  `✅ Assigned Solman ticket ${data.id} to ${leastBusyMember.full_name} (${assigneeUserId})`
+                );
                 data.assigned_to = assigneeUserId;
-                data.status = 'Processing (assigned)';
+                data.status = "Processing (assigned)";
               } else {
-                console.error(`❌ Error updating Solman ticket assignment:`, updateError2);
+                console.error(
+                  `❌ Error updating Solman ticket assignment:`,
+                  updateError2
+                );
               }
             } else {
-              console.error(`❌ Error updating Solman ticket assignment:`, updateError);
+              console.error(
+                `❌ Error updating Solman ticket assignment:`,
+                updateError
+              );
             }
           }
         } else {
-          console.warn(`⚠️ No available team members found for Team ${autoAssignmentResult.team_id}`);
+          console.warn(
+            `⚠️ No available team members found for Team ${autoAssignmentResult.team_id}`
+          );
         }
       } catch (error) {
-        console.error(`❌ Error assigning Solman ticket to team member:`, error);
+        console.error(
+          `❌ Error assigning Solman ticket to team member:`,
+          error
+        );
         // Continue even if assignment fails
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      ticket: data,
-      message: 'Ticket created successfully',
-      auto_assigned: autoAssignmentResult,
-      member_assigned: memberAssignmentResult,
-    }, { status: 201 });
+    return NextResponse.json(
+      {
+        success: true,
+        ticket: data,
+        message: "Ticket created successfully",
+        auto_assigned: autoAssignmentResult,
+        member_assigned: memberAssignmentResult,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Solman tickets POST error:", error);
     return NextResponse.json(
