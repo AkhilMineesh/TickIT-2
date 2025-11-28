@@ -161,14 +161,14 @@ export default function SupportMyTicketsPage() {
           ticket.status === "New"
             ? 1
             : ticket.status === "Processing"
-            ? 2
-            : ticket.status === "Pending"
-            ? 4
-            : ticket.status === "Solved"
-            ? 5
-            : ticket.status === "Closed"
-            ? 6
-            : 1,
+              ? 2
+              : ticket.status === "Pending"
+                ? 4
+                : ticket.status === "Solved"
+                  ? 5
+                  : ticket.status === "Closed"
+                    ? 6
+                    : 1,
         status_label: ticket.status || "New",
         requesttypes_id: 9,
         requesttypes_label: "Solman",
@@ -176,14 +176,14 @@ export default function SupportMyTicketsPage() {
           ticket.priority === "Very High"
             ? 5
             : ticket.priority === "High"
-            ? 4
-            : ticket.priority === "Medium"
-            ? 3
-            : ticket.priority === "Low"
-            ? 2
-            : ticket.priority === "Very Low"
-            ? 1
-            : 3,
+              ? 4
+              : ticket.priority === "Medium"
+                ? 3
+                : ticket.priority === "Low"
+                  ? 2
+                  : ticket.priority === "Very Low"
+                    ? 1
+                    : 3,
         priority_label: ticket.priority || "Medium",
         itilcategory_label: ticket.category || "Uncategorized",
         _users_id_assign: ticket.assigned_to,
@@ -192,9 +192,9 @@ export default function SupportMyTicketsPage() {
         users:
           ticket.requester_name || ticket.requester_email
             ? {
-                full_name: ticket.requester_name || ticket.requester_email,
-                email: ticket.requester_email || null,
-              }
+              full_name: ticket.requester_name || ticket.requester_email,
+              email: ticket.requester_email || null,
+            }
             : null,
       }));
 
@@ -445,10 +445,10 @@ export default function SupportMyTicketsPage() {
                 const priorityLabel = getPriorityLabel(priorityId);
                 const created = ticket.created_at
                   ? new Date(ticket.created_at).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })
                   : "N/A";
 
                 return (
@@ -489,7 +489,8 @@ export default function SupportMyTicketsPage() {
                           {ticket.name || ticket.title || "Untitled Ticket"}
                         </p>
                         <p className="text-xs text-muted-foreground line-clamp-2">
-                          {ticket.content ||
+                          {ticket.issue_description ||
+                            ticket.content ||
                             ticket.description ||
                             "No description"}
                         </p>
