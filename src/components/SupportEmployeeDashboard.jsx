@@ -217,13 +217,13 @@ export default function SupportEmployeeDashboard() {
       // To avoid glpi_id dependency, fetch all tickets and filter client-side
       let allTicketDetails = [];
       let ticketsError = null;
-      
+
       try {
         const result = await supabase
           .from("ticket_details")
           .select("*")
           .order("created_at", { ascending: false });
-        
+
         allTicketDetails = result.data || [];
         ticketsError = result.error;
       } catch (err) {
@@ -266,7 +266,7 @@ export default function SupportEmployeeDashboard() {
       const solmanTickets = (allSolmanTickets || []).filter((ticket) => {
         const assignedTo = ticket.assigned_to;
         if (!assignedTo) return false; // Skip unassigned tickets
-        
+
         const assignedToStr = String(assignedTo).toLowerCase();
         return (
           assignedToStr === String(userId).toLowerCase() ||
@@ -286,29 +286,29 @@ export default function SupportEmployeeDashboard() {
           ticket.status === "New"
             ? 1
             : ticket.status === "Processing"
-            ? 2
-            : ticket.status === "Pending"
-            ? 4
-            : ticket.status === "Solved"
-            ? 5
-            : ticket.status === "Closed"
-            ? 6
-            : 1,
+              ? 2
+              : ticket.status === "Pending"
+                ? 4
+                : ticket.status === "Solved"
+                  ? 5
+                  : ticket.status === "Closed"
+                    ? 6
+                    : 1,
         status_label: ticket.status || "New",
-        requesttypes_id: 9, 
+        requesttypes_id: 9,
         requesttypes_label: "Solman",
         priority_id:
           ticket.priority === "Very High"
             ? 5
             : ticket.priority === "High"
-            ? 4
-            : ticket.priority === "Medium"
-            ? 3
-            : ticket.priority === "Low"
-            ? 2
-            : ticket.priority === "Very Low"
-            ? 1
-            : 3,
+              ? 4
+              : ticket.priority === "Medium"
+                ? 3
+                : ticket.priority === "Low"
+                  ? 2
+                  : ticket.priority === "Very Low"
+                    ? 1
+                    : 3,
         priority_label: ticket.priority || "Medium",
         itilcategory_label: ticket.category || "Uncategorized",
         _users_id_assign: ticket.assigned_to,
@@ -317,9 +317,9 @@ export default function SupportEmployeeDashboard() {
         users:
           ticket.requester_name || ticket.requester_email
             ? {
-                full_name: ticket.requester_name || ticket.requester_email,
-                email: ticket.requester_email || null,
-              }
+              full_name: ticket.requester_name || ticket.requester_email,
+              email: ticket.requester_email || null,
+            }
             : null,
       }));
 
@@ -338,12 +338,9 @@ export default function SupportEmployeeDashboard() {
 
       setMyTickets(allTickets);
       console.log(
-        `SupportEmployeeDashboard: Loaded ${
-          myAssignedTickets?.length || 0
-        } ticket_details (assigned to user) and ${
-          normalizedSolmanTickets.length
-        } solman_tickets (assigned to user, filtered from ${
-          allSolmanTickets?.length || 0
+        `SupportEmployeeDashboard: Loaded ${myAssignedTickets?.length || 0
+        } ticket_details (assigned to user) and ${normalizedSolmanTickets.length
+        } solman_tickets (assigned to user, filtered from ${allSolmanTickets?.length || 0
         } total) (total: ${allTickets.length} tickets)`
       );
 
@@ -439,11 +436,11 @@ export default function SupportEmployeeDashboard() {
         },
         (payload) => {
           if (isSubscribed && !isFetchingRef.current) {
-          console.log("Ticket details updated (real-time):", payload);
+            console.log("Ticket details updated (real-time):", payload);
             // Debounce: wait a bit before fetching
             setTimeout(() => {
               if (isSubscribed) {
-          fetchTickets();
+                fetchTickets();
               }
             }, 1000);
           }
@@ -466,11 +463,11 @@ export default function SupportEmployeeDashboard() {
         (payload) => {
           // Listen to all Solman ticket changes and refresh (fetchTickets will filter by assignment)
           if (isSubscribed && !isFetchingRef.current) {
-          console.log("Solman ticket updated (real-time):", payload);
+            console.log("Solman ticket updated (real-time):", payload);
             // Debounce: wait a bit before fetching
             setTimeout(() => {
               if (isSubscribed) {
-          fetchTickets();
+                fetchTickets();
               }
             }, 1000);
           }
@@ -481,193 +478,193 @@ export default function SupportEmployeeDashboard() {
     // Real-time subscription for ticket_conversations
     // Listen for new messages on tickets assigned to this user
     console.log("Setting up conversations subscription for user:", user.user_id);
-    
+
     let conversationsSubscription;
     try {
       conversationsSubscription = supabase
         .channel(`ticket-conversations-${user.user_id}-${Date.now()}`)
         .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "ticket_conversations",
-          // No filter - listen to all messages, we'll filter by ticket ownership client-side
-        },
-        (payload) => {
-          console.log("📨 Raw INSERT event received:", payload);
-          
-          if (!isSubscribed) {
-            console.log("⚠️ Subscription not active, ignoring message");
-            return;
-          }
-          
-          const newMessage = payload.new;
-          if (!newMessage) {
-            console.error("❌ No message data in payload");
-            return;
-          }
-          
-          const ticketId = newMessage.ticket_id;
-          
-          console.log("New conversation message received (real-time):", {
-            ticketId,
-            ticketType: newMessage.ticket_type,
-            senderType: newMessage.sender_type,
-            senderId: newMessage.sender_id,
-            messagePreview: newMessage.message?.substring(0, 50),
-          });
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "ticket_conversations",
+            // No filter - listen to all messages, we'll filter by ticket ownership client-side
+          },
+          (payload) => {
+            console.log("📨 Raw INSERT event received:", payload);
 
-          // Update conversations state with new message immediately
-          // We'll update regardless of ticket ownership since the user might have the ticket open
-          setConversations((prev) => {
-            const ticketConversations = prev[ticketId] || [];
-            
-            // Avoid duplicates by checking message content, sender, and timestamp
-            const messageExists = ticketConversations.some(
-              (msg) => 
-                msg.message === newMessage.message && 
-                msg.senderId === newMessage.sender_id &&
-                msg.timestamp === newMessage.created_at
-            );
-            
-            if (messageExists) {
-              console.log("Duplicate message detected, skipping");
-              return prev;
+            if (!isSubscribed) {
+              console.log("⚠️ Subscription not active, ignoring message");
+              return;
             }
 
-            const formattedMessage = {
-              message: newMessage.message,
+            const newMessage = payload.new;
+            if (!newMessage) {
+              console.error("❌ No message data in payload");
+              return;
+            }
+
+            const ticketId = newMessage.ticket_id;
+
+            console.log("New conversation message received (real-time):", {
+              ticketId,
+              ticketType: newMessage.ticket_type,
               senderType: newMessage.sender_type,
-              senderName: newMessage.sender_name || (newMessage.sender_type === 'team' ? user?.full_name : 'Requester'),
               senderId: newMessage.sender_id,
-              timestamp: newMessage.created_at,
-            };
-
-            console.log("✅ Adding new message to conversations:", formattedMessage);
-
-            return {
-              ...prev,
-              [ticketId]: [...ticketConversations, formattedMessage],
-            };
-          });
-
-          // Also check if this message contains suggested actions
-          const messageLower = (newMessage.message || '').toLowerCase();
-          const actionKeywords = [
-            "action:",
-            "suggestion:",
-            "recommendation:",
-            "step 1",
-            "1.",
-            "2.",
-            "3.",
-          ];
-          const hasActionKeywords = actionKeywords.some((keyword) =>
-            messageLower.includes(keyword)
-          );
-
-          if (hasActionKeywords && newMessage.sender_type === 'team') {
-            // Extract actions from the message
-            const actions = extractActionsFromMessage(newMessage.message);
-            if (actions.length > 0) {
-              setSuggestedActions((prev) => ({
-                ...prev,
-                [ticketId]: [...(prev[ticketId] || []), ...actions],
-              }));
-            }
-          }
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "ticket_conversations",
-        },
-        (payload) => {
-          console.log("📝 Raw UPDATE event received:", payload);
-          
-          if (!isSubscribed) {
-            console.log("⚠️ Subscription not active, ignoring update");
-            return;
-          }
-          
-          const updatedMessage = payload.new;
-          if (!updatedMessage) {
-            console.error("❌ No message data in update payload");
-            return;
-          }
-          
-          const ticketId = updatedMessage.ticket_id;
-          
-          console.log("Conversation message updated (real-time):", {
-            ticketId,
-            messageId: updatedMessage.id,
-          });
-
-          // Update the specific message in conversations
-          setConversations((prev) => {
-            const ticketConversations = prev[ticketId] || [];
-            if (!ticketConversations.length) {
-              console.log(`⚠️ No conversations found for ticket ${ticketId}, skipping update`);
-              return prev;
-            }
-
-            const updatedConversations = ticketConversations.map((msg) => {
-              // Match by timestamp (created_at) since we don't store message ID
-              if (msg.timestamp === updatedMessage.created_at) {
-                console.log("✅ Updating message in conversations");
-                return {
-                  ...msg,
-                  message: updatedMessage.message,
-                  is_edited: updatedMessage.is_edited || false,
-                };
-              }
-              return msg;
+              messagePreview: newMessage.message?.substring(0, 50),
             });
 
-            return {
-              ...prev,
-              [ticketId]: updatedConversations,
-            };
-          });
-        }
-      )
-      .subscribe((status, err) => {
-        const errorMessage = err?.message || err?.toString() || err || "Unknown error";
-        console.log("🔔 Conversations subscription status:", status, err ? errorMessage : "No error");
-        
-        if (status === "SUBSCRIBED") {
-          console.log("✅ Successfully subscribed to ticket_conversations real-time updates");
-          console.log("📋 Channel name:", `ticket-conversations-${user.user_id}-${Date.now()}`);
-          console.log("🧪 To test: Send a message from another window and check console logs");
-        } else if (status === "CHANNEL_ERROR") {
-          console.error("❌ Error subscribing to ticket_conversations:", errorMessage);
-          if (err) {
-            console.error("Error details:", err);
+            // Update conversations state with new message immediately
+            // We'll update regardless of ticket ownership since the user might have the ticket open
+            setConversations((prev) => {
+              const ticketConversations = prev[ticketId] || [];
+
+              // Avoid duplicates by checking message content, sender, and timestamp
+              const messageExists = ticketConversations.some(
+                (msg) =>
+                  msg.message === newMessage.message &&
+                  msg.senderId === newMessage.sender_id &&
+                  msg.timestamp === newMessage.created_at
+              );
+
+              if (messageExists) {
+                console.log("Duplicate message detected, skipping");
+                return prev;
+              }
+
+              const formattedMessage = {
+                message: newMessage.message,
+                senderType: newMessage.sender_type,
+                senderName: newMessage.sender_name || (newMessage.sender_type === 'team' ? user?.full_name : 'Requester'),
+                senderId: newMessage.sender_id,
+                timestamp: newMessage.created_at,
+              };
+
+              console.log("✅ Adding new message to conversations:", formattedMessage);
+
+              return {
+                ...prev,
+                [ticketId]: [...ticketConversations, formattedMessage],
+              };
+            });
+
+            // Also check if this message contains suggested actions
+            const messageLower = (newMessage.message || '').toLowerCase();
+            const actionKeywords = [
+              "action:",
+              "suggestion:",
+              "recommendation:",
+              "step 1",
+              "1.",
+              "2.",
+              "3.",
+            ];
+            const hasActionKeywords = actionKeywords.some((keyword) =>
+              messageLower.includes(keyword)
+            );
+
+            if (hasActionKeywords && newMessage.sender_type === 'team') {
+              // Extract actions from the message
+              const actions = extractActionsFromMessage(newMessage.message);
+              if (actions.length > 0) {
+                setSuggestedActions((prev) => ({
+                  ...prev,
+                  [ticketId]: [...(prev[ticketId] || []), ...actions],
+                }));
+              }
+            }
           }
-          console.error("💡 Troubleshooting steps:");
-          console.error("   1. Run the migration: 011_enable_realtime_conversations.sql");
-          console.error("   2. Check Supabase Dashboard > Database > Replication");
-          console.error("   3. Verify ticket_conversations table is enabled for real-time");
-          console.error("   4. Check Supabase project settings > API > Realtime is enabled");
-        } else if (status === "TIMED_OUT") {
-          console.error("⏱️ Subscription timed out - check network connection");
-          console.error("   This might indicate a network issue or Supabase Realtime is unavailable");
-        } else if (status === "CLOSED") {
-          console.warn("⚠️ Subscription closed");
-          if (err) {
-            console.warn("Close reason:", errorMessage);
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "ticket_conversations",
+          },
+          (payload) => {
+            console.log("📝 Raw UPDATE event received:", payload);
+
+            if (!isSubscribed) {
+              console.log("⚠️ Subscription not active, ignoring update");
+              return;
+            }
+
+            const updatedMessage = payload.new;
+            if (!updatedMessage) {
+              console.error("❌ No message data in update payload");
+              return;
+            }
+
+            const ticketId = updatedMessage.ticket_id;
+
+            console.log("Conversation message updated (real-time):", {
+              ticketId,
+              messageId: updatedMessage.id,
+            });
+
+            // Update the specific message in conversations
+            setConversations((prev) => {
+              const ticketConversations = prev[ticketId] || [];
+              if (!ticketConversations.length) {
+                console.log(`⚠️ No conversations found for ticket ${ticketId}, skipping update`);
+                return prev;
+              }
+
+              const updatedConversations = ticketConversations.map((msg) => {
+                // Match by timestamp (created_at) since we don't store message ID
+                if (msg.timestamp === updatedMessage.created_at) {
+                  console.log("✅ Updating message in conversations");
+                  return {
+                    ...msg,
+                    message: updatedMessage.message,
+                    is_edited: updatedMessage.is_edited || false,
+                  };
+                }
+                return msg;
+              });
+
+              return {
+                ...prev,
+                [ticketId]: updatedConversations,
+              };
+            });
           }
-        } else {
-          console.warn("⚠️ Unknown subscription status:", status);
-          if (err) {
-            console.warn("Additional info:", errorMessage);
+        )
+        .subscribe((status, err) => {
+          const errorMessage = err?.message || err?.toString() || err || "Unknown error";
+          console.log("🔔 Conversations subscription status:", status, err ? errorMessage : "No error");
+
+          if (status === "SUBSCRIBED") {
+            console.log("✅ Successfully subscribed to ticket_conversations real-time updates");
+            console.log("📋 Channel name:", `ticket-conversations-${user.user_id}-${Date.now()}`);
+            console.log("🧪 To test: Send a message from another window and check console logs");
+          } else if (status === "CHANNEL_ERROR") {
+            console.error("❌ Error subscribing to ticket_conversations:", errorMessage);
+            if (err) {
+              console.error("Error details:", err);
+            }
+            console.error("💡 Troubleshooting steps:");
+            console.error("   1. Run the migration: 011_enable_realtime_conversations.sql");
+            console.error("   2. Check Supabase Dashboard > Database > Replication");
+            console.error("   3. Verify ticket_conversations table is enabled for real-time");
+            console.error("   4. Check Supabase project settings > API > Realtime is enabled");
+          } else if (status === "TIMED_OUT") {
+            console.error("⏱️ Subscription timed out - check network connection");
+            console.error("   This might indicate a network issue or Supabase Realtime is unavailable");
+          } else if (status === "CLOSED") {
+            console.warn("⚠️ Subscription closed");
+            if (err) {
+              console.warn("Close reason:", errorMessage);
+            }
+          } else {
+            console.warn("⚠️ Unknown subscription status:", status);
+            if (err) {
+              console.warn("Additional info:", errorMessage);
+            }
           }
-        }
-      });
+        });
     } catch (subscriptionError) {
       console.error("❌ Failed to create conversations subscription:", subscriptionError);
       console.error("This might indicate a Supabase client configuration issue");
@@ -829,16 +826,16 @@ export default function SupportEmployeeDashboard() {
 
     const categories = myTickets.reduce((acc, t) => {
       // Try multiple possible category field names
-      const cat = 
-        t.itilcategory_label || 
-        t.itilcategory || 
-        t.category || 
-        t._itilcategories_id || 
+      const cat =
+        t.itilcategory_label ||
+        t.itilcategory ||
+        t.category ||
+        t._itilcategories_id ||
         (t.itilcategories_id ? `Category ${t.itilcategories_id}` : null) ||
         "Uncategorized";
-      
+
       const catName = (cat && typeof cat === 'string') ? cat.trim() : "Uncategorized";
-      
+
       // Always add to accumulator, even if Uncategorized
       if (catName) {
         acc[catName] = (acc[catName] || 0) + 1;
@@ -1064,20 +1061,20 @@ export default function SupportEmployeeDashboard() {
       : "N/A";
     const slaDeadline = slaDeadlines[ticket.id];
 
-  return (
+    return (
       <div className="flex h-full flex-col gap-4 overflow-hidden">
         {/* Ticket Details Section - 50% */}
         <div className="flex flex-col flex-[0.5] min-h-0 overflow-hidden">
           <div className="border-b border-border pb-4 space-y-3 shrink-0">
             <div className="flex items-center justify-between gap-4">
-            <div>
+              <div>
                 <p className="text-xs uppercase tracking-wider text-muted-foreground">
                   Ticket {ticket.requesttypes_label || "GLPI"}
                 </p>
                 <h2 className="text-xl font-semibold text-foreground line-clamp-2">
                   {ticket.name || ticket.title}
                 </h2>
-            </div>
+              </div>
               <div className="flex items-center gap-2 text-xs">
                 <Badge
                   variant="outline"
@@ -1093,8 +1090,8 @@ export default function SupportEmployeeDashboard() {
                   <Activity className="w-3 h-3" />
                   {ticket.requesttypes_label || "Source"}
                 </Badge>
+              </div>
             </div>
-          </div>
             <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
               <span className="inline-flex items-center gap-1">
                 <CircleDot className="w-3 h-3" />
@@ -1114,8 +1111,8 @@ export default function SupportEmployeeDashboard() {
                   SLA Deadline: {formatDate(slaDeadline)}
                 </span>
               )}
-        </div>
-      </div>
+            </div>
+          </div>
 
           <div className="space-y-4 flex-1 overflow-y-auto min-h-0">
             {/* SLA Deadline Section - Prominent Display */}
@@ -1129,20 +1126,39 @@ export default function SupportEmployeeDashboard() {
                     <Clock className="w-4 h-4 text-primary" />
                     <p className="text-sm font-semibold text-primary">
                       {formatDate(slaDeadline)}
-                </p>
-              </div>
-            </div>
+                    </p>
+                  </div>
+                </div>
               </section>
             )}
 
             <section className="space-y-2">
               <h3 className="text-sm font-semibold text-foreground">
-                Description
+                Issue Description
               </h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                {ticket.content ||
-                  ticket.description ||
-                  "No description available."}
+                {ticket.issue_description ||
+                  "No issue description available."}
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-foreground">
+                Troubleshooting Attempts
+              </h3>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {ticket.troubleshooting_attempted ||
+                  "No troubleshooting attempts recorded."}
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-foreground">
+                System Details
+              </h3>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {ticket.system_details ||
+                  "No system details available."}
               </p>
             </section>
 
@@ -1157,8 +1173,8 @@ export default function SupportEmployeeDashboard() {
                   "Unknown"}
               </p>
             </section>
-              </div>
-            </div>
+          </div>
+        </div>
 
         {/* Conversation Section - 50% */}
         <div className="border-t border-border pt-3 flex flex-col flex-[0.5] min-h-0 overflow-hidden">
@@ -1199,8 +1215,8 @@ export default function SupportEmployeeDashboard() {
                   )}
                 </Button>
               )}
-              </div>
             </div>
+          </div>
 
           {/* Chat Container */}
           <div className="flex-1 flex flex-col border border-border rounded-lg bg-card overflow-hidden min-h-0 relative">
@@ -1215,8 +1231,8 @@ export default function SupportEmployeeDashboard() {
                       <h4 className="text-xs font-semibold text-foreground">
                         Suggested Actions
                       </h4>
-              </div>
-            </div>
+                    </div>
+                  </div>
                   <div className="space-y-1.5">
                     {suggestedActions[ticket.id].map((action, idx) => (
                       <div
@@ -1234,7 +1250,7 @@ export default function SupportEmployeeDashboard() {
                               const ticketActions = prev[ticket.id] || [];
                               const removedAction = ticketActions[idx];
                               const updated = ticketActions.filter((_, i) => i !== idx);
-                              
+
                               // Also remove from database if it exists
                               const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
                               supabase
@@ -1246,7 +1262,7 @@ export default function SupportEmployeeDashboard() {
                                 .catch((err) => {
                                   console.error('Error removing suggested action from database:', err);
                                 });
-                              
+
                               return {
                                 ...prev,
                                 [ticket.id]: updated.length > 0 ? updated : undefined,
@@ -1258,32 +1274,31 @@ export default function SupportEmployeeDashboard() {
                         >
                           <X className="w-3 h-3" />
                         </button>
-              </div>
+                      </div>
                     ))}
-            </div>
+                  </div>
                 </div>
               )}
             {/* Messages Area - Add padding top if suggested actions exist */}
-            <div 
-              className={`flex-1 overflow-y-auto p-3 space-y-3 bg-muted/30 min-h-0 ${
-                user &&
+            <div
+              className={`flex-1 overflow-y-auto p-3 space-y-3 bg-muted/30 min-h-0 ${user &&
                 suggestedActions[ticket.id] &&
                 suggestedActions[ticket.id].length > 0
-                  ? "pt-20"
-                  : ""
-              }`}
+                ? "pt-20"
+                : ""
+                }`}
               data-conversation-container
             >
               {conversations[ticket.id] &&
-              conversations[ticket.id].length > 0 ? (
+                conversations[ticket.id].length > 0 ? (
                 conversations[ticket.id].map((msg, idx) => {
                   const isTeam = msg.senderType === "team";
                   const showDateSeparator =
                     idx === 0 ||
                     new Date(msg.timestamp).toDateString() !==
-                      new Date(
-                        conversations[ticket.id][idx - 1].timestamp
-                      ).toDateString();
+                    new Date(
+                      conversations[ticket.id][idx - 1].timestamp
+                    ).toDateString();
 
                   return (
                     <div key={idx} className="w-full">
@@ -1306,9 +1321,8 @@ export default function SupportEmployeeDashboard() {
 
                       {/* Message Bubble */}
                       <div
-                        className={`flex gap-3 ${
-                          isTeam ? "justify-end" : "justify-start"
-                        }`}
+                        className={`flex gap-3 ${isTeam ? "justify-end" : "justify-start"
+                          }`}
                       >
                         {!isTeam && (
                           <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -1316,9 +1330,8 @@ export default function SupportEmployeeDashboard() {
                           </div>
                         )}
                         <div
-                          className={`flex flex-col max-w-[70%] ${
-                            isTeam ? "items-end" : "items-start"
-                          }`}
+                          className={`flex flex-col max-w-[70%] ${isTeam ? "items-end" : "items-start"
+                            }`}
                         >
                           <div className="flex items-center gap-2 mb-1 px-1">
                             <span className="text-xs font-medium text-foreground">
@@ -1335,17 +1348,16 @@ export default function SupportEmployeeDashboard() {
                             </span>
                           </div>
                           <div
-                            className={`rounded-2xl px-4 py-2.5 shadow-sm ${
-                              isTeam
-                                ? "bg-primary text-primary-foreground rounded-tr-sm"
-                                : "bg-background text-foreground border border-border rounded-tl-sm"
-                            }`}
+                            className={`rounded-2xl px-4 py-2.5 shadow-sm ${isTeam
+                              ? "bg-primary text-primary-foreground rounded-tr-sm"
+                              : "bg-background text-foreground border border-border rounded-tl-sm"
+                              }`}
                           >
                             <p className="text-sm whitespace-pre-wrap leading-relaxed">
                               {msg.message}
-                </p>
-              </div>
-            </div>
+                            </p>
+                          </div>
+                        </div>
                         {isTeam && (
                           <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
                             <User className="w-4 h-4 text-primary" />
@@ -1370,7 +1382,7 @@ export default function SupportEmployeeDashboard() {
                   </div>
                 </div>
               )}
-        </div>
+            </div>
 
             {/* Message Input Bar */}
             <div className="border-t border-border bg-background p-2 shrink-0">
@@ -1383,10 +1395,10 @@ export default function SupportEmployeeDashboard() {
                 </div>
               ) : (
                 <div className="flex gap-2 items-center">
-                <input
+                  <input
                     key={`input-${ticketId}`}
                     ref={inputRefCallback}
-                  type="text"
+                    type="text"
                     placeholder="Type a message..."
                     value={newMessage}
                     onChange={(e) => {
@@ -1441,7 +1453,7 @@ export default function SupportEmployeeDashboard() {
                       </>
                     )}
                   </Button>
-              </div>
+                </div>
               )}
             </div>
           </div>
@@ -1457,51 +1469,104 @@ export default function SupportEmployeeDashboard() {
 
       if (!newMessage.trim() || !ticket || !user) return;
 
-    setSendingMessage(true);
-    
-    // Determine ticket type: SAP tickets have requesttypes_id === 9
-    const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
-    
-    const messageContent = newMessage.trim();
-    const messageData = {
-      message: messageContent,
-      senderType: "team",
-      senderName: user.full_name || user.email,
-      senderId: user.user_id,
-      timestamp: new Date().toISOString(),
-    };
+      setSendingMessage(true);
 
-    // Update local state immediately for optimistic UI
-    setConversations((prev) => ({
-      ...prev,
-      [ticketId]: [...(prev[ticketId] || []), messageData],
-    }));
+      // Determine ticket type: SAP tickets have requesttypes_id === 9
+      const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
 
-    try {
-      // Save message to database
-      const { data: savedMessage, error: saveError } = await supabase
-        .from('ticket_conversations')
-        .insert({
-          ticket_id: ticketId,
-          ticket_type: ticketType,
-          sender_id: String(user.user_id),
-          sender_type: 'team',
-          sender_name: user.full_name || user.email,
-          sender_email: user.email,
-          message: messageContent,
-          message_type: 'text',
-        })
-        .select()
-        .single();
+      const messageContent = newMessage.trim();
+      const messageData = {
+        message: messageContent,
+        senderType: "team",
+        senderName: user.full_name || user.email,
+        senderId: user.user_id,
+        timestamp: new Date().toISOString(),
+      };
 
-      if (saveError) {
-        console.error('Error saving message to database:', saveError);
+      // Update local state immediately for optimistic UI
+      setConversations((prev) => ({
+        ...prev,
+        [ticketId]: [...(prev[ticketId] || []), messageData],
+      }));
+
+      try {
+        // Save message to database
+        const { data: savedMessage, error: saveError } = await supabase
+          .from('ticket_conversations')
+          .insert({
+            ticket_id: ticketId,
+            ticket_type: ticketType,
+            sender_id: String(user.user_id),
+            sender_type: 'team',
+            sender_name: user.full_name || user.email,
+            sender_email: user.email,
+            message: messageContent,
+            message_type: 'text',
+          })
+          .select()
+          .single();
+
+        if (saveError) {
+          console.error('Error saving message to database:', saveError);
+          // Revert optimistic update on error
+          setConversations((prev) => {
+            const ticketConversations = prev[ticketId] || [];
+            return {
+              ...prev,
+              [ticketId]: ticketConversations.slice(0, -1), // Remove last message
+            };
+          });
+          alert('Failed to send message. Please try again.');
+          setSendingMessage(false);
+          return;
+        }
+
+        // Update local state with saved message data
+        if (savedMessage) {
+          setConversations((prev) => {
+            const ticketConversations = prev[ticketId] || [];
+            // Replace the last message (optimistic) with the saved one
+            const updated = [...ticketConversations];
+            updated[updated.length - 1] = {
+              message: savedMessage.message,
+              senderType: savedMessage.sender_type,
+              senderName: savedMessage.sender_name || messageData.senderName,
+              senderId: savedMessage.sender_id,
+              timestamp: savedMessage.created_at,
+            };
+            return {
+              ...prev,
+              [ticketId]: updated,
+            };
+          });
+
+          // Send notifications to ticket raiser (team member sent message)
+          // This runs asynchronously, don't wait for it
+          fetch("/api/conversations/notify", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              ticket_id: ticketId,
+              ticket_type: ticketType,
+              sender_type: "team",
+              sender_name: user.full_name || user.email,
+              message: messageContent,
+            }),
+          }).catch((error) => {
+            console.error("Error sending conversation notifications:", error);
+            // Don't show error to user - notification failure shouldn't block message sending
+          });
+        }
+      } catch (error) {
+        console.error('Error sending message:', error);
         // Revert optimistic update on error
         setConversations((prev) => {
           const ticketConversations = prev[ticketId] || [];
           return {
             ...prev,
-            [ticketId]: ticketConversations.slice(0, -1), // Remove last message
+            [ticketId]: ticketConversations.slice(0, -1),
           };
         });
         alert('Failed to send message. Please try again.');
@@ -1509,103 +1574,50 @@ export default function SupportEmployeeDashboard() {
         return;
       }
 
-      // Update local state with saved message data
-      if (savedMessage) {
-        setConversations((prev) => {
-          const ticketConversations = prev[ticketId] || [];
-          // Replace the last message (optimistic) with the saved one
-          const updated = [...ticketConversations];
-          updated[updated.length - 1] = {
-            message: savedMessage.message,
-            senderType: savedMessage.sender_type,
-            senderName: savedMessage.sender_name || messageData.senderName,
-            senderId: savedMessage.sender_id,
-            timestamp: savedMessage.created_at,
-          };
-          return {
-            ...prev,
-            [ticketId]: updated,
-          };
-        });
+      // Check if message contains suggested actions (starting with "Action:" or numbered list)
+      const actionKeywords = [
+        "action:",
+        "suggestion:",
+        "recommendation:",
+        "step 1",
+        "1.",
+        "2.",
+        "3.",
+      ];
+      const messageLower = messageContent.toLowerCase();
+      const hasActionKeywords = actionKeywords.some((keyword) =>
+        messageLower.includes(keyword)
+      );
 
-        // Send notifications to ticket raiser (team member sent message)
-        // This runs asynchronously, don't wait for it
-        fetch("/api/conversations/notify", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            ticket_id: ticketId,
-            ticket_type: ticketType,
-            sender_type: "team",
-            sender_name: user.full_name || user.email,
-            message: messageContent,
-          }),
-        }).catch((error) => {
-          console.error("Error sending conversation notifications:", error);
-          // Don't show error to user - notification failure shouldn't block message sending
-        });
-      }
-    } catch (error) {
-      console.error('Error sending message:', error);
-      // Revert optimistic update on error
-      setConversations((prev) => {
-        const ticketConversations = prev[ticketId] || [];
-        return {
-          ...prev,
-          [ticketId]: ticketConversations.slice(0, -1),
-        };
-      });
-      alert('Failed to send message. Please try again.');
-      setSendingMessage(false);
-      return;
-    }
-
-    // Check if message contains suggested actions (starting with "Action:" or numbered list)
-    const actionKeywords = [
-      "action:",
-      "suggestion:",
-      "recommendation:",
-      "step 1",
-      "1.",
-      "2.",
-      "3.",
-    ];
-    const messageLower = messageContent.toLowerCase();
-    const hasActionKeywords = actionKeywords.some((keyword) =>
-      messageLower.includes(keyword)
-    );
-
-    // If message looks like a suggested action, extract and store it
-    if (hasActionKeywords) {
-      const actions = extractActionsFromMessage(messageContent);
-      if (actions.length > 0) {
-        // Save suggested actions to database
-        try {
-          const actionInserts = actions.map((action, index) => ({
-            ticket_id: ticketId,
-            ticket_type: ticketType,
-            action_text: action,
-            action_order: index + 1,
-            source_message_id: savedMessage?.id,
-          }));
-
-          const { error: actionError } = await supabase
-            .from('ticket_suggested_actions')
-            .insert(actionInserts);
-
-          if (!actionError) {
-            setSuggestedActions((prev) => ({
-              ...prev,
-              [ticketId]: [...(prev[ticketId] || []), ...actions],
+      // If message looks like a suggested action, extract and store it
+      if (hasActionKeywords) {
+        const actions = extractActionsFromMessage(messageContent);
+        if (actions.length > 0) {
+          // Save suggested actions to database
+          try {
+            const actionInserts = actions.map((action, index) => ({
+              ticket_id: ticketId,
+              ticket_type: ticketType,
+              action_text: action,
+              action_order: index + 1,
+              source_message_id: savedMessage?.id,
             }));
+
+            const { error: actionError } = await supabase
+              .from('ticket_suggested_actions')
+              .insert(actionInserts);
+
+            if (!actionError) {
+              setSuggestedActions((prev) => ({
+                ...prev,
+                [ticketId]: [...(prev[ticketId] || []), ...actions],
+              }));
+            }
+          } catch (error) {
+            console.error('Error saving suggested actions:', error);
           }
-        } catch (error) {
-          console.error('Error saving suggested actions:', error);
         }
       }
-    }
 
       // Clear message for this ticket
       setNewMessages((prev) => ({
@@ -1679,9 +1691,8 @@ export default function SupportEmployeeDashboard() {
       const ticketContext = `
 Ticket Title: ${ticket.name || ticket.title}
 Ticket Description: ${ticket.content || ticket.description}
-Requester: ${
-        ticket.users?.full_name || ticket._users_requester_label || "Unknown"
-      }
+Requester: ${ticket.users?.full_name || ticket._users_requester_label || "Unknown"
+        }
 
 Conversation History:
 ${conversationText}
@@ -1818,13 +1829,13 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
       // Format resolution steps as text for the modal
       const formattedSteps = resolutionData.resolution_steps && resolutionData.resolution_steps.length > 0
         ? resolutionData.resolution_steps
-            .map((step, idx) => {
-              const stepNum = step.step || idx + 1;
-              const desc = step.description || step.action_taken || "";
-              const action = step.action_taken || "";
-              return `${stepNum}. ${desc}${action && action !== desc ? `\n   ${action}` : ""}`;
-            })
-            .join("\n\n")
+          .map((step, idx) => {
+            const stepNum = step.step || idx + 1;
+            const desc = step.description || step.action_taken || "";
+            const action = step.action_taken || "";
+            return `${stepNum}. ${desc}${action && action !== desc ? `\n   ${action}` : ""}`;
+          })
+          .join("\n\n")
         : resolutionData.summary || conversationText;
 
       // Set AI-generated data
@@ -1967,7 +1978,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
         conversationContainers.forEach((container) => {
           container.scrollTop = container.scrollHeight;
         });
-        
+
         // Scroll full-screen conversation modal if open
         const fullScreenContainers = document.querySelectorAll(
           "[data-conversation-container]"
@@ -2033,366 +2044,365 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
 
   return (
     <>
-    <div className="h-screen bg-background flex flex-col overflow-hidden">
-          <div className="bg-card text-foreground border-b border-border shrink-0">
-            <div className="flex items-center justify-between px-4 py-2 gap-4">
-              <div className="flex items-center gap-3">
-                <div className="text-lg font-semibold text-black uppercase tracking-wider">
-                  {getCurrentPageTitle()}
-                </div>
+      <div className="h-screen bg-background flex flex-col overflow-hidden">
+        <div className="bg-card text-foreground border-b border-border shrink-0">
+          <div className="flex items-center justify-between px-4 py-2 gap-4">
+            <div className="flex items-center gap-3">
+              <div className="text-lg font-semibold text-black uppercase tracking-wider">
+                {getCurrentPageTitle()}
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={fetchTickets}
-                  disabled={loading}
-                  className="text-xs"
-                >
-                  <RefreshCw
-                    className={`w-3 h-3 ${loading ? "animate-spin" : ""}`}
-                  />
-                  Refresh
-                </Button>
-                {user?.user_id && <NotificationBell userId={user.user_id} />}
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchTickets}
+                disabled={loading}
+                className="text-xs"
+              >
+                <RefreshCw
+                  className={`w-3 h-3 ${loading ? "animate-spin" : ""}`}
+                />
+                Refresh
+              </Button>
+              {user?.user_id && <NotificationBell userId={user.user_id} />}
             </div>
           </div>
         </div>
 
-          <div
-            className="flex-1 min-h-0 overflow-hidden grid gap-0"
-            style={gridStyle}
-          >
-            <div className="flex flex-col gap-0 h-full overflow-hidden">
-              <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden pb-2">
-                <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
-                      Assigned Tickets
+        <div
+          className="flex-1 min-h-0 overflow-hidden grid gap-0"
+          style={gridStyle}
+        >
+          <div className="flex flex-col gap-0 h-full overflow-hidden">
+            <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden pb-2">
+              <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
+                <div>
+                  <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+                    Assigned Tickets
+                  </p>
+                  <h2 className="text-lg font-semibold text-foreground">
+                    Ticket Queue
+                  </h2>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  Showing {filteredTickets.length} of {myTickets.length}
+                </span>
+              </div>
+              <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3 min-h-0">
+                {loading ? (
+                  <div className="flex h-full items-center justify-center">
+                    <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
+                  </div>
+                ) : filteredTickets.length === 0 ? (
+                  <div className="flex h-full flex-col items-center justify-center text-center text-sm text-muted-foreground space-y-2">
+                    <Ticket className="w-10 h-10 text-muted-foreground" />
+                    <p>
+                      {myTickets.length === 0
+                        ? "No tickets assigned yet."
+                        : "No tickets match the current filters."}
                     </p>
-                    <h2 className="text-lg font-semibold text-foreground">
-                      Ticket Queue
-                    </h2>
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() => {
+                        setFilterStatus("all");
+                        setFilterSource("all");
+                        setFilterDateRange("all");
+                        setSearchTerm("");
+                      }}
+                    >
+                      Clear Filters
+                    </Button>
                   </div>
-                  <span className="text-xs text-muted-foreground">
-                    Showing {filteredTickets.length} of {myTickets.length}
-                  </span>
-                </div>
-                <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3 min-h-0">
-          {loading ? (
-                    <div className="flex h-full items-center justify-center">
-                      <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
-            </div>
-          ) : filteredTickets.length === 0 ? (
-                    <div className="flex h-full flex-col items-center justify-center text-center text-sm text-muted-foreground space-y-2">
-                      <Ticket className="w-10 h-10 text-muted-foreground" />
-                      <p>
-                {myTickets.length === 0
-                          ? "No tickets assigned yet."
-                          : "No tickets match the current filters."}
-                      </p>
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={() => {
-                          setFilterStatus("all");
-                          setFilterSource("all");
-                          setFilterDateRange("all");
-                          setSearchTerm("");
-                        }}
-                      >
-                        Clear Filters
-                      </Button>
-            </div>
-          ) : (
-                    filteredTickets.map((ticket, index) => {
-                      const StatusIcon = getStatusIcon(ticket.status_id);
-                      const SourceIcon = getSourceIcon(ticket.requesttypes_id);
-                      const priorityId = ticket.priority_id || 3;
-
-                      return (
-                <motion.div
-                  key={ticket.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: index * 0.02 }}
-                          className="border border-border rounded-2xl p-4 space-y-2 bg-card hover:shadow-lg cursor-pointer"
-                  onClick={() => handleTicketClick(ticket)}
-                >
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <div className="flex items-center gap-2">
-                              <h3 className="text-sm font-semibold text-foreground">
-                                #{ticket.id}
-                        </h3>
-                              <p className="text-sm text-muted-foreground line-clamp-1">
-                                {ticket.name || "Untitled Ticket"}
-                              </p>
-                            </div>
-                            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                              {ticket.requesttypes_label || "Source"}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            <Badge
-                              variant="outline"
-                              className={getStatusColor(ticket.status_id)}
-                            >
-                              <StatusIcon className="w-3 h-3" />
-                          {ticket.status_label || "Unknown"}
-                            </Badge>
-                            <Badge
-                              variant="outline"
-                              className={getPriorityColor(priorityId)}
-                            >
-                              <AlertTriangle className="w-3 h-3" />
-                              {getPriorityLabel(priorityId)}
-                            </Badge>
-                            <span className="flex items-center gap-1">
-                              <SourceIcon className="w-3 h-3" />
-                              {getSourceLabel(ticket.requesttypes_id)}
-                        </span>
-                            <span className="flex items-center gap-1">
-                              <Calendar className="w-3 h-3" />
-                              {new Date(ticket.created_at).toLocaleDateString(
-                                "en-US",
-                                {
-                                  month: "short",
-                                  day: "numeric",
-                                  year: "numeric",
-                                }
-                              )}
-                        </span>
-                            {ticket.users && (
-                              <span className="flex items-center gap-1">
-                                <User className="w-3 h-3" />
-                                {ticket.users.full_name ||
-                                  ticket.users.email ||
-                                  "Unknown"}
-                              </span>
-                            )}
-                      </div>
-                          <p className="text-sm text-muted-foreground line-clamp-2">
-                            {ticket.content || "No description available"}
-                          </p>
-                        </motion.div>
-                      );
-                    })
-                  )}
-                </div>
-              </section>
-
-              <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
-                <div className="px-5 py-3 border-b border-border shrink-0">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
-                        Insights
-                      </p>
-                      <h2 className="text-lg font-semibold text-foreground">
-                        Ticket Trends
-                      </h2>
-                    </div>
-                    <div className="flex gap-2">
-                      {trendOptions.map((option) => (
-                        <Button
-                          key={option.id}
-                          variant={
-                            trendMode === option.id ? "default" : "outline"
-                          }
-                          size="sm"
-                          onClick={() => setTrendMode(option.id)}
-                          className="text-xs"
-                        >
-                          {option.label}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex-1 p-3 min-h-0 overflow-hidden">
-                  <Card className="h-full shadow-none border-0">
-                    <CardContent className="h-full p-0">
-                      <ChartContainer config={{}} className="h-full w-full">
-                        {trendMode === "activity" && (
-                          <LineChart
-                            data={composedData}
-                            margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
-                          >
-                            <CartesianGrid strokeDasharray="3 3" />
-                            <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                            <YAxis tick={{ fontSize: 10 }} />
-                            <ChartTooltip content={<ChartTooltipContent />} />
-                            <Line
-                              dataKey="total"
-                              stroke="#3b82f6"
-                              strokeWidth={2}
-                              dot={{ r: 3 }}
-                            />
-                            <Line
-                              dataKey="avg"
-                              stroke="#10b981"
-                              strokeWidth={2}
-                              dot={{ r: 3 }}
-                            />
-                          </LineChart>
-                        )}
-                        {trendMode === "status" && (
-                          <BarChart
-                            data={statusChartData}
-                            margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
-                          >
-                            <CartesianGrid strokeDasharray="3 3" />
-                            <XAxis dataKey="subject" tick={{ fontSize: 10 }} />
-                            <YAxis tick={{ fontSize: 10 }} />
-                            <ChartTooltip content={<ChartTooltipContent />} />
-                            <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                              {statusChartData.map((entry) => (
-                                <Cell key={entry.subject} fill={entry.color} />
-                              ))}
-                            </Bar>
-                          </BarChart>
-                        )}
-                        {trendMode === "category" && (
-                          <AreaChart
-                            data={treemapData}
-                            margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
-                          >
-                            <defs>
-                              {treemapData.map((entry, index) => (
-                                <linearGradient
-                                  key={`gradient-${index}`}
-                                  id={`color${index}`}
-                                  x1="0"
-                                  y1="0"
-                                  x2="0"
-                                  y2="1"
-                                >
-                                  <stop
-                                    offset="5%"
-                                    stopColor={entry.color || entry.fill || CHART_COLORS[index % CHART_COLORS.length]}
-                                    stopOpacity={0.8}
-                                  />
-                                  <stop
-                                    offset="95%"
-                                    stopColor={entry.color || entry.fill || CHART_COLORS[index % CHART_COLORS.length]}
-                                    stopOpacity={0}
-                                  />
-                                </linearGradient>
-                              ))}
-                            </defs>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                            <XAxis 
-                              dataKey="name" 
-                              tick={{ fontSize: 10 }}
-                              angle={-45}
-                              textAnchor="end"
-                              height={80}
-                            />
-                            <YAxis tick={{ fontSize: 10 }} />
-                            <ChartTooltip content={<ChartTooltipContent />} />
-                            <Area
-                              type="monotone"
-                              dataKey="value"
-                              stroke={CHART_COLORS[0]}
-                              fill={`url(#color0)`}
-                              strokeWidth={2}
-                            />
-                          </AreaChart>
-                        )}
-                      </ChartContainer>
-                    </CardContent>
-                  </Card>
-                </div>
-                <div className="px-5 pb-4">
-                  {trendMode === "activity" && (
-                    <div className="text-xs text-muted-foreground flex gap-6">
-                        <span>
-                        Total this week:{" "}
-                        <strong className="text-foreground">
-                          {stats.total}
-                        </strong>
-                        </span>
-                          <span>
-                        New:{" "}
-                        <strong className="text-chart-1">{stats.new}</strong>
-                          </span>
-                      <span>
-                        Solved:{" "}
-                        <strong className="text-chart-5">{stats.solved}</strong>
-                      </span>
-                    </div>
-                  )}
-                  {trendMode === "category" && (
-                    <div className="text-xs text-muted-foreground grid grid-cols-2 gap-2">
-                      {treemapData.slice(0, 4).map((entry) => (
-                        <div
-                          key={entry.name}
-                          className="flex items-center justify-between bg-muted px-3 py-2 rounded-xl"
-                        >
-                          <span className="truncate">{entry.name}</span>
-                          <strong className="text-foreground">
-                            {entry.value}
-                          </strong>
-                      </div>
-                      ))}
-                    </div>
-                  )}
-                  </div>
-              </section>
-            </div>
-
-            <section className="bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
-              <div className="flex items-center gap-2 border-b border-border px-3 py-2 overflow-x-auto shrink-0">
-                {openTabs.length === 0 ? (
-                  <span className="text-xs text-muted-foreground">
-                    Open a ticket to begin.
-                  </span>
                 ) : (
-                  openTabs.map((tab) => {
-                    const isActive = tab.id === activeTabId;
+                  filteredTickets.map((ticket, index) => {
+                    const StatusIcon = getStatusIcon(ticket.status_id);
+                    const SourceIcon = getSourceIcon(ticket.requesttypes_id);
+                    const priorityId = ticket.priority_id || 3;
+
                     return (
-                      <div
-                        key={tab.id}
-                        className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                          isActive
-                            ? "bg-secondary text-secondary-foreground"
-                            : "bg-muted text-muted-foreground hover:bg-muted/80"
-                        }`}
+                      <motion.div
+                        key={ticket.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.02 }}
+                        className="border border-border rounded-2xl p-4 space-y-2 bg-card hover:shadow-lg cursor-pointer"
+                        onClick={() => handleTicketClick(ticket)}
                       >
-                        <button
-                          onClick={() => setActiveTabId(tab.id)}
-                          className="flex-1 text-left"
-                        >
-                          <span>{tab.title}</span>
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            closeTab(tab.id);
-                          }}
-                          className="ml-1 p-0.5 hover:bg-background/50 rounded transition-colors"
-                          aria-label="Close tab"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-sm font-semibold text-foreground">
+                              #{ticket.id}
+                            </h3>
+                            <p className="text-sm text-muted-foreground line-clamp-1">
+                              {ticket.name || "Untitled Ticket"}
+                            </p>
+                          </div>
+                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                            {ticket.requesttypes_label || "Source"}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <Badge
+                            variant="outline"
+                            className={getStatusColor(ticket.status_id)}
+                          >
+                            <StatusIcon className="w-3 h-3" />
+                            {ticket.status_label || "Unknown"}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className={getPriorityColor(priorityId)}
+                          >
+                            <AlertTriangle className="w-3 h-3" />
+                            {getPriorityLabel(priorityId)}
+                          </Badge>
+                          <span className="flex items-center gap-1">
+                            <SourceIcon className="w-3 h-3" />
+                            {getSourceLabel(ticket.requesttypes_id)}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-3 h-3" />
+                            {new Date(ticket.created_at).toLocaleDateString(
+                              "en-US",
+                              {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              }
+                            )}
+                          </span>
+                          {ticket.users && (
+                            <span className="flex items-center gap-1">
+                              <User className="w-3 h-3" />
+                              {ticket.users.full_name ||
+                                ticket.users.email ||
+                                "Unknown"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground line-clamp-2">
+                          {ticket.issue_description || ticket.content || "No description available"}
+                        </p>
+                      </motion.div>
                     );
                   })
                 )}
               </div>
-              <div className="flex-1 overflow-y-auto p-4 min-h-0">
-                {activeTab ? (
-                  <InlineTicketDetail ticket={activeTab.ticket} />
-                ) : (
-                  <div className="flex h-full flex-col items-center justify-center text-sm text-muted-foreground">
-                    <p className="text-sm">No ticket open.</p>
-                    <p className="text-xs">
-                      Click a ticket from the list to open it in a tab.
+            </section>
+
+            <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
+              <div className="px-5 py-3 border-b border-border shrink-0">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+                      Insights
                     </p>
+                    <h2 className="text-lg font-semibold text-foreground">
+                      Ticket Trends
+                    </h2>
+                  </div>
+                  <div className="flex gap-2">
+                    {trendOptions.map((option) => (
+                      <Button
+                        key={option.id}
+                        variant={
+                          trendMode === option.id ? "default" : "outline"
+                        }
+                        size="sm"
+                        onClick={() => setTrendMode(option.id)}
+                        className="text-xs"
+                      >
+                        {option.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="flex-1 p-3 min-h-0 overflow-hidden">
+                <Card className="h-full shadow-none border-0">
+                  <CardContent className="h-full p-0">
+                    <ChartContainer config={{}} className="h-full w-full">
+                      {trendMode === "activity" && (
+                        <LineChart
+                          data={composedData}
+                          margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                          <YAxis tick={{ fontSize: 10 }} />
+                          <ChartTooltip content={<ChartTooltipContent />} />
+                          <Line
+                            dataKey="total"
+                            stroke="#3b82f6"
+                            strokeWidth={2}
+                            dot={{ r: 3 }}
+                          />
+                          <Line
+                            dataKey="avg"
+                            stroke="#10b981"
+                            strokeWidth={2}
+                            dot={{ r: 3 }}
+                          />
+                        </LineChart>
+                      )}
+                      {trendMode === "status" && (
+                        <BarChart
+                          data={statusChartData}
+                          margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis dataKey="subject" tick={{ fontSize: 10 }} />
+                          <YAxis tick={{ fontSize: 10 }} />
+                          <ChartTooltip content={<ChartTooltipContent />} />
+                          <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                            {statusChartData.map((entry) => (
+                              <Cell key={entry.subject} fill={entry.color} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      )}
+                      {trendMode === "category" && (
+                        <AreaChart
+                          data={treemapData}
+                          margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
+                        >
+                          <defs>
+                            {treemapData.map((entry, index) => (
+                              <linearGradient
+                                key={`gradient-${index}`}
+                                id={`color${index}`}
+                                x1="0"
+                                y1="0"
+                                x2="0"
+                                y2="1"
+                              >
+                                <stop
+                                  offset="5%"
+                                  stopColor={entry.color || entry.fill || CHART_COLORS[index % CHART_COLORS.length]}
+                                  stopOpacity={0.8}
+                                />
+                                <stop
+                                  offset="95%"
+                                  stopColor={entry.color || entry.fill || CHART_COLORS[index % CHART_COLORS.length]}
+                                  stopOpacity={0}
+                                />
+                              </linearGradient>
+                            ))}
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                          <XAxis
+                            dataKey="name"
+                            tick={{ fontSize: 10 }}
+                            angle={-45}
+                            textAnchor="end"
+                            height={80}
+                          />
+                          <YAxis tick={{ fontSize: 10 }} />
+                          <ChartTooltip content={<ChartTooltipContent />} />
+                          <Area
+                            type="monotone"
+                            dataKey="value"
+                            stroke={CHART_COLORS[0]}
+                            fill={`url(#color0)`}
+                            strokeWidth={2}
+                          />
+                        </AreaChart>
+                      )}
+                    </ChartContainer>
+                  </CardContent>
+                </Card>
+              </div>
+              <div className="px-5 pb-4">
+                {trendMode === "activity" && (
+                  <div className="text-xs text-muted-foreground flex gap-6">
+                    <span>
+                      Total this week:{" "}
+                      <strong className="text-foreground">
+                        {stats.total}
+                      </strong>
+                    </span>
+                    <span>
+                      New:{" "}
+                      <strong className="text-chart-1">{stats.new}</strong>
+                    </span>
+                    <span>
+                      Solved:{" "}
+                      <strong className="text-chart-5">{stats.solved}</strong>
+                    </span>
+                  </div>
+                )}
+                {trendMode === "category" && (
+                  <div className="text-xs text-muted-foreground grid grid-cols-2 gap-2">
+                    {treemapData.slice(0, 4).map((entry) => (
+                      <div
+                        key={entry.name}
+                        className="flex items-center justify-between bg-muted px-3 py-2 rounded-xl"
+                      >
+                        <span className="truncate">{entry.name}</span>
+                        <strong className="text-foreground">
+                          {entry.value}
+                        </strong>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
             </section>
+          </div>
+
+          <section className="bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
+            <div className="flex items-center gap-2 border-b border-border px-3 py-2 overflow-x-auto shrink-0">
+              {openTabs.length === 0 ? (
+                <span className="text-xs text-muted-foreground">
+                  Open a ticket to begin.
+                </span>
+              ) : (
+                openTabs.map((tab) => {
+                  const isActive = tab.id === activeTabId;
+                  return (
+                    <div
+                      key={tab.id}
+                      className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${isActive
+                        ? "bg-secondary text-secondary-foreground"
+                        : "bg-muted text-muted-foreground hover:bg-muted/80"
+                        }`}
+                    >
+                      <button
+                        onClick={() => setActiveTabId(tab.id)}
+                        className="flex-1 text-left"
+                      >
+                        <span>{tab.title}</span>
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          closeTab(tab.id);
+                        }}
+                        className="ml-1 p-0.5 hover:bg-background/50 rounded transition-colors"
+                        aria-label="Close tab"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 min-h-0">
+              {activeTab ? (
+                <InlineTicketDetail ticket={activeTab.ticket} />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center text-sm text-muted-foreground">
+                  <p className="text-sm">No ticket open.</p>
+                  <p className="text-xs">
+                    Click a ticket from the list to open it in a tab.
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
         </div>
       </div>
 
@@ -2469,7 +2479,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                                     const ticketActions = prev[ticket.id] || [];
                                     const removedAction = ticketActions[idx];
                                     const updated = ticketActions.filter((_, i) => i !== idx);
-                                    
+
                                     // Also remove from database if it exists
                                     const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
                                     supabase
@@ -2481,7 +2491,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                                       .catch((err) => {
                                         console.error('Error removing suggested action from database:', err);
                                       });
-                                    
+
                                     return {
                                       ...prev,
                                       [ticket.id]: updated.length > 0 ? updated : undefined,
@@ -2500,21 +2510,21 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                     )}
 
                   {/* Messages Area */}
-                  <div 
+                  <div
                     className="flex-1 overflow-y-auto p-6 bg-muted/30"
                     data-conversation-container
                   >
                     {conversations[ticket.id] &&
-                    conversations[ticket.id].length > 0 ? (
+                      conversations[ticket.id].length > 0 ? (
                       <div className="space-y-4 max-w-4xl mx-auto">
                         {conversations[ticket.id].map((msg, idx) => {
                           const isTeam = msg.senderType === "team";
                           const showDateSeparator =
                             idx === 0 ||
                             new Date(msg.timestamp).toDateString() !==
-                              new Date(
-                                conversations[ticket.id][idx - 1].timestamp
-                              ).toDateString();
+                            new Date(
+                              conversations[ticket.id][idx - 1].timestamp
+                            ).toDateString();
 
                           return (
                             <div key={idx} className="w-full">
@@ -2537,9 +2547,8 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
 
                               {/* Message Bubble */}
                               <div
-                                className={`flex gap-4 ${
-                                  isTeam ? "justify-end" : "justify-start"
-                                }`}
+                                className={`flex gap-4 ${isTeam ? "justify-end" : "justify-start"
+                                  }`}
                               >
                                 {!isTeam && (
                                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -2547,9 +2556,8 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                                   </div>
                                 )}
                                 <div
-                                  className={`flex flex-col max-w-[70%] ${
-                                    isTeam ? "items-end" : "items-start"
-                                  }`}
+                                  className={`flex flex-col max-w-[70%] ${isTeam ? "items-end" : "items-start"
+                                    }`}
                                 >
                                   <div className="flex items-center gap-2 mb-2 px-1">
                                     <span className="text-sm font-medium text-foreground">
@@ -2568,11 +2576,10 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                                     </span>
                                   </div>
                                   <div
-                                    className={`rounded-2xl px-5 py-3 shadow-sm ${
-                                      isTeam
-                                        ? "bg-primary text-primary-foreground rounded-tr-sm"
-                                        : "bg-background text-foreground border border-border rounded-tl-sm"
-                                    }`}
+                                    className={`rounded-2xl px-5 py-3 shadow-sm ${isTeam
+                                      ? "bg-primary text-primary-foreground rounded-tr-sm"
+                                      : "bg-background text-foreground border border-border rounded-tl-sm"
+                                      }`}
                                   >
                                     <p className="text-base whitespace-pre-wrap leading-relaxed">
                                       {msg.message}
@@ -2660,7 +2667,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                           </>
                         )}
                       </Button>
-    </div>
+                    </div>
                   </div>
                 </motion.div>
               </motion.div>
