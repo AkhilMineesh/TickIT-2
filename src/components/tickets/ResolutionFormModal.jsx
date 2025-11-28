@@ -210,15 +210,15 @@ export default function ResolutionFormModal({
         {/* Form */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
           <div className="px-6 pt-6 pb-4 space-y-6">
-            {error && (
+          {error && (
               <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
-                <div className="flex-1">
+              <div className="flex-1">
                   <p className="text-destructive font-medium">Error</p>
                   <p className="text-destructive/80 text-sm">{error}</p>
-                </div>
               </div>
-            )}
+            </div>
+          )}
 
             {/* Resolution Notes */}
             <div className="space-y-2">
@@ -277,41 +277,41 @@ export default function ResolutionFormModal({
             )}
           </div>
 
-          {/* Footer */}
+        {/* Footer */}
           <DialogFooter className="px-6 py-4 border-t border-border bg-muted/30">
             <div className="flex items-center justify-between w-full">
               <p className="text-sm text-muted-foreground flex items-center gap-2">
                 <AlertCircle className="w-4 h-4" />
-                This will mark the ticket as Solved
-              </p>
-              <div className="flex gap-3">
+            This will mark the ticket as Solved
+          </p>
+          <div className="flex gap-3">
                 <Button
-                  type="button"
+              type="button"
                   variant="outline"
-                  onClick={handleClose}
-                  disabled={submitting}
-                >
-                  Cancel
+              onClick={handleClose}
+              disabled={submitting}
+            >
+              Cancel
                 </Button>
                 <Button
-                  type="submit"
-                  onClick={handleSubmit}
-                  disabled={!resolutionNotes.trim() || submitting}
-                >
-                  {submitting ? (
-                    <>
+              type="submit"
+              onClick={handleSubmit}
+              disabled={!resolutionNotes.trim() || submitting}
+            >
+              {submitting ? (
+                <>
                       <div className="w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
-                      Resolving...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle className="w-4 h-4" />
-                      Resolve Ticket
-                    </>
-                  )}
+                  Resolving...
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="w-4 h-4" />
+                  Resolve Ticket
+                </>
+              )}
                 </Button>
-              </div>
-            </div>
+          </div>
+        </div>
           </DialogFooter>
         </form>
       </DialogContent>
