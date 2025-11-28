@@ -101,11 +101,6 @@ export function AppSidebar({ ...props }) {
           url: "/dashboard/operational-analytics",
           icon: IconReport,
         },
-        {
-          name: "Ticket Details",
-          url: "/dashboard/tickets",
-          icon: IconListDetails,
-        },
       ],
     }),
     [mounted, user]

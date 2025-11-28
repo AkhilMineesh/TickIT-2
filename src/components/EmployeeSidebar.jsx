@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   IconDashboard,
   IconHelp,
@@ -11,6 +12,8 @@ import {
   IconTicket,
   IconBook,
   IconMessageCircle,
+  IconHistory,
+  IconStar,
 } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
 import { getUser } from "@/lib/auth";
@@ -55,11 +58,29 @@ export function EmployeeSidebar({ ...props }) {
         title: "My Tickets",
         url: "/employee/tickets",
         icon: IconTicket,
+        items: [
+          {
+            title: "All Tickets",
+            url: "/employee/tickets",
+          },
+          {
+            title: "In Progress",
+            url: "/employee/tickets?status=In Progress",
+          },
+          {
+            title: "Pending",
+            url: "/employee/tickets?status=Pending",
+          },
+          {
+            title: "Solved",
+            url: "/employee/tickets?status=Solved",
+          },
+        ],
       },
       {
-        title: "Knowledge Base",
-        url: "/employee/knowledge-base",
-        icon: IconBook,
+        title: "Ticket History",
+        url: "/employee/ticket-history",
+        icon: IconHistory,
       },
       {
         title: "Chat Support",
@@ -81,9 +102,14 @@ export function EmployeeSidebar({ ...props }) {
     ],
     documents: [
       {
-        name: "My Tickets",
-        url: "/employee/tickets",
-        icon: IconListDetails,
+        name: "Knowledge Base",
+        url: "/employee/knowledge-base",
+        icon: IconBook,
+      },
+      {
+        name: "Favorites",
+        url: "/employee/favorites",
+        icon: IconStar,
       },
     ],
   };
@@ -97,10 +123,21 @@ export function EmployeeSidebar({ ...props }) {
               asChild
               className="data-[slot=sidebar-menu-button]:!p-1.5"
             >
-              <a href="/employee">
-                <IconInnerShadowTop className="!size-5" />
-                <span className="text-base font-semibold">TickIT</span>
-              </a>
+              <Link href="/employee">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                  <img
+                    className="rounded-lg"
+                    src="/tickit_logo.jpeg"
+                    alt="TickIT"
+                  />
+                </div>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-semibold">TickIT</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    Employee Portal
+                  </span>
+                </div>
+              </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -111,7 +148,21 @@ export function EmployeeSidebar({ ...props }) {
         <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={data.user} />
+        <div className="flex flex-col gap-2">
+          <NavUser user={data.user} />
+          <section className="flex flex-row justify-center gap-4 items-center p-2">
+            <img
+              className="h-8 w-auto object-contain"
+              src="/Powergrid-logo.png"
+              alt="PowerGrid"
+            />
+            <img
+              className="h-8 w-auto object-contain"
+              src="/power.svg"
+              alt="Ministry of Power"
+            />
+          </section>
+        </div>
       </SidebarFooter>
     </Sidebar>
   );
