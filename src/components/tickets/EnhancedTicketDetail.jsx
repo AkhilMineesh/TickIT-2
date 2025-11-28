@@ -637,6 +637,25 @@ export default function EnhancedTicketDetail({
             : m
         )
       );
+
+      // Send notifications based on sender type
+      // This runs asynchronously, don't wait for it
+      fetch("/api/conversations/notify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ticket_id: ticket.id,
+          ticket_type: ticketType,
+          sender_type: senderType,
+          sender_name: user.full_name || user.email,
+          message: messageText,
+        }),
+      }).catch((error) => {
+        console.error("Error sending conversation notifications:", error);
+        // Don't show error to user - notification failure shouldn't block message sending
+      });
     } catch (error) {
       console.error("Error sending message:", error);
       // Remove optimistic message on error

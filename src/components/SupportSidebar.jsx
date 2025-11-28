@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -40,6 +41,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { clearUser, getUser } from "@/lib/auth";
+import { ProfileModal } from "@/components/profile/ProfileModal";
 
 const supportNavItems = [
   {
@@ -94,10 +96,15 @@ export function SupportSidebar({ ...props }) {
   const router = useRouter();
   const pathname = usePathname();
   const user = getUser();
+  const [showProfileModal, setShowProfileModal] = useState(false);
 
   const handleLogout = () => {
     clearUser();
     router.push("/login");
+  };
+
+  const handleProfileClick = () => {
+    setShowProfileModal(true);
   };
 
   return (
@@ -266,7 +273,7 @@ export function SupportSidebar({ ...props }) {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                  <DropdownMenuItem onClick={() => router.push("/account")}>
+                  <DropdownMenuItem onClick={handleProfileClick}>
                     <User className="mr-2 h-4 w-4" />
                     <span>Profile</span>
                   </DropdownMenuItem>
@@ -285,6 +292,15 @@ export function SupportSidebar({ ...props }) {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
+
+      {/* Profile Modal */}
+      {user && (
+        <ProfileModal
+          isOpen={showProfileModal}
+          onClose={() => setShowProfileModal(false)}
+          user={user}
+        />
+      )}
     </Sidebar>
   );
 }
