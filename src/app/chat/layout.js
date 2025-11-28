@@ -1,16 +1,30 @@
 "use client";
 
 import RouteGuard from "@/components/authentication/RouteGuard";
-import Header from "@/components/Header";
+import { EmployeeSidebar } from "@/components/EmployeeSidebar";
+import { SiteHeader } from "@/components/site-header";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 export default function ChatLayout({ children }) {
-  // Chat is accessible to both admin and employee
+  // Chat uses employee dashboard sidebar
   return (
-    <RouteGuard allowedRoles={["admin", "employee"]}>
-      <Header />
-      <div className="fixed inset-0 top-16 bottom-0 left-0 right-0">
-        {children}
-      </div>
+    <RouteGuard allowedRoles={["admin", "employee", "support employee"]}>
+      <SidebarProvider
+        style={{
+          "--sidebar-width": "calc(var(--spacing) * 72)",
+          "--header-height": "calc(var(--spacing) * 12)",
+        }}
+      >
+        <EmployeeSidebar variant="inset" />
+        <SidebarInset>
+          <SiteHeader />
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="@container/main flex flex-1 flex-col overflow-hidden">
+              {children}
+            </div>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
     </RouteGuard>
   );
 }

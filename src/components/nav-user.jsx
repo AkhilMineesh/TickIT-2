@@ -1,13 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  IconCreditCard,
   IconDotsVertical,
   IconLogout,
-  IconNotification,
-  IconUserCircle,
 } from "@tabler/icons-react";
+import { User, Bell, LogOut } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -26,11 +25,14 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { supabase } from "@/lib/supabaseClient";
-import { clearUser } from "@/lib/auth";
+import { clearUser, getUser } from "@/lib/auth";
+import { ProfileModal } from "@/components/profile/ProfileModal";
 
 export function NavUser({ user }) {
   const { isMobile } = useSidebar();
   const router = useRouter();
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const currentUser = getUser() || user;
 
   const handleLogout = async () => {
     try {
@@ -44,6 +46,10 @@ export function NavUser({ user }) {
       }
       router.push("/login");
     }
+  };
+
+  const handleProfileClick = () => {
+    setShowProfileModal(true);
   };
 
   return (
@@ -69,7 +75,7 @@ export function NavUser({ user }) {
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+            className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={4}
@@ -90,27 +96,32 @@ export function NavUser({ user }) {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => router.push("/account")}>
-                <IconUserCircle />
-                Account
+              <DropdownMenuItem onClick={handleProfileClick}>
+                <User className="mr-2 h-4 w-4" />
+                <span>Profile</span>
               </DropdownMenuItem>
               <DropdownMenuItem>
-                <IconCreditCard />
-                Billing
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <IconNotification />
-                Notifications
+                <Bell className="mr-2 h-4 w-4" />
+                <span>Notifications</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout}>
-              <IconLogout />
-              Log out
+              <LogOut className="mr-2 h-4 w-4" />
+              <span>Log out</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
+
+      {/* Profile Modal */}
+      {currentUser && (
+        <ProfileModal
+          isOpen={showProfileModal}
+          onClose={() => setShowProfileModal(false)}
+          user={currentUser}
+        />
+      )}
     </SidebarMenu>
   );
 }

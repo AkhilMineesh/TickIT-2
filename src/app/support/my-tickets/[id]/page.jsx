@@ -36,7 +36,7 @@ export default function SupportTicketDetailPage() {
             .select(
               `
               *,
-              users: _users_requester_id ( full_name, email )
+              users: _users_requester_id ( user_id, username, full_name, email )
             `
             )
             .eq("id", ticketIdNum)
@@ -59,6 +59,35 @@ export default function SupportTicketDetailPage() {
           .single();
 
         if (!solmanError && solmanData) {
+          // Fetch requester username from users table (requester_name matches user_id)
+          let requesterUsername = null;
+          if (solmanData.requester_name) {
+            // Try exact match first
+            let { data: requesterUser } = await supabase
+              .from("users")
+              .select("user_id, username, full_name, email")
+              .eq("user_id", solmanData.requester_name)
+              .maybeSingle();
+            
+            // If no exact match, try case-insensitive match
+            if (!requesterUser) {
+              const allUsersResult = await supabase
+                .from("users")
+                .select("user_id, username, full_name, email");
+              
+              if (allUsersResult.data) {
+                requesterUser = allUsersResult.data.find(
+                  (u) => String(u.user_id || "").toLowerCase().trim() === 
+                         String(solmanData.requester_name).toLowerCase().trim()
+                );
+              }
+            }
+            
+            if (requesterUser) {
+              requesterUsername = requesterUser.username || requesterUser.full_name || requesterUser.user_id;
+            }
+          }
+
           // Normalize solman ticket
           const statusMap = {
             New: { id: 1, label: "New" },
@@ -102,6 +131,8 @@ export default function SupportTicketDetailPage() {
             _is_solman: true,
             users: solmanData.requester_name
               ? {
+                  user_id: solmanData.requester_name,
+                  username: requesterUsername || solmanData.requester_name,
                   full_name: solmanData.requester_name,
                   email: solmanData.requester_email,
                 }
@@ -109,12 +140,14 @@ export default function SupportTicketDetailPage() {
           };
 
           setTicket(normalizedTicket);
-        } else {
-          console.error("Ticket not found:", ticketId);
+          setLoading(false);
+          return;
         }
+
+        // If ticket not found
+        setLoading(false);
       } catch (error) {
         console.error("Error fetching ticket:", error);
-      } finally {
         setLoading(false);
       }
     };
@@ -122,31 +155,32 @@ export default function SupportTicketDetailPage() {
     fetchTicket();
   }, [ticketId]);
 
-  const handleClose = () => {
-    router.push("/support/my-tickets");
-  };
-
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex items-center justify-center h-full">
         <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-          <p className="mt-2 text-gray-500">Loading ticket...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading ticket...</p>
         </div>
       </div>
     );
   }
 
+  const handleClose = () => {
+    router.push("/support/my-tickets");
+  };
+
   if (!ticket) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex items-center justify-center h-full">
         <div className="text-center">
-          <p className="text-gray-500">Ticket not found</p>
+          <p className="text-lg font-semibold text-foreground mb-2">Ticket not found</p>
+          <p className="text-muted-foreground mb-4">The ticket you're looking for doesn't exist.</p>
           <button
             onClick={handleClose}
-            className="mt-4 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+            className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90"
           >
-            Go Back
+            Back to My Tickets
           </button>
         </div>
       </div>
@@ -158,6 +192,7 @@ export default function SupportTicketDetailPage() {
       <div className="flex flex-1 flex-col overflow-auto">
         <EnhancedTicketDetail
           ticket={ticket}
+          user={user}
           onClose={handleClose}
           isFullPage={true}
         />
@@ -165,3 +200,4 @@ export default function SupportTicketDetailPage() {
     </div>
   );
 }
+

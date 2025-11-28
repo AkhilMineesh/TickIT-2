@@ -36,7 +36,7 @@ export default function EmployeeTicketDetailPage() {
             .select(
               `
               *,
-              users: _users_requester_id ( full_name, email )
+              users: _users_requester_id ( user_id, username, full_name, email )
             `
             )
             .eq("id", ticketIdNum)
@@ -59,6 +59,35 @@ export default function EmployeeTicketDetailPage() {
           .single();
 
         if (!solmanError && solmanData) {
+          // Fetch requester username from users table (requester_name matches user_id)
+          let requesterUsername = null;
+          if (solmanData.requester_name) {
+            // Try exact match first
+            let { data: requesterUser } = await supabase
+              .from("users")
+              .select("user_id, username, full_name, email")
+              .eq("user_id", solmanData.requester_name)
+              .maybeSingle();
+            
+            // If no exact match, try case-insensitive match
+            if (!requesterUser) {
+              const allUsersResult = await supabase
+                .from("users")
+                .select("user_id, username, full_name, email");
+              
+              if (allUsersResult.data) {
+                requesterUser = allUsersResult.data.find(
+                  (u) => String(u.user_id || "").toLowerCase().trim() === 
+                         String(solmanData.requester_name).toLowerCase().trim()
+                );
+              }
+            }
+            
+            if (requesterUser) {
+              requesterUsername = requesterUser.username || requesterUser.full_name || requesterUser.user_id;
+            }
+          }
+
           // Normalize solman ticket
           const statusMap = {
             New: { id: 1, label: "New" },
@@ -102,6 +131,8 @@ export default function EmployeeTicketDetailPage() {
             _is_solman: true,
             users: solmanData.requester_name
               ? {
+                  user_id: solmanData.requester_name,
+                  username: requesterUsername || solmanData.requester_name,
                   full_name: solmanData.requester_name,
                   email: solmanData.requester_email,
                 }

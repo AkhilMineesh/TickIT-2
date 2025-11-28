@@ -28,13 +28,13 @@ const fadeUp = {
 // ------------------------------
 // Enhanced Markdown Renderer with Theme Support
 // ------------------------------
-const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
+const MarkdownRenderer = ({ children, isUser = false }) => (
   <ReactMarkdown
     components={{
       p: ({ node, ...props }) => (
         <p
           className={`mb-3 leading-relaxed ${
-            isUser ? "text-white" : isDark ? "text-gray-300" : "text-gray-700"
+            isUser ? "text-primary-foreground" : "text-foreground"
           }`}
           {...props}
         />
@@ -47,16 +47,14 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
       ),
       li: ({ node, ...props }) => (
         <li
-          className={
-            isUser ? "text-white" : isDark ? "text-gray-300" : "text-gray-700"
-          }
+          className={isUser ? "text-primary-foreground" : "text-foreground"}
           {...props}
         />
       ),
       strong: ({ node, ...props }) => (
         <strong
           className={`font-semibold ${
-            isUser ? "text-white" : isDark ? "text-gray-100" : "text-gray-900"
+            isUser ? "text-primary-foreground" : "text-foreground"
           }`}
           {...props}
         />
@@ -64,7 +62,7 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
       em: ({ node, ...props }) => (
         <em
           className={`italic ${
-            isUser ? "text-white" : isDark ? "text-gray-200" : "text-gray-800"
+            isUser ? "text-primary-foreground" : "text-foreground"
           }`}
           {...props}
         />
@@ -77,11 +75,9 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
               : "block p-4 rounded-lg text-sm my-3"
           } ${
             isUser
-              ? "bg-blue-500/30 border-blue-400/50 text-white"
-              : isDark
-              ? "bg-gray-800 border-gray-700 text-gray-200"
-              : "bg-gradient-to-r from-gray-50 to-gray-100 border border-gray-200 text-gray-800"
-          } font-mono`}
+              ? "bg-primary/30 border-primary/50 text-primary-foreground"
+              : "bg-muted border-border text-foreground"
+          } font-mono border`}
           {...props}
         />
       ),
@@ -89,11 +85,9 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
         <pre
           className={`${
             isUser
-              ? "bg-blue-500/30 border-blue-400/50"
-              : isDark
-              ? "bg-gray-800 border-gray-700"
-              : "bg-gradient-to-r from-gray-50 to-gray-100 border border-gray-200"
-          } rounded-lg p-4 my-3 overflow-x-auto`}
+              ? "bg-primary/30 border-primary/50"
+              : "bg-muted border-border"
+          } rounded-lg p-4 my-3 overflow-x-auto border`}
           {...props}
         />
       ),
@@ -104,10 +98,8 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
           <a
             className={`${
               isUser
-                ? "text-blue-100 hover:text-white"
-                : isDark
-                ? "text-blue-400 hover:text-blue-300"
-                : "text-blue-600 hover:text-blue-700"
+                ? "text-primary-foreground/80 hover:text-primary-foreground"
+                : "text-primary hover:text-primary/80"
             } font-medium underline underline-offset-2 transition-colors`}
             href={href}
             target={isKBLink ? "_blank" : undefined}
@@ -120,10 +112,8 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
         <blockquote
           className={`border-l-4 ${
             isUser
-              ? "border-blue-300 text-white bg-blue-500/20"
-              : isDark
-              ? "border-blue-400 text-gray-300 bg-blue-900/20"
-              : "border-blue-500 text-gray-600 bg-blue-50"
+              ? "border-primary/50 text-primary-foreground bg-primary/20"
+              : "border-primary text-foreground bg-muted/50"
           } pl-4 my-3 italic py-2 rounded-r-lg`}
           {...props}
         />
@@ -131,12 +121,8 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
       table: ({ node, ...props }) => (
         <table
           className={`w-full border-collapse ${
-            isUser
-              ? "border-blue-400/50"
-              : isDark
-              ? "border-gray-700"
-              : "border-gray-300"
-          } rounded-lg overflow-hidden my-4`}
+            isUser ? "border-primary/50" : "border-border"
+          } rounded-lg overflow-hidden my-4 border`}
           {...props}
         />
       ),
@@ -144,11 +130,9 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
         <th
           className={`${
             isUser
-              ? "bg-blue-500/30 border-blue-400/50 text-white"
-              : isDark
-              ? "bg-gray-800 border-gray-700 text-gray-200"
-              : "bg-gradient-to-r from-gray-100 to-gray-200 border border-gray-300 text-gray-800"
-          } px-4 py-3 text-left font-semibold`}
+              ? "bg-primary/30 border-primary/50 text-primary-foreground"
+              : "bg-muted border-border text-foreground"
+          } px-4 py-3 text-left font-semibold border`}
           {...props}
         />
       ),
@@ -156,10 +140,8 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
         <td
           className={`${
             isUser
-              ? "border-blue-400/50 text-white"
-              : isDark
-              ? "border-gray-700 text-gray-300"
-              : "border-gray-300 text-gray-700"
+              ? "border-primary/50 text-primary-foreground"
+              : "border-border text-foreground"
           } border px-4 py-3`}
           {...props}
         />
@@ -710,40 +692,49 @@ export default function ChatInterface() {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [assistantTyping, setAssistantTyping] = useState(false);
+  // Keep isDark state for theme toggle button functionality (even though we use theme variables now)
   const [isDark, setIsDark] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
-  const [currentChatId, setCurrentChatId] = useState(null);
-  const [chatSessions, setChatSessions] = useState([]);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const textareaRef = useRef(null);
   const messagesEndRef = useRef(null);
 
-  // Load theme preference and chat sessions from localStorage on mount
+  // Single session ID for chat history persistence - stable across renders
+  const currentChatIdRef = useRef(null);
+  if (!currentChatIdRef.current) {
+    // Check if there's an existing chat session in localStorage
+    const sessions = getAllChatSessions();
+    if (sessions.length > 0) {
+      // Use the most recent session
+      currentChatIdRef.current = sessions[0].id;
+    } else {
+      // Create a new session ID
+      currentChatIdRef.current = `chat_${Date.now()}`;
+    }
+  }
+  const currentChatId = currentChatIdRef.current;
+
+  // Load theme preference and chat history from localStorage on mount
   useEffect(() => {
     const savedTheme = localStorage.getItem("chatTheme");
     if (savedTheme === "dark") {
       setIsDark(true);
     }
 
-    // Load chat sessions
-    const sessions = getAllChatSessions();
-    setChatSessions(sessions);
-
-    // Load the most recent chat if available
-    if (sessions.length > 0) {
-      const mostRecent = sessions[0];
-      setCurrentChatId(mostRecent.id);
-      setMessages(mostRecent.messages || []);
-      setTimeout(() => {
-        scrollToBottom();
-      }, 100);
-    } else {
-      // Create a new chat session
-      const newChatId = `chat_${Date.now()}`;
-      setCurrentChatId(newChatId);
+    // Load chat messages from localStorage
+    try {
+      const sessions = getAllChatSessions();
+      const currentSession = sessions.find((s) => s.id === currentChatId);
+      if (currentSession && currentSession.messages) {
+        setMessages(currentSession.messages);
+        setTimeout(() => {
+          scrollToBottom();
+        }, 100);
+      }
+    } catch (error) {
+      console.error("Error loading chat history:", error);
     }
-  }, []);
+  }, [currentChatId]);
 
   // Save theme preference to localStorage
   useEffect(() => {
@@ -754,11 +745,9 @@ export default function ChatInterface() {
   useEffect(() => {
     if (messages.length > 0 && currentChatId) {
       saveChatSession(currentChatId, messages);
-      // Update chat sessions list
-      const updatedSessions = getAllChatSessions();
-      setChatSessions(updatedSessions);
     }
   }, [messages, currentChatId]);
+
 
   const toggleTheme = () => {
     setIsDark(!isDark);
@@ -768,9 +757,6 @@ export default function ChatInterface() {
     // Reset all loading/typing states
     setIsLoading(false);
     setAssistantTyping(false);
-
-    const newChatId = `chat_${Date.now()}`;
-    setCurrentChatId(newChatId);
     setMessages([]);
     setInput("");
     setShowClearConfirm(false);
@@ -779,47 +765,14 @@ export default function ChatInterface() {
     }, 100);
   };
 
-  const handleSelectChat = (chatId) => {
-    // Reset all loading/typing states when switching chats
-    setIsLoading(false);
-    setAssistantTyping(false);
-
-    const session = chatSessions.find((s) => s.id === chatId);
-    if (session) {
-      setCurrentChatId(chatId);
-      setMessages(session.messages || []);
-      setShowClearConfirm(false);
-      setTimeout(() => {
-        scrollToBottom();
-      }, 100);
-    }
-  };
-
-  const handleDeleteChat = (chatId, e) => {
-    e.stopPropagation();
-    if (deleteChatSession(chatId)) {
-      const updatedSessions = getAllChatSessions();
-      setChatSessions(updatedSessions);
-
-      // If deleted chat was current, switch to most recent or create new
-      if (chatId === currentChatId) {
-        if (updatedSessions.length > 0) {
-          handleSelectChat(updatedSessions[0].id);
-        } else {
-          handleNewChat();
-        }
-      }
-    }
-  };
-
   const handleClearHistory = () => {
     if (showClearConfirm) {
-      clearAllChatSessions();
-      setChatSessions([]);
+      // Confirm: Clear all messages
       setMessages([]);
-      setCurrentChatId(`chat_${Date.now()}`);
+      setInput("");
       setShowClearConfirm(false);
     } else {
+      // First click: Show confirm state
       setShowClearConfirm(true);
       setTimeout(() => setShowClearConfirm(false), 3000);
     }
@@ -1281,304 +1234,10 @@ Error: ${err.message || "Unknown error"}`,
 
   return (
     <div
-      className={`relative w-full h-full flex overflow-hidden transition-colors duration-300 ${
-        isDark
-          ? "bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900"
-          : "bg-gradient-to-br from-slate-50 via-white to-blue-50/30"
-      }`}
-      style={{ height: "100%" }}
+      className="relative w-full h-full flex flex-col overflow-hidden transition-colors duration-300 bg-background"
     >
-      {/* Sidebar */}
-      <motion.aside
-        initial={false}
-        animate={{
-          width: sidebarOpen ? 320 : 0,
-        }}
-        className={`${sidebarOpen ? "border-r" : ""} ${
-          isDark ? "border-gray-700 bg-gray-900" : "border-gray-200 bg-gray-50"
-        } flex flex-col overflow-hidden`}
-        style={{ minWidth: 0 }}
-      >
-        {sidebarOpen && (
-          <div className="flex flex-col h-full">
-            {/* New Chat Button */}
-            <div className="p-4 border-b border-gray-700/50">
-              <motion.button
-                onClick={handleNewChat}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-colors ${
-                  isDark
-                    ? "bg-gray-800 hover:bg-gray-700 text-white"
-                    : "bg-white hover:bg-gray-100 text-gray-800 border border-gray-200"
-                } shadow-sm`}
-              >
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4v16m8-8H4"
-                  />
-                </svg>
-                <span className="font-medium">New chat</span>
-              </motion.button>
-            </div>
-
-            {/* Chat Sessions List */}
-            <div className="flex-1 overflow-y-auto">
-              <div className="p-2">
-                <div
-                  className={`text-xs font-semibold uppercase tracking-wider px-3 py-2 mb-2 ${
-                    isDark ? "text-gray-400" : "text-gray-500"
-                  }`}
-                >
-                  Recent chats
-                </div>
-                <div className="space-y-1">
-                  {chatSessions.map((session) => (
-                    <motion.div
-                      key={session.id}
-                      whileHover={{ scale: 1.01 }}
-                      className={`group relative flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer transition-colors ${
-                        currentChatId === session.id
-                          ? isDark
-                            ? "bg-gray-800 text-white"
-                            : "bg-blue-50 text-blue-900 border border-blue-200"
-                          : isDark
-                          ? "hover:bg-gray-800/50 text-gray-300"
-                          : "hover:bg-gray-100 text-gray-700"
-                      }`}
-                      onClick={() => handleSelectChat(session.id)}
-                    >
-                      <svg
-                        className="w-4 h-4 flex-shrink-0"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                        />
-                      </svg>
-                      <span className="flex-1 text-sm truncate">
-                        {session.title}
-                      </span>
-                      <motion.button
-                        onClick={(e) => handleDeleteChat(session.id, e)}
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
-                        className={`opacity-0 group-hover:opacity-100 p-1 rounded transition-opacity ${
-                          isDark
-                            ? "hover:bg-gray-700 text-gray-400"
-                            : "hover:bg-gray-200 text-gray-500"
-                        }`}
-                        aria-label="Delete chat"
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                          />
-                        </svg>
-                      </motion.button>
-                    </motion.div>
-                  ))}
-                  {chatSessions.length === 0 && (
-                    <div
-                      className={`text-sm text-center py-8 px-4 ${
-                        isDark ? "text-gray-500" : "text-gray-400"
-                      }`}
-                    >
-                      No chat history yet. Start a new conversation!
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </motion.aside>
-
-      {/* Main Chat Area */}
+      {/* Chat Area with Fixed Input */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Header */}
-        <motion.header
-          initial="hidden"
-          animate="show"
-          variants={fadeUp}
-          className={`w-full px-4 md:px-6 lg:px-8 py-4 border-b ${
-            isDark
-              ? "border-gray-700/60 bg-gray-800/80"
-              : "border-gray-200/60 bg-white/80"
-          } backdrop-blur-xl flex items-center justify-between shadow-sm z-30`}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className={`text-lg font-bold ${
-                isDark ? "text-white" : "text-gray-900"
-              }`}
-            >
-              Chat
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {/* Sidebar Toggle */}
-            <motion.button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className={`p-2 rounded-xl transition-colors ${
-                isDark
-                  ? "bg-gray-700 hover:bg-gray-600 text-gray-300"
-                  : "bg-gray-200 hover:bg-gray-300 text-gray-700"
-              }`}
-              aria-label="Toggle sidebar"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
-            </motion.button>
-            <div
-              className={`hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full ${
-                isDark
-                  ? "bg-green-900/30 border border-green-700"
-                  : "bg-green-50 border border-green-200"
-              }`}
-            >
-              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-              <div
-                className={`text-xs font-medium ${
-                  isDark ? "text-green-400" : "text-green-700"
-                }`}
-              >
-                Online
-              </div>
-            </div>
-            {messages.length > 0 && (
-              <motion.button
-                onClick={handleClearHistory}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className={`p-2 rounded-xl transition-colors relative ${
-                  showClearConfirm
-                    ? isDark
-                      ? "bg-red-700 hover:bg-red-600 text-white"
-                      : "bg-red-500 hover:bg-red-600 text-white"
-                    : isDark
-                    ? "bg-gray-700 hover:bg-gray-600 text-gray-300"
-                    : "bg-gray-200 hover:bg-gray-300 text-gray-700"
-                }`}
-                aria-label="Clear chat history"
-                title={
-                  showClearConfirm
-                    ? "Click again to confirm"
-                    : "Clear chat history"
-                }
-              >
-                {showClearConfirm ? (
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M5 13l4 4L19 7"
-                    />
-                  </svg>
-                ) : (
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                    />
-                  </svg>
-                )}
-              </motion.button>
-            )}
-            <motion.button
-              onClick={toggleTheme}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className={`p-2 rounded-xl transition-colors ${
-                isDark
-                  ? "bg-gray-700 hover:bg-gray-600 text-yellow-400"
-                  : "bg-gray-200 hover:bg-gray-300 text-gray-700"
-              }`}
-              aria-label="Toggle theme"
-            >
-              {isDark ? (
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
-                  />
-                </svg>
-              ) : (
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
-                  />
-                </svg>
-              )}
-            </motion.button>
-          </div>
-        </motion.header>
-
-        {/* Chat Area with Fixed Input */}
-        <div className="flex-1 flex flex-col overflow-hidden">
           {/* Messages Container */}
           <main
             className="flex-1 overflow-y-auto px-4 md:px-6 py-6"
@@ -1593,20 +1252,10 @@ Error: ${err.message || "Unknown error"}`,
                   transition={{ duration: 0.7 }}
                   className="text-center mt-8 md:mt-16"
                 >
-                  <h1
-                    className={`text-4xl md:text-5xl font-black mb-4 ${
-                      isDark
-                        ? "text-white"
-                        : "bg-gradient-to-r from-gray-900 via-blue-700 to-purple-600 bg-clip-text text-transparent"
-                    }`}
-                  >
+                  <h1 className="text-4xl md:text-5xl font-black mb-4 text-foreground">
                     Chat
                   </h1>
-                  <p
-                    className={`text-lg max-w-xl mx-auto mb-8 leading-relaxed ${
-                      isDark ? "text-gray-300" : "text-gray-600"
-                    }`}
-                  >
+                  <p className="text-lg max-w-xl mx-auto mb-8 leading-relaxed text-muted-foreground">
                     Start a conversation.
                   </p>
                 </motion.div>
@@ -1633,28 +1282,20 @@ Error: ${err.message || "Unknown error"}`,
                       >
                         {/* Assistant Avatar - Left Side */}
                         {!isUser && (
-                          <div
-                            className={`flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-2xl border shadow-sm text-lg ${
-                              isDark
-                                ? "bg-gradient-to-br from-blue-800 to-blue-900 border-blue-700"
-                                : "bg-gradient-to-br from-blue-100 to-blue-200 border-blue-200"
-                            }`}
-                          ></div>
+                          <div className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/10 text-primary"></div>
                         )}
 
                         {/* Message Bubble */}
                         <motion.div
                           whileHover={{ scale: 1.01 }}
-                          className={`relative break-words px-6 py-4 rounded-3xl shadow-lg ${
+                          className={`relative break-words px-6 py-4 rounded-3xl shadow-lg max-w-[85%] md:max-w-[70%] ${
                             isUser
-                              ? "max-w-[85%] md:max-w-[70%] bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-br-xl"
-                              : isDark
-                              ? "max-w-[85%] md:max-w-[70%] bg-gray-800 border border-gray-700 text-white rounded-bl-xl shadow-sm"
-                              : "max-w-[85%] md:max-w-[70%] bg-white border border-gray-200/80 text-gray-800 rounded-bl-xl shadow-sm"
+                              ? "bg-primary text-primary-foreground rounded-br-xl"
+                              : "bg-card border border-border text-foreground rounded-bl-xl shadow-sm"
                           }`}
                         >
                           <div className="prose prose-sm max-w-none">
-                            <MarkdownRenderer isDark={isDark} isUser={isUser}>
+                            <MarkdownRenderer isUser={isUser}>
                               {msg.content}
                             </MarkdownRenderer>
                           </div>
@@ -1663,7 +1304,7 @@ Error: ${err.message || "Unknown error"}`,
                           {!isUser &&
                             msg.kb_articles &&
                             msg.kb_articles.length > 0 && (
-                              <div className="mt-4 space-y-2 pt-4 border-t border-gray-300/20">
+                              <div className="mt-4 space-y-2 pt-4 border-t border-border/50">
                                 <div className="flex flex-wrap gap-2">
                                   <button
                                     onClick={() =>
@@ -1680,7 +1321,7 @@ Error: ${err.message || "Unknown error"}`,
                                     onClick={() =>
                                       handleKBNotHelpful(msg.kb_query)
                                     }
-                                    className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors"
+                                    className="px-4 py-2 bg-destructive hover:bg-destructive/90 text-destructive-foreground rounded-lg text-sm font-medium transition-colors"
                                   >
                                     ❌ No, I still need help
                                   </button>
@@ -1691,10 +1332,8 @@ Error: ${err.message || "Unknown error"}`,
                           <div
                             className={`text-xs mt-3 flex items-center gap-2 ${
                               isUser
-                                ? "text-blue-100"
-                                : isDark
-                                ? "text-gray-400"
-                                : "text-gray-400"
+                                ? "text-primary-foreground/70"
+                                : "text-muted-foreground"
                             }`}
                           >
                             <span>{isUser ? "You" : "AI Assistant"}</span>
@@ -1713,23 +1352,15 @@ Error: ${err.message || "Unknown error"}`,
                               isUser ? "-right-1" : "-left-1"
                             } w-4 h-4 ${
                               isUser
-                                ? "bg-blue-600"
-                                : isDark
-                                ? "bg-gray-800 border-l border-b border-gray-700"
-                                : "bg-white border-l border-b border-gray-200/80"
+                                ? "bg-primary"
+                                : "bg-card border-l border-b border-border"
                             } rounded-br-lg transform rotate-45`}
                           />
                         </motion.div>
 
                         {/* User Avatar - Right Side */}
                         {isUser && (
-                          <div
-                            className={`flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-2xl border shadow-sm text-white ${
-                              isDark
-                                ? "bg-gradient-to-br from-gray-700 to-gray-800 border-gray-600"
-                                : "bg-gradient-to-br from-gray-800 to-gray-900 border-gray-700"
-                            }`}
-                          ></div>
+                          <div className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/20 text-primary"></div>
                         )}
                       </motion.div>
                     );
@@ -1744,48 +1375,18 @@ Error: ${err.message || "Unknown error"}`,
                     transition={{ duration: 0.3 }}
                     className="flex items-start gap-3 justify-start"
                   >
-                    <div
-                      className={`hidden sm:flex items-center justify-center w-10 h-10 rounded-2xl border shadow-sm text-lg ${
-                        isDark
-                          ? "bg-gradient-to-br from-blue-800 to-blue-900 border-blue-700"
-                          : "bg-gradient-to-br from-blue-100 to-blue-200 border-blue-200"
-                      }`}
-                    ></div>
+                    <div className="hidden sm:flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/10 text-primary"></div>
 
                     <motion.div
                       initial={{ scale: 0.9 }}
                       animate={{ scale: 1 }}
-                      className={`${
-                        isDark
-                          ? "bg-gray-800 border-gray-700"
-                          : "bg-white border-gray-200/80"
-                      } border px-6 py-4 rounded-3xl rounded-bl-xl shadow-sm`}
+                      className="bg-card border border-border px-6 py-4 rounded-3xl rounded-bl-xl shadow-sm"
                     >
-                      <div
-                        className={`flex items-center gap-2 ${
-                          isDark ? "text-gray-300" : "text-gray-600"
-                        }`}
-                      >
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            isDark ? "bg-gray-500" : "bg-gray-400"
-                          }`}
-                        />
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            isDark ? "bg-gray-500" : "bg-gray-400"
-                          }`}
-                        />
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            isDark ? "bg-gray-500" : "bg-gray-400"
-                          }`}
-                        />
-                        <span
-                          className={`text-sm font-medium ml-2 ${
-                            isDark ? "text-gray-400" : "text-gray-500"
-                          }`}
-                        >
+                      <div className="flex items-center gap-2 text-foreground">
+                        <span className="w-2 h-2 rounded-full bg-muted-foreground" />
+                        <span className="w-2 h-2 rounded-full bg-muted-foreground" />
+                        <span className="w-2 h-2 rounded-full bg-muted-foreground" />
+                        <span className="text-sm font-medium ml-2 text-muted-foreground">
                           Typing...
                         </span>
                       </div>
@@ -1799,21 +1400,11 @@ Error: ${err.message || "Unknown error"}`,
           </main>
 
           {/* Fixed Input Bar */}
-          <div
-            className={`sticky bottom-0 left-0 right-0 backdrop-blur-xl border-t z-40 shadow-lg ${
-              isDark
-                ? "bg-gray-900/95 border-gray-700/60"
-                : "bg-white/95 border-gray-200/60"
-            }`}
-          >
+          <div className="sticky bottom-0 left-0 right-0 backdrop-blur-xl border-t border-border z-40 shadow-lg bg-background/95">
             <div className="max-w-4xl mx-auto px-4 md:px-6 py-4">
               <motion.div
                 layout
-                className={`flex items-end gap-3 backdrop-blur-sm border rounded-2xl p-3 shadow-lg ${
-                  isDark
-                    ? "bg-gray-800/80 border-gray-700/50"
-                    : "bg-white/80 border-gray-300/50"
-                }`}
+                className="flex items-end gap-3 backdrop-blur-sm border border-border rounded-2xl p-3 shadow-lg bg-card/80"
               >
                 <textarea
                   ref={textareaRef}
@@ -1822,11 +1413,7 @@ Error: ${err.message || "Unknown error"}`,
                   onKeyDown={handleKeyDown}
                   placeholder="Type a message and press Enter to send"
                   rows={1}
-                  className={`flex-1 min-h-[50px] max-h-[150px] resize-none px-4 py-3 bg-transparent border-0 focus:outline-none focus:ring-0 text-base leading-relaxed ${
-                    isDark
-                      ? "text-gray-100 placeholder-gray-500"
-                      : "text-gray-900 placeholder-gray-500"
-                  }`}
+                  className="flex-1 min-h-[50px] max-h-[150px] resize-none px-4 py-3 bg-transparent border-0 focus:outline-none focus:ring-0 text-base leading-relaxed text-foreground placeholder:text-muted-foreground"
                 />
 
                 <div className="flex items-center gap-2 flex-shrink-0">
@@ -1834,11 +1421,7 @@ Error: ${err.message || "Unknown error"}`,
                     onClick={() => setInput("")}
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
-                    className={`hidden sm:inline-flex px-4 py-2 text-sm font-medium rounded-xl transition-colors ${
-                      isDark
-                        ? "text-gray-300 hover:text-gray-100 hover:bg-gray-700"
-                        : "text-gray-600 hover:text-gray-800 hover:bg-gray-100"
-                    }`}
+                    className="hidden sm:inline-flex px-4 py-2 text-sm font-medium rounded-xl transition-colors text-muted-foreground hover:text-foreground hover:bg-muted"
                   >
                     Clear
                   </motion.button>
@@ -1851,7 +1434,7 @@ Error: ${err.message || "Unknown error"}`,
                     }}
                     whileTap={{ scale: 0.95 }}
                     disabled={!input.trim() || isLoading}
-                    className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-3 rounded-xl shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 relative overflow-hidden"
+                    className="bg-primary text-primary-foreground p-3 rounded-xl shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 relative overflow-hidden"
                     aria-label="Send message"
                   >
                     <div className="relative z-10">
@@ -1886,7 +1469,6 @@ Error: ${err.message || "Unknown error"}`,
               </motion.div>
             </div>
           </div>
-        </div>
       </div>
     </div>
   );
