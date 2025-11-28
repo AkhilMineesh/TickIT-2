@@ -144,17 +144,20 @@ class TicketRateLimiterService {
       }).length;
 
       if (ticketsToday >= this.constructor.MAX_TICKETS_PER_DAY) {
-        const oldestTicketToday = allRecentTickets[ticketsToday - 1];
-        const oldestDate = new Date(oldestTicketToday.created_at);
-        const tomorrow = new Date(oldestDate);
+        // Calculate time until midnight of today (when the daily limit resets)
+        const tomorrow = new Date(now);
         tomorrow.setDate(tomorrow.getDate() + 1);
         tomorrow.setHours(0, 0, 0, 0);
-        const waitTime = Math.ceil((tomorrow - now) / (1000 * 60)); // minutes until midnight
+        const waitTimeSeconds = Math.ceil((tomorrow - now) / 1000); // seconds until midnight
+        const waitTimeMinutes = Math.ceil(waitTimeSeconds / 60); // minutes until midnight
+        const waitTimeHours = Math.ceil(waitTimeMinutes / 60); // hours until midnight
 
         return {
           allowed: false,
           reason: `You have reached the daily limit of ${this.constructor.MAX_TICKETS_PER_DAY} tickets. Please wait until tomorrow to create more tickets.`,
-          waitTime: waitTime,
+          waitTime: waitTimeSeconds, // Return in seconds for consistency
+          waitTimeMinutes: waitTimeMinutes,
+          waitTimeHours: waitTimeHours,
           limitType: "daily",
         };
       }
@@ -168,18 +171,18 @@ class TicketRateLimiterService {
         if (
           timeSinceLastTicket < this.constructor.MIN_TIME_BETWEEN_TICKETS_MS
         ) {
-          const waitTime = Math.ceil(
+          const waitTimeSeconds = Math.ceil(
             (this.constructor.MIN_TIME_BETWEEN_TICKETS_MS -
               timeSinceLastTicket) /
               1000
           ); // seconds to wait
+          const waitTimeMinutes = Math.ceil(waitTimeSeconds / 60);
 
           return {
             allowed: false,
-            reason: `Please wait ${Math.ceil(
-              waitTime / 60
-            )} minute(s) before creating another ticket. You already have an open ticket for this issue.`,
-            waitTime: waitTime,
+            reason: `Please wait ${waitTimeMinutes} minute(s) before creating another ticket. You already have an open ticket for this issue.`,
+            waitTime: waitTimeSeconds, // Return in seconds for consistency
+            waitTimeMinutes: waitTimeMinutes,
             limitType: "time",
           };
         }

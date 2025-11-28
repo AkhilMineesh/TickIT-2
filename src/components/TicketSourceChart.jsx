@@ -76,124 +76,18 @@ export function TicketSourceChart({ tickets = [], allRequestTypes = [] }) {
     return REQUEST_TYPES_TO_SHOW;
   }, []);
 
-  // Generate mock data only on client side after mount to avoid hydration mismatch
+  // Set client flag only - no mock data generation
   React.useEffect(() => {
     setIsClient(true);
-
-    // Check if we need mock data (only on client)
-    const realTicketCount = tickets.filter((t) => {
-      const normalizedType = normalizeRequestType(t);
-      return normalizedType && REQUEST_TYPES_TO_SHOW.includes(normalizedType);
-    }).length;
-
-    // Always use mock data for now to match the image
-    const useMockData = true;
-
-    if (useMockData) {
-      // Generate mock tickets on client side only
-      const now = new Date();
-      const daysToSubtract = 90;
-      const mockTickets = [];
-
-      // Base volumes for each request type - adjusted to match mock data totals (at least 100 each)
-      const baseVolumes = {
-        Chat: { base: 1.56, variance: 0.3, trend: 0.0001 }, // Total: 140
-        Email: { base: 1.33, variance: 0.25, trend: 0.0001 }, // Total: 120
-        GLPI: { base: 1.11, variance: 0.2, trend: 0.0001 }, // Total: 100
-        Solman: { base: 0.89, variance: 0.15, trend: 0.0001 }, // Total: 80
-      };
-
-      // Create a spike around Nov 27 (approximately 30 days ago from now)
-      const nov27 = new Date(now);
-      nov27.setDate(now.getDate() - 30); // Approximate Nov 27
-      const spikeDayIndex = Math.floor((now - nov27) / (1000 * 60 * 60 * 24));
-
-      // Generate spike days - add Nov 27 spike
-      const spikeDays = new Set();
-      if (spikeDayIndex >= 0 && spikeDayIndex < daysToSubtract) {
-        spikeDays.add(spikeDayIndex);
-      }
-      // Add a few more random spikes
-      for (let i = 0; i < 3; i++) {
-        spikeDays.add(Math.floor(Math.random() * daysToSubtract));
-      }
-
-      // Generate tickets for each day
-      for (let i = daysToSubtract - 1; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(now.getDate() - i);
-        d.setHours(0, 0, 0, 0);
-
-        const dayProgress = i / daysToSubtract;
-        const dayOfWeek = d.getDay();
-        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-
-        requestTypes.forEach((type, typeIndex) => {
-          const config = baseVolumes[type];
-          if (!config) return;
-
-          let volume =
-            config.base + dayProgress * config.trend * daysToSubtract;
-
-          if (isWeekend) {
-            volume *= 0.35;
-          } else {
-            volume += (Math.random() - 0.5) * config.variance;
-          }
-
-          if (spikeDays.has(daysToSubtract - 1 - i)) {
-            // Big spike for Nov 27 area
-            if (daysToSubtract - 1 - i === spikeDayIndex) {
-              volume =
-                type === "Chat"
-                  ? 25
-                  : type === "Email"
-                  ? 20
-                  : type === "GLPI"
-                  ? 18
-                  : type === "Solman"
-                  ? 15
-                  : 0;
-            } else {
-              volume *= 1.5 + Math.random() * 0.5;
-            }
-          }
-
-          volume += (Math.random() - 0.5) * 0.1;
-          const count = Math.max(0, Math.round(volume));
-
-          // Create mock ticket entries
-          for (let j = 0; j < count; j++) {
-            const ticketTime = new Date(d);
-            ticketTime.setHours(
-              9 + Math.floor(Math.random() * 8),
-              Math.floor(Math.random() * 60),
-              0
-            );
-
-            mockTickets.push({
-              id: `mock-${type.toLowerCase()}-${i}-${j}`,
-              created_at: ticketTime.toISOString(),
-              requesttypes_label: type === "Solman" ? null : type,
-              _is_solman: type === "Solman",
-            });
-          }
-        });
-      }
-
-      setMockedTickets(mockTickets);
-    }
+    // Use only real data - no mock tickets
+    setMockedTickets([]);
   }, [tickets, requestTypes]);
 
-  // Combine real tickets with mocked tickets (mocked only on client side)
+  // Use only real tickets - no mock data
   const allTicketsToProcess = React.useMemo(() => {
-    if (!isClient) {
-      // On server, only use real tickets to avoid hydration mismatch
-      return tickets;
-    }
-    // On client, combine real and mock tickets
-    return [...tickets, ...mockedTickets];
-  }, [tickets, mockedTickets, isClient]);
+    // Always use only real tickets
+    return tickets;
+  }, [tickets]);
 
   // Process tickets to create chart data by requesttypes_label (last 90 days)
   const chartData = React.useMemo(() => {
@@ -281,7 +175,7 @@ export function TicketSourceChart({ tickets = [], allRequestTypes = [] }) {
 
   // Calculate totals for each request type
   const total = React.useMemo(() => {
-    // Only use mock data on client side to avoid hydration mismatch
+    // Only calculate on client side to avoid hydration mismatch
     if (!isClient) {
       // On server, return zeros to avoid hydration mismatch
       return {
@@ -292,15 +186,15 @@ export function TicketSourceChart({ tickets = [], allRequestTypes = [] }) {
       };
     }
 
-    // Always use mock data for now to match the image
-    const useMockData = true;
+    // Use only real data - no mock data
+    const useMockData = false;
 
     if (useMockData) {
       return {
-        Chat: 140,
-        Email: 120,
-        GLPI: 100,
-        Solman: 80,
+        Chat: 0,
+        Email: 0,
+        GLPI: 0,
+        Solman: 0,
       };
     }
 

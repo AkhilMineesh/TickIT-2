@@ -1114,12 +1114,33 @@ I'm currently unable to reach our support systems. This is usually temporary.
       // Check for rate limiting (status 429 or rate_limited action)
       if (res.status === 429 || data.pipeline?.action === "rate_limited") {
         const rateLimitInfo = data.pipeline?.rateLimitInfo || {};
-        const waitTimeMinutes = rateLimitInfo.waitTime
-          ? Math.ceil(rateLimitInfo.waitTime / 60)
-          : null;
-        const waitMessage = waitTimeMinutes
-          ? ` Please wait ${waitTimeMinutes} minute(s) before trying again.`
-          : "";
+        const limitType = rateLimitInfo.limitType || "time";
+
+        // Format wait message based on limit type
+        let waitMessage = "";
+        if (limitType === "daily") {
+          // For daily limit, show hours until midnight
+          const waitTimeHours =
+            rateLimitInfo.waitTimeHours ||
+            (rateLimitInfo.waitTimeMinutes
+              ? Math.ceil(rateLimitInfo.waitTimeMinutes / 60)
+              : null);
+          if (waitTimeHours) {
+            waitMessage = ` You can create tickets again in approximately ${waitTimeHours} hour(s) (at midnight).`;
+          } else {
+            waitMessage = ` You can create tickets again tomorrow.`;
+          }
+        } else if (limitType === "time") {
+          // For time-based limit, show minutes
+          const waitTimeMinutes =
+            rateLimitInfo.waitTimeMinutes ||
+            (rateLimitInfo.waitTime
+              ? Math.ceil(rateLimitInfo.waitTime / 60)
+              : null);
+          if (waitTimeMinutes) {
+            waitMessage = ` Please wait ${waitTimeMinutes} minute(s) before trying again.`;
+          }
+        }
 
         const formatted = `## ⛔ Rate Limit Exceeded
 
