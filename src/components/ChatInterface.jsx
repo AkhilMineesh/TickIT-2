@@ -46,7 +46,12 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
         <ol className="list-decimal ml-5 mb-3 space-y-2" {...props} />
       ),
       li: ({ node, ...props }) => (
-        <li className={isUser ? "text-white" : isDark ? "text-gray-300" : "text-gray-700"} {...props} />
+        <li
+          className={
+            isUser ? "text-white" : isDark ? "text-gray-300" : "text-gray-700"
+          }
+          {...props}
+        />
       ),
       strong: ({ node, ...props }) => (
         <strong
@@ -58,7 +63,9 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
       ),
       em: ({ node, ...props }) => (
         <em
-          className={`italic ${isUser ? "text-white" : isDark ? "text-gray-200" : "text-gray-800"}`}
+          className={`italic ${
+            isUser ? "text-white" : isDark ? "text-gray-200" : "text-gray-800"
+          }`}
           {...props}
         />
       ),
@@ -92,7 +99,7 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
       ),
       a: ({ node, href, ...props }) => {
         // Check if this is a KB article link (starts with /kb/)
-        const isKBLink = href?.startsWith('/kb/');
+        const isKBLink = href?.startsWith("/kb/");
         return (
           <a
             className={`${
@@ -124,7 +131,11 @@ const MarkdownRenderer = ({ children, isDark = false, isUser = false }) => (
       table: ({ node, ...props }) => (
         <table
           className={`w-full border-collapse ${
-            isUser ? "border-blue-400/50" : isDark ? "border-gray-700" : "border-gray-300"
+            isUser
+              ? "border-blue-400/50"
+              : isDark
+              ? "border-gray-700"
+              : "border-gray-300"
           } rounded-lg overflow-hidden my-4`}
           {...props}
         />
@@ -302,7 +313,7 @@ const formatKnowledgeBaseResponse = (articles, query) => {
   articles.forEach((article, index) => {
     const relevancePercent = Math.round((article.relevance_score || 0) * 100);
     const articleUrl = `/kb/${article.id}`;
-    
+
     response += `### ${index + 1}. [${article.title}](${articleUrl})\n\n`;
 
     if (article.summary) {
@@ -1100,8 +1111,58 @@ I'm currently unable to reach our support systems. This is usually temporary.
 
       const data = await res.json();
 
-      if (!res.ok) {
-        throw new Error(data?.error || "Failed to create ticket");
+      // Check for rate limiting (status 429 or rate_limited action)
+      if (res.status === 429 || data.pipeline?.action === "rate_limited") {
+        const rateLimitInfo = data.pipeline?.rateLimitInfo || {};
+        const limitType = rateLimitInfo.limitType || "time";
+
+        // Format wait message based on limit type
+        let waitMessage = "";
+        if (limitType === "daily") {
+          // For daily limit, show hours until midnight
+          const waitTimeHours =
+            rateLimitInfo.waitTimeHours ||
+            (rateLimitInfo.waitTimeMinutes
+              ? Math.ceil(rateLimitInfo.waitTimeMinutes / 60)
+              : null);
+          if (waitTimeHours) {
+            waitMessage = ` You can create tickets again in approximately ${waitTimeHours} hour(s) (at midnight).`;
+          } else {
+            waitMessage = ` You can create tickets again tomorrow.`;
+          }
+        } else if (limitType === "time") {
+          // For time-based limit, show minutes
+          const waitTimeMinutes =
+            rateLimitInfo.waitTimeMinutes ||
+            (rateLimitInfo.waitTime
+              ? Math.ceil(rateLimitInfo.waitTime / 60)
+              : null);
+          if (waitTimeMinutes) {
+            waitMessage = ` Please wait ${waitTimeMinutes} minute(s) before trying again.`;
+          }
+        }
+
+        const formatted = `## ⛔ Rate Limit Exceeded
+
+${
+  data.pipeline?.message || "You have reached the ticket creation limit."
+}${waitMessage}
+
+**Current Limits:**
+- Maximum 5 tickets per day
+- Minimum 2 minutes between tickets
+
+If you need urgent assistance, please contact support directly.`;
+
+        const assistantMessage = {
+          id: Date.now(),
+          role: "assistant",
+          content: formatted,
+        };
+        setMessages((m) => [...m, assistantMessage]);
+        setIsLoading(false);
+        setAssistantTyping(false);
+        return;
       }
 
       // Format the ticket creation response

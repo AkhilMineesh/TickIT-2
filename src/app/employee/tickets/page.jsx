@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   Ticket,
@@ -97,7 +97,9 @@ const getPriorityLabel = (priorityId, priorityLabel) => {
 
 export default function EmployeeTicketsPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [tickets, setTickets] = useState([]);
+  const [filteredTickets, setFilteredTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
   const [mounted, setMounted] = useState(false);
@@ -230,6 +232,7 @@ export default function EmployeeTicketsPage() {
       });
 
       setTickets(allTickets);
+      setFilteredTickets(allTickets);
     } catch (error) {
       console.error("Error fetching tickets:", error);
     } finally {
@@ -243,8 +246,58 @@ export default function EmployeeTicketsPage() {
     }
   }, [mounted, user, fetchTickets]);
 
+  // Filter tickets based on status query parameter
+  useEffect(() => {
+    const statusFilter = searchParams.get("status");
+
+    if (!statusFilter) {
+      setFilteredTickets(tickets);
+      return;
+    }
+
+    const filtered = tickets.filter((ticket) => {
+      const ticketStatus = ticket.status_label || ticket.status || "";
+
+      // Normalize status for comparison
+      const normalizedStatus = ticketStatus.toLowerCase().trim();
+      const normalizedFilter = statusFilter.toLowerCase().trim();
+
+      // Handle different status variations
+      if (normalizedFilter === "new") {
+        return normalizedStatus === "new" || ticket.status_id === 1;
+      } else if (normalizedFilter === "in progress") {
+        return (
+          normalizedStatus.includes("progress") ||
+          normalizedStatus.includes("processing") ||
+          normalizedStatus.includes("assigned") ||
+          ticket.status_id === 2
+        );
+      } else if (normalizedFilter === "pending") {
+        return normalizedStatus === "pending" || ticket.status_id === 4;
+      } else if (normalizedFilter === "solved") {
+        return (
+          normalizedStatus === "solved" ||
+          normalizedStatus === "resolved" ||
+          ticket.status_id === 5
+        );
+      } else if (normalizedFilter === "closed") {
+        return normalizedStatus === "closed" || ticket.status_id === 6;
+      }
+
+      return ticketStatus === statusFilter;
+    });
+
+    setFilteredTickets(filtered);
+  }, [tickets, searchParams]);
+
   const handleTicketClick = (ticket) => {
     router.push(`/employee/tickets/${ticket.id}`);
+  };
+
+  const statusFilter = searchParams.get("status");
+  const getStatusDisplayName = () => {
+    if (!statusFilter) return "All Tickets";
+    return statusFilter;
   };
 
   if (!mounted || loading) {
@@ -265,7 +318,9 @@ export default function EmployeeTicketsPage() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">My Tickets</h1>
           <p className="text-muted-foreground mt-1">
-            View all your support tickets
+            {statusFilter
+              ? `Viewing tickets with status: ${getStatusDisplayName()}`
+              : "View all your support tickets"}
           </p>
         </div>
         <button
@@ -280,7 +335,7 @@ export default function EmployeeTicketsPage() {
 
       {/* Tickets List */}
       <div className="flex-1 overflow-y-auto">
-        {tickets.length === 0 ? (
+        {filteredTickets.length === 0 ? (
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
               <Ticket className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
@@ -289,7 +344,7 @@ export default function EmployeeTicketsPage() {
           </div>
         ) : (
           <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-200">
-            {tickets.map((ticket, index) => {
+            {filteredTickets.map((ticket, index) => {
               const StatusIcon = getStatusIcon(ticket.status_label);
               const SourceIcon = getSourceIcon(
                 ticket.requesttypes_id,

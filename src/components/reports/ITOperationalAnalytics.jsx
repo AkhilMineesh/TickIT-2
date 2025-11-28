@@ -605,14 +605,13 @@ export default function ITOperationalAnalytics() {
           IT operational analytics with tickets management dashboard
         </h1>
         <p className="text-muted-foreground mt-2">
-          This slide represents the dashboard showing analysis report of tickets
-          management by the IT support service team. It shows details related to
-          no. of support requests, average hours spent to resolve issues,
-          support status, total resolved and unresolved tickets by month etc.
+          This dashboard shows analysis report of tickets management by the IT
+          support service team. It displays support requests, average hours to
+          resolve issues, and ticket status by month.
         </p>
         <p className="text-xs text-muted-foreground mt-2 italic">
-          This graph/chart is linked to excel, and changes automatically based
-          on data. Just left click on it and select "Edit Data".
+          This graph/chart is linked to excel and changes automatically based on
+          data.
         </p>
       </div>
 
