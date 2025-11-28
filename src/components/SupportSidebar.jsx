@@ -108,7 +108,7 @@ export function SupportSidebar({ ...props }) {
             <SidebarMenuButton asChild size="lg">
               <Link href="/support">
                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <img className = "rounded-lg" src = "tickit_logo.jpeg" />
+                  <img className="rounded-lg" src="tickit_logo.jpeg" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">TickIT</span>
@@ -127,10 +127,18 @@ export function SupportSidebar({ ...props }) {
           <SidebarGroupContent className="overflow-x-hidden">
             <SidebarMenu>
               {supportNavItems.map((item) => {
-                const isActive = pathname === item.url || 
-                  (item.url === "/support" && pathname?.startsWith("/support") && !pathname?.includes("/team") && !pathname?.includes("/analytics") && !pathname?.includes("/reports"));
+                const isActive =
+                  pathname === item.url ||
+                  (item.url === "/support" &&
+                    pathname?.startsWith("/support") &&
+                    !pathname?.includes("/team") &&
+                    !pathname?.includes("/analytics") &&
+                    !pathname?.includes("/reports"));
                 return (
-                  <SidebarMenuItem key={item.title} className="overflow-x-hidden">
+                  <SidebarMenuItem
+                    key={item.title}
+                    className="overflow-x-hidden"
+                  >
                     <SidebarMenuButton
                       asChild
                       tooltip={item.title}
@@ -156,10 +164,19 @@ export function SupportSidebar({ ...props }) {
           <SidebarGroupContent className="overflow-x-hidden">
             <SidebarMenu>
               {supportNavResources.map((item) => {
-                const isActive = pathname === item.url || pathname?.startsWith(item.url);
+                const isActive =
+                  pathname === item.url || pathname?.startsWith(item.url);
                 return (
-                  <SidebarMenuItem key={item.title} className="overflow-x-hidden">
-                    <SidebarMenuButton asChild tooltip={item.title} isActive={isActive} className="overflow-x-hidden">
+                  <SidebarMenuItem
+                    key={item.title}
+                    className="overflow-x-hidden"
+                  >
+                    <SidebarMenuButton
+                      asChild
+                      tooltip={item.title}
+                      isActive={isActive}
+                      className="overflow-x-hidden"
+                    >
                       <Link href={item.url} className="overflow-x-hidden">
                         <span className="flex items-center justify-center shrink-0">
                           <item.icon className="h-4 w-4" />
@@ -178,7 +195,11 @@ export function SupportSidebar({ ...props }) {
         <SidebarMenu>
           {supportNavFooter.map((item) => (
             <SidebarMenuItem key={item.title} className="overflow-x-hidden">
-              <SidebarMenuButton asChild tooltip={item.title} className="overflow-x-hidden">
+              <SidebarMenuButton
+                asChild
+                tooltip={item.title}
+                className="overflow-x-hidden"
+              >
                 <Link href={item.url} className="overflow-x-hidden">
                   <span className="flex items-center justify-center shrink-0">
                     <item.icon className="h-4 w-4" />
@@ -198,7 +219,9 @@ export function SupportSidebar({ ...props }) {
                   <Avatar className="h-8 w-8 rounded-lg shrink-0">
                     <AvatarImage src="" alt={user?.full_name || "User"} />
                     <AvatarFallback className="rounded-lg">
-                      {user?.full_name?.charAt(0) || user?.email?.charAt(0) || "U"}
+                      {user?.full_name?.charAt(0) ||
+                        user?.email?.charAt(0) ||
+                        "U"}
                     </AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight min-w-0">
@@ -212,8 +235,8 @@ export function SupportSidebar({ ...props }) {
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <section className="flex flex-row justify-center gap-6 items-center p-2">
-                <img className = " h-full w-[40%] " src = "Powergrid-logo.png" />
-                <img className = " h-full w-[35%]" src = "power.svg" />
+                <img className=" h-full w-[40%] " src="Powergrid-logo.png" />
+                <img className=" h-full w-[35%]" src="power.svg" />
               </section>
               <DropdownMenuContent
                 className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
@@ -226,7 +249,9 @@ export function SupportSidebar({ ...props }) {
                     <Avatar className="h-8 w-8 rounded-lg">
                       <AvatarImage src="" alt={user?.full_name || "User"} />
                       <AvatarFallback className="rounded-lg">
-                        {user?.full_name?.charAt(0) || user?.email?.charAt(0) || "U"}
+                        {user?.full_name?.charAt(0) ||
+                          user?.email?.charAt(0) ||
+                          "U"}
                       </AvatarFallback>
                     </Avatar>
                     <div className="grid flex-1 text-left text-sm leading-tight">
@@ -241,7 +266,7 @@ export function SupportSidebar({ ...props }) {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                  <DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push("/account")}>
                     <User className="mr-2 h-4 w-4" />
                     <span>Profile</span>
                   </DropdownMenuItem>

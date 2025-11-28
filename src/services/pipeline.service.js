@@ -6,6 +6,7 @@ import { glpi } from "@/lib/glpi";
 import { executeTicketAction } from "./supabase.service";
 import { slaEngine } from "./sla-engine.service";
 import { ticketAssignment } from "./ticket-assignment.service";
+import { ticketRateLimiter } from "./ticket-rate-limiter.service";
 
 /**
  * Detect if a ticket is SAP-related
@@ -173,6 +174,28 @@ export async function processUserRequest(
       console.log(
         "🔵 PART 3: Creating SAP ticket in solman_tickets table (skipping GLPI and ticket_details)"
       );
+
+      // Check rate limit before creating ticket
+      console.log(
+        "🔒 Checking rate limit for SAP ticket, userEmail:",
+        userEmail
+      );
+      const rateLimitCheck = await ticketRateLimiter.checkRateLimit(userEmail);
+      console.log("🔒 Rate limit check result:", rateLimitCheck);
+      if (!rateLimitCheck.allowed) {
+        console.log("⛔ Rate limit exceeded:", rateLimitCheck.reason);
+        return {
+          success: false,
+          action: "rate_limited",
+          message: rateLimitCheck.reason,
+          rateLimitInfo: {
+            waitTime: rateLimitCheck.waitTime,
+            limitType: rateLimitCheck.limitType,
+          },
+          ticket_created: false,
+        };
+      }
+
       requestBody = await generateGLPIRequestBody(
         userMessage,
         action,
@@ -451,6 +474,31 @@ export async function processUserRequest(
         userEmail
       );
       console.log("Generated request body:", requestBody);
+
+      // Check rate limit before creating ticket (only for create action)
+      if (action === "create") {
+        console.log(
+          "🔒 Checking rate limit for GLPI ticket, userEmail:",
+          userEmail
+        );
+        const rateLimitCheck = await ticketRateLimiter.checkRateLimit(
+          userEmail
+        );
+        console.log("🔒 Rate limit check result:", rateLimitCheck);
+        if (!rateLimitCheck.allowed) {
+          console.log("⛔ Rate limit exceeded:", rateLimitCheck.reason);
+          return {
+            success: false,
+            action: "rate_limited",
+            message: rateLimitCheck.reason,
+            rateLimitInfo: {
+              waitTime: rateLimitCheck.waitTime,
+              limitType: rateLimitCheck.limitType,
+            },
+            ticket_created: false,
+          };
+        }
+      }
 
       console.log("⚡ PART 3: Executing GLPI API call for action:", action);
 

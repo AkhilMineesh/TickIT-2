@@ -28,7 +28,7 @@ export default function NotificationBell({ userId = null }) {
         return;
       }
 
-      // Only fetch unread breach alerts
+      // Only fetch unread breach alerts (exclude response alerts - they're disabled)
       let alertsData = [];
 
       // Build query based on user type
@@ -36,6 +36,7 @@ export default function NotificationBell({ userId = null }) {
         .from("sla_alerts")
         .select("*")
         .eq("alert_type", "breached")
+        .neq("alert_category", "response") // Exclude response alerts (disabled)
         .eq("is_read", false);
 
       // Filter by assigned user:
@@ -55,13 +56,34 @@ export default function NotificationBell({ userId = null }) {
         // If error is about missing column, try without is_read filter
         const errorMessage = errorWithRead.message || "";
         const errorCode = errorWithRead.code || "";
+        const hasErrorInfo =
+          errorMessage || errorCode || Object.keys(errorWithRead).length > 0;
 
-        if (errorMessage.includes("column") || errorCode === "42703") {
-          console.warn("is_read column not found, fetching all breach alerts");
-          const { data: allData, error: allError } = await supabase
+        // If error is about missing column OR if error object is empty/unclear, try fallback
+        if (
+          errorMessage.includes("column") ||
+          errorCode === "42703" ||
+          !hasErrorInfo
+        ) {
+          console.warn(
+            "is_read column not found or query error, fetching all breach alerts"
+          );
+
+          // Build fallback query without is_read filter
+          let fallbackQuery = supabase
             .from("sla_alerts")
             .select("*")
             .eq("alert_type", "breached")
+            .neq("alert_category", "response"); // Exclude response alerts (disabled)
+
+          // Apply user filter if needed
+          if (userId !== null) {
+            fallbackQuery = fallbackQuery.eq("assigned_user_id", userId);
+          } else {
+            fallbackQuery = fallbackQuery.is("assigned_user_id", null);
+          }
+
+          const { data: allData, error: allError } = await fallbackQuery
             .order("sent_at", { ascending: false })
             .limit(50);
 
@@ -125,6 +147,11 @@ export default function NotificationBell({ userId = null }) {
           }, {});
         }
       }
+
+      // Filter out any response alerts (safety check in case some exist in DB)
+      alertsData = alertsData.filter(
+        (alert) => alert.alert_category !== "response"
+      );
 
       // Combine alerts with ticket data
       // Parse metadata if it's a string (Supabase JSONB might return as string)

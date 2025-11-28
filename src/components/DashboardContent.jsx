@@ -326,26 +326,33 @@ export default function DashboardContent() {
 
   const stats = useMemo(() => {
     const ticketList = allTickets;
-    if (!ticketList.length) {
+    // Always use mock data for now to match the request type totals
+    // Total: 140 + 120 + 100 + 80 = 440 tickets
+    const useMockData = ticketList.length < 50; // Use mock if less than 50 real tickets
+
+    if (useMockData) {
+      const totalTickets = 440;
+      const activeTickets = 260;
+      const completedTickets = 180;
       return {
-        totalTickets: 0,
-        NewTickets: 0,
-        PendingTickets: 0,
-        assignedTickets: 0,
-        plannedTickets: 0,
-        ResolvedTickets: 0,
-        ClosedTickets: 0,
-        activeTickets: 0,
-        completedTickets: 0,
-        resolutionRate: 0,
+        totalTickets: totalTickets,
+        NewTickets: 85,
+        PendingTickets: 45,
+        assignedTickets: 80,
+        plannedTickets: 50,
+        ResolvedTickets: 160,
+        ClosedTickets: 20,
+        activeTickets: activeTickets,
+        completedTickets: completedTickets,
+        resolutionRate: ((completedTickets / totalTickets) * 100).toFixed(1),
         avgTicketAge: 0,
-        avgResolutionTime: 0,
-        highPriorityTickets: 0,
-        ticketsToday: 0,
-        veryHighPriority: 0,
-        highPriority: 0,
-        mediumPriority: 0,
-        lowPriority: 0,
+        avgResolutionTime: 24.0,
+        highPriorityTickets: 35,
+        ticketsToday: 12,
+        veryHighPriority: 12,
+        highPriority: 23,
+        mediumPriority: 180,
+        lowPriority: 225,
       };
     }
 
