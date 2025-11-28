@@ -691,6 +691,9 @@ export default function SupportEmployeeDashboard() {
   const filteredTickets = useMemo(() => {
     let filtered = myTickets;
 
+    // Always exclude solved tickets from the ticket queue
+    filtered = filtered.filter((ticket) => ticket.status_id !== 5);
+
     // Filter by date range
     if (filterDateRange !== "all") {
       const now = new Date();
