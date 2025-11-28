@@ -217,13 +217,13 @@ export default function SupportEmployeeDashboard() {
       // To avoid glpi_id dependency, fetch all tickets and filter client-side
       let allTicketDetails = [];
       let ticketsError = null;
-
+      
       try {
         const result = await supabase
           .from("ticket_details")
           .select("*")
           .order("created_at", { ascending: false });
-
+        
         allTicketDetails = result.data || [];
         ticketsError = result.error;
       } catch (err) {
@@ -266,7 +266,7 @@ export default function SupportEmployeeDashboard() {
       const solmanTickets = (allSolmanTickets || []).filter((ticket) => {
         const assignedTo = ticket.assigned_to;
         if (!assignedTo) return false; // Skip unassigned tickets
-
+        
         const assignedToStr = String(assignedTo).toLowerCase();
         return (
           assignedToStr === String(userId).toLowerCase() ||
@@ -295,7 +295,7 @@ export default function SupportEmployeeDashboard() {
             ? 6
             : 1,
         status_label: ticket.status || "New",
-        requesttypes_id: 9,
+        requesttypes_id: 9, 
         requesttypes_label: "Solman",
         priority_id:
           ticket.priority === "Very High"
@@ -439,11 +439,11 @@ export default function SupportEmployeeDashboard() {
         },
         (payload) => {
           if (isSubscribed && !isFetchingRef.current) {
-            console.log("Ticket details updated (real-time):", payload);
+          console.log("Ticket details updated (real-time):", payload);
             // Debounce: wait a bit before fetching
             setTimeout(() => {
               if (isSubscribed) {
-                fetchTickets();
+          fetchTickets();
               }
             }, 1000);
           }
@@ -466,11 +466,11 @@ export default function SupportEmployeeDashboard() {
         (payload) => {
           // Listen to all Solman ticket changes and refresh (fetchTickets will filter by assignment)
           if (isSubscribed && !isFetchingRef.current) {
-            console.log("Solman ticket updated (real-time):", payload);
+          console.log("Solman ticket updated (real-time):", payload);
             // Debounce: wait a bit before fetching
             setTimeout(() => {
               if (isSubscribed) {
-                fetchTickets();
+          fetchTickets();
               }
             }, 1000);
           }
@@ -482,9 +482,11 @@ export default function SupportEmployeeDashboard() {
     // Listen for new messages on tickets assigned to this user
     console.log("Setting up conversations subscription for user:", user.user_id);
     
-    const conversationsSubscription = supabase
-      .channel(`ticket-conversations-${user.user_id}-${Date.now()}`)
-      .on(
+    let conversationsSubscription;
+    try {
+      conversationsSubscription = supabase
+        .channel(`ticket-conversations-${user.user_id}-${Date.now()}`)
+        .on(
         "postgres_changes",
         {
           event: "INSERT",
@@ -634,32 +636,54 @@ export default function SupportEmployeeDashboard() {
         }
       )
       .subscribe((status, err) => {
-        console.log("🔔 Conversations subscription status:", status, err);
+        const errorMessage = err?.message || err?.toString() || err || "Unknown error";
+        console.log("🔔 Conversations subscription status:", status, err ? errorMessage : "No error");
+        
         if (status === "SUBSCRIBED") {
           console.log("✅ Successfully subscribed to ticket_conversations real-time updates");
           console.log("📋 Channel name:", `ticket-conversations-${user.user_id}-${Date.now()}`);
           console.log("🧪 To test: Send a message from another window and check console logs");
         } else if (status === "CHANNEL_ERROR") {
-          console.error("❌ Error subscribing to ticket_conversations:", err);
+          console.error("❌ Error subscribing to ticket_conversations:", errorMessage);
+          if (err) {
+            console.error("Error details:", err);
+          }
           console.error("💡 Troubleshooting steps:");
           console.error("   1. Run the migration: 011_enable_realtime_conversations.sql");
           console.error("   2. Check Supabase Dashboard > Database > Replication");
           console.error("   3. Verify ticket_conversations table is enabled for real-time");
+          console.error("   4. Check Supabase project settings > API > Realtime is enabled");
         } else if (status === "TIMED_OUT") {
           console.error("⏱️ Subscription timed out - check network connection");
+          console.error("   This might indicate a network issue or Supabase Realtime is unavailable");
         } else if (status === "CLOSED") {
           console.warn("⚠️ Subscription closed");
+          if (err) {
+            console.warn("Close reason:", errorMessage);
+          }
         } else {
           console.warn("⚠️ Unknown subscription status:", status);
+          if (err) {
+            console.warn("Additional info:", errorMessage);
+          }
         }
       });
+    } catch (subscriptionError) {
+      console.error("❌ Failed to create conversations subscription:", subscriptionError);
+      console.error("This might indicate a Supabase client configuration issue");
+      conversationsSubscription = null;
+    }
 
     return () => {
       isSubscribed = false;
       clearInterval(interval);
-      ticketDetailsSubscription.unsubscribe();
-      solmanSubscription.unsubscribe();
-      conversationsSubscription.unsubscribe();
+      try {
+        ticketDetailsSubscription?.unsubscribe();
+        solmanSubscription?.unsubscribe();
+        conversationsSubscription?.unsubscribe();
+      } catch (cleanupError) {
+        console.warn("Error cleaning up subscriptions:", cleanupError);
+      }
     };
   }, [mounted, user, fetchTickets]); // Keep fetchTickets but use flag to prevent re-execution
 
@@ -1037,20 +1061,20 @@ export default function SupportEmployeeDashboard() {
       : "N/A";
     const slaDeadline = slaDeadlines[ticket.id];
 
-    return (
+  return (
       <div className="flex h-full flex-col gap-4 overflow-hidden">
         {/* Ticket Details Section - 50% */}
         <div className="flex flex-col flex-[0.5] min-h-0 overflow-hidden">
           <div className="border-b border-border pb-4 space-y-3 shrink-0">
             <div className="flex items-center justify-between gap-4">
-              <div>
+            <div>
                 <p className="text-xs uppercase tracking-wider text-muted-foreground">
                   Ticket {ticket.requesttypes_label || "GLPI"}
                 </p>
                 <h2 className="text-xl font-semibold text-foreground line-clamp-2">
                   {ticket.name || ticket.title}
                 </h2>
-              </div>
+            </div>
               <div className="flex items-center gap-2 text-xs">
                 <Badge
                   variant="outline"
@@ -1066,8 +1090,8 @@ export default function SupportEmployeeDashboard() {
                   <Activity className="w-3 h-3" />
                   {ticket.requesttypes_label || "Source"}
                 </Badge>
-              </div>
             </div>
+          </div>
             <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
               <span className="inline-flex items-center gap-1">
                 <CircleDot className="w-3 h-3" />
@@ -1087,8 +1111,8 @@ export default function SupportEmployeeDashboard() {
                   SLA Deadline: {formatDate(slaDeadline)}
                 </span>
               )}
-            </div>
-          </div>
+        </div>
+      </div>
 
           <div className="space-y-4 flex-1 overflow-y-auto min-h-0">
             {/* SLA Deadline Section - Prominent Display */}
@@ -1102,9 +1126,9 @@ export default function SupportEmployeeDashboard() {
                     <Clock className="w-4 h-4 text-primary" />
                     <p className="text-sm font-semibold text-primary">
                       {formatDate(slaDeadline)}
-                    </p>
-                  </div>
-                </div>
+                </p>
+              </div>
+            </div>
               </section>
             )}
 
@@ -1130,8 +1154,8 @@ export default function SupportEmployeeDashboard() {
                   "Unknown"}
               </p>
             </section>
-          </div>
-        </div>
+              </div>
+            </div>
 
         {/* Conversation Section - 50% */}
         <div className="border-t border-border pt-3 flex flex-col flex-[0.5] min-h-0 overflow-hidden">
@@ -1172,8 +1196,8 @@ export default function SupportEmployeeDashboard() {
                   )}
                 </Button>
               )}
+              </div>
             </div>
-          </div>
 
           {/* Chat Container */}
           <div className="flex-1 flex flex-col border border-border rounded-lg bg-card overflow-hidden min-h-0 relative">
@@ -1188,8 +1212,8 @@ export default function SupportEmployeeDashboard() {
                       <h4 className="text-xs font-semibold text-foreground">
                         Suggested Actions
                       </h4>
-                    </div>
-                  </div>
+              </div>
+            </div>
                   <div className="space-y-1.5">
                     {suggestedActions[ticket.id].map((action, idx) => (
                       <div
@@ -1231,9 +1255,9 @@ export default function SupportEmployeeDashboard() {
                         >
                           <X className="w-3 h-3" />
                         </button>
-                      </div>
+              </div>
                     ))}
-                  </div>
+            </div>
                 </div>
               )}
             {/* Messages Area - Add padding top if suggested actions exist */}
@@ -1316,9 +1340,9 @@ export default function SupportEmployeeDashboard() {
                           >
                             <p className="text-sm whitespace-pre-wrap leading-relaxed">
                               {msg.message}
-                            </p>
-                          </div>
-                        </div>
+                </p>
+              </div>
+            </div>
                         {isTeam && (
                           <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
                             <User className="w-4 h-4 text-primary" />
@@ -1343,7 +1367,7 @@ export default function SupportEmployeeDashboard() {
                   </div>
                 </div>
               )}
-            </div>
+        </div>
 
             {/* Message Input Bar */}
             <div className="border-t border-border bg-background p-2 shrink-0">
@@ -1356,10 +1380,10 @@ export default function SupportEmployeeDashboard() {
                 </div>
               ) : (
                 <div className="flex gap-2 items-center">
-                  <input
+                <input
                     key={`input-${ticketId}`}
                     ref={inputRefCallback}
-                    type="text"
+                  type="text"
                     placeholder="Type a message..."
                     value={newMessage}
                     onChange={(e) => {
@@ -1414,7 +1438,7 @@ export default function SupportEmployeeDashboard() {
                       </>
                     )}
                   </Button>
-                </div>
+              </div>
               )}
             </div>
           </div>
@@ -1499,6 +1523,25 @@ export default function SupportEmployeeDashboard() {
             ...prev,
             [ticketId]: updated,
           };
+        });
+
+        // Send notifications to ticket raiser (team member sent message)
+        // This runs asynchronously, don't wait for it
+        fetch("/api/conversations/notify", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            ticket_id: ticketId,
+            ticket_type: ticketType,
+            sender_type: "team",
+            sender_name: user.full_name || user.email,
+            message: messageContent,
+          }),
+        }).catch((error) => {
+          console.error("Error sending conversation notifications:", error);
+          // Don't show error to user - notification failure shouldn't block message sending
         });
       }
     } catch (error) {
@@ -2009,9 +2052,9 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                   Refresh
                 </Button>
                 {user?.user_id && <NotificationBell userId={user.user_id} />}
-              </div>
             </div>
           </div>
+        </div>
 
           <div
             className="flex-1 min-h-0 overflow-hidden grid gap-0"
@@ -2033,15 +2076,15 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                   </span>
                 </div>
                 <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3 min-h-0">
-                  {loading ? (
+          {loading ? (
                     <div className="flex h-full items-center justify-center">
                       <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
-                    </div>
-                  ) : filteredTickets.length === 0 ? (
+            </div>
+          ) : filteredTickets.length === 0 ? (
                     <div className="flex h-full flex-col items-center justify-center text-center text-sm text-muted-foreground space-y-2">
                       <Ticket className="w-10 h-10 text-muted-foreground" />
                       <p>
-                        {myTickets.length === 0
+                {myTickets.length === 0
                           ? "No tickets assigned yet."
                           : "No tickets match the current filters."}
                       </p>
@@ -2057,27 +2100,27 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                       >
                         Clear Filters
                       </Button>
-                    </div>
-                  ) : (
+            </div>
+          ) : (
                     filteredTickets.map((ticket, index) => {
                       const StatusIcon = getStatusIcon(ticket.status_id);
                       const SourceIcon = getSourceIcon(ticket.requesttypes_id);
                       const priorityId = ticket.priority_id || 3;
 
                       return (
-                        <motion.div
-                          key={ticket.id}
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
+                <motion.div
+                  key={ticket.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: index * 0.02 }}
                           className="border border-border rounded-2xl p-4 space-y-2 bg-card hover:shadow-lg cursor-pointer"
-                          onClick={() => handleTicketClick(ticket)}
-                        >
+                  onClick={() => handleTicketClick(ticket)}
+                >
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <div className="flex items-center gap-2">
                               <h3 className="text-sm font-semibold text-foreground">
                                 #{ticket.id}
-                              </h3>
+                        </h3>
                               <p className="text-sm text-muted-foreground line-clamp-1">
                                 {ticket.name || "Untitled Ticket"}
                               </p>
@@ -2092,7 +2135,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                               className={getStatusColor(ticket.status_id)}
                             >
                               <StatusIcon className="w-3 h-3" />
-                              {ticket.status_label || "Unknown"}
+                          {ticket.status_label || "Unknown"}
                             </Badge>
                             <Badge
                               variant="outline"
@@ -2104,7 +2147,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                             <span className="flex items-center gap-1">
                               <SourceIcon className="w-3 h-3" />
                               {getSourceLabel(ticket.requesttypes_id)}
-                            </span>
+                        </span>
                             <span className="flex items-center gap-1">
                               <Calendar className="w-3 h-3" />
                               {new Date(ticket.created_at).toLocaleDateString(
@@ -2115,7 +2158,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                                   year: "numeric",
                                 }
                               )}
-                            </span>
+                        </span>
                             {ticket.users && (
                               <span className="flex items-center gap-1">
                                 <User className="w-3 h-3" />
@@ -2124,7 +2167,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                                   "Unknown"}
                               </span>
                             )}
-                          </div>
+                      </div>
                           <p className="text-sm text-muted-foreground line-clamp-2">
                             {ticket.content || "No description available"}
                           </p>
@@ -2260,16 +2303,16 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                 <div className="px-5 pb-4">
                   {trendMode === "activity" && (
                     <div className="text-xs text-muted-foreground flex gap-6">
-                      <span>
+                        <span>
                         Total this week:{" "}
                         <strong className="text-foreground">
                           {stats.total}
                         </strong>
-                      </span>
-                      <span>
+                        </span>
+                          <span>
                         New:{" "}
                         <strong className="text-chart-1">{stats.new}</strong>
-                      </span>
+                          </span>
                       <span>
                         Solved:{" "}
                         <strong className="text-chart-5">{stats.solved}</strong>
@@ -2287,11 +2330,11 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                           <strong className="text-foreground">
                             {entry.value}
                           </strong>
-                        </div>
+                      </div>
                       ))}
                     </div>
                   )}
-                </div>
+                  </div>
               </section>
             </div>
 
@@ -2347,8 +2390,8 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                 )}
               </div>
             </section>
-          </div>
         </div>
+      </div>
 
       {/* Full Screen Conversation Modal */}
       <AnimatePresence>
@@ -2614,7 +2657,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                           </>
                         )}
                       </Button>
-                    </div>
+    </div>
                   </div>
                 </motion.div>
               </motion.div>
