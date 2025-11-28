@@ -1,8 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { X, CheckCircle, AlertCircle, FileText } from "lucide-react";
+import { useState, useEffect } from "react";
+import { CheckCircle, AlertCircle, FileText } from "lucide-react";
 import { getUser } from "@/lib/auth";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 /**
  * ResolutionFormModal Component
@@ -24,12 +34,20 @@ export default function ResolutionFormModal({
   onSuccess,
   onCreateKB,
   ticketSource = "GLPI",
+  initialResolutionNotes = "",
 }) {
   const currentUser = getUser();
-  const [resolutionNotes, setResolutionNotes] = useState("");
+  const [resolutionNotes, setResolutionNotes] = useState(initialResolutionNotes);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [createKB, setCreateKB] = useState(false);
+
+  // Update resolution notes when initialResolutionNotes changes (when modal opens with AI summary)
+  useEffect(() => {
+    if (isOpen && initialResolutionNotes) {
+      setResolutionNotes(initialResolutionNotes);
+    }
+  }, [isOpen, initialResolutionNotes]);
 
   // Reset form when modal closes
   const handleClose = () => {
@@ -151,14 +169,10 @@ export default function ResolutionFormModal({
         resolved_at: new Date().toISOString(),
       };
 
-      // If user wants to create KB article, call onCreateKB callback
-      if (createKB && onCreateKB) {
-        onCreateKB(updatedTicket, resolutionNotes.trim());
-      }
-
-      // Call onSuccess callback
+      // Call onSuccess callback with createKB flag
+      // onSuccess should handle opening KB modal if createKB is true
       if (onSuccess) {
-        onSuccess(updatedTicket);
+        onSuccess(updatedTicket, createKB, resolutionNotes.trim());
       }
 
       handleClose();
@@ -170,67 +184,65 @@ export default function ResolutionFormModal({
     }
   };
 
-  if (!isOpen || !ticket) return null;
+  if (!ticket) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-transparent p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
         {/* Header */}
-        <div className="bg-gradient-to-r from-green-600 to-emerald-600 text-white p-6 flex items-center justify-between">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border">
           <div className="flex items-center gap-3">
-            <CheckCircle className="w-6 h-6" />
-            <div>
-              <h2 className="text-2xl font-bold">Resolve Ticket</h2>
-              <p className="text-green-100 text-sm mt-1">
+            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+              <CheckCircle className="w-5 h-5 text-primary" />
+            </div>
+            <div className="flex-1">
+              <DialogTitle className="text-2xl font-bold text-foreground">
+                Resolve Ticket
+              </DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground mt-1">
                 Ticket #{ticket.id}: {ticket.name?.substring(0, 50)}
                 {ticket.name?.length > 50 ? "..." : ""}
-              </p>
+              </DialogDescription>
             </div>
           </div>
-          <button
-            onClick={handleClose}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-          >
-            <X className="w-6 h-6" />
-          </button>
-        </div>
+        </DialogHeader>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6">
-          {error && (
-            <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="text-red-800 font-medium">Error</p>
-                <p className="text-red-600 text-sm">{error}</p>
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
+          <div className="px-6 pt-6 pb-4 space-y-6">
+            {error && (
+              <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-destructive font-medium">Error</p>
+                  <p className="text-destructive/80 text-sm">{error}</p>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <div className="space-y-6">
             {/* Resolution Notes */}
-            <div>
+            <div className="space-y-2">
               <label
                 htmlFor="resolution_notes"
-                className="block text-sm font-semibold text-gray-700 mb-2"
+                className="block text-sm font-semibold text-foreground"
               >
-                Resolution Notes <span className="text-red-500">*</span>
+                Resolution Notes <span className="text-destructive">*</span>
               </label>
-              <p className="text-xs text-gray-500 mb-2">
+              <p className="text-xs text-muted-foreground">
                 Describe how you resolved this ticket. Include steps taken,
                 solution applied, and any relevant details.
               </p>
-              <textarea
+              <Textarea
                 id="resolution_notes"
                 value={resolutionNotes}
                 onChange={(e) => setResolutionNotes(e.target.value)}
                 rows={8}
                 required
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 resize-none text-black"
+                className="resize-none min-h-[200px]"
                 placeholder="Example:&#10;1. Identified the issue as a network connectivity problem&#10;2. Reset the network adapter&#10;3. Verified connectivity was restored&#10;4. Confirmed with user that issue is resolved"
               />
               {!resolutionNotes.trim() && (
-                <p className="text-xs text-red-500 mt-1">
+                <p className="text-xs text-destructive mt-1">
                   This field is required
                 </p>
               )}
@@ -238,25 +250,25 @@ export default function ResolutionFormModal({
 
             {/* Create KB Article Option */}
             {onCreateKB && (
-              <div className="flex items-start gap-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
+              <div className="flex items-start gap-3 p-4 bg-muted/50 rounded-lg border border-border">
                 <input
                   type="checkbox"
                   id="create_kb"
                   checked={createKB}
                   onChange={(e) => setCreateKB(e.target.checked)}
-                  className="mt-1 w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                  className="mt-1 w-4 h-4 text-primary border-input rounded focus:ring-2 focus:ring-ring focus:ring-offset-2 cursor-pointer"
                 />
                 <label
                   htmlFor="create_kb"
-                  className="flex-1 text-sm text-gray-700 cursor-pointer"
+                  className="flex-1 text-sm text-foreground cursor-pointer"
                 >
                   <div className="flex items-center gap-2 mb-1">
-                    <FileText className="w-4 h-4 text-blue-600" />
+                    <FileText className="w-4 h-4 text-primary" />
                     <span className="font-medium">
                       Create Knowledge Base Article
                     </span>
                   </div>
-                  <p className="text-xs text-gray-600">
+                  <p className="text-xs text-muted-foreground">
                     Create a knowledge base article from this resolution to help
                     with similar issues in the future.
                   </p>
@@ -264,44 +276,45 @@ export default function ResolutionFormModal({
               </div>
             )}
           </div>
-        </form>
 
-        {/* Footer */}
-        <div className="border-t border-gray-200 p-6 bg-gray-50 flex items-center justify-between">
-          <p className="text-sm text-gray-600">
-            <AlertCircle className="w-4 h-4 inline mr-1" />
-            This will mark the ticket as Solved
-          </p>
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={handleClose}
-              disabled={submitting}
-              className="px-4 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              onClick={handleSubmit}
-              disabled={!resolutionNotes.trim() || submitting}
-              className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2 font-medium"
-            >
-              {submitting ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  Resolving...
-                </>
-              ) : (
-                <>
-                  <CheckCircle className="w-4 h-4" />
-                  Resolve Ticket
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+          {/* Footer */}
+          <DialogFooter className="px-6 py-4 border-t border-border bg-muted/30">
+            <div className="flex items-center justify-between w-full">
+              <p className="text-sm text-muted-foreground flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" />
+                This will mark the ticket as Solved
+              </p>
+              <div className="flex gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleClose}
+                  disabled={submitting}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  onClick={handleSubmit}
+                  disabled={!resolutionNotes.trim() || submitting}
+                >
+                  {submitting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
+                      Resolving...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="w-4 h-4" />
+                      Resolve Ticket
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
