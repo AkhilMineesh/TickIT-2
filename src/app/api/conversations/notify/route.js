@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { fast2smsService } from "@/services/fast2sms.service";
 import { emailService } from "@/services/email-pipeline.service";
+// Note: SMS is only used for ticket resolution, not for conversation messages
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -174,42 +174,12 @@ export async function POST(request) {
       }
     }
 
-    // Truncate message for SMS (keep it short)
-    const smsMessageMaxLength = 150;
-    const truncatedMessage =
-      message.length > smsMessageMaxLength
-        ? message.substring(0, smsMessageMaxLength - 3) + "..."
-        : message;
-
     const results = {
-      sms: { sent: false, error: null },
       email: { sent: false, error: null },
     };
 
-    // Send SMS if phone number is available
-    if (recipientPhone) {
-      try {
-        const smsText = `${sender_name} replied to your ticket "${ticketTitle}": ${truncatedMessage}`;
-        const smsResult = await fast2smsService.sendSMS(recipientPhone, smsText, {
-          route: "q", // Quick transactional route
-        });
-
-        if (smsResult.success) {
-          results.sms = { sent: true };
-          console.log(
-            `📱 SMS notification sent to ${recipientName} (${recipientPhone}) for ticket ${ticket_id}`
-          );
-        } else {
-          results.sms = { sent: false, error: smsResult.error };
-          console.error(`❌ SMS notification failed:`, smsResult.error);
-        }
-      } catch (smsError) {
-        results.sms = { sent: false, error: smsError.message };
-        console.error(`❌ Error sending SMS notification:`, smsError);
-      }
-    } else {
-      results.sms = { sent: false, error: "No phone number available" };
-    }
+    // SMS notifications are no longer sent for conversation messages
+    // SMS is only sent when tickets are resolved (handled in update-status API)
 
     // Send email if email is available and Gmail OAuth is configured
     if (recipientEmail) {
@@ -276,19 +246,16 @@ TickIT Support Team`;
       results.email = { sent: false, error: "No email address available" };
     }
 
-    // Consider notification successful if at least SMS or email was sent
-    // (or if recipient info wasn't available)
+    // Consider notification successful if email was sent (or if recipient info wasn't available)
     const notificationSuccess = 
-      results.sms.sent || 
       results.email.sent ||
-      (!recipientPhone && !recipientEmail); // No recipient info = not an error
+      !recipientEmail; // No recipient info = not an error
 
     return NextResponse.json({
       success: notificationSuccess,
       recipient: {
         name: recipientName,
         email: recipientEmail,
-        phone: recipientPhone,
       },
       results,
       message: notificationSuccess

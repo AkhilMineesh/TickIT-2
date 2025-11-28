@@ -285,6 +285,7 @@ export default function EnhancedTicketDetail({
               conv.sender_type === "requester" ? "user" : conv.sender_type, // Map 'requester' to 'user' for UI
             senderName: conv.sender_name || "Unknown",
             senderId: conv.sender_id,
+            sender_email: conv.sender_email, // Include email for user comparison
             timestamp: conv.created_at,
             messageType: conv.message_type,
             isEdited: conv.is_edited,
@@ -409,131 +410,181 @@ export default function EnhancedTicketDetail({
     const ticketType = ticket._is_solman ? "sap" : "glpi";
     const channelName = `ticket_conversations_${ticketId}_${ticketType}`;
 
-    const channel = supabase
-      .channel(channelName)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "ticket_conversations",
-          filter: `ticket_id=eq.${ticketId} AND ticket_type=eq.${ticketType}`,
-        },
-        (payload) => {
-          const newConv = payload.new;
+    console.log("Setting up conversations subscription in EnhancedTicketDetail:", {
+      ticketId,
+      ticketType,
+      channelName,
+    });
 
-          console.log(
-            "New conversation message received (real-time) in EnhancedTicketDetail:",
-            {
-              ticketId,
-              senderType: newConv.sender_type,
-              messagePreview: newConv.message?.substring(0, 50),
-            }
-          );
+    let channel;
+    try {
+      channel = supabase
+        .channel(channelName)
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "ticket_conversations",
+            filter: `ticket_id=eq.${ticketId} AND ticket_type=eq.${ticketType}`,
+          },
+          (payload) => {
+            console.log("📨 Raw INSERT event received in EnhancedTicketDetail:", payload);
 
-          // Only add if it's not already in conversations (avoid duplicates)
-          setConversations((prev) => {
-            // Check for duplicates by ID first (most reliable)
-            const existsById = prev.some((c) => c.id === newConv.id);
-            if (existsById) {
-              console.log("Duplicate message detected by ID, skipping");
-              return prev;
+            const newConv = payload.new;
+            if (!newConv) {
+              console.error("❌ No message data in payload");
+              return;
             }
 
-            // Also check for duplicates by content and sender within a short time window
-            // This prevents duplicate messages that might have been inserted twice
-            const timeWindow = 5000; // 5 seconds
-            const existsByContent = prev.some((c) => {
-              const timeDiff = Math.abs(
-                new Date(c.timestamp).getTime() -
-                  new Date(newConv.created_at).getTime()
-              );
-              return (
-                c.message === newConv.message &&
-                c.senderId === newConv.sender_id &&
-                timeDiff < timeWindow
-              );
-            });
-
-            if (existsByContent) {
-              console.log("Duplicate message detected by content, skipping");
-              return prev;
-            }
-
-            console.log("Adding new message to conversations");
-            return [
-              ...prev,
+            console.log(
+              "New conversation message received (real-time) in EnhancedTicketDetail:",
               {
-                id: newConv.id,
-                message: newConv.message,
-                senderType:
-                  newConv.sender_type === "requester"
-                    ? "user"
-                    : newConv.sender_type,
-                senderName: newConv.sender_name || "Unknown",
+                ticketId,
+                ticketType: newConv.ticket_type,
+                senderType: newConv.sender_type,
                 senderId: newConv.sender_id,
-                timestamp: newConv.created_at,
-                messageType: newConv.message_type,
-                isEdited: newConv.is_edited,
-                editedAt: newConv.edited_at,
-              },
-            ];
-          });
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "ticket_conversations",
-          filter: `ticket_id=eq.${ticketId} AND ticket_type=eq.${ticketType}`,
-        },
-        (payload) => {
-          const updatedConv = payload.new;
-
-          console.log(
-            "Conversation message updated (real-time) in EnhancedTicketDetail:",
-            {
-              messageId: updatedConv.id,
-            }
-          );
-
-          // Update the specific message in conversations
-          setConversations((prev) => {
-            const updated = prev.map((c) => {
-              if (c.id === updatedConv.id) {
-                return {
-                  ...c,
-                  message: updatedConv.message,
-                  messageType: updatedConv.message_type,
-                  isEdited: updatedConv.is_edited,
-                  editedAt: updatedConv.edited_at,
-                };
+                messagePreview: newConv.message?.substring(0, 50),
               }
-              return c;
+            );
+
+            // Only add if it's not already in conversations (avoid duplicates)
+            setConversations((prev) => {
+              // Check for duplicates by ID first (most reliable)
+              const existsById = prev.some((c) => c.id === newConv.id);
+              if (existsById) {
+                console.log("Duplicate message detected by ID, skipping");
+                return prev;
+              }
+
+              // Also check for duplicates by content and sender within a short time window
+              // This prevents duplicate messages that might have been inserted twice
+              const timeWindow = 5000; // 5 seconds
+              const existsByContent = prev.some((c) => {
+                const timeDiff = Math.abs(
+                  new Date(c.timestamp).getTime() -
+                    new Date(newConv.created_at).getTime()
+                );
+                return (
+                  c.message === newConv.message &&
+                  c.senderId === newConv.sender_id &&
+                  timeDiff < timeWindow
+                );
+              });
+
+              if (existsByContent) {
+                console.log("Duplicate message detected by content, skipping");
+                return prev;
+              }
+
+              console.log("Adding new message to conversations");
+              return [
+                ...prev,
+                {
+                  id: newConv.id,
+                  message: newConv.message,
+                  senderType:
+                    newConv.sender_type === "requester"
+                      ? "user"
+                      : newConv.sender_type,
+                  senderName: newConv.sender_name || "Unknown",
+                  senderId: newConv.sender_id,
+                  sender_email: newConv.sender_email, // Add sender email for better identification
+                  timestamp: newConv.created_at,
+                  messageType: newConv.message_type,
+                  isEdited: newConv.is_edited,
+                  editedAt: newConv.edited_at,
+                },
+              ];
             });
-            return updated;
-          });
-        }
-      )
-      .subscribe((status) => {
-        console.log(
-          "Conversations subscription status in EnhancedTicketDetail:",
-          status
-        );
-        if (status === "SUBSCRIBED") {
-          console.log(
-            "✅ Successfully subscribed to ticket_conversations real-time updates"
-          );
-        } else if (status === "CHANNEL_ERROR") {
-          console.error("❌ Error subscribing to ticket_conversations");
-        }
-      });
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "ticket_conversations",
+            filter: `ticket_id=eq.${ticketId} AND ticket_type=eq.${ticketType}`,
+          },
+          (payload) => {
+            console.log("📝 Raw UPDATE event received in EnhancedTicketDetail:", payload);
+
+            const updatedConv = payload.new;
+            if (!updatedConv) {
+              console.error("❌ No message data in update payload");
+              return;
+            }
+
+            console.log(
+              "Conversation message updated (real-time) in EnhancedTicketDetail:",
+              {
+                messageId: updatedConv.id,
+                ticketId: updatedConv.ticket_id,
+              }
+            );
+
+            // Update the specific message in conversations
+            setConversations((prev) => {
+              const updated = prev.map((c) => {
+                if (c.id === updatedConv.id) {
+                  return {
+                    ...c,
+                    message: updatedConv.message,
+                    messageType: updatedConv.message_type,
+                    isEdited: updatedConv.is_edited,
+                    editedAt: updatedConv.edited_at,
+                  };
+                }
+                return c;
+              });
+              return updated;
+            });
+          }
+        )
+        .subscribe((status, err) => {
+          const errorMessage = err?.message || err?.toString() || err || "Unknown error";
+          console.log("🔔 Conversations subscription status in EnhancedTicketDetail:", status, err ? errorMessage : "No error");
+
+          if (status === "SUBSCRIBED") {
+            console.log("✅ Successfully subscribed to ticket_conversations real-time updates");
+            console.log("📋 Channel name:", channelName);
+            console.log("🎫 Ticket ID:", ticketId, "Type:", ticketType);
+            console.log("🧪 To test: Send a message from another window and check console logs");
+          } else if (status === "CHANNEL_ERROR") {
+            console.error("❌ Error subscribing to ticket_conversations:", errorMessage);
+            if (err) {
+              console.error("Error details:", err);
+            }
+            console.error("💡 Troubleshooting steps:");
+            console.error("   1. Run the migration: 011_enable_realtime_conversations.sql");
+            console.error("   2. Check Supabase Dashboard > Database > Replication");
+            console.error("   3. Verify ticket_conversations table is enabled for real-time");
+            console.error("   4. Check Supabase project settings > API > Realtime is enabled");
+          } else if (status === "TIMED_OUT") {
+            console.error("⏱️ Subscription timed out - check network connection");
+            console.error("   This might indicate a network issue or Supabase Realtime is unavailable");
+          } else if (status === "CLOSED") {
+            console.warn("⚠️ Subscription closed");
+            if (err) {
+              console.warn("Close reason:", errorMessage);
+            }
+          } else {
+            console.warn("⚠️ Unknown subscription status:", status);
+            if (err) {
+              console.warn("Additional info:", errorMessage);
+            }
+          }
+        });
+    } catch (subscriptionError) {
+      console.error("❌ Error setting up conversations subscription:", subscriptionError);
+    }
 
     return () => {
       console.log("Cleaning up conversation subscription");
-      supabase.removeChannel(channel);
+      if (channel) {
+        supabase.removeChannel(channel);
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticket?.id]); // Only depend on ticket ID to initialize once per ticket
@@ -1324,7 +1375,24 @@ export default function EnhancedTicketDetail({
                       {conversations && conversations.length > 0 ? (
                         <div className="space-y-4">
                           {conversations.map((msg, idx) => {
-                            const isTeam = msg.senderType === "team";
+                            // Check if message is from current user (for alignment)
+                            // Messages from current user align right, all others align left
+                            // Compare by user_id (string) or email
+                            const currentUser = user || getUser();
+                            const currentUserIdStr = currentUser?.user_id ? String(currentUser.user_id) : null;
+                            const currentUserEmail = currentUser?.email?.toLowerCase() || null;
+                            
+                            const msgSenderIdStr = msg.senderId ? String(msg.senderId) : null;
+                            const msgSenderEmail = msg.sender_email?.toLowerCase() || null;
+                            
+                            const isFromCurrentUser = 
+                              (currentUserIdStr && msgSenderIdStr && currentUserIdStr === msgSenderIdStr) ||
+                              (currentUserEmail && msgSenderEmail && currentUserEmail === msgSenderEmail);
+                            
+                            // Only messages from current user should align right
+                            // Support team messages align left for ticket raiser, ticket raiser messages align left for support team
+                            const isCurrentUserMessage = isFromCurrentUser;
+                            const isTeam = msg.senderType === "team"; // Keep for styling purposes
                             const showDateSeparator =
                               idx === 0 ||
                               new Date(msg.timestamp).toDateString() !==
@@ -1356,22 +1424,22 @@ export default function EnhancedTicketDetail({
                                 {/* Message Bubble */}
                                 <div
                                   className={`flex gap-3 ${
-                                    isTeam ? "justify-end" : "justify-start"
+                                    isCurrentUserMessage ? "justify-end" : "justify-start"
                                   }`}
                                 >
-                                  {!isTeam && (
+                                  {!isCurrentUserMessage && (
                                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                                       <User className="w-4 h-4 text-primary" />
                                     </div>
                                   )}
                                   <div
                                     className={`flex flex-col max-w-[70%] ${
-                                      isTeam ? "items-end" : "items-start"
+                                      isCurrentUserMessage ? "items-end" : "items-start"
                                     }`}
                                   >
                                     <div
                                       className={`flex items-center gap-2 mb-1 px-1 ${
-                                        isTeam ? "flex-row-reverse" : ""
+                                        isCurrentUserMessage ? "flex-row-reverse" : ""
                                       }`}
                                     >
                                       <span className="text-xs font-medium text-foreground">
@@ -1391,7 +1459,7 @@ export default function EnhancedTicketDetail({
                                     </div>
                                     <div
                                       className={`rounded-2xl px-4 py-2.5 shadow-sm ${
-                                        isTeam
+                                        isCurrentUserMessage
                                           ? "bg-primary text-primary-foreground rounded-tr-sm"
                                           : "bg-background text-foreground border border-border rounded-tl-sm"
                                       }`}
@@ -1401,7 +1469,7 @@ export default function EnhancedTicketDetail({
                                       </p>
                                     </div>
                                   </div>
-                                  {isTeam && (
+                                  {isCurrentUserMessage && (
                                     <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
                                       <User className="w-4 h-4 text-primary" />
                                     </div>
