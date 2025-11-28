@@ -1,10 +1,13 @@
 "use client";
+import { InfiniteMovingCards } from "@/components/ui/infinite-moving-cards";
 import { motion, AnimatePresence } from "framer-motion";
+import Image from "next/image";
 import { useEffect, useState, useRef } from "react";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import TextAnimate from "@/components/ui/text-animate";
 import { Lock, Ticket, ShieldCheck, CheckCircle, FileText, FileEdit, FolderOpen, RefreshCw, Flag, Zap, Bot, BarChart3, Shield, ArrowRight } from "lucide-react";
 import { LayoutTextFlip } from "@/components/ui/layout-text-flip";
+import tickitDashboard from "../../tickit-dashboard.png";
 function Splash({ onFinish }) {
   useEffect(() => {
     const t = setTimeout(() => onFinish(), 1600);
@@ -287,7 +290,7 @@ function TicketFlow() {
             <div
               key={`step-${step.label}`}
               className="flex flex-col items-center group relative z-10 cursor-pointer"
-              onClick={() => setSelectedStep(idx)}
+              onClick={() => setSelectedStep(selectedStep === idx ? null : idx)}
             >
               {/* Step pulses only when ticket passes the position */}
               <motion.div
@@ -564,8 +567,8 @@ export default function LandingPage() {
             {[
               { name: "Company", link: "#about" },
               { name: "Services", link: "#tickit-capabilities" },
-              { name: "FAQ", link: "#faq" },
               { name: "Testimonials", link: "#testimonials" },
+              { name: "FAQ", link: "#faq" },
             ].map((item, i) => (
               <button
                 key={i}
@@ -1117,11 +1120,19 @@ export default function LandingPage() {
 
           {/* RIGHT VISUAL / IMAGE SLOT */}
           <div className="flex justify-center">
-            <img
-              src="tickit-dashboard.png"
-              alt="TickIT Dashboard"
-              className="rounded-3xl shadow-xl border border-blue-100 w-[90%] hover:-translate-y-2 transition-all duration-500"
-            />
+            <div
+              className="relative w-full max-w-3xl rounded-3xl overflow-hidden shadow-xl border border-blue-100"
+              style={{ aspectRatio: "1024/468" }}
+            >
+              <Image
+                src={tickitDashboard}
+                alt="TickIT Dashboard"
+                fill
+                className="absolute inset-0 w-full h-full object-cover hover:-translate-y-1 transition-transform duration-300"
+                sizes="(min-width: 1024px) 1024px, 100vw"
+                priority={false}
+              />
+            </div>
           </div>
         </div>
       </section>
