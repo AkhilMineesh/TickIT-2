@@ -300,6 +300,7 @@ export default function EnhancedTicketDetail({
             ticket.content_text ||
             ticket.body;
           const requesterName =
+            ticket.users?.username ||
             ticket.users?.full_name ||
             ticket.users?.email?.split("@")[0] ||
             ticket._users_requester_label ||
@@ -795,8 +796,9 @@ export default function EnhancedTicketDetail({
   const ticketPriority = priority || priority_label || "Medium";
   const ticketCreatedAt = created_at || date;
   const ticketUpdatedAt = updated_at;
+  // Use username if available, otherwise fall back to full_name, email, or requester
   const ticketRequester =
-    requester || users?.full_name || users?.email || "Unknown";
+    users?.username || users?.full_name || users?.email || requester || "Unknown";
 
   const statusBadge = getStatusBadgeClass(ticketStatus);
   const priorityBadge = getPriorityBadgeClass(priority || 3);
@@ -1462,7 +1464,7 @@ export default function EnhancedTicketDetail({
                     <span className="w-1 h-5 bg-primary rounded"></span>
                     Conversation
                   </h3>
-                  <div className="bg-card border rounded-lg flex flex-col overflow-hidden min-h-[500px] max-h-[600px]">
+                  <div className="bg-card border border-border rounded-lg shadow-sm flex flex-col overflow-hidden min-h-[500px] max-h-[600px]">
                     {/* Messages Area */}
                     <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-muted/30 min-h-0">
                       {conversations && conversations.length > 0 ? (
@@ -1501,7 +1503,7 @@ export default function EnhancedTicketDetail({
                                 {/* Date Separator */}
                                 {showDateSeparator && (
                                   <div className="flex items-center justify-center my-4">
-                                    <div className="text-xs text-muted-foreground bg-background px-3 py-1 rounded-full border border-border">
+                                    <div className="text-xs text-muted-foreground bg-card px-3 py-1 rounded-full border border-border shadow-sm">
                                       {new Date(
                                         msg.timestamp
                                       ).toLocaleDateString("en-US", {
@@ -1520,8 +1522,8 @@ export default function EnhancedTicketDetail({
                                     }`}
                                 >
                                   {!isCurrentUserMessage && (
-                                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                                      <User className="w-4 h-4 text-primary" />
+                                    <div className="w-8 h-8 rounded-full bg-muted border border-border flex items-center justify-center shrink-0">
+                                      <User className="w-4 h-4 text-muted-foreground" />
                                     </div>
                                   )}
                                   <div
@@ -1550,7 +1552,7 @@ export default function EnhancedTicketDetail({
                                     <div
                                       className={`rounded-2xl px-4 py-2.5 shadow-sm ${isCurrentUserMessage
                                           ? "bg-primary text-primary-foreground rounded-tr-sm"
-                                          : "bg-background text-foreground border border-border rounded-tl-sm"
+                                          : "bg-card text-foreground border border-border rounded-tl-sm"
                                         }`}
                                     >
                                       <p className="text-sm whitespace-pre-wrap leading-relaxed">
@@ -1587,10 +1589,10 @@ export default function EnhancedTicketDetail({
                     </div>
 
                     {/* Message Input Bar */}
-                    <div className="border-t border-border bg-background p-3 shrink-0">
+                    <div className="border-t border-border bg-card p-3 shrink-0">
                       {isResolved ? (
-                        <div className="flex items-center justify-center p-3 bg-muted rounded-lg border border-border">
-                          <CheckCircle2 className="w-4 h-4 text-green-600 mr-2" />
+                        <div className="flex items-center justify-center p-3 bg-muted/50 rounded-lg border border-border">
+                          <CheckCircle2 className="w-4 h-4 text-primary mr-2" />
                           <p className="text-sm text-muted-foreground">
                             Ticket already resolved
                           </p>
@@ -1613,7 +1615,7 @@ export default function EnhancedTicketDetail({
                                 handleSendMessage();
                               }
                             }}
-                            className="flex-1"
+                            className="flex-1 bg-background border-border"
                             disabled={sendingMessage || isResolved}
                             autoComplete="off"
                           />

@@ -231,18 +231,84 @@ export default function SupportEmployeeDashboard() {
         ticketsError = err;
       }
 
+      // Fetch all users to create a lookup map for usernames
+      const { data: allUsers } = await supabase
+        .from("users")
+        .select("glpi_id, user_id, username, email, full_name");
+
+      // Create maps for quick lookup:
+      // 1. glpi_id -> username (for GLPI ticket requesters)
+      // 2. user_id -> username (for Solman ticket requesters)
+      const glpiIdToUsernameMap = new Map();
+      const userIdToUsernameMap = new Map();
+      (allUsers || []).forEach((u) => {
+        if (u.glpi_id) {
+          glpiIdToUsernameMap.set(String(u.glpi_id).toLowerCase(), {
+            username: u.username,
+            full_name: u.full_name,
+            email: u.email
+          });
+        }
+        if (u.user_id) {
+          userIdToUsernameMap.set(String(u.user_id).toLowerCase(), {
+            username: u.username,
+            full_name: u.full_name,
+            email: u.email
+          });
+        }
+      });
+
       // Filter tickets client-side to match user_id, email, or username
       // This avoids glpi_id dependency and works with both bigint and text assignments
       const myAssignedTickets = (allTicketDetails || []).filter((ticket) => {
         const assignedTo = ticket._users_id_assign;
-        // Match by user_id (string), email, or username
-        // Convert to string for comparison to handle both bigint and text
-        const assignedToStr = String(assignedTo || "");
-        return (
-          assignedToStr === String(userId) ||
-          assignedToStr === String(userEmail) ||
-          assignedToStr === String(username)
-        );
+        if (!assignedTo) return false;
+
+        const assignedToStr = String(assignedTo).toLowerCase();
+        const currentUserId = userId ? String(userId).toLowerCase() : null;
+        const currentUserEmail = userEmail ? String(userEmail).toLowerCase() : null;
+        const currentUsername = username ? String(username).toLowerCase() : null;
+        
+        // Check if assignedTo matches user_id, email, or username directly
+        if (
+          (currentUserId && assignedToStr === currentUserId) ||
+          (currentUserEmail && assignedToStr === currentUserEmail) ||
+          (currentUsername && assignedToStr === currentUsername)
+        ) {
+          return true;
+        }
+
+        // Also check if assignedTo (as glpi_id) maps to the current user's username
+        const assignedUserInfo = glpiIdToUsernameMap.get(assignedToStr);
+        if (assignedUserInfo && currentUsername && 
+            String(assignedUserInfo.username).toLowerCase() === currentUsername) {
+          return true;
+        }
+        
+        // Check if assignedTo matches current user's glpi_id
+        const userGlpiId = user.glpi_id ? String(user.glpi_id).toLowerCase() : null;
+        if (userGlpiId && assignedToStr === userGlpiId) {
+          return true;
+        }
+
+        return false;
+      }).map((ticket) => {
+        // Enrich ticket with requester username if available
+        // For GLPI tickets: _users_requester_id matches glpi_id in users table
+        if (ticket._users_requester_id) {
+          const requesterInfo = glpiIdToUsernameMap.get(String(ticket._users_requester_id).toLowerCase());
+          if (requesterInfo) {
+            return {
+              ...ticket,
+              users: {
+                username: requesterInfo.username,
+                full_name: requesterInfo.full_name,
+                email: requesterInfo.email,
+              }
+            };
+          }
+        }
+        return ticket;
       });
 
       if (ticketsError) {
@@ -277,51 +343,65 @@ export default function SupportEmployeeDashboard() {
       });
 
       // Normalize solman tickets to match ticket_details structure
-      const normalizedSolmanTickets = (solmanTickets || []).map((ticket) => ({
-        ...ticket,
-        id: ticket.id,
-        name: ticket.title || ticket.name,
-        content: ticket.description || ticket.content || ticket.title,
-        status_id:
-          ticket.status === "New"
-            ? 1
-            : ticket.status === "Processing"
-              ? 2
-              : ticket.status === "Pending"
+      const normalizedSolmanTickets = (solmanTickets || []).map((ticket) => {
+        // For Solman tickets: requester_name matches user_id in users table
+        let requesterInfo = null;
+        if (ticket.requester_name) {
+          requesterInfo = userIdToUsernameMap.get(String(ticket.requester_name).toLowerCase());
+        }
+        
+        return {
+          ...ticket,
+          id: ticket.id,
+          name: ticket.title || ticket.name,
+          content: ticket.description || ticket.content || ticket.title,
+          status_id:
+            ticket.status === "New"
+              ? 1
+              : ticket.status === "Processing"
+                ? 2
+                : ticket.status === "Pending"
+                  ? 4
+                  : ticket.status === "Solved"
+                    ? 5
+                    : ticket.status === "Closed"
+                      ? 6
+                      : 1,
+          status_label: ticket.status || "New",
+          requesttypes_id: 9,
+          requesttypes_label: "Solman",
+          priority_id:
+            ticket.priority === "Very High"
+              ? 5
+              : ticket.priority === "High"
                 ? 4
-                : ticket.status === "Solved"
-                  ? 5
-                  : ticket.status === "Closed"
-                    ? 6
-                    : 1,
-        status_label: ticket.status || "New",
-        requesttypes_id: 9,
-        requesttypes_label: "Solman",
-        priority_id:
-          ticket.priority === "Very High"
-            ? 5
-            : ticket.priority === "High"
-              ? 4
-              : ticket.priority === "Medium"
-                ? 3
-                : ticket.priority === "Low"
-                  ? 2
-                  : ticket.priority === "Very Low"
-                    ? 1
-                    : 3,
-        priority_label: ticket.priority || "Medium",
-        itilcategory_label: ticket.category || "Uncategorized",
-        _users_id_assign: ticket.assigned_to,
-        _users_requester_label:
-          ticket.requester_name || ticket.requester_email || "Unknown",
-        users:
-          ticket.requester_name || ticket.requester_email
+                : ticket.priority === "Medium"
+                  ? 3
+                  : ticket.priority === "Low"
+                    ? 2
+                    : ticket.priority === "Very Low"
+                      ? 1
+                      : 3,
+          priority_label: ticket.priority || "Medium",
+          itilcategory_label: ticket.category || "Uncategorized",
+          _users_id_assign: ticket.assigned_to,
+          _users_requester_id: ticket.requester_name, // Store requester_name as requester_id
+          _users_requester_label:
+            ticket.requester_name || ticket.requester_email || "Unknown",
+          users: requesterInfo
             ? {
-              full_name: ticket.requester_name || ticket.requester_email,
-              email: ticket.requester_email || null,
-            }
-            : null,
-      }));
+                username: requesterInfo.username,
+                full_name: requesterInfo.full_name,
+                email: requesterInfo.email || ticket.requester_email || null,
+              }
+            : ticket.requester_name || ticket.requester_email
+              ? {
+                  full_name: ticket.requester_name || ticket.requester_email,
+                  email: ticket.requester_email || null,
+                }
+              : null,
+        };
+      });
 
       // Merge both ticket sources
       const allTickets = [
@@ -401,7 +481,7 @@ export default function SupportEmployeeDashboard() {
       setLoading(false);
       isFetchingRef.current = false;
     }
-  }, [user, supabase]);
+  }, [user, supabase]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
   // Set up auto-refresh and real-time subscriptions
@@ -889,6 +969,7 @@ export default function SupportEmployeeDashboard() {
   const activeTab = openTabs.find((tab) => tab.id === activeTabId) || null;
 
   const handleTicketClick = useCallback((ticket) => {
+    
     setOpenTabs((prev) => {
       const alreadyOpen = prev.some((tab) => tab.id === ticket.id);
       if (alreadyOpen) {
@@ -1039,6 +1120,7 @@ export default function SupportEmployeeDashboard() {
       return null;
     }
 
+    
     const isResolved = ticket.status_id === 5 || ticket.status_id === 6;
     const ticketId = ticket.id;
     const newMessage = newMessages[ticketId] || "";
@@ -1059,8 +1141,8 @@ export default function SupportEmployeeDashboard() {
     const updated = ticket.updated_at
       ? new Date(ticket.updated_at).toLocaleString()
       : "N/A";
-    const slaDeadline = slaDeadlines[ticket.id];
-
+      const slaDeadline = slaDeadlines[ticket.id];
+      
     return (
       <div className="flex h-full flex-col gap-4 overflow-hidden">
         {/* Ticket Details Section - 50% */}
@@ -1167,9 +1249,7 @@ export default function SupportEmployeeDashboard() {
                 Requester
               </h3>
               <p className="text-sm text-muted-foreground">
-                {ticket.users?.full_name ||
-                  ticket.users?.email ||
-                  ticket._users_requester_label ||
+                {ticket.users?.username||
                   "Unknown"}
               </p>
             </section>

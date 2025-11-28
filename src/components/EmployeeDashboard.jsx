@@ -662,21 +662,20 @@ export default function EmployeeDashboard() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
-        className="mb-4 sm:mb-6 md:mb-8"
       >
         <TicketStats stats={stats} loading={loading} />
       </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 -mt-6">
         {/* Left Column - Recent Activity */}
         <div className="lg:col-span-4 order-2 lg:order-1">
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.6, delay: 0.2 }}
-            className="bg-card rounded-xl sm:rounded-2xl border border-border shadow-lg p-4 sm:p-6 h-fit"
+            className="bg-card rounded-xl sm:rounded-2xl border border-border shadow-lg p-4 sm:p-6 flex flex-col h-[calc(360px+6rem)]"
           >
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-4 flex-shrink-0">
               <h3 className="text-sm sm:text-base font-semibold text-foreground">
                 Recent Activity
               </h3>
@@ -684,8 +683,8 @@ export default function EmployeeDashboard() {
                 Last 24h
               </span>
             </div>
-            <div className="space-y-3 sm:space-y-4">
-              {recentTickets.map((ticket, index) => {
+            <div className="space-y-3 sm:space-y-4 flex-1 overflow-y-auto min-h-0">
+              {recentTickets.slice(0, 6).map((ticket, index) => {
                 // Map database schema fields with fallback to legacy fields
                 const status = ticket.status_label || ticket.status || "Open";
                 const assignedTeam =
@@ -733,7 +732,7 @@ export default function EmployeeDashboard() {
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
-              className="w-full mt-3 sm:mt-4 px-4 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-lg sm:rounded-xl transition-all duration-200 text-xs sm:text-sm font-medium"
+              className="w-full mt-3 sm:mt-4 px-4 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-lg sm:rounded-xl transition-all duration-200 text-xs sm:text-sm font-medium flex-shrink-0"
             >
               View All Activity
             </motion.button>
@@ -746,7 +745,7 @@ export default function EmployeeDashboard() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
-            className="bg-card rounded-xl sm:rounded-2xl border border-border shadow-lg p-3 sm:p-4 md:p-6 flex flex-col min-h-[500px] max-h-[calc(100vh-12rem)] sm:max-h-[calc(100vh-14rem)] md:max-h-[calc(100vh-16rem)] lg:max-h-[calc(100vh-10rem)] xl:max-h-[calc(100vh-8rem)]"
+            className="bg-card rounded-xl sm:rounded-2xl border border-border shadow-lg p-3 sm:p-4 md:p-6 flex flex-col h-[calc(360px+6rem)]"
           >
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-2 sm:mb-3 gap-2 sm:gap-3 flex-shrink-0">
               <div className="flex-1 min-w-0">

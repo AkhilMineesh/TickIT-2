@@ -140,8 +140,8 @@ export default function SearchOptions({
         </form>
       </div>
 
-      {/* Results Section - Scrollable */}
-      <div className="flex-1 overflow-y-auto min-h-0 pr-1 -mr-1">
+      {/* Results Section - Fixed Height for 6 records */}
+      <div className="h-[360px] overflow-y-auto pr-1 -mr-1">
         {loading ? (
           <p className="text-gray-500 text-sm py-4">Loading...</p>
         ) : searchResults.length === 0 ? (
@@ -166,7 +166,7 @@ export default function SearchOptions({
                     </tr>
                   </thead>
                   <tbody>
-                    {searchResults.map((ticket) => {
+                    {searchResults.slice(0, 6).map((ticket) => {
                       const status = ticket.status_label || ticket.status || "New";
                       const category = ticket.itilcategory_label || ticket.category || "";
 
@@ -200,7 +200,7 @@ export default function SearchOptions({
 
             {/* Mobile Card View */}
             <div className="md:hidden space-y-2 sm:space-y-3">
-              {searchResults.map((ticket) => {
+              {searchResults.slice(0, 6).map((ticket) => {
                 const status = ticket.status_label || ticket.status || "New";
                 const category = ticket.itilcategory_label || ticket.category || "";
 

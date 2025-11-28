@@ -82,11 +82,12 @@ export async function processUserRequest(
       // If no articles found with 50% threshold, try with lower threshold (30%) for better matching
       if (!kbResults.articles || kbResults.articles.length === 0) {
         console.log(
-          "⚠️ No articles found with 50% threshold, trying 30% threshold..."
+          "⚠️ No articles found with 50% threshold, trying vector search with lower 30% threshold..."
         );
         kbResults = await searchArticles(userMessage, {
           limit: 3,
           minRelevance: 0.3, // Lower threshold for better matching
+          useVectorSearch: true, // Ensure vector search is still used
         });
         console.log("📊 KB Search Results (30% threshold):", {
           totalFound: kbResults.articles?.length || 0,
