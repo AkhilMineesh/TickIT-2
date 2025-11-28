@@ -3,17 +3,20 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
-import { ArrowLeft, BookOpen, Tag, Calendar } from "lucide-react";
+import { ArrowLeft, BookOpen, Tag, Calendar, Star } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
+import { getUser } from "@/lib/auth";
 
 export default function KnowledgeBaseArticlePage() {
   const params = useParams();
   const router = useRouter();
   const articleId = params?.id;
-  
+
   const [article, setArticle] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [user, setUser] = useState(null);
 
   useEffect(() => {
     if (!articleId) {
@@ -51,6 +54,20 @@ export default function KnowledgeBaseArticlePage() {
     fetchArticle();
   }, [articleId]);
 
+  useEffect(() => {
+    const currentUser = getUser();
+    setUser(currentUser);
+    if (currentUser && articleId) {
+      // Check if article is favorited
+      const favoritesKey = `kb_favorites_${
+        currentUser.user_id || currentUser.email
+      }`;
+      const storedFavorites = localStorage.getItem(favoritesKey);
+      const favoriteIds = storedFavorites ? JSON.parse(storedFavorites) : [];
+      setIsFavorite(favoriteIds.includes(articleId));
+    }
+  }, [articleId]);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center">
@@ -67,8 +84,13 @@ export default function KnowledgeBaseArticlePage() {
       <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center">
         <div className="text-center max-w-md mx-auto p-8">
           <div className="text-red-500 text-6xl mb-4">⚠️</div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Article Not Found</h1>
-          <p className="text-gray-600 mb-6">{error || "The article you're looking for doesn't exist or is not published."}</p>
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+            Article Not Found
+          </h1>
+          <p className="text-gray-600 mb-6">
+            {error ||
+              "The article you're looking for doesn't exist or is not published."}
+          </p>
           <button
             onClick={() => router.back()}
             className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
@@ -93,6 +115,30 @@ export default function KnowledgeBaseArticlePage() {
     });
   };
 
+  const handleToggleFavorite = () => {
+    if (!user || !articleId) return;
+
+    try {
+      const favoritesKey = `kb_favorites_${user.user_id || user.email}`;
+      const storedFavorites = localStorage.getItem(favoritesKey);
+      const favoriteIds = storedFavorites ? JSON.parse(storedFavorites) : [];
+
+      if (isFavorite) {
+        // Remove from favorites
+        const updatedFavorites = favoriteIds.filter((id) => id !== articleId);
+        localStorage.setItem(favoritesKey, JSON.stringify(updatedFavorites));
+        setIsFavorite(false);
+      } else {
+        // Add to favorites
+        const updatedFavorites = [...favoriteIds, articleId];
+        localStorage.setItem(favoritesKey, JSON.stringify(updatedFavorites));
+        setIsFavorite(true);
+      }
+    } catch (error) {
+      console.error("Error toggling favorite:", error);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
       {/* Header */}
@@ -112,10 +158,29 @@ export default function KnowledgeBaseArticlePage() {
         <article className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
           {/* Article Header */}
           <header className="mb-8 pb-6 border-b border-gray-200">
-            <h1 className="text-3xl font-bold text-gray-900 mb-4">
-              {article.title}
-            </h1>
-            
+            <div className="flex items-start justify-between gap-4 mb-4">
+              <h1 className="text-3xl font-bold text-gray-900 flex-1">
+                {article.title}
+              </h1>
+              {user && (
+                <button
+                  onClick={handleToggleFavorite}
+                  className={`p-2 rounded-lg transition-colors ${
+                    isFavorite
+                      ? "text-yellow-500 bg-yellow-50 hover:bg-yellow-100"
+                      : "text-gray-400 hover:text-yellow-500 hover:bg-gray-50"
+                  }`}
+                  title={
+                    isFavorite ? "Remove from favorites" : "Add to favorites"
+                  }
+                >
+                  <Star
+                    className={`w-6 h-6 ${isFavorite ? "fill-current" : ""}`}
+                  />
+                </button>
+              )}
+            </div>
+
             {article.summary && (
               <p className="text-lg text-gray-600 mb-4">{article.summary}</p>
             )}
@@ -127,7 +192,7 @@ export default function KnowledgeBaseArticlePage() {
                   {article.category || "General"}
                 </span>
               </div>
-              
+
               {article.tags && article.tags.length > 0 && (
                 <div className="flex items-center gap-2">
                   <span className="font-medium">Tags:</span>
@@ -156,16 +221,28 @@ export default function KnowledgeBaseArticlePage() {
             <ReactMarkdown
               components={{
                 h1: ({ node, ...props }) => (
-                  <h1 className="text-3xl font-bold text-gray-900 mt-8 mb-4" {...props} />
+                  <h1
+                    className="text-3xl font-bold text-gray-900 mt-8 mb-4"
+                    {...props}
+                  />
                 ),
                 h2: ({ node, ...props }) => (
-                  <h2 className="text-2xl font-bold text-gray-900 mt-6 mb-3" {...props} />
+                  <h2
+                    className="text-2xl font-bold text-gray-900 mt-6 mb-3"
+                    {...props}
+                  />
                 ),
                 h3: ({ node, ...props }) => (
-                  <h3 className="text-xl font-semibold text-gray-900 mt-4 mb-2" {...props} />
+                  <h3
+                    className="text-xl font-semibold text-gray-900 mt-4 mb-2"
+                    {...props}
+                  />
                 ),
                 p: ({ node, ...props }) => (
-                  <p className="text-gray-700 leading-relaxed mb-4" {...props} />
+                  <p
+                    className="text-gray-700 leading-relaxed mb-4"
+                    {...props}
+                  />
                 ),
                 ul: ({ node, ...props }) => (
                   <ul className="list-disc ml-6 mb-4 space-y-2" {...props} />
@@ -187,7 +264,10 @@ export default function KnowledgeBaseArticlePage() {
                   />
                 ),
                 pre: ({ node, ...props }) => (
-                  <pre className="bg-gray-100 rounded-lg p-4 my-4 overflow-x-auto" {...props} />
+                  <pre
+                    className="bg-gray-100 rounded-lg p-4 my-4 overflow-x-auto"
+                    {...props}
+                  />
                 ),
                 a: ({ node, ...props }) => (
                   <a
@@ -213,4 +293,3 @@ export default function KnowledgeBaseArticlePage() {
     </div>
   );
 }
-

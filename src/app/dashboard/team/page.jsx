@@ -3,7 +3,7 @@
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import AdminDashboard from "@/components/AdminDashboard";
+import TeamMembersPage from "@/components/TeamMembersPage";
 
 export default function TeamPage() {
   return (
@@ -18,7 +18,7 @@ export default function TeamPage() {
         <SiteHeader />
         <div className="flex flex-1 flex-col">
           <div className="@container/main flex flex-1 flex-col gap-2">
-            <AdminDashboard hideHeader={true} initialTab="teams" />
+            <TeamMembersPage />
           </div>
         </div>
       </SidebarInset>

@@ -22,6 +22,19 @@ export async function POST(request) {
       skip_kb_search || false
     );
 
+    // Check if rate limited
+    if (pipelineResult.action === "rate_limited") {
+      return NextResponse.json(
+        {
+          success: false,
+          pipeline: pipelineResult,
+          user_message: message,
+          error: pipelineResult.message || "Rate limit exceeded",
+        },
+        { status: 429 }
+      ); // 429 Too Many Requests
+    }
+
     // Normalize response structure - KB responses return directly, normal flow returns { action, requestBody, result }
     const normalizedPipeline =
       pipelineResult.action === "knowledge_base"

@@ -326,6 +326,8 @@ export default function DashboardContent() {
 
   const stats = useMemo(() => {
     const ticketList = allTickets;
+
+    // Use only real data - no mock data
     if (!ticketList.length) {
       return {
         totalTickets: 0,

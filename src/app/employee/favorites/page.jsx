@@ -1,0 +1,303 @@
+"use client";
+
+import { useState, useEffect, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import {
+  BookOpen,
+  Star,
+  Search,
+  Tag,
+  Calendar,
+  Eye,
+  ExternalLink,
+  Trash2,
+} from "lucide-react";
+import { getUser } from "@/lib/auth";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
+export default function FavoritesPage() {
+  const router = useRouter();
+  const [favorites, setFavorites] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [user, setUser] = useState(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    const currentUser = getUser();
+    setUser(currentUser);
+  }, []);
+
+  useEffect(() => {
+    if (!mounted || !user) return;
+
+    async function loadFavorites() {
+      try {
+        setLoading(true);
+
+        // Get favorites from localStorage (simple approach)
+        // In production, you might want to use a database table
+        const favoritesKey = `kb_favorites_${user.user_id || user.email}`;
+        const storedFavorites = localStorage.getItem(favoritesKey);
+        const favoriteIds = storedFavorites ? JSON.parse(storedFavorites) : [];
+
+        if (favoriteIds.length === 0) {
+          setFavorites([]);
+          setLoading(false);
+          return;
+        }
+
+        // Fetch all published articles from API
+        const params = new URLSearchParams();
+        params.append("status", "published");
+        params.append("limit", "1000"); // Fetch up to 1000 articles
+
+        const response = await fetch(`/api/knowledge-base/articles?${params}`);
+        const result = await response.json();
+
+        if (result.success && result.articles) {
+          // Filter to only show articles that are in favorites
+          const favoriteArticles = result.articles.filter((article) =>
+            favoriteIds.includes(article.id)
+          );
+          // Sort by updated_at descending
+          favoriteArticles.sort((a, b) => {
+            const dateA = new Date(a.updated_at || a.created_at);
+            const dateB = new Date(b.updated_at || b.created_at);
+            return dateB - dateA;
+          });
+          setFavorites(favoriteArticles);
+        } else {
+          console.error(
+            "Error fetching favorite articles:",
+            result.error || "Unknown error"
+          );
+          setFavorites([]);
+        }
+      } catch (error) {
+        console.error("Error loading favorites:", error);
+        setFavorites([]);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadFavorites();
+  }, [mounted, user]);
+
+  const filteredFavorites = useMemo(() => {
+    if (!searchTerm.trim()) return favorites;
+
+    const searchLower = searchTerm.toLowerCase();
+    return favorites.filter(
+      (article) =>
+        article.title?.toLowerCase().includes(searchLower) ||
+        article.summary?.toLowerCase().includes(searchLower) ||
+        article.content?.toLowerCase().includes(searchLower) ||
+        article.category?.toLowerCase().includes(searchLower) ||
+        article.tags?.some((tag) => tag?.toLowerCase().includes(searchLower))
+    );
+  }, [favorites, searchTerm]);
+
+  const handleRemoveFavorite = async (articleId) => {
+    if (!user) return;
+
+    try {
+      const favoritesKey = `kb_favorites_${user.user_id || user.email}`;
+      const storedFavorites = localStorage.getItem(favoritesKey);
+      const favoriteIds = storedFavorites ? JSON.parse(storedFavorites) : [];
+
+      const updatedFavorites = favoriteIds.filter((id) => id !== articleId);
+      localStorage.setItem(favoritesKey, JSON.stringify(updatedFavorites));
+
+      // Update state
+      setFavorites((prev) =>
+        prev.filter((article) => article.id !== articleId)
+      );
+    } catch (error) {
+      console.error("Error removing favorite:", error);
+    }
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return "N/A";
+    try {
+      const date = new Date(dateString);
+      return date.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+    } catch {
+      return "N/A";
+    }
+  };
+
+  if (!mounted || loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-center">
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
+          <p className="mt-2 text-gray-500">Loading favorites...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-1 flex-col p-6 gap-4 overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Favorites</h1>
+          <p className="text-muted-foreground mt-1">
+            Your bookmarked knowledge base articles
+          </p>
+        </div>
+      </div>
+
+      {/* Search Bar */}
+      <div className="mb-4">
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Input
+            type="text"
+            placeholder="Search favorites..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-10 h-10 rounded-lg border-gray-300 focus:border-gray-400 focus:ring-gray-400"
+          />
+        </div>
+      </div>
+
+      {/* Favorites List */}
+      <div className="flex-1 overflow-y-auto">
+        {favorites.length === 0 ? (
+          <div className="flex items-center justify-center h-64">
+            <div className="text-center">
+              <Star className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
+              <p className="text-muted-foreground mb-2">
+                {searchTerm ? "No favorites found" : "No favorites yet"}
+              </p>
+              <p className="text-sm text-gray-500">
+                {searchTerm
+                  ? "Try adjusting your search"
+                  : "Bookmark articles from the Knowledge Base to see them here"}
+              </p>
+            </div>
+          </div>
+        ) : filteredFavorites.length === 0 ? (
+          <div className="flex items-center justify-center h-64">
+            <div className="text-center">
+              <Search className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
+              <p className="text-muted-foreground">
+                No favorites match your search
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredFavorites.map((article, index) => (
+              <motion.div
+                key={article.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05 }}
+              >
+                <Card className="h-full hover:shadow-md transition-shadow">
+                  <CardHeader>
+                    <div className="flex items-start justify-between gap-2">
+                      <CardTitle className="text-lg line-clamp-2 flex-1">
+                        {article.title}
+                      </CardTitle>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRemoveFavorite(article.id)}
+                        className="text-yellow-500 hover:text-yellow-600 hover:bg-yellow-50"
+                      >
+                        <Star className="w-4 h-4 fill-current" />
+                      </Button>
+                    </div>
+                    {article.summary && (
+                      <CardDescription className="line-clamp-2">
+                        {article.summary}
+                      </CardDescription>
+                    )}
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {article.category && (
+                        <div className="flex items-center gap-2">
+                          <Tag className="w-4 h-4 text-gray-400" />
+                          <Badge variant="outline" className="text-xs">
+                            {article.category}
+                          </Badge>
+                        </div>
+                      )}
+
+                      {article.tags && article.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {article.tags.slice(0, 3).map((tag, idx) => (
+                            <Badge
+                              key={idx}
+                              variant="secondary"
+                              className="text-xs"
+                            >
+                              {tag}
+                            </Badge>
+                          ))}
+                          {article.tags.length > 3 && (
+                            <Badge variant="secondary" className="text-xs">
+                              +{article.tags.length - 3}
+                            </Badge>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t">
+                        <div className="flex items-center gap-4">
+                          {article.view_count !== undefined && (
+                            <div className="flex items-center gap-1">
+                              <Eye className="w-3 h-3" />
+                              <span>{article.view_count || 0}</span>
+                            </div>
+                          )}
+                          <div className="flex items-center gap-1">
+                            <Calendar className="w-3 h-3" />
+                            <span>{formatDate(article.updated_at)}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => router.push(`/kb/${article.id}`)}
+                      >
+                        <ExternalLink className="w-4 h-4 mr-2" />
+                        Read Article
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

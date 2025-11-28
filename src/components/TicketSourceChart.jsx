@@ -76,101 +76,26 @@ export function TicketSourceChart({ tickets = [], allRequestTypes = [] }) {
     return REQUEST_TYPES_TO_SHOW;
   }, []);
 
-  // Generate mock data only on client side after mount to avoid hydration mismatch
+  // Set client flag only - no mock data generation
   React.useEffect(() => {
     setIsClient(true);
-
-    // Check if we need mock data (only on client)
-    const realTicketCount = tickets.filter((t) => {
-      const normalizedType = normalizeRequestType(t);
-      return normalizedType && REQUEST_TYPES_TO_SHOW.includes(normalizedType);
-    }).length;
-
-    if (realTicketCount < 10) {
-      // Generate mock tickets on client side only
-      const now = new Date();
-      const daysToSubtract = 90;
-      const mockTickets = [];
-
-      // Base volumes for each request type
-      const baseVolumes = {
-        Chat: { base: 18, variance: 10, trend: 0.025 },
-        Email: { base: 28, variance: 15, trend: 0.01 },
-        GLPI: { base: 35, variance: 18, trend: -0.01 },
-        Solman: { base: 22, variance: 12, trend: 0.02 },
-      };
-
-      // Generate spike days
-      const spikeDays = new Set();
-      for (let i = 0; i < 12; i++) {
-        spikeDays.add(Math.floor(Math.random() * daysToSubtract));
-      }
-
-      // Generate tickets for each day
-      for (let i = daysToSubtract - 1; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(now.getDate() - i);
-        d.setHours(0, 0, 0, 0);
-
-        const dayProgress = i / daysToSubtract;
-        const dayOfWeek = d.getDay();
-        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-
-        requestTypes.forEach((type, typeIndex) => {
-          const config = baseVolumes[type];
-          if (!config) return;
-
-          let volume =
-            config.base + dayProgress * config.trend * daysToSubtract;
-
-          if (isWeekend) {
-            volume *= 0.35;
-          } else {
-            volume += (Math.random() - 0.5) * config.variance;
-          }
-
-          if (spikeDays.has(daysToSubtract - 1 - i)) {
-            volume *= 1.8 + Math.random() * 1.2;
-          }
-
-          volume += (Math.random() - 0.5) * 3;
-          const count = Math.max(isWeekend ? 0 : 1, Math.round(volume));
-
-          // Create mock ticket entries
-          for (let j = 0; j < count; j++) {
-            const ticketTime = new Date(d);
-            ticketTime.setHours(
-              9 + Math.floor(Math.random() * 8),
-              Math.floor(Math.random() * 60),
-              0
-            );
-
-            mockTickets.push({
-              id: `mock-${type.toLowerCase()}-${i}-${j}`,
-              created_at: ticketTime.toISOString(),
-              requesttypes_label: type === "Solman" ? null : type,
-              _is_solman: type === "Solman",
-            });
-          }
-        });
-      }
-
-      setMockedTickets(mockTickets);
-    }
+    // Use only real data - no mock tickets
+    setMockedTickets([]);
   }, [tickets, requestTypes]);
 
-  // Combine real tickets with mocked tickets (mocked only on client side)
+  // Use only real tickets - no mock data
   const allTicketsToProcess = React.useMemo(() => {
-    if (!isClient) {
-      // On server, only use real tickets to avoid hydration mismatch
-      return tickets;
-    }
-    // On client, combine real and mock tickets
-    return [...tickets, ...mockedTickets];
-  }, [tickets, mockedTickets, isClient]);
+    // Always use only real tickets
+    return tickets;
+  }, [tickets]);
 
   // Process tickets to create chart data by requesttypes_label (last 90 days)
   const chartData = React.useMemo(() => {
+    // On server, return empty data to avoid hydration mismatch
+    if (!isClient) {
+      return [];
+    }
+
     const now = new Date();
     const bucketMap = new Map();
     const daysToSubtract = 90;
@@ -230,7 +155,7 @@ export function TicketSourceChart({ tickets = [], allRequestTypes = [] }) {
 
     // Convert to array format
     return Array.from(bucketMap.values());
-  }, [allTicketsToProcess, requestTypes]);
+  }, [allTicketsToProcess, requestTypes, isClient]);
 
   // Create chart config matching the provided structure
   const chartConfig = React.useMemo(() => {
@@ -250,6 +175,29 @@ export function TicketSourceChart({ tickets = [], allRequestTypes = [] }) {
 
   // Calculate totals for each request type
   const total = React.useMemo(() => {
+    // Only calculate on client side to avoid hydration mismatch
+    if (!isClient) {
+      // On server, return zeros to avoid hydration mismatch
+      return {
+        Chat: 0,
+        Email: 0,
+        GLPI: 0,
+        Solman: 0,
+      };
+    }
+
+    // Use only real data - no mock data
+    const useMockData = false;
+
+    if (useMockData) {
+      return {
+        Chat: 0,
+        Email: 0,
+        GLPI: 0,
+        Solman: 0,
+      };
+    }
+
     const totals = {};
     requestTypes.forEach((type) => {
       totals[type] = chartData.reduce(
@@ -258,7 +206,7 @@ export function TicketSourceChart({ tickets = [], allRequestTypes = [] }) {
       );
     });
     return totals;
-  }, [chartData, requestTypes]);
+  }, [chartData, requestTypes, isClient]);
 
   return (
     <Card className="py-4 sm:py-0 w-full">
@@ -291,60 +239,66 @@ export function TicketSourceChart({ tickets = [], allRequestTypes = [] }) {
         </div>
       </CardHeader>
       <CardContent className="px-2 sm:p-6">
-        <ChartContainer
-          config={chartConfig}
-          className="aspect-auto h-[250px] w-full"
-        >
-          <LineChart
-            accessibilityLayer
-            data={chartData}
-            margin={{
-              left: 12,
-              right: 12,
-            }}
+        {!isClient ? (
+          <div className="flex items-center justify-center h-[250px] text-muted-foreground">
+            Loading chart data...
+          </div>
+        ) : (
+          <ChartContainer
+            config={chartConfig}
+            className="aspect-auto h-[250px] w-full"
           >
-            <CartesianGrid vertical={false} />
-            <XAxis
-              dataKey="date"
-              tickLine={false}
-              axisLine={false}
-              tickMargin={8}
-              minTickGap={32}
-              tickFormatter={(value) => {
-                const date = new Date(value);
-                return date.toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                });
+            <LineChart
+              accessibilityLayer
+              data={chartData}
+              margin={{
+                left: 12,
+                right: 12,
               }}
-            />
-            <ChartTooltip
-              content={
-                <ChartTooltipContent
-                  className="w-[150px]"
-                  nameKey="views"
-                  labelFormatter={(value) => {
-                    return new Date(value).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    });
-                  }}
-                />
-              }
-            />
-            <Line
-              dataKey={activeChart}
-              type="monotone"
-              stroke={
-                chartConfig[activeChart]?.color ||
-                REQUEST_TYPE_COLORS[activeChart]
-              }
-              strokeWidth={2}
-              dot={false}
-            />
-          </LineChart>
-        </ChartContainer>
+            >
+              <CartesianGrid vertical={false} />
+              <XAxis
+                dataKey="date"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                minTickGap={32}
+                tickFormatter={(value) => {
+                  const date = new Date(value);
+                  return date.toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                  });
+                }}
+              />
+              <ChartTooltip
+                content={
+                  <ChartTooltipContent
+                    className="w-[150px]"
+                    nameKey="views"
+                    labelFormatter={(value) => {
+                      return new Date(value).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      });
+                    }}
+                  />
+                }
+              />
+              <Line
+                dataKey={activeChart}
+                type="monotone"
+                stroke={
+                  chartConfig[activeChart]?.color ||
+                  REQUEST_TYPE_COLORS[activeChart]
+                }
+                strokeWidth={2}
+                dot={false}
+              />
+            </LineChart>
+          </ChartContainer>
+        )}
       </CardContent>
     </Card>
   );
