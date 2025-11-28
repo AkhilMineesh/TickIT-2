@@ -285,6 +285,7 @@ export default function EnhancedTicketDetail({
               conv.sender_type === "requester" ? "user" : conv.sender_type, // Map 'requester' to 'user' for UI
             senderName: conv.sender_name || "Unknown",
             senderId: conv.sender_id,
+            sender_email: conv.sender_email, // Include email for user comparison
             timestamp: conv.created_at,
             messageType: conv.message_type,
             isEdited: conv.is_edited,
@@ -1324,7 +1325,24 @@ export default function EnhancedTicketDetail({
                       {conversations && conversations.length > 0 ? (
                         <div className="space-y-4">
                           {conversations.map((msg, idx) => {
-                            const isTeam = msg.senderType === "team";
+                            // Check if message is from current user (for alignment)
+                            // Messages from current user align right, all others align left
+                            // Compare by user_id (string) or email
+                            const currentUser = user || getUser();
+                            const currentUserIdStr = currentUser?.user_id ? String(currentUser.user_id) : null;
+                            const currentUserEmail = currentUser?.email?.toLowerCase() || null;
+                            
+                            const msgSenderIdStr = msg.senderId ? String(msg.senderId) : null;
+                            const msgSenderEmail = msg.sender_email?.toLowerCase() || null;
+                            
+                            const isFromCurrentUser = 
+                              (currentUserIdStr && msgSenderIdStr && currentUserIdStr === msgSenderIdStr) ||
+                              (currentUserEmail && msgSenderEmail && currentUserEmail === msgSenderEmail);
+                            
+                            // Only messages from current user should align right
+                            // Support team messages align left for ticket raiser, ticket raiser messages align left for support team
+                            const isCurrentUserMessage = isFromCurrentUser;
+                            const isTeam = msg.senderType === "team"; // Keep for styling purposes
                             const showDateSeparator =
                               idx === 0 ||
                               new Date(msg.timestamp).toDateString() !==
@@ -1356,22 +1374,22 @@ export default function EnhancedTicketDetail({
                                 {/* Message Bubble */}
                                 <div
                                   className={`flex gap-3 ${
-                                    isTeam ? "justify-end" : "justify-start"
+                                    isCurrentUserMessage ? "justify-end" : "justify-start"
                                   }`}
                                 >
-                                  {!isTeam && (
+                                  {!isCurrentUserMessage && (
                                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                                       <User className="w-4 h-4 text-primary" />
                                     </div>
                                   )}
                                   <div
                                     className={`flex flex-col max-w-[70%] ${
-                                      isTeam ? "items-end" : "items-start"
+                                      isCurrentUserMessage ? "items-end" : "items-start"
                                     }`}
                                   >
                                     <div
                                       className={`flex items-center gap-2 mb-1 px-1 ${
-                                        isTeam ? "flex-row-reverse" : ""
+                                        isCurrentUserMessage ? "flex-row-reverse" : ""
                                       }`}
                                     >
                                       <span className="text-xs font-medium text-foreground">
@@ -1391,7 +1409,7 @@ export default function EnhancedTicketDetail({
                                     </div>
                                     <div
                                       className={`rounded-2xl px-4 py-2.5 shadow-sm ${
-                                        isTeam
+                                        isCurrentUserMessage
                                           ? "bg-primary text-primary-foreground rounded-tr-sm"
                                           : "bg-background text-foreground border border-border rounded-tl-sm"
                                       }`}
@@ -1401,7 +1419,7 @@ export default function EnhancedTicketDetail({
                                       </p>
                                     </div>
                                   </div>
-                                  {isTeam && (
+                                  {isCurrentUserMessage && (
                                     <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
                                       <User className="w-4 h-4 text-primary" />
                                     </div>
