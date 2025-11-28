@@ -322,6 +322,8 @@ html {
   --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
   --tracking-normal: 0em;
   --spacing: 0.25rem;
+  scroll-margin-top: 0px;
+  scroll-padding-top: 80px;
 }
 
 .dark {
@@ -385,4 +387,8 @@ html {
   body {
     @apply bg-background text-foreground;
   }
+}
+
+*[id] {
+  scroll-margin-top: 0 !important;
 }

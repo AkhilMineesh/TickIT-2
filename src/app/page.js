@@ -1,5 +1,5 @@
 "use client";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState, useRef } from "react";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import TextAnimate from "@/components/ui/text-animate";
@@ -141,6 +141,267 @@ function HeroSection() {
           />
         ))}
       </div>
+    </div>
+  );
+}
+
+function TicketFlow() {
+  const steps = [
+    {
+      label: "Raised",
+      icon: FileEdit,
+      description: "Employee raises a ticket with issue details and context.",
+      details: [
+        "Capture category, priority, and impact",
+        "and attach screenshots or logs for context.",
+        "Receive instant acknowledgement.",
+      ],
+      image: "/images/ticket-flow/raised.png",
+    },
+    {
+      label: "Categorized",
+      icon: FolderOpen,
+      description: "Ticket is auto-classified and prioritized using AI rules.",
+      details: [
+        "AI suggests category and severity",
+        "and the duplicates and known issues will be detected.",
+        "The SLA is applied based on priority",
+      ],
+      image: "/images/ticket-flow/categorized.png",
+    },
+    {
+      label: "Routed",
+      icon: RefreshCw,
+      description: "Ticket is routed to the correct team based on category.",
+      details: [
+        "It is auto-assigned to best-fit team, with the help of AI.",
+        "Escalation routes are set if needed.",
+        "The requester will see the assignment updates.",
+      ],
+      image: "/images/ticket-flow/routed.png",
+    },
+    {
+      label: "Resolved",
+      icon: CheckCircle,
+      description: "Support resolves the issue and updates the requester.",
+      details: [
+        "Fixes are implemented and validated.",
+        "The worknotes are captured for audit purposes and",
+        "the requester receives resolution summary",
+      ],
+      image: "/images/ticket-flow/resolved.png",
+    },
+    {
+      label: "Closed",
+      icon: Flag,
+      description: "Ticket is closed after confirmation and SLA checks.",
+      details: [
+        "The requester will confirm the outcome and",
+        "The SLA compliance is tracked.",
+        "The insights are fed back into the Knowledge Base",
+      ],
+      image: "/images/ticket-flow/closed.png",
+    },
+  ];
+
+  const DURATION = 5; // ticket travel duration in seconds
+  const PAUSE_DELAY = 0.8; // pause after last icon before restarting
+  const TOTAL_CYCLE = DURATION + PAUSE_DELAY; // total loop duration
+
+  // There are 5 icons + 4 arrows = 9 positions, so 8 equal segments between them
+  const SEGMENTS = (steps.length - 1) * 2; // 8
+  const segmentTime = DURATION / SEGMENTS; // 5 / 8 = 0.625s
+
+  // Pulse durations (tweak visually if you want)
+  const STEP_PULSE_DURATION = 0.45;
+  const ARROW_PULSE_DURATION = 0.35;
+
+  const containerRef = useRef(null);
+  const lastIconRef = useRef(null);
+  const [targetLeft, setTargetLeft] = useState(null);
+  const [selectedStep, setSelectedStep] = useState(null);
+
+  useEffect(() => {
+    const compute = () => {
+      const container = containerRef.current;
+      const lastIcon = lastIconRef.current;
+      if (!container || !lastIcon) return;
+      const cRect = container.getBoundingClientRect();
+      const iRect = lastIcon.getBoundingClientRect();
+      const centerX = iRect.left - cRect.left + iRect.width / 2;
+      setTargetLeft(centerX);
+    };
+    compute();
+    window.addEventListener("resize", compute);
+    return () => window.removeEventListener("resize", compute);
+  }, []);
+
+  return (
+    <div className="max-w-6xl mx-auto px-6 text-center">
+      <h2 className="text-4xl md:text-5xl font-extrabold text-foreground mb-12">
+        How a Ticket Flows in TickIT
+      </h2>
+
+      <div ref={containerRef} className="relative flex flex-col md:flex-row items-center justify-between gap-4 mt-20 w-full">
+        {/* Background Track */}
+        <div className="hidden md:block absolute top-10 left-0 w-full h-1 bg-border -z-20" />
+
+        {/* Progress line (loops) */}
+        <motion.div
+          initial={{ width: "0%" }}
+          animate={{ width: "100%" }}
+          transition={{ 
+            duration: DURATION, 
+            ease: "linear", 
+            repeat: Infinity,
+            repeatDelay: PAUSE_DELAY
+          }}
+          className="hidden md:block absolute top-10 left-0 h-1 bg-gradient-to-r from-blue-600 to-blue-400 -z-10"
+        />
+
+        {/* Traveling ticket (loops) */}
+        <motion.div
+          initial={{ left: "0%" }}
+          animate={{ left: targetLeft ?? "calc(100% - 2.5rem)" }}
+          transition={{ 
+            duration: DURATION, 
+            ease: "linear", 
+            repeat: Infinity,
+            repeatDelay: PAUSE_DELAY
+          }}
+          className="hidden md:flex absolute top-6 -ml-4 z-0 items-center justify-center w-8 h-8 bg-primary text-primary-foreground rounded-full shadow-lg border-2 border-white"
+        >
+          <Ticket className="w-4 h-4" />
+        </motion.div>
+
+        {/* Steps + Arrows */}
+        {steps.flatMap((step, idx) => {
+          const Icon = step.icon;
+          const isLast = idx === steps.length - 1;
+
+          // index among positions: step positions are 0,2,4,6,8
+          const stepPositionIndex = idx * 2;
+          const stepDelay = stepPositionIndex * segmentTime;
+
+          const stepElement = (
+            <div
+              key={`step-${step.label}`}
+              className="flex flex-col items-center group relative z-10 cursor-pointer"
+              onClick={() => setSelectedStep(idx)}
+            >
+              {/* Step pulses only when ticket passes the position */}
+              <motion.div
+                ref={isLast ? lastIconRef : null}
+                initial={{ scale: 1 }}
+                animate={{ scale: [1, 1.25, 1] }}
+                transition={{
+                  duration: STEP_PULSE_DURATION,
+                  delay: stepDelay,
+                  ease: "easeOut",
+                  repeat: Infinity,
+                  // IMPORTANT: start times will be at (delay + n * (STEP_PULSE_DURATION + repeatDelay))
+                  // We want the start of each pulse to be at delay + n * TOTAL_CYCLE. So:
+                  repeatDelay: TOTAL_CYCLE - STEP_PULSE_DURATION,
+                  repeatType: "loop",
+                }}
+                className="w-20 h-20 flex items-center justify-center rounded-full bg-card border-4 border-border shadow-lg mb-6"
+              >
+                <Icon className="w-8 h-8 text-foreground" />
+              </motion.div>
+
+              <span className="text-lg font-semibold text-foreground bg-background/80 px-3 py-1 rounded-full backdrop-blur-sm border border-border/50 shadow-sm">
+                {step.label}
+              </span>
+
+              
+            </div>
+          );
+
+          if (isLast) return [stepElement];
+
+          // Arrow position (between steps)
+          const arrowPositionIndex = stepPositionIndex + 1; // 1,3,5,7
+          const arrowDelay = arrowPositionIndex * segmentTime;
+
+          const arrowElement = (
+            <div key={`arrow-${idx}`} className="flex items-center justify-center">
+              <motion.div
+                initial={{ scale: 1 }}
+                animate={{ scale: [1, 1.45, 1] }}
+                transition={{
+                  duration: ARROW_PULSE_DURATION,
+                  delay: arrowDelay,
+                  ease: "easeOut",
+                  repeat: Infinity,
+                  repeatDelay: TOTAL_CYCLE - ARROW_PULSE_DURATION,
+                  repeatType: "loop",
+                }}
+              >
+                <ArrowRight className="w-6 h-6 md:rotate-0 rotate-90" />
+              </motion.div>
+            </div>
+          );
+
+          return [stepElement, arrowElement];
+        })}
+      </div>
+
+      <AnimatePresence mode="wait">
+        {selectedStep !== null && (
+          <motion.div
+            key={selectedStep}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            transition={{ duration: 0.35, ease: "easeOut" }}
+            className="mt-8 w-full bg-card border border-border rounded-xl shadow-sm p-6"
+          >
+            <div className="flex items-start justify-between gap-6">
+              <div className="flex-1">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-10 h-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
+                    {(() => { const IconComp = steps[selectedStep]?.icon; return IconComp ? <IconComp className="w-6 h-6" /> : null; })()}
+                  </div>
+                  <div className="text-lg md:text-xl font-semibold text-foreground">{steps[selectedStep]?.label}</div>
+                </div>
+                <p
+                  className="text-base md:text-lg text-muted-foreground leading-relaxed text-justify hyphens-auto break-words text-pretty"
+                  style={{ WebkitHyphens: "auto", hyphens: "auto" }}
+                >
+                  {steps[selectedStep]?.description}
+                </p>
+                {(() => {
+                  const details = steps[selectedStep]?.details || [];
+                  if (details.length === 0) return null;
+                  return (
+                    <p
+                      className="mt-3 text-base md:text-lg text-muted-foreground leading-relaxed text-justify hyphens-auto break-words text-pretty"
+                      style={{ WebkitHyphens: "auto", hyphens: "auto" }}
+                    >
+                      {details.join(" ")}
+                    </p>
+                  );
+                })()}
+              </div>
+              <div className="w-40 md:w-64 h-28 md:h-40 rounded-lg overflow-hidden bg-muted/40 border border-border/50">
+                {(() => {
+                  const explicit = steps[selectedStep]?.image;
+                  const lbl = steps[selectedStep]?.label?.toLowerCase().replace(/\s+/g, "-");
+                  const src = explicit || `/images/ticket-flow/${lbl}.png`;
+                  return (
+                    <img
+                      src={src}
+                      alt={steps[selectedStep]?.label || "flow image"}
+                      className="w-full h-full object-cover"
+                      onError={(e) => { e.currentTarget.style.display = "none"; }}
+                    />
+                  );
+                })()}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -814,115 +1075,7 @@ export default function LandingPage() {
         <div className="absolute top-0 left-0 w-64 h-64 bg-blue-200 rounded-full blur-3xl opacity-20 -z-10"></div>
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-200 rounded-full blur-3xl opacity-20 -z-10"></div>
 
-        <div className="max-w-6xl mx-auto px-6 text-center">
-          <h2 className="text-4xl md:text-5xl font-extrabold text-foreground mb-12">
-            How a Ticket Flows in TickIT
-          </h2>
-
-          <div className="relative flex flex-col md:flex-row items-center justify-between gap-4 mt-20 w-full">
-            {/* ---------------- ANIMATED FLOW LINE (Desktop) ---------------- */}
-            {/* Background Track */}
-            <div className="hidden md:block absolute top-10 left-0 w-full h-1 bg-border -z-20" />
-
-            {/* Moving Progress Line */}
-            <motion.div
-              initial={{ width: "0%" }}
-              whileInView={{ width: "100%" }}
-              transition={{ duration: 5, ease: "linear", repeat: Infinity }}
-              className="hidden md:block absolute top-10 left-0 h-1 bg-gradient-to-r from-blue-600 to-blue-400 -z-10"
-            />
-
-            {/* Traveling Ticket Icon */}
-            <motion.div
-              initial={{ left: "0%" }}
-              whileInView={{ left: "100%" }}
-              transition={{ duration: 5, ease: "linear", repeat: Infinity }}
-              className="hidden md:flex absolute top-6 -ml-4 z-0 items-center justify-center w-8 h-8 bg-primary text-primary-foreground rounded-full shadow-lg border-2 border-white"
-            >
-              <Ticket className="w-4 h-4" />
-            </motion.div>
-
-            {/* ---------------- STEPS & ARROWS ---------------- */}
-            {["Raised", "Categorized", "Routed", "Resolved", "Closed"].flatMap(
-              (step, idx, arr) => {
-                const icons = [FileEdit, FolderOpen, RefreshCw, CheckCircle, Flag];
-                const Icon = icons[idx];
-                const isLast = idx === arr.length - 1;
-                const stepIndex = idx * 2; // 0, 2, 4, 6, 8
-
-                // Duration = 5s. Total segments = 8.
-                const DURATION = 5;
-                const position = stepIndex / 8;
-
-                const stepElement = (
-                  <motion.div
-                    key={step}
-                    initial={{ opacity: 0, y: 30 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: idx * 0.1 }}
-                    className="flex flex-col items-center group relative z-10"
-                  >
-                    {/* Step Icon Container */}
-                    <motion.div
-                      animate={{
-                        scale: [1, 1.2, 1],
-                        borderColor: ["hsl(var(--border))", "hsl(var(--primary))", "hsl(var(--border))"],
-                        boxShadow: ["0 0 0px rgba(0,0,0,0)", "0 0 20px rgba(59, 130, 246, 0.5)", "0 0 0px rgba(0,0,0,0)"]
-                      }}
-                      transition={{
-                        duration: 1,
-                        repeat: Infinity,
-                        delay: position * DURATION,
-                        repeatDelay: DURATION - 1
-                      }}
-                      className="w-20 h-20 flex items-center justify-center rounded-full bg-card border-4 border-border shadow-lg mb-6 transition-colors"
-                    >
-                      <Icon className="w-8 h-8 text-foreground group-hover:text-primary transition-colors" />
-                    </motion.div>
-
-                    {/* Step Label */}
-                    <span className="text-lg font-semibold text-foreground bg-background/80 px-3 py-1 rounded-full backdrop-blur-sm border border-border/50 shadow-sm">
-                      {step}
-                    </span>
-                  </motion.div>
-                );
-
-                if (isLast) return [stepElement];
-
-                // Arrow Element
-                const arrowIndex = stepIndex + 1;
-                const arrowPosition = arrowIndex / 8;
-
-                const arrowElement = (
-                  <motion.div
-                    key={`arrow-${idx}`}
-                    initial={{ opacity: 0 }}
-                    whileInView={{ opacity: 1 }}
-                    transition={{ delay: 0.5 + idx * 0.1 }}
-                    className="flex items-center justify-center"
-                  >
-                    <motion.div
-                      animate={{
-                        color: ["hsl(var(--muted-foreground))", "hsl(var(--primary))", "hsl(var(--muted-foreground))"],
-                        scale: [1, 1.5, 1]
-                      }}
-                      transition={{
-                        duration: 0.5,
-                        repeat: Infinity,
-                        delay: arrowPosition * DURATION,
-                        repeatDelay: DURATION - 0.5
-                      }}
-                    >
-                      <ArrowRight className="w-6 h-6 md:rotate-0 rotate-90" />
-                    </motion.div>
-                  </motion.div>
-                );
-
-                return [stepElement, arrowElement];
-              }
-            )}
-          </div>
-        </div>
+        <TicketFlow />
       </section>
 
       {/* ---------------- TICKIT CAPABILITIES ---------------- */}
@@ -965,7 +1118,7 @@ export default function LandingPage() {
           {/* RIGHT VISUAL / IMAGE SLOT */}
           <div className="flex justify-center">
             <img
-              src="/tickit-dashboard.png"
+              src="tickit-dashboard.png"
               alt="TickIT Dashboard"
               className="rounded-3xl shadow-xl border border-blue-100 w-[90%] hover:-translate-y-2 transition-all duration-500"
             />
