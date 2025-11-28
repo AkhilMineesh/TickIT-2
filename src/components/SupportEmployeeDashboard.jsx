@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback, useRef, memo } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -691,7 +691,7 @@ export default function SupportEmployeeDashboard() {
   const filteredTickets = useMemo(() => {
     let filtered = myTickets;
 
-    // Exclude solved tickets (status_id === 5) from the queue
+    // Always exclude solved tickets from the ticket queue
     filtered = filtered.filter((ticket) => ticket.status_id !== 5);
 
     // Filter by date range
@@ -1037,15 +1037,6 @@ export default function SupportEmployeeDashboard() {
     }
   };
 
-  // Memoize input ref callback creation to prevent recreation on every render
-  const getInputRefCallback = useCallback((ticketId) => {
-    return (node) => {
-      if (node) {
-        inputRefs.current[ticketId] = node;
-      }
-    };
-  }, []);
-
   const InlineTicketDetail = ({ ticket }) => {
     if (!ticket) {
       return null;
@@ -1055,8 +1046,12 @@ export default function SupportEmployeeDashboard() {
     const ticketId = ticket.id;
     const newMessage = newMessages[ticketId] || "";
 
-    // Use stable memoized callback ref to prevent focus loss
-    const inputRefCallback = getInputRefCallback(ticketId);
+    // Use callback ref to maintain focus
+    const inputRefCallback = (node) => {
+      if (node) {
+        inputRefs.current[ticketId] = node;
+      }
+    };
     const StatusIcon = getStatusIcon(ticket.status_id);
     const SourceIcon = getSourceIcon(ticket.requesttypes_id);
     const priorityId = ticket.priority_id || 3;
@@ -1388,14 +1383,33 @@ export default function SupportEmployeeDashboard() {
                 </div>
               ) : (
                 <div className="flex gap-2 items-center">
-                  <Input
-                    type="text"
+                <input
+                    key={`input-${ticketId}`}
+                    ref={inputRefCallback}
+                  type="text"
                     placeholder="Type a message..."
                     value={newMessage}
-                    onChange={(e) => setNewMessages((prev) => ({
-                      ...prev,
-                      [ticketId]: e.target.value,
-                    }))}
+                    onChange={(e) => {
+                      const input = e.target;
+                      const cursorPosition = input.selectionStart;
+                      const value = input.value;
+
+                      setNewMessages((prev) => ({
+                        ...prev,
+                        [ticketId]: value,
+                      }));
+
+                      // Restore cursor position after state update
+                      setTimeout(() => {
+                        if (inputRefs.current[ticketId]) {
+                          inputRefs.current[ticketId].setSelectionRange(
+                            cursorPosition,
+                            cursorPosition
+                          );
+                          inputRefs.current[ticketId].focus();
+                        }
+                      }, 0);
+                    }}
                     onKeyDown={(e) => {
                       if (
                         e.key === "Enter" &&
@@ -1406,7 +1420,7 @@ export default function SupportEmployeeDashboard() {
                         handleSendMessage(ticket);
                       }
                     }}
-                    className="flex-1"
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 flex-1"
                     disabled={sendingMessage || isResolved}
                     autoComplete="off"
                   />
@@ -2368,7 +2382,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
               </div>
               <div className="flex-1 overflow-y-auto p-4 min-h-0">
                 {activeTab ? (
-                  <InlineTicketDetail key={activeTab.ticket?.id} ticket={activeTab.ticket} />
+                  <InlineTicketDetail ticket={activeTab.ticket} />
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center text-sm text-muted-foreground">
                     <p className="text-sm">No ticket open.</p>
@@ -2596,13 +2610,26 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                   <div className="border-t border-border bg-background p-4 shrink-0">
                     <div className="flex gap-3 items-center max-w-4xl mx-auto">
                       <Input
+                        key={`modal-input-${ticket.id}`}
                         type="text"
                         placeholder="Type a message..."
                         value={newMessages[ticket.id] || ""}
-                        onChange={(e) => setNewMessages(prev => ({
-                          ...prev,
-                          [ticket.id]: e.target.value
-                        }))}
+                        onChange={(e) => {
+                          const { value, selectionStart } = e.target;
+                          setNewMessages(prev => ({
+                            ...prev,
+                            [ticket.id]: value
+                          }));
+                          // Restore cursor position after state update
+                          setTimeout(() => {
+                            const input = e.target;
+                            if (input) {
+                              input.selectionStart = selectionStart;
+                              input.selectionEnd = selectionStart;
+                              input.focus();
+                            }
+                          }, 0);
+                        }}
                         onKeyDown={(e) => {
                           const currentMessage = newMessages[ticket.id] || "";
                           if (
