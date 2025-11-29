@@ -2856,6 +2856,11 @@ export default function AdminDashboard({
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       onClick={() => {
+        if (tab === "knowledge") {
+          // Navigate to the Knowledge Base page
+          router.push("/admin/knowledge-base");
+          return;
+        }
         setActiveTab(tab);
         setSidebarOpen(false);
       }}
@@ -3104,22 +3109,21 @@ export default function AdminDashboard({
             </motion.aside>
           )}
         </AnimatePresence>
-
-        {/* Main content - OPTIMIZED: Reduced padding for better density */}
-        <div className="flex-1 p-3 sm:p-4 md:p-5 w-full min-w-0">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.3 }}
-            >
-              {renderContent()}
-            </motion.div>
-          </AnimatePresence>
-        </div>
       </div>
+
+      <main className="ml-64 mt-16 p-4">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.3 }}
+          >
+            {renderContent()}
+          </motion.div>
+        </AnimatePresence>
+      </main>
     </div>
   );
 }

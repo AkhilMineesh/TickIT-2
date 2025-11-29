@@ -12,6 +12,19 @@ export default function KnowledgeBasePage() {
     "Security",
   ];
 
+  // Simple SidebarButton for navigation
+  const SidebarButton = ({ href, label, icon, isActive }) => (
+    <button
+      onClick={() => router.push(href)}
+      className={`w-full text-left flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+        isActive ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white" : "text-gray-700 hover:bg-gray-100"
+      }`}
+    >
+      {icon && <span className="mr-3">{icon}</span>}
+      <span className="truncate">{label}</span>
+    </button>
+  );
+
   useEffect(() => {
     fetchArticles();
   }, [selectedCategory]);
@@ -71,7 +84,43 @@ export default function KnowledgeBasePage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20">
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-white/80 backdrop-blur border-b border-white/40 px-4 md:px-6 py-4 shadow-sm">
+
+      {/* Static sidebar */}
+      <aside className="fixed left-0 top-0 h-screen w-64 bg-white border-r z-50 overflow-auto">
+        <div className="p-4 flex flex-col h-full justify-between">
+          <div>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg shadow-lg">
+                <span className="text-white font-bold text-lg">PG</span>
+              </div>
+              <div>
+                <div className="font-semibold text-sm text-gray-900">Knowledge</div>
+                <div className="text-xs text-gray-500">Articles</div>
+              </div>
+            </div>
+
+            <nav className="space-y-2">
+              <SidebarButton href="/admin" label="Dashboard" icon={<BookOpen className="w-4 h-4"/>} />
+              <SidebarButton href="/tickets" label="Tickets" icon={<Tag className="w-4 h-4"/>} />
+              <SidebarButton href="/kb" label="Knowledge Base" icon={<BookOpen className="w-4 h-4"/>} isActive={true} />
+              <SidebarButton href="/settings" label="Settings" icon={<BookOpen className="w-4 h-4"/>} />
+            </nav>
+          </div>
+
+          <div className="pt-4 border-t">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-medium">{user?.full_name?.charAt(0) || 'U'}</div>
+              <div className="min-w-0">
+                <div className="text-sm font-medium truncate">{user?.full_name || 'User'}</div>
+                <div className="text-xs text-gray-500 truncate">{user?.role === 'admin' ? 'Administrator' : 'Employee'}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Static topbar */}
+      <header className="fixed left-64 right-0 top-0 h-16 bg-white/90 backdrop-blur border-b z-40 flex items-center justify-between px-4">
         <div className="flex items-center gap-3">
           <button
             onClick={() => router.push(getBackDestination())}
@@ -84,14 +133,12 @@ export default function KnowledgeBasePage() {
             <span className="text-white font-bold text-lg">PG</span>
           </div>
           <div>
-            <p className="text-lg font-semibold text-gray-900">
-              Knowledge Base
-            </p>
+            <p className="text-lg font-semibold text-indigo-700">Knowledge Base</p>
           </div>
         </div>
       </header>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <div className="ml-64 mt-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {/* Page Header */}
         <div className="mb-6 sm:mb-8">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 flex items-center gap-3">
