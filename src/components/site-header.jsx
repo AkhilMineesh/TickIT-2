@@ -17,7 +17,9 @@ export function SiteHeader() {
 
   // Determine header title based on route
   const getHeaderTitle = () => {
-    if (pathname?.startsWith("/employee")) {
+    if (pathname?.startsWith("/chat")) {
+      return "Chat Interface";
+    } else if (pathname?.startsWith("/employee")) {
       return "Employee Dashboard";
     } else if (pathname?.startsWith("/dashboard")) {
       return "Admin Dashboard";

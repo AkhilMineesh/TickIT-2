@@ -52,9 +52,14 @@ export async function searchArticles(query, options = {}) {
           console.log(`✅ Vector search found ${vectorResults.articles.length} articles`);
           return vectorResults;
         } else {
-          console.log('⚠️ Vector search returned no results, falling back to text search...');
+          // Only fall back to text search if vector search truly failed (error or threshold issue)
+          // If it's just a threshold issue, the caller will retry with lower threshold
           if (vectorResults.error) {
             console.warn('⚠️ Vector search error:', vectorResults.error);
+            console.log('⚠️ Vector search failed, falling back to text search...');
+          } else {
+            // No error, just no results at this threshold - let caller retry with lower threshold
+            console.log(`⚠️ Vector search found 0 articles at ${minRelevance * 100}% threshold (this is expected if threshold is too high)`);
           }
         }
       } catch (vectorError) {

@@ -286,7 +286,7 @@ export default function TicketDetailPage() {
       priority: ticket.priority_id || ticket.priority || 3,
       date: ticket.created_at || new Date().toISOString(),
       requester:
-        ticket.users?.full_name || ticket._users_requester_label || "Unknown",
+        ticket.users?.username || ticket.users?.full_name || ticket._users_requester_label || "Unknown",
       _originalTicket: ticket,
     };
   };
@@ -313,7 +313,7 @@ export default function TicketDetailPage() {
           .select(
             `
             *,
-            users: _users_requester_id ( full_name, email )
+            users: _users_requester_id ( user_id, username, full_name, email )
           `
           )
           .eq("id", ticketId)
@@ -583,7 +583,8 @@ export default function TicketDetailPage() {
   const ticketStatus = ticket.status_label || ticket.status || "New";
   const ticketPriority = ticket.priority_label || "Medium";
   const ticketCategory = ticket.category || originalTicket.itilcategory_label || "Uncategorized";
-  const ticketRequester = ticket.requester || originalTicket.users?.full_name || originalTicket._users_requester_label || "Unknown";
+  // Use username if available, otherwise fall back to full_name, requester label, or requester
+  const ticketRequester = originalTicket.users?.username || originalTicket.users?.full_name || ticket.requester || originalTicket._users_requester_label || "Unknown";
   const ticketRequesterEmail = originalTicket.users?.email || originalTicket._users_requester_id || "";
   const ticketCreatedAt = ticket.created_at || ticket.date;
   const ticketUpdatedAt = originalTicket.updated_at;

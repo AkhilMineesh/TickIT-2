@@ -154,7 +154,7 @@ export default function SupportReportsPage() {
       // requester_name in solman_tickets matches user_id in users table (both are names/strings)
       const { data: allUsers } = await supabase
         .from("users")
-        .select("user_id, username, email, full_name ,glpi_id");
+        .select("user_id, username, email, full_name");
 
       // Create a map using user_id as the primary key (since requester_name matches user_id)
       // user_id is a name/string in the users table
@@ -212,17 +212,17 @@ export default function SupportReportsPage() {
         // Match requester_name directly with user_id in users table
         console.log(ticket);
         if (ticket.requester_name) {
-          const requesterUserId = String(ticket.requester_userId_value).trim();
+          const requesterUserId = String(ticket.requester_name).trim();
           
           // Direct lookup: find user where user_id exactly matches requester_name
           const requesterUser = (allUsers || []).find((u) => {
-            const glpiID = String(u.glpi_id || "").trim();
+            const userId = String(u.user_id || "").trim();
             // Try exact match first (case-sensitive)
-            if (glpiID === requesterUserId) {
+            if (userId === requesterUserId) {
               return true;
             }
             // Try case-insensitive match
-            if (glpiID.toLowerCase() === requesterUserId.toLowerCase()) {
+            if (userId.toLowerCase() === requesterUserId.toLowerCase()) {
               return true;
             }
             return false;
