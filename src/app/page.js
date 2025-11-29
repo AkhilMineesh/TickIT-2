@@ -1163,7 +1163,9 @@ export default function LandingPage() {
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.1 }}
                 whileHover={{ y: -5 }}
-                className="bg-card rounded-2xl border border-border p-6 shadow-sm hover:shadow-md transition-all duration-300 group"
+                className={`bg-card rounded-2xl border border-border p-6 shadow-sm hover:shadow-md transition-all duration-300 group ${
+                  index === 3 ? "lg:col-start-2" : ""
+                }`}
               >
                 <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform duration-300">
                   {/* icon placeholder */}
