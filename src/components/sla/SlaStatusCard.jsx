@@ -252,60 +252,20 @@ export default function SlaStatusCard({ ticketId }) {
             {alerts
               .filter((alert) => alert.alert_category !== "response") // Filter out response alerts
               .slice(0, 3)
-              .map((alert) => {
-                // Capitalize alert category (e.g., "resolution" -> "Resolution")
-                const capitalizedCategory = alert.alert_category
-                  ? alert.alert_category.charAt(0).toUpperCase() + alert.alert_category.slice(1)
-                  : alert.alert_category;
-                
-                // Parse and format the message to split deadline date and time
-                let formattedMessage = alert.message;
-                // Check if message contains "Deadline was" pattern
-                if (formattedMessage.includes("Deadline was")) {
-                  // Extract the deadline part (everything after "Deadline was")
-                  const deadlineMatch = formattedMessage.match(/Deadline was (.+)/);
-                  if (deadlineMatch) {
-                    const deadlineText = deadlineMatch[1];
-                    // Try to parse the date string (format: "28/11/2025, 11:11:36 am")
-                    try {
-                      // Split by comma to separate date and time
-                      const parts = deadlineText.split(", ");
-                      if (parts.length === 2) {
-                        const datePart = parts[0];
-                        let timePart = parts[1];
-                        // Capitalize AM/PM
-                        timePart = timePart.replace(/\b(am|pm)\b/gi, (match) => match.toUpperCase());
-                        // Format: date on first line, time on second line
-                        formattedMessage = formattedMessage.replace(
-                          /Deadline was .+/,
-                          `Deadline was ${datePart},\n${timePart}`
-                        );
-                      }
-                    } catch (e) {
-                      // If parsing fails, just capitalize AM/PM in the original message
-                      formattedMessage = formattedMessage.replace(/\b(am|pm)\b/gi, (match) => match.toUpperCase());
-                    }
-                  }
-                } else {
-                  // Just capitalize AM/PM if no deadline pattern
-                  formattedMessage = formattedMessage.replace(/\b(am|pm)\b/gi, (match) => match.toUpperCase());
-                }
-                
-                return (
-                  <div
-                    key={alert.id}
-                    className={`text-xs px-2 py-1 rounded ${getAlertColor(
-                      alert.alert_type
-                    )}`}
-                  >
-                    <div className="font-medium">{capitalizedCategory}</div>
-                    <div className="text-xs opacity-90">
-                      <div className="whitespace-pre-line">{formattedMessage}</div>
-                      <span className="whitespace-nowrap">• {formatDate(alert.sent_at)}</span>
-                    </div>
+              .map((alert) => (
+                <div
+                  key={alert.id}
+                  className={`text-xs px-2 py-1 rounded ${getAlertColor(
+                    alert.alert_type
+                  )}`}
+                >
+                  <div className="font-medium">{alert.alert_category}</div>
+                  <div className="text-xs opacity-90">{alert.message}</div>
+                  <div className="text-xs opacity-75 mt-1">
+                    {formatDate(alert.sent_at)}
                   </div>
-                );
-              })}
+                </div>
+              ))}
           </div>
         </div>
       )}

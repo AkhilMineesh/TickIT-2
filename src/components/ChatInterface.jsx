@@ -723,14 +723,14 @@ export default function ChatInterface() {
 
     // Load chat messages from localStorage
     try {
-      const sessions = getAllChatSessions();
+    const sessions = getAllChatSessions();
       const currentSession = sessions.find((s) => s.id === currentChatId);
       if (currentSession && currentSession.messages) {
         setMessages(currentSession.messages);
-        setTimeout(() => {
-          scrollToBottom();
-        }, 100);
-      }
+      setTimeout(() => {
+        scrollToBottom();
+      }, 100);
+    }
     } catch (error) {
       console.error("Error loading chat history:", error);
     }
@@ -1236,8 +1236,8 @@ Error: ${err.message || "Unknown error"}`,
     <div
       className="relative w-full h-full flex flex-col overflow-hidden transition-colors duration-300 bg-background"
     >
-      {/* Chat Area with Fixed Input */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Chat Area with Fixed Input */}
+        <div className="flex-1 flex flex-col overflow-hidden">
           {/* Messages Container */}
           <main
             className="flex-1 overflow-y-auto px-4 md:px-6 py-6"
@@ -1467,8 +1467,8 @@ Error: ${err.message || "Unknown error"}`,
                   </motion.button>
                 </div>
               </motion.div>
-            </div>
           </div>
+        </div>
       </div>
     </div>
   );

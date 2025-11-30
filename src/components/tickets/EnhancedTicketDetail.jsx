@@ -300,7 +300,6 @@ export default function EnhancedTicketDetail({
             ticket.content_text ||
             ticket.body;
           const requesterName =
-            ticket.users?.username ||
             ticket.users?.full_name ||
             ticket.users?.email?.split("@")[0] ||
             ticket._users_requester_label ||
@@ -796,9 +795,8 @@ export default function EnhancedTicketDetail({
   const ticketPriority = priority || priority_label || "Medium";
   const ticketCreatedAt = created_at || date;
   const ticketUpdatedAt = updated_at;
-  // Use username if available, otherwise fall back to full_name, email, or requester
   const ticketRequester =
-    users?.username || users?.full_name || users?.email || requester || "Unknown";
+    requester || users?.full_name || users?.email || "Unknown";
 
   const statusBadge = getStatusBadgeClass(ticketStatus);
   const priorityBadge = getPriorityBadgeClass(priority || 3);

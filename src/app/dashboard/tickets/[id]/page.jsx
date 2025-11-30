@@ -39,7 +39,7 @@ export default function TicketDetailPage() {
             .select(
               `
               *,
-              users: _users_requester_id ( user_id, username, full_name, email )
+              users: _users_requester_id ( full_name, email )
             `
             )
             .eq("id", ticketIdNum)
