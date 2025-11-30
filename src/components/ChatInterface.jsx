@@ -1,8 +1,19 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
+import { Menu, X, MessageSquare, Trash2, Plus, Clock } from "lucide-react";
+import {
+  getUserChatSessions,
+  createChatSession,
+  getChatMessages,
+  addChatMessage,
+  updateChatSessionTitle,
+  deleteChatSession,
+  deleteAllChatSessions,
+  deleteChatMessages,
+} from "@/lib/chatService";
 
 // ------------------------------
 // Animation presets
@@ -582,13 +593,8 @@ const getProactiveSuggestions = (intent) => {
 };
 
 // ------------------------------
-// Chat History Management (Multiple Sessions)
+// Chat History Management (Supabase Backend)
 // ------------------------------
-const CHAT_SESSIONS_KEY = "tickit_chat_sessions";
-const MAX_CHAT_SESSIONS = 50; // Maximum number of chat sessions to keep
-const MAX_MESSAGES_PER_CHAT = 200; // Maximum messages per chat session
-
-// Chat session structure: { id, title, messages, createdAt, updatedAt }
 
 const generateChatTitle = (firstMessage) => {
   if (!firstMessage || !firstMessage.content) return "New Chat";
@@ -597,91 +603,6 @@ const generateChatTitle = (firstMessage) => {
   const title =
     content.length > 50 ? content.substring(0, 50) + "..." : content;
   return title;
-};
-
-const getAllChatSessions = () => {
-  if (typeof window === "undefined") return [];
-  try {
-    const saved = localStorage.getItem(CHAT_SESSIONS_KEY);
-    if (saved) {
-      const sessions = JSON.parse(saved);
-      return Array.isArray(sessions) ? sessions : [];
-    }
-  } catch (error) {
-    console.error("Error loading chat sessions:", error);
-  }
-  return [];
-};
-
-const saveChatSession = (sessionId, messages, title = null) => {
-  if (typeof window === "undefined") return;
-  try {
-    const sessions = getAllChatSessions();
-    const existingIndex = sessions.findIndex((s) => s.id === sessionId);
-
-    // Generate title from first user message if not provided
-    let chatTitle = title;
-    if (!chatTitle && messages.length > 0) {
-      const firstUserMessage = messages.find((m) => m.role === "user");
-      chatTitle = firstUserMessage
-        ? generateChatTitle(firstUserMessage)
-        : "New Chat";
-    }
-
-    const sessionData = {
-      id: sessionId,
-      title: chatTitle || "New Chat",
-      messages: messages.slice(-MAX_MESSAGES_PER_CHAT), // Limit messages per chat
-      createdAt:
-        existingIndex >= 0
-          ? sessions[existingIndex].createdAt
-          : new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (existingIndex >= 0) {
-      sessions[existingIndex] = sessionData;
-    } else {
-      sessions.unshift(sessionData); // Add new sessions at the beginning
-      // Keep only the most recent N sessions
-      if (sessions.length > MAX_CHAT_SESSIONS) {
-        sessions.splice(MAX_CHAT_SESSIONS);
-      }
-    }
-
-    // Sort by updatedAt (most recent first)
-    sessions.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
-
-    localStorage.setItem(CHAT_SESSIONS_KEY, JSON.stringify(sessions));
-    return sessionData;
-  } catch (error) {
-    console.error("Error saving chat session:", error);
-    return null;
-  }
-};
-
-const deleteChatSession = (sessionId) => {
-  if (typeof window === "undefined") return false;
-  try {
-    const sessions = getAllChatSessions();
-    const filtered = sessions.filter((s) => s.id !== sessionId);
-    localStorage.setItem(CHAT_SESSIONS_KEY, JSON.stringify(filtered));
-    return true;
-  } catch (error) {
-    console.error("Error deleting chat session:", error);
-    return false;
-  }
-};
-
-const clearAllChatSessions = () => {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.removeItem(CHAT_SESSIONS_KEY);
-    return true;
-  } catch (error) {
-    console.error("Error clearing chat sessions:", error);
-    return false;
-  }
 };
 
 // ------------------------------
@@ -695,87 +616,343 @@ export default function ChatInterface() {
   // Keep isDark state for theme toggle button functionality (even though we use theme variables now)
   const [isDark, setIsDark] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    // Default to open on desktop, closed on mobile
+    if (typeof window !== "undefined") {
+      return window.innerWidth >= 1024;
+    }
+    return true;
+  });
+  const [chatSessions, setChatSessions] = useState([]);
+  const [currentChatId, setCurrentChatId] = useState(null);
+  const [loadingSessions, setLoadingSessions] = useState(true);
+  const [savingMessage, setSavingMessage] = useState(false);
 
   const textareaRef = useRef(null);
   const messagesEndRef = useRef(null);
 
-  // Single session ID for chat history persistence - stable across renders
-  const currentChatIdRef = useRef(null);
-  if (!currentChatIdRef.current) {
-    // Check if there's an existing chat session in localStorage
-    const sessions = getAllChatSessions();
-    if (sessions.length > 0) {
-      // Use the most recent session
-      currentChatIdRef.current = sessions[0].id;
-    } else {
-      // Create a new session ID
-      currentChatIdRef.current = `chat_${Date.now()}`;
-    }
-  }
-  const currentChatId = currentChatIdRef.current;
+  // Handle window resize to adjust sidebar state
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 1024) {
+        // On desktop, keep sidebar open
+        setSidebarOpen(true);
+      }
+    };
 
-  // Load theme preference and chat history from localStorage on mount
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  // Load chat sessions from Supabase
+  const loadChatSessions = useCallback(async () => {
+    try {
+      setLoadingSessions(true);
+      const { data, error } = await getUserChatSessions();
+      if (error) {
+        console.error("Error loading chat sessions:", error);
+        return [];
+      }
+
+      // Transform to match component format
+      const sessions = (data || []).map((session) => ({
+        id: session.id,
+        title: session.title,
+        messages: [], // Messages are loaded separately
+        createdAt: session.createdAt,
+        updatedAt: session.updatedAt,
+      }));
+
+      setChatSessions(sessions);
+
+      // Set current chat ID to most recent session if none is selected
+      if (!currentChatId && sessions.length > 0) {
+        setCurrentChatId(sessions[0].id);
+      }
+      
+      return sessions;
+    } catch (error) {
+      console.error("Error loading chat sessions:", error);
+      return [];
+    } finally {
+      setLoadingSessions(false);
+    }
+  }, [currentChatId]);
+
+  // Load chat sessions on mount
+  useEffect(() => {
+    loadChatSessions();
+  }, [loadChatSessions]);
+
+  // Load theme preference on mount
   useEffect(() => {
     const savedTheme = localStorage.getItem("chatTheme");
     if (savedTheme === "dark") {
       setIsDark(true);
     }
-
-    // Load chat messages from localStorage
-    try {
-    const sessions = getAllChatSessions();
-      const currentSession = sessions.find((s) => s.id === currentChatId);
-      if (currentSession && currentSession.messages) {
-        setMessages(currentSession.messages);
-      setTimeout(() => {
-        scrollToBottom();
-      }, 100);
-    }
-    } catch (error) {
-      console.error("Error loading chat history:", error);
-    }
-  }, [currentChatId]);
+  }, []);
 
   // Save theme preference to localStorage
   useEffect(() => {
     localStorage.setItem("chatTheme", isDark ? "dark" : "light");
   }, [isDark]);
 
-  // Save messages to localStorage whenever they change
+  // Track the session ID that the current messages belong to
+  const messagesSessionIdRef = useRef(null);
+
+  // Load chat messages when currentChatId changes
   useEffect(() => {
-    if (messages.length > 0 && currentChatId) {
-      saveChatSession(currentChatId, messages);
+    if (!currentChatId) {
+      setMessages([]);
+      messagesSessionIdRef.current = null;
+      return;
     }
-  }, [messages, currentChatId]);
+
+    const loadMessages = async () => {
+      try {
+        // Update ref immediately to prevent title updates for wrong session
+        messagesSessionIdRef.current = currentChatId;
+        
+        const { data, error } = await getChatMessages(currentChatId);
+        if (error) {
+          console.error("Error loading chat messages:", error);
+          setMessages([]);
+          return;
+        }
+
+        // Double-check we're still on the same session
+        if (messagesSessionIdRef.current !== currentChatId) {
+          return;
+        }
+
+        // Transform messages to match component format
+        const transformedMessages = (data || []).map((msg) => ({
+          id: msg.id || `msg_${Date.now()}_${Math.random()}`,
+          role: msg.role,
+          content: msg.content,
+          kb_articles: msg.kb_articles || null,
+          kb_query: msg.kb_query || null,
+        }));
+
+        // Final check before setting messages
+        if (messagesSessionIdRef.current === currentChatId) {
+          setMessages(transformedMessages);
+          setTimeout(() => {
+            scrollToBottom();
+          }, 100);
+        }
+      } catch (error) {
+        console.error("Error loading chat messages:", error);
+        setMessages([]);
+      }
+    };
+
+    loadMessages();
+  }, [currentChatId]);
+
+  // Track if we've already set a title for the current session
+  const sessionTitleSetRef = useRef(new Set());
+
+  // Update session title when first user message is sent (only for current session and only once)
+  useEffect(() => {
+    if (!currentChatId || savingMessage) return;
+    
+    // Only update title if messages belong to current session
+    if (messagesSessionIdRef.current !== currentChatId) return;
+    
+    // Don't update title if it's already been set for this session
+    if (sessionTitleSetRef.current.has(currentChatId)) return;
+
+    const updateTitle = async () => {
+      // Triple-check that we're still on the same session
+      if (messagesSessionIdRef.current !== currentChatId) return;
+      if (sessionTitleSetRef.current.has(currentChatId)) return;
+      
+      if (messages.length > 0) {
+        const firstUserMessage = messages.find((m) => m.role === "user");
+        if (firstUserMessage) {
+          const title = generateChatTitle(firstUserMessage);
+          try {
+            // Final check before updating
+            if (messagesSessionIdRef.current === currentChatId && !sessionTitleSetRef.current.has(currentChatId)) {
+              await updateChatSessionTitle(currentChatId, title);
+              // Mark this session as having its title set
+              sessionTitleSetRef.current.add(currentChatId);
+              // Refresh sessions list to update title in sidebar
+              loadChatSessions();
+            }
+          } catch (error) {
+            console.error("Error updating session title:", error);
+          }
+        }
+      }
+    };
+
+    // Debounce to avoid too many updates
+    const timeoutId = setTimeout(updateTitle, 500);
+    return () => clearTimeout(timeoutId);
+  }, [messages, currentChatId, loadChatSessions, savingMessage]);
 
 
   const toggleTheme = () => {
     setIsDark(!isDark);
   };
 
-  const handleNewChat = () => {
-    // Reset all loading/typing states
-    setIsLoading(false);
-    setAssistantTyping(false);
-    setMessages([]);
-    setInput("");
-    setShowClearConfirm(false);
-    setTimeout(() => {
-      scrollToBottom();
-    }, 100);
-  };
-
-  const handleClearHistory = () => {
-    if (showClearConfirm) {
-      // Confirm: Clear all messages
+  const handleNewChat = async () => {
+    try {
+      // Clear UI state first
       setMessages([]);
       setInput("");
+      setIsLoading(false);
+      setAssistantTyping(false);
       setShowClearConfirm(false);
+      
+      // Reset messages session ref to prevent title updates for old session
+      messagesSessionIdRef.current = null;
+
+      // Create a new chat session in Supabase
+      const { data: newSession, error } = await createChatSession("New Chat");
+      
+      if (error || !newSession) {
+        console.error("Error creating new chat session:", error);
+        return;
+      }
+
+      // Set the new chat ID and update ref immediately
+      setCurrentChatId(newSession.id);
+      messagesSessionIdRef.current = newSession.id;
+      
+      // Don't mark title as set for new session - let it be set when first message is sent
+      sessionTitleSetRef.current.delete(newSession.id);
+
+      // Reload sessions list to update sidebar
+      await loadChatSessions();
+
+      setTimeout(() => {
+        scrollToBottom();
+      }, 100);
+    } catch (error) {
+      console.error("Error in handleNewChat:", error);
+    }
+  };
+
+  const handleSelectChat = (chatId) => {
+    // Update ref immediately to prevent title updates for wrong session
+    messagesSessionIdRef.current = chatId;
+    setCurrentChatId(chatId);
+    // Only close sidebar on mobile (screens smaller than lg breakpoint)
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    }
+  };
+
+  const handleDeleteChat = async (chatId, e) => {
+    e.stopPropagation();
+    try {
+      const { error } = await deleteChatSession(chatId);
+      if (error) {
+        console.error("Error deleting chat session:", error);
+        return;
+      }
+
+      // Remove from title tracking set
+      sessionTitleSetRef.current.delete(chatId);
+
+      // Reload sessions and get updated list
+      const remainingSessions = await loadChatSessions();
+
+      // If we deleted the current chat, switch to the most recent one or create new
+      if (chatId === currentChatId) {
+        if (remainingSessions && remainingSessions.length > 0) {
+          // Find the next available session (first one in the list after reload)
+          const nextSessionId = remainingSessions[0].id;
+          messagesSessionIdRef.current = nextSessionId;
+          setCurrentChatId(nextSessionId);
+        } else {
+          await handleNewChat();
+        }
+      }
+    } catch (error) {
+      console.error("Error in handleDeleteChat:", error);
+    }
+  };
+
+  const handleClearAllChats = async () => {
+    if (showClearConfirm) {
+      // Confirm: Clear all chats
+      try {
+        const { error } = await deleteAllChatSessions();
+        if (error) {
+          console.error("Error clearing all chat sessions:", error);
+          return;
+        }
+        
+        // Clear title tracking for all sessions
+        sessionTitleSetRef.current.clear();
+        
+        await loadChatSessions();
+        await handleNewChat();
+        setShowClearConfirm(false);
+      } catch (error) {
+        console.error("Error in handleClearAllChats:", error);
+      }
     } else {
       // First click: Show confirm state
       setShowClearConfirm(true);
       setTimeout(() => setShowClearConfirm(false), 3000);
     }
+  };
+
+  const handleClearHistory = async () => {
+    if (showClearConfirm) {
+      // Confirm: Clear current chat messages from backend
+      if (!currentChatId) {
+        setMessages([]);
+        setInput("");
+        setShowClearConfirm(false);
+        return;
+      }
+
+      try {
+        const { error } = await deleteChatMessages(currentChatId);
+        if (error) {
+          console.error("Error clearing chat messages:", error);
+          return;
+        }
+
+        // Clear UI state
+        setMessages([]);
+        setInput("");
+        setShowClearConfirm(false);
+        
+        // Remove title flag so it can be set again when user sends a new message
+        sessionTitleSetRef.current.delete(currentChatId);
+        
+        // Reload sessions to update title in sidebar
+        await loadChatSessions();
+      } catch (error) {
+        console.error("Error in handleClearHistory:", error);
+      }
+    } else {
+      // First click: Show confirm state
+      setShowClearConfirm(true);
+      setTimeout(() => setShowClearConfirm(false), 3000);
+    }
+  };
+
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return "Just now";
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return date.toLocaleDateString();
   };
 
   useEffect(() => {
@@ -802,8 +979,27 @@ export default function ChatInterface() {
     // Optimize the user prompt
     const { optimizedPrompt, intent, context } = optimizeUserPrompt(trimmed);
 
+    // Ensure we have a chat session
+    let sessionId = currentChatId;
+    if (!sessionId) {
+      try {
+        // Create a new session if none exists
+        const { data: newSession, error: sessionError } = await createChatSession("New Chat");
+        if (sessionError || !newSession) {
+          console.error("Error creating session:", sessionError);
+          return;
+        }
+        sessionId = newSession.id;
+        setCurrentChatId(sessionId);
+        await loadChatSessions();
+      } catch (error) {
+        console.error("Error creating session in handleSend:", error);
+        return;
+      }
+    }
+
     const userMessage = {
-      id: Date.now(),
+      id: `temp_${Date.now()}`,
       role: "user",
       content: trimmed,
     };
@@ -811,6 +1007,14 @@ export default function ChatInterface() {
     setInput("");
     setIsLoading(true);
     setAssistantTyping(true);
+    setSavingMessage(true);
+
+    // Save user message to Supabase
+    try {
+      await addChatMessage(sessionId, "user", trimmed, {});
+    } catch (error) {
+      console.error("Error saving user message:", error);
+    }
 
     try {
       const res = await fetch("/api/chatreq", {
@@ -957,7 +1161,7 @@ We'll keep you updated on the progress of your ticket.`;
       await new Promise((r) => setTimeout(r, typingDelay));
 
       const assistantMessage = {
-        id: Date.now(),
+        id: `temp_${Date.now()}`,
         role: "assistant",
         content: formatted,
       };
@@ -969,6 +1173,20 @@ We'll keep you updated on the progress of your ticket.`;
       }
 
       setMessages((m) => [...m, assistantMessage]);
+
+      // Save assistant message to Supabase
+      try {
+        const metadata = {};
+        if (kbArticles && kbArticles.length > 0) {
+          metadata.kb_articles = kbArticles;
+          metadata.kb_query = trimmed;
+        }
+        await addChatMessage(sessionId, "assistant", formatted, metadata);
+      } catch (error) {
+        console.error("Error saving assistant message:", error);
+      } finally {
+        setSavingMessage(false);
+      }
     } catch (err) {
       const errMsg = `## 🔌 System Connection Issue
 
@@ -987,17 +1205,25 @@ I'm currently unable to reach our support systems. This is usually temporary.
 
 *We're working to restore full functionality. Your patience is appreciated.*`;
 
-      setMessages((m) => [
-        ...m,
-        {
-          id: Date.now(),
+      const errorMessage = {
+        id: `temp_${Date.now()}`,
           role: "assistant",
           content: errMsg,
-        },
-      ]);
+      };
+      setMessages((m) => [...m, errorMessage]);
+
+      // Save error message to Supabase if we have a session
+      if (sessionId) {
+        try {
+          await addChatMessage(sessionId, "assistant", errMsg, { error: true });
+        } catch (error) {
+          console.error("Error saving error message:", error);
+        }
+      }
     } finally {
       setIsLoading(false);
       setAssistantTyping(false);
+      setSavingMessage(false);
     }
   };
 
@@ -1017,12 +1243,26 @@ I'm currently unable to reach our support systems. This is usually temporary.
 
       // Add confirmation message
       const confirmation = {
-        id: Date.now(),
+        id: `temp_${Date.now()}`,
         role: "assistant",
         content:
           "## ✅ Great!\n\nI'm glad the articles helped resolve your issue. If you need any further assistance, feel free to ask!",
       };
       setMessages((m) => [...m, confirmation]);
+
+      // Save confirmation message to Supabase
+      if (currentChatId) {
+        try {
+          await addChatMessage(
+            currentChatId,
+            "assistant",
+            confirmation.content,
+            {}
+          );
+        } catch (error) {
+          console.error("Error saving confirmation message:", error);
+        }
+      }
     } catch (error) {
       console.error("Error recording KB feedback:", error);
     }
@@ -1034,13 +1274,31 @@ I'm currently unable to reach our support systems. This is usually temporary.
       setIsLoading(true);
       setAssistantTyping(true);
 
+      // Ensure we have a chat session
+      if (!currentChatId) {
+        const { data: newSession, error: sessionError } = await createChatSession("New Chat");
+        if (sessionError || !newSession) {
+          console.error("Error creating session:", sessionError);
+          return;
+        }
+        setCurrentChatId(newSession.id);
+        await loadChatSessions();
+      }
+
       // Add a user message indicating they need help
       const userMessage = {
-        id: Date.now(),
+        id: `temp_${Date.now()}`,
         role: "user",
         content: `I still need help with: ${query}`,
       };
       setMessages((m) => [...m, userMessage]);
+
+      // Save user message to Supabase
+      try {
+        await addChatMessage(currentChatId, "user", userMessage.content, {});
+      } catch (error) {
+        console.error("Error saving user message:", error);
+      }
 
       // Call the API to create a ticket
       // Use explicit ticket creation language to ensure it's treated as "create" action
@@ -1108,11 +1366,21 @@ ${
 If you need urgent assistance, please contact support directly.`;
 
         const assistantMessage = {
-          id: Date.now(),
+          id: `temp_${Date.now()}`,
           role: "assistant",
           content: formatted,
         };
         setMessages((m) => [...m, assistantMessage]);
+        
+        // Save message to Supabase
+        if (currentChatId) {
+          try {
+            await addChatMessage(currentChatId, "assistant", formatted, {});
+          } catch (error) {
+            console.error("Error saving rate limit message:", error);
+          }
+        }
+        
         setIsLoading(false);
         setAssistantTyping(false);
         return;
@@ -1198,27 +1466,47 @@ Your request for help with "${query}" has been submitted. Our support team will 
 
       // Add assistant response
       const assistantMessage = {
-        id: Date.now() + 1,
+        id: `temp_${Date.now() + 1}`,
         role: "assistant",
         content: formatted,
       };
 
       setMessages((m) => [...m, assistantMessage]);
+
+      // Save assistant message to Supabase
+      if (currentChatId) {
+        try {
+          await addChatMessage(currentChatId, "assistant", formatted, {});
+        } catch (error) {
+          console.error("Error saving assistant message:", error);
+        }
+      }
     } catch (err) {
       console.error("Error creating ticket:", err);
-      const errorMessage = {
-        id: Date.now() + 1,
-        role: "assistant",
-        content: `## ⚠️ Error Creating Ticket
+      const errorMsg = `## ⚠️ Error Creating Ticket
 
 I encountered an issue while creating your ticket. Please try again or contact support directly:
 
 - 📧 Email: helpdesk@powergrid.com
 - 📞 Phone: x5555
 
-Error: ${err.message || "Unknown error"}`,
+Error: ${err.message || "Unknown error"}`;
+
+      const errorMessage = {
+        id: `temp_${Date.now() + 1}`,
+        role: "assistant",
+        content: errorMsg,
       };
       setMessages((m) => [...m, errorMessage]);
+
+      // Save error message to Supabase
+      if (currentChatId) {
+        try {
+          await addChatMessage(currentChatId, "assistant", errorMsg, { error: true });
+        } catch (error) {
+          console.error("Error saving error message:", error);
+        }
+      }
     } finally {
       setIsLoading(false);
       setAssistantTyping(false);
@@ -1234,13 +1522,161 @@ Error: ${err.message || "Unknown error"}`,
 
   return (
     <div
-      className="relative w-full h-full flex flex-col overflow-hidden transition-colors duration-300 bg-background"
+      className="relative w-full h-full flex flex-row overflow-hidden transition-colors duration-300 bg-background"
+      style={{ height: '100%', minHeight: 0, maxHeight: '100%' }}
     >
+      {/* Sidebar Toggle Button */}
+      <button
+        onClick={() => setSidebarOpen(!sidebarOpen)}
+        className="fixed top-4 left-4 z-50 p-2 rounded-lg bg-card border border-border shadow-lg hover:bg-muted transition-colors lg:hidden"
+        aria-label="Toggle sidebar"
+      >
+        {sidebarOpen ? (
+          <X className="w-5 h-5 text-foreground" />
+        ) : (
+          <Menu className="w-5 h-5 text-foreground" />
+        )}
+      </button>
+
+      {/* Chat History Sidebar */}
+      <AnimatePresence>
+        {sidebarOpen && (
+          <>
+            {/* Overlay for mobile */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+              onClick={() => setSidebarOpen(false)}
+            />
+      {/* Sidebar */}
+      <motion.aside
+              initial={{ x: -320 }}
+              animate={{ x: 0 }}
+              exit={{ x: -320 }}
+              transition={{ duration: 0.3, ease: "easeInOut" }}
+              className="fixed left-0 top-0 h-screen w-80 bg-card border-r border-border z-40 flex flex-col shadow-xl lg:relative lg:h-full lg:z-auto flex-shrink-0"
+              style={{ maxHeight: '100%' }}
+      >
+              {/* Sidebar Header */}
+              <div className="p-4 border-b border-border flex-shrink-0">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-lg font-semibold text-foreground">
+                    Chat History
+                  </h2>
+                  <button
+                onClick={handleNewChat}
+                    className="p-2 rounded-lg hover:bg-muted transition-colors"
+                    aria-label="New chat"
+                  >
+                    <Plus className="w-5 h-5 text-foreground" />
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleClearHistory}
+                    className="flex-1 px-3 py-2 text-sm font-medium rounded-lg border border-border hover:bg-muted transition-colors text-foreground"
+                  >
+                    {showClearConfirm ? "Confirm Clear" : "Clear Current"}
+                  </button>
+                  <button
+                    onClick={handleClearAllChats}
+                    className="flex-1 px-3 py-2 text-sm font-medium rounded-lg border border-border hover:bg-destructive hover:text-destructive-foreground transition-colors text-foreground"
+                  >
+                    {showClearConfirm ? "Confirm All" : "Clear All"}
+                  </button>
+                </div>
+            </div>
+
+            {/* Chat Sessions List */}
+              <div className="flex-1 overflow-y-auto p-2 min-h-0" style={{ minHeight: 0 }}>
+                {loadingSessions ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-2"></div>
+                    <p className="text-sm">Loading chats...</p>
+                </div>
+                ) : chatSessions.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <MessageSquare className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                    <p className="text-sm">No chat history</p>
+                    <p className="text-xs mt-1">Start a new conversation</p>
+                  </div>
+                ) : (
+                <div className="space-y-1">
+                  {chatSessions.map((session) => (
+                    <motion.div
+                      key={session.id}
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        className={`w-full text-left p-3 rounded-lg transition-colors group relative ${
+                        currentChatId === session.id
+                            ? "bg-primary text-primary-foreground"
+                            : "hover:bg-muted text-foreground"
+                      }`}
+                      >
+                        <div
+                      onClick={() => handleSelectChat(session.id)}
+                          className="flex items-start gap-3 cursor-pointer"
+                      >
+                          <MessageSquare
+                            className={`w-5 h-5 mt-0.5 flex-shrink-0 ${
+                              currentChatId === session.id
+                                ? "text-primary-foreground"
+                                : "text-muted-foreground"
+                        }`}
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p
+                              className={`text-sm font-medium truncate ${
+                                currentChatId === session.id
+                                  ? "text-primary-foreground"
+                                  : "text-foreground"
+                      }`}
+                    >
+                              {session.title || "New Chat"}
+                            </p>
+                            <div
+                              className={`flex items-center gap-2 mt-1 text-xs ${
+                                currentChatId === session.id
+                                  ? "text-primary-foreground/70"
+                                  : "text-muted-foreground"
+                              }`}
+        >
+                              <Clock className="w-3 h-3" />
+                              <span>{formatDate(session.updatedAt)}</span>
+            </div>
+          </div>
+                          <button
+                            onClick={(e) => handleDeleteChat(session.id, e)}
+                            className={`opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-black/10 transition-opacity flex-shrink-0 ${
+                              currentChatId === session.id
+                                ? "text-primary-foreground"
+                                : "text-muted-foreground"
+              }`}
+                            aria-label="Delete chat"
+                            type="button"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+              </div>
+                      </motion.div>
+                    ))}
+            </div>
+                )}
+          </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+
         {/* Chat Area with Fixed Input */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 flex flex-col overflow-hidden min-w-0" style={{ minHeight: 0, height: '100%' }}>
           {/* Messages Container */}
           <main
             className="flex-1 overflow-y-auto px-4 md:px-6 py-6"
+            style={{ minHeight: 0, height: 0 }}
             aria-live="polite"
           >
             <div className="w-full space-y-6">
@@ -1400,7 +1836,7 @@ Error: ${err.message || "Unknown error"}`,
           </main>
 
           {/* Fixed Input Bar */}
-          <div className="sticky bottom-0 left-0 right-0 backdrop-blur-xl border-t border-border z-40 shadow-lg bg-background/95">
+          <div className="flex-shrink-0 backdrop-blur-xl border-t border-border z-40 shadow-lg bg-background/95">
             <div className="max-w-4xl mx-auto px-4 md:px-6 py-4">
               <motion.div
                 layout
