@@ -259,7 +259,7 @@ export default function SlaStatusCard({ ticketId }) {
                     alert.alert_type
                   )}`}
                 >
-                  <div className="font-medium">{alert.alert_category}</div>
+                  {/* <div className="font-medium">{alert.alert_category}</div> */}
                   <div className="text-xs opacity-90">{alert.message}</div>
                   <div className="text-xs opacity-75 mt-1">
                     {formatDate(alert.sent_at)}

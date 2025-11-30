@@ -2483,7 +2483,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
         </div>
       </div>
 
-      {/* Full Screen Conversation Modal */}
+      {/* Full Screen Modal */}
       <AnimatePresence>
         {showFullScreenConversation &&
           (() => {
