@@ -2555,7 +2555,7 @@ export default function AdminDashboard({
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 }}
-              className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md overflow-hidden"
+              className="bg-white/80 backdrop-blur-xl rounded-lg sm:rounded-xl border border-white/20 shadow-md overflow-hidden min-w-0"
             >
               <div className="p-4 sm:p-5 border-b border-gray-200">
                 <h2 className="text-sm sm:text-base font-semibold text-gray-900">
@@ -2586,8 +2586,8 @@ export default function AdminDashboard({
               ) : (
                 <>
                   {/* Desktop Table View */}
-                  <div className="hidden md:block overflow-x-auto">
-                    <table className="w-full">
+                  <div className="hidden md:block overflow-x-auto w-full">
+                    <table className="w-full min-w-[600px]">
                       <thead className="bg-gray-50">
                         <tr>
                           <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
@@ -2615,35 +2615,35 @@ export default function AdminDashboard({
                               idx % 2 === 0 ? "bg-white" : "bg-gray-50/50"
                             }`}
                           >
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center">
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center flex-shrink-0">
                                   <span className="text-white font-semibold text-xs">
                                     {member.full_name?.charAt(0) || "U"}
                                   </span>
                                 </div>
-                                <span className="text-sm font-medium text-gray-900">
+                                <span className="text-sm font-medium text-gray-900 truncate">
                                   {member.full_name || "N/A"}
                                 </span>
                               </div>
                             </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span className="text-sm text-gray-700">
+                            <td className="px-4 py-3">
+                              <span className="text-sm text-gray-700 truncate block max-w-[200px]">
                                 {member.email || "N/A"}
                               </span>
                             </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span className="text-sm text-gray-700">
+                            <td className="px-4 py-3">
+                              <span className="text-sm text-gray-700 truncate block max-w-[150px]">
                                 {member.username || "N/A"}
                               </span>
                             </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 capitalize">
+                            <td className="px-4 py-3">
+                              <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 capitalize inline-block">
                                 {member.role || "N/A"}
                               </span>
                             </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span className="text-sm text-gray-700">
+                            <td className="px-4 py-3">
+                              <span className="text-sm text-gray-700 truncate block max-w-[120px]">
                                 {member.glpi_id || "N/A"}
                               </span>
                             </td>
@@ -3111,7 +3111,7 @@ export default function AdminDashboard({
         </AnimatePresence>
       </div>
 
-      <main className="ml-64 mt-16 p-4">
+      <main className="">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}

@@ -194,33 +194,24 @@ export default function TeamMembersPage() {
                     className="bg-white rounded-lg border border-gray-200 shadow-sm p-6 hover:shadow-md transition-shadow"
                   >
                     {/* Avatar and Name Section */}
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="flex items-center gap-4">
-                        <Avatar className="h-16 w-16 bg-black text-white">
+                    <div className="flex items-start mb-4">
+                      <div className="flex items-center gap-4 flex-1 min-w-0">
+                        <Avatar className="h-16 w-16 bg-black text-white flex-shrink-0">
                           <AvatarImage src="" alt={displayName} />
                           <AvatarFallback className="bg-black text-white text-lg font-semibold">
                             {getInitials(displayName)}
                           </AvatarFallback>
                         </Avatar>
                         <div className="flex-1 min-w-0">
-                          <h3 className="text-lg font-bold text-gray-900 mb-1 truncate">
+                          <h3 className="text-lg font-bold text-gray-900 mb-1 break-words line-clamp-2">
                             {displayName}
-                            {teamName && ` - ${teamName}`}
+                            {teamName && !displayName.includes(teamName) && ` - ${teamName}`}
                           </h3>
                           <p className="text-sm text-gray-600 truncate">
                             {member.email}
                           </p>
                         </div>
                       </div>
-                      {member.is_team_head && (
-                        <Badge
-                          variant="outline"
-                          className="bg-gray-100 text-gray-700 border-gray-300 text-xs px-3 py-1"
-                        >
-                          <User className="w-3 h-3 mr-1" />
-                          Head
-                        </Badge>
-                      )}
                     </div>
 
                     {/* Email */}

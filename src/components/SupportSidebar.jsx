@@ -115,7 +115,7 @@ export function SupportSidebar({ ...props }) {
             <SidebarMenuButton asChild size="lg">
               <Link href="/support">
                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <img className="rounded-lg" src="/tickit_logo.jpeg" />
+                  <img className="rounded-lg" src="tickit_logo.jpeg" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">TickIT</span>
@@ -242,8 +242,8 @@ export function SupportSidebar({ ...props }) {
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <section className="flex flex-row justify-center gap-6 items-center p-2">
-                <img className=" h-full w-[40%] " src="/Powergrid-logo.png" />
-                <img className=" h-full w-[35%]" src="/power.svg" />
+                <img className=" h-full w-[40%] " src="Powergrid-logo.png" />
+                <img className=" h-full w-[35%]" src="power.svg" />
               </section>
               <DropdownMenuContent
                 className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"

@@ -2175,9 +2175,9 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                     <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
                   </div>
                 ) : filteredTickets.length === 0 ? (
-                  <div className="flex h-full w-full flex-col items-center justify-center text-center text-sm text-muted-foreground space-y-2">
-                    <Ticket className="w-10 h-10 text-muted-foreground mx-auto" />
-                    <p className="mx-auto">
+                  <div className="flex h-full flex-col items-center justify-center text-center text-sm text-muted-foreground space-y-2">
+                    <Ticket className="w-10 h-10 text-muted-foreground" />
+                    <p>
                       {myTickets.length === 0
                         ? "No tickets assigned yet."
                         : "No tickets match the current filters."}
@@ -2191,7 +2191,6 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                         setFilterDateRange("all");
                         setSearchTerm("");
                       }}
-                      className="mx-auto"
                     >
                       Clear Filters
                     </Button>
