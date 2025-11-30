@@ -25,6 +25,7 @@ import {
   Globe,
   Send,
   Maximize2,
+  CircleUserRound
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
@@ -1150,10 +1151,10 @@ export default function SupportEmployeeDashboard() {
           <div className="border-b border-border pb-4 space-y-3 shrink-0">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">
+                {/* <p className="text-xs uppercase tracking-wider text-muted-foreground">
                   Ticket {ticket.requesttypes_label || "GLPI"}
-                </p>
-                <h2 className="text-xl font-semibold text-foreground line-clamp-2">
+                </p> */}
+                <h2 className="text-xl font-semibold text-foreground line-clamp-2 tracking-wide">
                   {ticket.name || ticket.title}
                 </h2>
               </div>
@@ -1177,7 +1178,7 @@ export default function SupportEmployeeDashboard() {
             <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
               <span className="inline-flex items-center gap-1">
                 <CircleDot className="w-3 h-3" />
-                Priority: {priorityLabel}
+                Priority: {priorityLabel} 
               </span>
               <span className="inline-flex items-center gap-1">
                 <Calendar className="w-3 h-3" />
@@ -1187,18 +1188,23 @@ export default function SupportEmployeeDashboard() {
                 <RefreshCw className="w-3 h-3" />
                 Updated: {updated}
               </span>
-              {slaDeadline && !ticket._is_solman && (
+              {slaDeadline && (
                 <span className="inline-flex items-center gap-1 text-primary font-medium">
                   <Clock className="w-3 h-3" />
                   SLA Deadline: {formatDate(slaDeadline)}
                 </span>
               )}
+              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                <CircleUserRound className="w-3 h-3" />
+                <span className="font-semibold">Requester:</span> {ticket.users?.username||
+                    "Unknown"}
+              </span>
             </div>
           </div>
 
-          <div className="space-y-4 flex-1 overflow-y-auto min-h-0">
+          <div className="space-y-2 flex-1 grid grid-cols-3 gap-2 min-h-0 p-1 pt-2 pb-0">
             {/* SLA Deadline Section - Prominent Display */}
-            {slaDeadline && !ticket._is_solman && (
+            {/* {slaDeadline && (
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold text-foreground">
                   SLA Deadline
@@ -1212,10 +1218,10 @@ export default function SupportEmployeeDashboard() {
                   </div>
                 </div>
               </section>
-            )}
+            )} */}
 
-            <section className="space-y-2">
-              <h3 className="text-sm font-semibold text-foreground">
+            <section className="space-y-2 border-r text-muted-foreground">
+              <h3 className="text-sm font-semibold text-foreground text-center w-full">
                 Issue Description
               </h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
@@ -1224,8 +1230,8 @@ export default function SupportEmployeeDashboard() {
               </p>
             </section>
 
-            <section className="space-y-2">
-              <h3 className="text-sm font-semibold text-foreground">
+            <section className="space-y-2 border-r text-muted-foreground">
+              <h3 className="text-sm font-semibold text-foreground text-center w-full">
                 Troubleshooting Attempts
               </h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
@@ -1234,23 +1240,13 @@ export default function SupportEmployeeDashboard() {
               </p>
             </section>
 
-            <section className="space-y-2">
-              <h3 className="text-sm font-semibold text-foreground">
+            <section className="space-y-2 text-muted-foreground">
+              <h3 className="text-sm font-semibold text-foreground text-center w-full">
                 System Details
               </h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {ticket.system_details ||
                   "No system details available."}
-              </p>
-            </section>
-
-            <section className="space-y-2">
-              <h3 className="text-sm font-semibold text-foreground">
-                Requester
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                {ticket.users?.username||
-                  "Unknown"}
               </p>
             </section>
           </div>
@@ -2124,7 +2120,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
 
   return (
     <>
-      <div className="h-screen bg-background flex flex-col overflow-hidden">
+      <div className="h-screen flex flex-col overflow-hidden">
         <div className="bg-card text-foreground border-b border-border shrink-0">
           <div className="flex items-center justify-between px-4 py-2 gap-4">
             <div className="flex items-center gap-3">
@@ -2170,11 +2166,12 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                 </span>
               </div>
               <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3 min-h-0">
-                {loading ? (
+                {/* {loading ? (
                   <div className="flex h-full items-center justify-center">
                     <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
                   </div>
-                ) : filteredTickets.length === 0 ? (
+                ) :  */
+                filteredTickets.length === 0 ? (
                   <div className="flex h-full flex-col items-center justify-center text-center text-sm text-muted-foreground space-y-2">
                     <Ticket className="w-10 h-10 text-muted-foreground" />
                     <p>

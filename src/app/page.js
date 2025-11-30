@@ -23,7 +23,7 @@ function Splash({ onFinish }) {
           className="w-48 h-48 object-contain"
         />
 
-        <div className="flex items-center gap-3 text-2xl font-extrabold">
+        <div className="flex items-center gap-3 text-2xl font-black">
           {/* Gradient PowerGrid */}
           <span className="bg-gradient-to-r from-[#0A2D7A] to-[#1E50D3] text-transparent bg-clip-text">
             PowerGrid
@@ -108,7 +108,7 @@ function HeroSection() {
       {/* Dark overlay for better text readability */}
       <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/40 to-black/60" />
 
-      
+
       <div className="relative h-full flex items-center justify-center">
         <motion.div
           key={index}
@@ -118,15 +118,15 @@ function HeroSection() {
           transition={{ duration: 0.6 }}
           className="max-w-4xl mx-auto px-6 text-center text-white z-10"
         >
-          <h2 className="text-3xl md:text-5xl lg:text-6xl font-bold mb-4 drop-shadow-lg">
+          <h2 className="text-3xl md:text-5xl lg:text-6xl font-extrabold mb-4 drop-shadow-lg">
             {slides[index].title}
           </h2>
-          <p className="mb-6 text-lg md:text-xl lg:text-2xl max-w-2xl mx-auto drop-shadow">
+          <p className="mb-6 text-lg md:text-xl lg:text-2xl max-w-2xl mx-auto drop-shadow font-light">
             {slides[index].subtitle}
           </p>
         </motion.div>
       </div>
-      
+
 
       {/* Slide indicators */}
       <div className="absolute left-6 bottom-6 flex items-center gap-3 z-10">
@@ -241,7 +241,7 @@ function TicketFlow() {
 
   return (
     <div className="max-w-6xl mx-auto px-6 text-center">
-      <h2 className="text-4xl md:text-5xl font-extrabold text-foreground mb-12">
+      <h2 className="text-4xl md:text-5xl font-black text-foreground mb-12">
         How a Ticket Flows in TickIT
       </h2>
 
@@ -253,9 +253,9 @@ function TicketFlow() {
         <motion.div
           initial={{ width: "0%" }}
           animate={{ width: "100%" }}
-          transition={{ 
-            duration: DURATION, 
-            ease: "linear", 
+          transition={{
+            duration: DURATION,
+            ease: "linear",
             repeat: Infinity,
             repeatDelay: PAUSE_DELAY
           }}
@@ -266,9 +266,9 @@ function TicketFlow() {
         <motion.div
           initial={{ left: "0%" }}
           animate={{ left: targetLeft ?? "calc(100% - 2.5rem)" }}
-          transition={{ 
-            duration: DURATION, 
-            ease: "linear", 
+          transition={{
+            duration: DURATION,
+            ease: "linear",
             repeat: Infinity,
             repeatDelay: PAUSE_DELAY
           }}
@@ -312,11 +312,11 @@ function TicketFlow() {
                 <Icon className="w-8 h-8 text-foreground" />
               </motion.div>
 
-              <span className="text-lg font-semibold text-foreground bg-background/80 px-3 py-1 rounded-full backdrop-blur-sm border border-border/50 shadow-sm">
+              <span className="text-lg font-bold text-foreground bg-background/80 px-3 py-1 rounded-full backdrop-blur-sm border border-border/50 shadow-sm">
                 {step.label}
               </span>
 
-              
+
             </div>
           );
 
@@ -365,7 +365,7 @@ function TicketFlow() {
                   <div className="w-10 h-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
                     {(() => { const IconComp = steps[selectedStep]?.icon; return IconComp ? <IconComp className="w-6 h-6" /> : null; })()}
                   </div>
-                  <div className="text-lg md:text-xl font-semibold text-foreground">{steps[selectedStep]?.label}</div>
+                  <div className="text-lg md:text-xl font-bold text-foreground">{steps[selectedStep]?.label}</div>
                 </div>
                 <p
                   className="text-base md:text-lg text-muted-foreground leading-relaxed text-justify hyphens-auto break-words text-pretty"
@@ -620,8 +620,8 @@ export default function LandingPage() {
         <span className="text-green-500">Ask it.</span>&nbsp;
         <span className="text-blue-700">Fix it. </span>&nbsp;TickIT.
       </div> */}
-      
-      
+
+
       {/* ---------------- ABOUT TICKIT ---------------- */}
       <section
         id="about"
@@ -638,18 +638,18 @@ export default function LandingPage() {
             whileInView={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <p className="text-4xl leading-tight mb-6">
-              About <span className="text-black font-extrabold font-stretch-90% text-4xl">TickIT</span>
+            <p className="text-4xl leading-tight mb-6 font-light">
+              About <span className="text-black font-black font-stretch-90% text-4xl">TickIT</span>
             </p>
 
-            <p className="text-gray-700 text-lg leading-relaxed">
+            <p className="text-gray-700 text-lg leading-relaxed font-normal">
               TickIT is a unified IT ticketing ecosystem built to simplify how
               employees raise, track, and resolve technical queries. Instead of
               navigating multiple portals, TickIT brings every interaction into
-              a <span className="font-extrabold">single intelligent workspace</span>.
+              a <span className="font-bold">single intelligent workspace</span>.
             </p>
 
-            <p className="text-gray-700 text-lg leading-relaxed mt-4">
+            <p className="text-gray-700 text-lg leading-relaxed mt-4 font-normal">
               Powered by modern automation and analytics, TickIT centralizes
               communication, enhances visibility across departments, and
               empowers users with real-time updates and guided self-service
@@ -678,7 +678,7 @@ export default function LandingPage() {
             className="relative mr-4"
           >
             <div className="p-8 rounded-3xl bg-card border border-border shadow-sm">
-              <h3 className="text-2xl font-semibold text-gray-900 mb-4">
+              <h3 className="text-2xl font-bold text-gray-900 mb-4">
                 Why TickIT?
               </h3>
               <ul className="space-y-3 text-gray-700 text-lg">
@@ -714,13 +714,13 @@ export default function LandingPage() {
       <section className="bg-card py-20 select-none">
         <div className="max-w-7xl mx-auto px-6">
           <h2
-            className="text-center text-4xl font-semibold bg-gradient-to-r from-[#0B3B8C] via-blue-700 to-[#0B3B8C]
+            className="text-center text-4xl font-bold bg-gradient-to-r from-[#0B3B8C] via-blue-700 to-[#0B3B8C]
                    text-transparent bg-clip-text tracking-tight"
           >
             The Foundation Behind TickIT
           </h2>
 
-          <p className="text-center text-gray-600 mt-3 text-lg">
+          <p className="text-center text-gray-600 mt-3 text-lg font-normal">
             Built to unify IT operations, automate workflows, and empower every
             employee with effortless support.
           </p>
@@ -740,7 +740,7 @@ export default function LandingPage() {
               </div>
 
               <h3
-                className="text-2xl font-semibold text-[#0B3B8C] text-center transition-all duration-500
+                className="text-2xl font-bold text-[#0B3B8C] text-center transition-all duration-500
                        group-hover:-translate-y-2"
               >
                 Our Vision
@@ -769,7 +769,7 @@ export default function LandingPage() {
               </div>
 
               <h3
-                className="text-2xl font-semibold text-[#0B3B8C] text-center transition-all duration-500
+                className="text-2xl font-bold text-[#0B3B8C] text-center transition-all duration-500
                        group-hover:-translate-y-2"
               >
                 Our Mission
@@ -798,7 +798,7 @@ export default function LandingPage() {
               </div>
 
               <h3
-                className="text-2xl font-semibold text-[#0B3B8C] text-center transition-all duration-500
+                className="text-2xl font-bold text-[#0B3B8C] text-center transition-all duration-500
                        group-hover:-translate-y-2"
               >
                 Our Values
@@ -825,10 +825,10 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-6">
           {/* TITLE */}
           <div className="text-center mb-12">
-            <h2 className="text-4xl font-semibold text-blue-900 tracking-wide">
+            <h2 className="text-4xl font-bold text-blue-900 tracking-wide">
               TickIT – Built for Modern IT Ecosystems
             </h2>
-            <p className="mt-2 text-gray-600 text-base max-w-3xl mx-auto">
+            <p className="mt-2 text-gray-600 text-base max-w-3xl mx-auto font-normal">
               A unified, AI-driven platform engineered to streamline IT service
               operations with automation, intelligent routing, and intuitive
               user experience — ensuring faster resolution and confident
@@ -878,10 +878,10 @@ export default function LandingPage() {
                   idx === 0
                     ? "text-blue-900"
                     : idx === 1
-                    ? "text-purple-800"
-                    : idx === 2
-                    ? "text-emerald-700"
-                    : "text-pink-700";
+                      ? "text-purple-800"
+                      : idx === 2
+                        ? "text-emerald-700"
+                        : "text-pink-700";
 
                 return (
                   <motion.div
@@ -893,18 +893,17 @@ export default function LandingPage() {
                   >
                     {/* Text card */}
                     <div
-                      className={`w-full md:w-1/2 mt-16 md:mt-0 ${
-                        isLeft
+                      className={`w-full md:w-1/2 mt-16 md:mt-0 ${isLeft
                           ? "md:pr-16 md:text-right"
                           : "md:pl-16 md:ml-auto md:text-left"
-                      } text-center md:text-inherit`}
+                        } text-center md:text-inherit`}
                     >
                       <h3
-                        className={`text-2xl md:text-3xl font-extrabold mb-3 ${titleColor}`}
+                        className={`text-2xl md:text-3xl font-black mb-3 ${titleColor}`}
                       >
                         {item.title}
                       </h3>
-                      <p className="text-gray-700 text-base md:text-lg leading-relaxed">
+                      <p className="text-gray-700 text-base md:text-lg leading-relaxed font-normal">
                         {item.description}
                       </p>
                     </div>
@@ -930,13 +929,13 @@ export default function LandingPage() {
           <motion.h2
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
-            className="text-4xl font-extrabold bg-gradient-to-r from-blue-900 via-blue-700 to-blue-900
+            className="text-4xl font-black bg-gradient-to-r from-blue-900 via-blue-700 to-blue-900
                  text-transparent bg-clip-text tracking-tight text-center mb-12"
           >
             Why Choose TickIT?
           </motion.h2>
 
-          <p className="max-w-3xl mx-auto text-center text-gray-600 text-lg mb-20">
+          <p className="max-w-3xl mx-auto text-center text-gray-600 text-lg mb-20 font-light">
             TickIT is purpose-built to unify IT support operations, eliminate
             platform fragmentation, and bring AI-powered intelligence into
             everyday service workflows — without changing how you work.
@@ -955,7 +954,7 @@ export default function LandingPage() {
               <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
                 01
               </div>
-              <h3 className="mt-4 text-xl font-semibold text-blue-900 text-center">
+              <h3 className="mt-4 text-xl font-bold text-blue-900 text-center">
                 Unified Ticketing Hub
               </h3>
               <p className="text-gray-700 text-base mt-2 text-center leading-relaxed">
@@ -976,7 +975,7 @@ export default function LandingPage() {
               <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
                 02
               </div>
-              <h3 className="mt-4 text-xl font-semibold text-blue-900 text-center">
+              <h3 className="mt-4 text-xl font-bold text-blue-900 text-center">
                 AI-Powered Resolution
               </h3>
               <p className="text-gray-700 text-base mt-2 text-center leading-relaxed">
@@ -997,7 +996,7 @@ export default function LandingPage() {
               <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
                 03
               </div>
-              <h3 className="mt-4 text-xl font-semibold text-blue-900 text-center">
+              <h3 className="mt-4 text-xl font-bold text-blue-900 text-center">
                 Zero Learning Curve
               </h3>
               <p className="text-gray-700 text-base mt-2 text-center leading-relaxed">
@@ -1018,7 +1017,7 @@ export default function LandingPage() {
               <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
                 04
               </div>
-              <h3 className="mt-4 text-xl font-semibold text-blue-900 text-center">
+              <h3 className="mt-4 text-xl font-bold text-blue-900 text-center">
                 Faster Closure, Happier Users
               </h3>
               <p className="text-gray-700 text-base mt-2 text-center leading-relaxed">
@@ -1038,7 +1037,7 @@ export default function LandingPage() {
               <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
                 05
               </div>
-              <h3 className="mt-4 text-xl font-semibold text-blue-900 text-center">
+              <h3 className="mt-4 text-xl font-bold text-blue-900 text-center">
                 Enterprise-Grade Security
               </h3>
               <p className="text-gray-700 text-base mt-2 text-center leading-relaxed">
@@ -1058,7 +1057,7 @@ export default function LandingPage() {
               <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
                 06
               </div>
-              <h3 className="mt-4 text-xl font-semibold text-blue-900 text-center">
+              <h3 className="mt-4 text-xl font-bold text-blue-900 text-center">
                 Insight-Driven Decisions
               </h3>
               <p className="text-gray-700 text-base mt-2 text-center leading-relaxed">
@@ -1087,14 +1086,14 @@ export default function LandingPage() {
           {/* LEFT TEXT CONTENT */}
           <div>
             <h2
-              className="text-4xl font-extrabold tracking-tight 
+              className="text-4xl font-black tracking-tight 
                      bg-gradient-to-r from-blue-900 via-blue-700 to-blue-900
                      text-transparent bg-clip-text"
             >
               Helpdesk Ticketing Reinvented.
             </h2>
 
-            <p className="mt-6 text-gray-700 text-lg leading-relaxed">
+            <p className="mt-6 text-gray-700 text-lg leading-relaxed font-normal">
               TickIT isn&apos;t just another support tool — it&apos;s an
               intelligent workflow engine that understands your organization. By
               simplifying ticket creation, auto-assigning tasks to the right
@@ -1102,7 +1101,7 @@ export default function LandingPage() {
               chaos into a structured, predictable, and efficient process.
             </p>
 
-            <p className="mt-4 text-gray-700 text-lg leading-relaxed">
+            <p className="mt-4 text-gray-700 text-lg leading-relaxed font-normal">
               From IT service requests to infrastructure issues and field
               escalations, TickIT accelerates resolution times, boosts
               accountability, and ensures no ticket is ever lost, ignored, or
@@ -1146,10 +1145,10 @@ export default function LandingPage() {
             transition={{ duration: 0.6 }}
             className="text-center mb-16"
           >
-            <h2 className="text-4xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-4">
+            <h2 className="text-4xl font-extrabold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-4">
               Powerful Features
             </h2>
-            <p className="text-gray-600 text-lg max-w-2xl mx-auto">
+            <p className="text-gray-600 text-lg max-w-2xl mx-auto font-light">
               Everything you need to streamline your support operations and
               deliver exceptional service.
             </p>
@@ -1181,7 +1180,7 @@ export default function LandingPage() {
                     />
                   </svg>
                 </div>
-                <h3 className="text-xl font-semibold text-foreground mb-3">
+                <h3 className="text-xl font-bold text-foreground mb-3">
                   <TextAnimate
                     as="span"
                     by="word"
@@ -1217,10 +1216,10 @@ export default function LandingPage() {
         <div className="absolute bottom-0 left-0 w-96 h-96 bg-purple-200 rounded-full blur-3xl opacity-20 -z-10"></div>
 
         <div className="max-w-6xl mx-auto px-6 text-center space-y-16">
-          <h2 className="text-4xl md:text-5xl font-extrabold text-blue-900">
+          <h2 className="text-4xl md:text-5xl font-black text-blue-900">
             Transforming Government Service
           </h2>
-          <p className="text-gray-700 text-lg max-w-3xl mx-auto">
+          <p className="text-gray-700 text-lg max-w-3xl mx-auto font-light">
             TickIT helps employees and citizens experience faster, more
             transparent, and empowered service — backed by data-driven insights.
           </p>
@@ -1233,10 +1232,10 @@ export default function LandingPage() {
               transition={{ duration: 0.6 }}
               className="flex flex-col items-center"
             >
-              <div className="text-5xl font-extrabold text-blue-600 mb-2">
+              <div className="text-5xl font-black text-blue-600 mb-2">
                 3x
               </div>
-              <div className="text-lg text-gray-700">
+              <div className="text-lg text-gray-700 font-medium">
                 Faster Ticket Resolution
               </div>
             </motion.div>
@@ -1248,10 +1247,10 @@ export default function LandingPage() {
               transition={{ duration: 0.6, delay: 0.2 }}
               className="flex flex-col items-center"
             >
-              <div className="text-5xl font-extrabold text-purple-600 mb-2">
+              <div className="text-5xl font-black text-purple-600 mb-2">
                 0
               </div>
-              <div className="text-lg text-gray-700">Misrouted Requests</div>
+              <div className="text-lg text-gray-700 font-medium">Misrouted Requests</div>
             </motion.div>
 
             {/* Stat 3 */}
@@ -1261,10 +1260,10 @@ export default function LandingPage() {
               transition={{ duration: 0.6, delay: 0.4 }}
               className="flex flex-col items-center"
             >
-              <div className="text-5xl font-extrabold text-pink-600 mb-2">
+              <div className="text-5xl font-black text-pink-600 mb-2">
                 70%
               </div>
-              <div className="text-lg text-gray-700">
+              <div className="text-lg text-gray-700 font-medium">
                 Issues Solved by Employees Themselves
               </div>
             </motion.div>
@@ -1278,14 +1277,14 @@ export default function LandingPage() {
           {/* LEFT SIDE CONTENT */}
           <div className="space-y-5">
             <h2
-              className="text-4xl font-bold leading-tight
+              className="text-4xl font-extrabold leading-tight
                      bg-gradient-to-r from-blue-900 via-blue-700 to-blue-900 
                      text-transparent bg-clip-text"
             >
               Better Ticketing. Faster Support.
             </h2>
 
-            <p className="text-gray-600 text-lg">
+            <p className="text-gray-600 text-lg font-normal">
               TickIT brings every IT interaction into one intelligent
               platform—no more switching portals, no more waiting for responses.
               Our AI-powered ticket engine transforms resolution into a fast,
@@ -1309,9 +1308,9 @@ export default function LandingPage() {
               </li>
             </ul>
 
-            <p className="text-gray-500 text-sm pt-2">
+            <p className="text-gray-500 text-sm pt-2 font-light">
               Choose better workflows. Choose clarity. Choose{" "}
-              <span className="font-semibold">TickIT</span>.
+              <span className="font-bold">TickIT</span>.
             </p>
           </div>
 
@@ -1320,7 +1319,7 @@ export default function LandingPage() {
             className="bg-card border border-border shadow-sm rounded-2xl p-8 space-y-6
                     hover:shadow-md transition-all duration-500"
           >
-            <h3 className="text-2xl font-semibold text-blue-900 text-center">
+            <h3 className="text-2xl font-bold text-blue-900 text-center">
               Contact Us
             </h3>
 
@@ -1368,10 +1367,10 @@ export default function LandingPage() {
             transition={{ duration: 0.6 }}
             className="text-center mb-12"
           >
-            <h2 className="text-4xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-4">
+            <h2 className="text-4xl font-extrabold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-4">
               Security & Compliance
             </h2>
-            <p className="text-gray-600 text-lg max-w-3xl mx-auto">
+            <p className="text-gray-600 text-lg max-w-3xl mx-auto font-light">
               TickIT is built with government-grade security standards, ensuring
               data integrity, privacy, and authorized access at all levels.
             </p>
@@ -1390,7 +1389,7 @@ export default function LandingPage() {
                 <Lock className="w-8 h-8" />
               </div>
               <div>
-                <h3 className="text-xl font-semibold text-gray-900">
+                <h3 className="text-xl font-bold text-gray-900">
                   End-to-End Encryption
                 </h3>
                 <p className="text-gray-700 mt-1 text-sm leading-relaxed">
@@ -1412,7 +1411,7 @@ export default function LandingPage() {
                 <ShieldCheck className="w-8 h-8" />
               </div>
               <div>
-                <h3 className="text-xl font-semibold text-gray-900">
+                <h3 className="text-xl font-bold text-gray-900">
                   Role-Based Access Control
                 </h3>
                 <p className="text-gray-700 mt-1 text-sm leading-relaxed">
@@ -1434,7 +1433,7 @@ export default function LandingPage() {
                 <CheckCircle className="w-8 h-8" />
               </div>
               <div>
-                <h3 className="text-xl font-semibold text-gray-900">
+                <h3 className="text-xl font-bold text-gray-900">
                   Compliance & Audit Logging
                 </h3>
                 <p className="text-gray-700 mt-1 text-sm leading-relaxed">
@@ -1455,7 +1454,7 @@ export default function LandingPage() {
                 <FileText className="w-8 h-8" />
               </div>
               <div>
-                <h3 className="text-xl font-semibold text-gray-900">
+                <h3 className="text-xl font-bold text-gray-900">
                   Policy-Driven Security
                 </h3>
                 <p className="text-gray-700 mt-1 text-sm leading-relaxed">
@@ -1477,10 +1476,10 @@ export default function LandingPage() {
             transition={{ duration: 0.6 }}
             className="text-center mb-16"
           >
-            <h2 className="text-4xl font-bold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-4">
+            <h2 className="text-4xl font-extrabold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-4">
               Trusted by Industry Leaders
             </h2>
-            <p className="text-gray-600 text-lg">
+            <p className="text-gray-600 text-lg font-light">
               See what our customers have to say about their experience.
             </p>
           </motion.div>
@@ -1502,7 +1501,7 @@ export default function LandingPage() {
                       .join("")}
                   </div>
                   <div>
-                    <div className="font-semibold text-gray-900">
+                    <div className="font-bold text-gray-900">
                       {testimonial.name}
                     </div>
                     <div className="text-sm text-gray-600">
@@ -1531,11 +1530,11 @@ export default function LandingPage() {
             transition={{ duration: 0.6 }}
             viewport={{ once: true }}
           >
-            <h2 className="text-4xl font-bold text-white mb-6">
+            <h2 className="text-4xl font-extrabold text-white mb-6">
               Ready to Transform Your IT Support?
             </h2>
 
-            <p className="text-blue-100 text-xl mb-8 max-w-2xl mx-auto">
+            <p className="text-blue-100 text-xl mb-8 max-w-2xl mx-auto font-light">
               TickIT gives organizations a unified, AI-powered platform to
               automate, manage and resolve IT tickets faster than ever.
             </p>
@@ -1544,7 +1543,7 @@ export default function LandingPage() {
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                className="cursor-pointer px-8 py-4 bg-white text-[#0B3B8C] rounded-2xl font-semibold shadow-lg hover:shadow-xl transition-all duration-300"
+                className="cursor-pointer px-8 py-4 bg-white text-[#0B3B8C] rounded-2xl font-bold shadow-lg hover:shadow-xl transition-all duration-300"
                 suppressHydrationWarning
               >
                 Get Started Today
@@ -1553,7 +1552,7 @@ export default function LandingPage() {
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                className="cursor-pointer px-8 py-4 bg-transparent border-2 border-white text-white rounded-2xl font-semibold hover:bg-white/10 transition-all duration-300"
+                className="cursor-pointer px-8 py-4 bg-transparent border-2 border-white text-white rounded-2xl font-bold hover:bg-white/10 transition-all duration-300"
                 suppressHydrationWarning
               >
                 Schedule a Demo
@@ -1573,10 +1572,10 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-6 grid md:grid-cols-2 gap-12 items-start">
           {/* LEFT COLUMN: Accordion */}
           <div>
-            <h2 className="text-3xl md:text-4xl font-extrabold text-blue-900 mb-8">
+            <h2 className="text-3xl md:text-4xl font-black text-blue-900 mb-8">
               FAQ / Quick Guide
             </h2>
-            <p className="text-gray-700 text-base mb-8">
+            <p className="text-gray-700 text-base mb-8 font-normal">
               Everything government staff and IT admins need to know about using
               TickIT effectively.
             </p>
@@ -1607,7 +1606,7 @@ export default function LandingPage() {
                   className="border border-gray-200 rounded-xl bg-white shadow-md overflow-hidden hover:shadow-lg transition-shadow duration-300"
                 >
                   <details className="group cursor-pointer">
-                    <summary className="flex justify-between items-center p-4 text-base font-semibold text-gray-800 list-none">
+                    <summary className="flex justify-between items-center p-4 text-base font-bold text-gray-800 list-none">
                       {item.question}
                       <span className="transition-transform duration-300 group-open:rotate-45 text-lg text-blue-600">
                         +
@@ -1648,8 +1647,8 @@ export default function LandingPage() {
                 transition={{ duration: 0.5, delay: idx * 0.2 }}
                 className={`p-6 rounded-2xl shadow-xl text-white ${stat.color} relative overflow-hidden hover:-translate-y-2 transition-transform duration-500`}
               >
-                <div className="text-3xl font-bold">{stat.value}</div>
-                <div className="text-sm mt-2">{stat.label}</div>
+                <div className="text-3xl font-black">{stat.value}</div>
+                <div className="text-sm mt-2 font-medium">{stat.label}</div>
                 {/* Floating Icon */}
                 <div className="absolute -top-3 -right-3 w-12 h-12 bg-white/30 rounded-full flex items-center justify-center text-xl">
                   ⚡
@@ -1713,7 +1712,7 @@ export default function LandingPage() {
 
             {/* REGISTERED OFFICE */}
             <div>
-              <h4 className="text-lg font-bold mb-3">Registered Office</h4>
+              <h4 className="text-lg font-extrabold mb-3">Registered Office</h4>
 
               <p className="text-sm leading-relaxed flex items-start gap-3">
                 <i className="fas fa-map-marker-alt mt-1"></i>
@@ -1725,7 +1724,7 @@ export default function LandingPage() {
 
             {/* CORPORATE OFFICE */}
             <div>
-              <h4 className="text-lg font-bold mb-3">Corporate Office</h4>
+              <h4 className="text-lg font-extrabold mb-3">Corporate Office</h4>
 
               <p className="text-sm leading-relaxed flex items-start gap-3">
                 <i className="fas fa-map-marker-alt mt-1"></i>
@@ -1737,7 +1736,7 @@ export default function LandingPage() {
 
             {/* EXTRA SECTION – USEFUL INFO */}
             <div>
-              <h4 className="text-lg font-bold mb-3">Quick Information</h4>
+              <h4 className="text-lg font-extrabold mb-3">Quick Information</h4>
               <ul className="text-sm space-y-2 opacity-90">
                 <li>24x7 AI Ticketing Support</li>
                 <li>Enterprise Grade Security</li>
