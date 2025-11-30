@@ -11,7 +11,8 @@ import {
   Calendar,
   Eye,
   ExternalLink,
-  Trash2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { getUser } from "@/lib/auth";
 import { Input } from "@/components/ui/input";
@@ -96,6 +97,9 @@ export default function FavoritesPage() {
     loadFavorites();
   }, [mounted, user]);
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
   const filteredFavorites = useMemo(() => {
     if (!searchTerm.trim()) return favorites;
 
@@ -109,6 +113,17 @@ export default function FavoritesPage() {
         article.tags?.some((tag) => tag?.toLowerCase().includes(searchLower))
     );
   }, [favorites, searchTerm]);
+
+  // Reset to page 1 when filtered results change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredFavorites.length]);
+
+  // Calculate paginated results
+  const totalPages = Math.ceil(filteredFavorites.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedFavorites = filteredFavorites.slice(startIndex, endIndex);
 
   const handleRemoveFavorite = async (articleId) => {
     if (!user) return;
@@ -207,8 +222,9 @@ export default function FavoritesPage() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredFavorites.map((article, index) => (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {paginatedFavorites.map((article, index) => (
               <motion.div
                 key={article.id}
                 initial={{ opacity: 0, y: 20 }}
@@ -294,8 +310,77 @@ export default function FavoritesPage() {
                   </CardContent>
                 </Card>
               </motion.div>
-            ))}
-          </div>
+              ))}
+            </div>
+
+            {/* Pagination Controls */}
+            {totalPages > 1 && (
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6 pt-6 border-t border-gray-200">
+                {/* Page Info */}
+                <div className="text-sm text-gray-600 font-medium">
+                  Showing {startIndex + 1}-
+                  {Math.min(endIndex, filteredFavorites.length)} of{" "}
+                  {filteredFavorites.length} articles
+                </div>
+
+                {/* Pagination Buttons */}
+                <div className="flex items-center gap-2">
+                  {/* Previous Button */}
+                  <button
+                    onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                    className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  >
+                    <ChevronLeft className="w-5 h-5 text-gray-600" />
+                  </button>
+
+                  {/* Page Numbers */}
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+                      const showPage =
+                        page === 1 ||
+                        page === totalPages ||
+                        (page >= currentPage - 1 && page <= currentPage + 1);
+
+                      if (!showPage) {
+                        if (page === currentPage - 2 || page === currentPage + 2) {
+                          return (
+                            <span key={page} className="px-2 text-gray-400">
+                              ...
+                            </span>
+                          );
+                        }
+                        return null;
+                      }
+
+                      return (
+                        <button
+                          key={page}
+                          onClick={() => setCurrentPage(page)}
+                          className={`min-w-[40px] px-3 py-2 rounded-lg text-sm font-semibold transition-all ${
+                            currentPage === page
+                              ? "bg-blue-600 text-white shadow-md"
+                              : "bg-white text-gray-700 border border-gray-200 hover:bg-gray-50 hover:border-blue-300"
+                          }`}
+                        >
+                          {page}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Next Button */}
+                  <button
+                    onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                    disabled={currentPage === totalPages}
+                    className="p-2 rounded-lg border border-gray-200 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  >
+                    <ChevronRight className="w-5 h-5 text-gray-600" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
