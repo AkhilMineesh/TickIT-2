@@ -2,118 +2,19 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import {
-  Ticket,
-  Mail,
-  MessageSquare,
-  Globe,
-  Activity,
-  CheckCircle2,
-  AlertCircle,
-  Clock,
-  RefreshCw,
-} from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { getUser } from "@/lib/auth";
-
-// Helper functions
-const getStatusColor = (statusLabel) => {
-  const normalized = (statusLabel || "").toLowerCase();
-  if (normalized.includes("processing") || normalized.includes("assigned")) {
-    return "bg-orange-100 text-orange-700 border-orange-200";
-  } else if (normalized.includes("pending")) {
-    return "bg-orange-100 text-orange-700 border-orange-200";
-  } else if (normalized.includes("solved")) {
-    return "bg-green-100 text-green-700 border-green-200";
-  } else if (normalized.includes("closed")) {
-    return "bg-gray-100 text-gray-700 border-gray-200";
-  } else if (normalized.includes("new")) {
-    return "bg-blue-100 text-blue-700 border-blue-200";
-  }
-  return "bg-gray-100 text-gray-700 border-gray-200";
-};
-
-const getStatusIcon = (statusLabel) => {
-  const normalized = (statusLabel || "").toLowerCase();
-  if (normalized.includes("solved") || normalized.includes("closed")) {
-    return CheckCircle2;
-  } else if (
-    normalized.includes("processing") ||
-    normalized.includes("assigned") ||
-    normalized.includes("pending")
-  ) {
-    return Clock;
-  }
-  return AlertCircle;
-};
-
-const getSourceIcon = (requesttypesId, requesttypesLabel) => {
-  const label = (requesttypesLabel || "").toLowerCase();
-  if (label.includes("solman")) return Activity;
-  if (label.includes("chat")) return MessageSquare;
-  if (label.includes("email")) return Mail;
-  if (label.includes("glpi")) return Globe;
-
-  const icons = {
-    2: Mail,
-    7: MessageSquare,
-    8: Globe,
-    9: Activity,
-  };
-  return icons[requesttypesId] || Globe;
-};
-
-const getSourceLabel = (requesttypesId, requesttypesLabel) => {
-  if (requesttypesLabel) {
-    if (requesttypesLabel === "GLPI Website") return "GLPI Website";
-    return requesttypesLabel;
-  }
-
-  const sources = {
-    2: "Email",
-    7: "Chat",
-    8: "GLPI Website",
-    9: "Solman",
-  };
-  return sources[requesttypesId] || "Unknown";
-};
-
-const getPriorityLabel = (priorityId, priorityLabel) => {
-  if (priorityLabel) return priorityLabel;
-
-  const priorities = {
-    1: "Very Low",
-    2: "Low",
-    3: "Medium",
-    4: "High",
-    5: "Very High",
-  };
-  return priorities[priorityId] || "Medium";
-};
-
-const formatDate = (dateString) => {
-  if (!dateString) return "N/A";
-  try {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return "N/A";
-  }
-};
+import TicketCardGrid from "@/components/tickets/TicketCardGrid";
 
 export default function TicketHistoryPage() {
   const router = useRouter();
   const [tickets, setTickets] = useState([]);
+  const [filteredTickets, setFilteredTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
   const [mounted, setMounted] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     setMounted(true);
@@ -135,7 +36,7 @@ export default function TicketHistoryPage() {
       const userEmail = currentUser.email?.toLowerCase() || "";
       const userName = currentUser.full_name || currentUser.username || "";
 
-      // Fetch ALL tickets from ticket_details table (including resolved/closed)
+      // Fetch ALL tickets from ticket_details table
       const { data: ticketDetailsData, error: fetchError } = await supabase
         .from("ticket_details")
         .select(
@@ -156,7 +57,7 @@ export default function TicketHistoryPage() {
         console.error("Supabase error fetching ticket_details:", fetchError);
       }
 
-      // Fetch ALL Solman tickets raised by this user
+      // Fetch ALL Solman tickets
       const { data: solmanTicketsData, error: solmanError } = await supabase
         .from("solman_tickets")
         .select("*")
@@ -178,7 +79,7 @@ export default function TicketHistoryPage() {
         );
       });
 
-      // Normalize Solman tickets to match ticket_details structure
+      // Normalize Solman tickets
       const normalizedSolmanTickets = userSolmanTickets.map((ticket) => ({
         ...ticket,
         id: ticket.id,
@@ -243,6 +144,7 @@ export default function TicketHistoryPage() {
       });
 
       setTickets(allTickets);
+      setFilteredTickets(allTickets);
     } catch (error) {
       console.error("Error fetching tickets:", error);
     } finally {
@@ -255,6 +157,25 @@ export default function TicketHistoryPage() {
       fetchTickets();
     }
   }, [mounted, user, fetchTickets]);
+
+  // Apply search filter
+  useEffect(() => {
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      const filtered = tickets.filter(
+        (ticket) =>
+          ticket.name?.toLowerCase().includes(query) ||
+          ticket.title?.toLowerCase().includes(query) ||
+          ticket.itilcategory_label?.toLowerCase().includes(query) ||
+          ticket.category?.toLowerCase().includes(query) ||
+          ticket.content?.toLowerCase().includes(query) ||
+          ticket.description?.toLowerCase().includes(query)
+      );
+      setFilteredTickets(filtered);
+    } else {
+      setFilteredTickets(tickets);
+    }
+  }, [tickets, searchQuery]);
 
   const handleTicketClick = (ticket) => {
     router.push(`/employee/tickets/${ticket.id}`);
@@ -272,112 +193,46 @@ export default function TicketHistoryPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col p-6 gap-4 overflow-hidden">
+    <div className="flex flex-1 flex-col p-6 gap-6 overflow-hidden bg-gradient-to-br from-gray-50 to-white min-h-screen">
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Ticket History</h1>
-          <p className="text-muted-foreground mt-1">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Ticket History</h1>
+          <p className="text-gray-600 text-sm">
             View all your tickets including resolved and closed ones
           </p>
         </div>
-        <button
-          onClick={fetchTickets}
-          disabled={loading}
-          className="px-4 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-lg transition-all text-sm font-medium flex items-center gap-2"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-3">
+          {/* Search Input */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search tickets..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10 pr-4 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+            />
+          </div>
+          <button
+            onClick={fetchTickets}
+            disabled={loading}
+            className="px-4 py-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl transition-all text-sm font-semibold flex items-center gap-2 shadow-sm hover:shadow-md"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
-      {/* Tickets List */}
+      {/* Tickets Grid */}
       <div className="flex-1 overflow-y-auto">
-        {tickets.length === 0 ? (
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <Ticket className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
-              <p className="text-muted-foreground">No tickets found</p>
-            </div>
-          </div>
-        ) : (
-          <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-200">
-            {tickets.map((ticket, index) => {
-              const StatusIcon = getStatusIcon(ticket.status_label);
-              const SourceIcon = getSourceIcon(
-                ticket.requesttypes_id,
-                ticket.requesttypes_label
-              );
-              const sourceLabel = getSourceLabel(
-                ticket.requesttypes_id,
-                ticket.requesttypes_label
-              );
-              const priorityLabel = getPriorityLabel(
-                ticket.priority_id,
-                ticket.priority_label
-              );
-
-              const ticketDescription =
-                ticket.content ||
-                ticket.description ||
-                ticket.content_text ||
-                ticket.body ||
-                "No description provided";
-
-              return (
-                <motion.div
-                  key={ticket.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                  onClick={() => handleTicketClick(ticket)}
-                  className="p-5 hover:bg-gray-50 cursor-pointer transition-colors"
-                >
-                  <div className="flex items-start justify-between gap-4 mb-3">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <span className="text-base font-semibold text-gray-900">
-                        #{ticket.id}
-                      </span>
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 ${getStatusColor(
-                          ticket.status_label
-                        )}`}
-                      >
-                        <StatusIcon className="w-3.5 h-3.5" />
-                        {ticket.status_label || "Unknown"}
-                      </span>
-                      <span className="px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700 border border-gray-200 flex items-center gap-1.5">
-                        <SourceIcon className="w-3.5 h-3.5" />
-                        {sourceLabel}
-                      </span>
-                    </div>
-                  </div>
-
-                  <h3 className="text-base font-semibold text-gray-900 mb-2">
-                    {ticket.name || ticket.title || "Untitled Ticket"}
-                  </h3>
-
-                  <div className="text-sm text-gray-600 leading-relaxed">
-                    {(() => {
-                      const description = ticketDescription;
-                      if (description.includes("ISSUE DESCRIPTION:")) {
-                        const match = description.match(
-                          /ISSUE DESCRIPTION:\s*(.+?)(?=SYMPTOMS:|IMPACT:|TROUBLESHOOTING ATTEMPTED:|SYSTEM DETAILS:|REQUESTED ACTION:|$)/is
-                        );
-                        if (match && match[1]) {
-                          return match[1].trim();
-                        }
-                      }
-                      return description.length > 150
-                        ? description.substring(0, 150) + "..."
-                        : description;
-                    })()}
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-        )}
+        <TicketCardGrid
+          tickets={filteredTickets}
+          loading={loading}
+          onTicketClick={handleTicketClick}
+          emptyMessage="No tickets found in history"
+        />
       </div>
     </div>
   );

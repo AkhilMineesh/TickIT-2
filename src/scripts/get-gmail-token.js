@@ -2,7 +2,7 @@ import dotenv from 'dotenv';
 import { google } from 'googleapis';
 import readline from 'readline';
 
-dotenv.config({ path: 'D:/MyHome/TickIT/.env' }); // Load environment variables
+dotenv.config({ path: 'C:/HackOps/TickIT/.env' }); // Load environment variables
 
 const oauth2Client = new google.auth.OAuth2(
   process.env.GMAIL_CLIENT_ID,

@@ -54,17 +54,25 @@ export default function NotificationBell({ userId = null }) {
 
       if (errorWithRead) {
         // If error is about missing column, try without is_read filter
-        const errorMessage = errorWithRead.message || "";
-        const errorCode = errorWithRead.code || "";
-        const hasErrorInfo =
-          errorMessage || errorCode || Object.keys(errorWithRead).length > 0;
+        const errorMessage = errorWithRead?.message || "";
+        const errorCode = errorWithRead?.code || "";
+        const errorKeys = Object.keys(errorWithRead || {});
+
+        // Check if error object is empty or has no meaningful error information
+        const isEmptyError =
+          errorKeys.length === 0 ||
+          (errorKeys.length === 1 &&
+            errorKeys[0] === "message" &&
+            !errorMessage) ||
+          (!errorMessage && !errorCode && errorKeys.length === 0);
+
+        // Check if error is about missing column
+        const isColumnError =
+          typeof errorMessage === "string" &&
+          (errorMessage.includes("column") || errorCode === "42703");
 
         // If error is about missing column OR if error object is empty/unclear, try fallback
-        if (
-          errorMessage.includes("column") ||
-          errorCode === "42703" ||
-          !hasErrorInfo
-        ) {
+        if (isColumnError || isEmptyError) {
           console.warn(
             "is_read column not found or query error, fetching all breach alerts"
           );
@@ -93,6 +101,7 @@ export default function NotificationBell({ userId = null }) {
           }
           alertsData = allData || [];
         } else {
+          // Only log and throw if it's a real error with meaningful information
           console.error(
             "Error fetching alerts with is_read filter:",
             errorWithRead

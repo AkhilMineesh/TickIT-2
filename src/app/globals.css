@@ -56,7 +56,8 @@
   --shadow-lg: var(--shadow-lg);
   --shadow-xl: var(--shadow-xl);
   --shadow-2xl: var(--shadow-2xl);
-  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
+  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite
+    alternate;
   --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
 
   @keyframes shimmer-slide {
@@ -112,7 +113,6 @@
   --animate-blink-cursor: blink-cursor 1s step-end infinite;
 
   @keyframes blink-cursor {
-
     0%,
     50% {
       opacity: 1;
@@ -161,7 +161,8 @@
     }
 
     100% {
-      transform: translateY(var(--meteor-distance, 800px)) translateX(var(--meteor-distance-x, 400px));
+      transform: translateY(var(--meteor-distance, 800px))
+        translateX(var(--meteor-distance-x, 400px));
       opacity: 0;
     }
   }
@@ -222,7 +223,6 @@
 }
 
 @keyframes pulseSubtle {
-
   0%,
   100% {
     opacity: 1;
@@ -271,40 +271,43 @@ html {
 
 :root {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.1450 0 0);
+  --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.1450 0 0);
+  --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.1450 0 0);
-  --primary: oklch(0.2050 0 0);
-  --primary-foreground: oklch(0.9850 0 0);
-  --secondary: oklch(0.9700 0 0);
-  --secondary-foreground: oklch(0.2050 0 0);
-  --muted: oklch(0.9700 0 0);
-  --muted-foreground: oklch(0.5560 0 0);
-  --accent: oklch(0.9700 0 0);
-  --accent-foreground: oklch(0.2050 0 0);
-  --destructive: oklch(0.5770 0.2450 27.3250);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.9220 0 0);
-  --input: oklch(0.9220 0 0);
-  --ring: oklch(0.7080 0 0);
-  --chart-1: oklch(0.8100 0.1000 252);
-  --chart-2: oklch(0.6200 0.1900 260);
-  --chart-3: oklch(0.5500 0.2200 263);
-  --chart-4: oklch(0.4900 0.2200 264);
-  --chart-5: oklch(0.4200 0.1800 266);
-  --sidebar: oklch(0.9850 0 0);
-  --sidebar-foreground: oklch(0.1450 0 0);
-  --sidebar-primary: oklch(0.2050 0 0);
-  --sidebar-primary-foreground: oklch(0.9850 0 0);
-  --sidebar-accent: oklch(0.9700 0 0);
-  --sidebar-accent-foreground: oklch(0.2050 0 0);
-  --sidebar-border: oklch(0.9220 0 0);
-  --sidebar-ring: oklch(0.7080 0 0);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.81 0.1 252);
+  --chart-2: oklch(0.62 0.19 260);
+  --chart-3: oklch(0.55 0.22 263);
+  --chart-4: oklch(0.49 0.22 264);
+  --chart-5: oklch(0.42 0.18 266);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
   --radius: 0.625rem;
   --shadow-x: 0;
   --shadow-y: 1px;
@@ -314,11 +317,15 @@ html {
   --shadow-color: oklch(0 0 0);
   --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
   --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
-  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
-  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
-  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
-  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
+  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.1),
+    0 1px 2px -1px hsl(0 0% 0% / 0.1);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
+  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.1),
+    0 2px 4px -1px hsl(0 0% 0% / 0.1);
+  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.1),
+    0 4px 6px -1px hsl(0 0% 0% / 0.1);
+  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.1),
+    0 8px 10px -1px hsl(0 0% 0% / 0.1);
   --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
   --tracking-normal: 0em;
   --spacing: 0.25rem;
@@ -327,41 +334,44 @@ html {
 }
 
 .dark {
-  --background: oklch(0.1450 0 0);
-  --foreground: oklch(0.9850 0 0);
-  --card: oklch(0.2050 0 0);
-  --card-foreground: oklch(0.9850 0 0);
-  --popover: oklch(0.2690 0 0);
-  --popover-foreground: oklch(0.9850 0 0);
-  --primary: oklch(0.9220 0 0);
-  --primary-foreground: oklch(0.2050 0 0);
-  --secondary: oklch(0.2690 0 0);
-  --secondary-foreground: oklch(0.9850 0 0);
-  --muted: oklch(0.2690 0 0);
-  --muted-foreground: oklch(0.7080 0 0);
-  --accent: oklch(0.3710 0 0);
-  --accent-foreground: oklch(0.9850 0 0);
-  --destructive: oklch(0.7040 0.1910 22.2160);
-  --destructive-foreground: oklch(0.9850 0 0);
-  --border: oklch(0.2750 0 0);
-  --input: oklch(0.3250 0 0);
-  --ring: oklch(0.5560 0 0);
-  --chart-1: oklch(0.8100 0.1000 252);
-  --chart-2: oklch(0.6200 0.1900 260);
-  --chart-3: oklch(0.5500 0.2200 263);
-  --chart-4: oklch(0.4900 0.2200 264);
-  --chart-5: oklch(0.4200 0.1800 266);
-  --sidebar: oklch(0.2050 0 0);
-  --sidebar-foreground: oklch(0.9850 0 0);
-  --sidebar-primary: oklch(0.4880 0.2430 264.3760);
-  --sidebar-primary-foreground: oklch(0.9850 0 0);
-  --sidebar-accent: oklch(0.2690 0 0);
-  --sidebar-accent-foreground: oklch(0.9850 0 0);
-  --sidebar-border: oklch(0.2750 0 0);
-  --sidebar-ring: oklch(0.4390 0 0);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.269 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.371 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.275 0 0);
+  --input: oklch(0.325 0 0);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.81 0.1 252);
+  --chart-2: oklch(0.62 0.19 260);
+  --chart-3: oklch(0.55 0.22 263);
+  --chart-4: oklch(0.49 0.22 264);
+  --chart-5: oklch(0.42 0.18 266);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(0.275 0 0);
+  --sidebar-ring: oklch(0.439 0 0);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
   --radius: 0.625rem;
   --shadow-x: 0;
   --shadow-y: 1px;
@@ -371,11 +381,15 @@ html {
   --shadow-color: oklch(0 0 0);
   --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
   --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
-  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
-  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
-  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
-  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
-  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
+  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.1),
+    0 1px 2px -1px hsl(0 0% 0% / 0.1);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
+  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.1),
+    0 2px 4px -1px hsl(0 0% 0% / 0.1);
+  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.1),
+    0 4px 6px -1px hsl(0 0% 0% / 0.1);
+  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.1),
+    0 8px 10px -1px hsl(0 0% 0% / 0.1);
   --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
 }
 
@@ -394,10 +408,201 @@ html {
 }
 
 @theme inline {
-  --animate-scroll: scroll var(--animation-duration, 40s) var(--animation-direction, forwards) linear infinite;
+  --animate-scroll: scroll var(--animation-duration, 40s)
+    var(--animation-direction, forwards) linear infinite;
 }
 @keyframes scroll {
-    to {
-      transform: translate(calc(-50% - 0.5rem));
-    }
+  to {
+    transform: translate(calc(-50% - 0.5rem));
   }
+}
+
+/* Tremor BarChart Color Overrides - Force colors for bar charts */
+[data-chart="resolution-time"] .recharts-rectangle,
+[data-chart="resolution-time"] .recharts-bar-rectangle,
+[data-chart="resolution-time"] rect {
+  fill: #f97316 !important;
+  stroke: #f97316 !important;
+}
+
+[data-chart="activity-day"] .recharts-rectangle,
+[data-chart="activity-day"] .recharts-bar-rectangle,
+[data-chart="activity-day"] rect {
+  fill: #3b82f6 !important;
+  stroke: #3b82f6 !important;
+}
+
+/* Tremor DonutChart Color Overrides - Force colors for priority distribution */
+[data-chart="priority-distribution"] .recharts-pie-sector,
+[data-chart="priority-distribution"] .recharts-sector {
+  fill: currentColor !important;
+}
+
+/* Target all path elements in the donut chart and apply colors based on order */
+[data-chart="priority-distribution"]
+  svg
+  path[class*="recharts"]:not([fill="none"]) {
+  fill: currentColor !important;
+}
+
+/* More specific targeting - use attribute selectors if needed */
+[data-chart="priority-distribution"] .recharts-pie-sector:nth-of-type(1),
+[data-chart="priority-distribution"] .recharts-sector:nth-of-type(1) {
+  fill: #22c55e !important;
+}
+
+[data-chart="priority-distribution"] .recharts-pie-sector:nth-of-type(2),
+[data-chart="priority-distribution"] .recharts-sector:nth-of-type(2) {
+  fill: #84cc16 !important;
+}
+
+[data-chart="priority-distribution"] .recharts-pie-sector:nth-of-type(3),
+[data-chart="priority-distribution"] .recharts-sector:nth-of-type(3) {
+  fill: #eab308 !important;
+}
+
+[data-chart="priority-distribution"] .recharts-pie-sector:nth-of-type(4),
+[data-chart="priority-distribution"] .recharts-sector:nth-of-type(4) {
+  fill: #f97316 !important;
+}
+
+[data-chart="priority-distribution"] .recharts-pie-sector:nth-of-type(5),
+[data-chart="priority-distribution"] .recharts-sector:nth-of-type(5) {
+  fill: #ef4444 !important;
+}
+
+/* Tremor LineChart Color Overrides - Force line color */
+[data-chart="resolution-trend"] .recharts-line,
+[data-chart="resolution-trend"] .recharts-lineCurve,
+[data-chart="resolution-trend"] path {
+  stroke: #3b82f6 !important;
+  stroke-width: 2px !important;
+}
+
+[data-chart="resolution-trend"] .recharts-dot,
+[data-chart="resolution-trend"] .recharts-line-dot {
+  fill: #3b82f6 !important;
+  stroke: #3b82f6 !important;
+}
+
+/* Tremor LineChart Color Overrides - Force vibrant colors for workload distribution */
+[data-chart="workload-distribution"] .recharts-line:nth-of-type(1),
+[data-chart="workload-distribution"] .recharts-lineCurve:nth-of-type(1),
+[data-chart="workload-distribution"] .recharts-layer:nth-of-type(1) path {
+  stroke: #3b82f6 !important;
+  stroke-width: 3px !important;
+}
+
+[data-chart="workload-distribution"] .recharts-line:nth-of-type(2),
+[data-chart="workload-distribution"] .recharts-lineCurve:nth-of-type(2),
+[data-chart="workload-distribution"] .recharts-layer:nth-of-type(2) path {
+  stroke: #22c55e !important;
+  stroke-width: 3px !important;
+}
+
+[data-chart="workload-distribution"] .recharts-dot:nth-of-type(odd),
+[data-chart="workload-distribution"] .recharts-line-dot:nth-of-type(odd) {
+  fill: #3b82f6 !important;
+  stroke: #3b82f6 !important;
+  r: 4 !important;
+}
+
+[data-chart="workload-distribution"] .recharts-dot:nth-of-type(even),
+[data-chart="workload-distribution"] .recharts-line-dot:nth-of-type(even) {
+  fill: #22c55e !important;
+  stroke: #22c55e !important;
+  r: 4 !important;
+}
+
+/* More specific targeting for legend colors */
+[data-chart="workload-distribution"]
+  .recharts-legend-item:nth-of-type(1)
+  .recharts-surface,
+[data-chart="workload-distribution"] .recharts-legend-item:nth-of-type(1) path,
+[data-chart="workload-distribution"] .recharts-legend-item:nth-of-type(1) rect,
+[data-chart="workload-distribution"]
+  .recharts-legend-item:nth-of-type(1)
+  circle,
+[data-chart="workload-distribution"] .recharts-legend-item:nth-of-type(1) line {
+  fill: #3b82f6 !important;
+  stroke: #3b82f6 !important;
+  color: #3b82f6 !important;
+  stroke-width: 3px !important;
+}
+
+[data-chart="workload-distribution"]
+  .recharts-legend-item:nth-of-type(2)
+  .recharts-surface,
+[data-chart="workload-distribution"] .recharts-legend-item:nth-of-type(2) path,
+[data-chart="workload-distribution"] .recharts-legend-item:nth-of-type(2) rect,
+[data-chart="workload-distribution"]
+  .recharts-legend-item:nth-of-type(2)
+  circle,
+[data-chart="workload-distribution"] .recharts-legend-item:nth-of-type(2) line {
+  fill: #22c55e !important;
+  stroke: #22c55e !important;
+  color: #22c55e !important;
+  stroke-width: 3px !important;
+}
+
+/* Target legend text colors */
+[data-chart="workload-distribution"] .recharts-legend-item-text {
+  color: #374151 !important;
+  font-weight: 500 !important;
+}
+
+/* Tremor Tooltip Styling - Make tooltips more visible */
+.recharts-tooltip-wrapper,
+.recharts-default-tooltip {
+  background: rgba(255, 255, 255, 0.98) !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;
+  padding: 8px 12px !important;
+  opacity: 1 !important;
+  z-index: 1000 !important;
+}
+
+.recharts-tooltip-label,
+.recharts-default-tooltip .label {
+  color: #111827 !important;
+  font-weight: 600 !important;
+  font-size: 14px !important;
+  margin-bottom: 4px !important;
+  opacity: 1 !important;
+}
+
+.recharts-tooltip-item,
+.recharts-default-tooltip .item {
+  color: #374151 !important;
+  font-size: 13px !important;
+  opacity: 1 !important;
+  padding: 2px 0 !important;
+}
+
+.recharts-tooltip-item-name,
+.recharts-default-tooltip .item-name {
+  color: #6b7280 !important;
+  font-weight: 500 !important;
+  opacity: 1 !important;
+}
+
+.recharts-tooltip-item-value,
+.recharts-default-tooltip .item-value {
+  color: #111827 !important;
+  font-weight: 600 !important;
+  opacity: 1 !important;
+}
+
+.recharts-tooltip-item-separator,
+.recharts-default-tooltip .item-separator {
+  color: #9ca3af !important;
+  opacity: 1 !important;
+}
+
+/* Ensure tooltip is always visible on hover */
+.recharts-tooltip-cursor,
+.recharts-active-dot {
+  opacity: 1 !important;
+}
