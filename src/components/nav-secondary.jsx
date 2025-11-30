@@ -20,14 +20,7 @@ export function NavSecondary({
           {items.map((item) => (
             <SidebarMenuItem key={item.title}>
               <SidebarMenuButton asChild>
-                <a 
-                  href={item.url} 
-                  onClick={(e) => {
-                    if (item.url === "#") {
-                      e.preventDefault();
-                    }
-                  }}
-                >
+                <a href={item.url}>
                   <item.icon />
                   <span>{item.title}</span>
                 </a>

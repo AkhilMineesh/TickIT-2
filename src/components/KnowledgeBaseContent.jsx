@@ -9,18 +9,13 @@ import {
   Edit,
   Trash2,
   Eye,
+  EyeOff,
   Tag,
   BookOpen,
-  RefreshCw,
-  X,
+  TrendingUp,
 } from "lucide-react";
+import { supabase } from "@/lib/supabaseClient";
 import { getUser } from "@/lib/auth";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { Badge } from "./ui/badge";
-import ReactMarkdown from "react-markdown";
 
 export default function KnowledgeBaseContent() {
   const router = useRouter();
@@ -30,7 +25,6 @@ export default function KnowledgeBaseContent() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [viewingArticle, setViewingArticle] = useState(null);
   const [editingArticle, setEditingArticle] = useState(null);
   const [formData, setFormData] = useState({
     title: "",
@@ -164,11 +158,10 @@ export default function KnowledgeBaseContent() {
     });
     setTagInput("");
     setEditingArticle(null);
-    setViewingArticle(null);
   };
 
   const handleView = (article) => {
-    setViewingArticle(article);
+    router.push(`/dashboard/knowledge-base/${article.id}`);
   };
 
   const addTag = () => {
@@ -208,586 +201,387 @@ export default function KnowledgeBaseContent() {
   });
 
   return (
-    <div className="flex-1 overflow-y-auto p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Page Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground flex items-center gap-3">
-              <BookOpen className="w-6 h-6 text-primary" />
-              Knowledge Base
-            </h1>
-            <p className="text-muted-foreground mt-2 text-sm">
-              Manage support articles and documentation
-            </p>
-          </div>
-          {canEditArticles && (
-            <Button
-              onClick={() => {
-                resetForm();
-                setShowCreateModal(true);
-              }}
-              className="flex items-center gap-2"
-            >
-              <Plus className="w-4 h-4" />
-              New Article
-            </Button>
-          )}
+    <div className="flex-1 w-full p-4 sm:p-6 lg:p-8">
+      {/* Page Header */}
+      <div className="flex items-center justify-between mb-6 sm:mb-8">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 flex items-center gap-3">
+            <BookOpen className="w-6 h-6 sm:w-8 sm:h-8 text-blue-600" />
+            Knowledge Base
+          </h1>
+          <p className="text-gray-600 mt-2 text-sm sm:text-base">
+            Manage support articles and documentation
+          </p>
         </div>
+        {canEditArticles && (
+          <button
+            onClick={() => {
+              resetForm();
+              setShowCreateModal(true);
+            }}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm sm:text-base"
+          >
+            <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
+            New Article
+          </button>
+        )}
+      </div>
 
-        {/* Filters */}
-        <Card>
-          <CardContent className="p-4">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-                <Input
-                  type="text"
-                  placeholder="Search articles..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-              <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                <SelectTrigger>
-                  <SelectValue placeholder="All Categories" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Categories</SelectItem>
-                  {categories.map((cat) => (
-                    <SelectItem key={cat} value={cat}>
-                      {cat}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                <SelectTrigger>
-                  <SelectValue placeholder="All Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="published">Published</SelectItem>
-                  <SelectItem value="draft">Draft</SelectItem>
-                  <SelectItem value="archived">Archived</SelectItem>
-                </SelectContent>
-              </Select>
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <BookOpen className="w-4 h-4" />
-                <span>{filteredArticles.length} article(s)</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+      {/* Filters */}
+      <div className="bg-white/80 backdrop-blur-xl rounded-lg shadow-sm p-4 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+            <input
+              type="text"
+              placeholder="Search articles..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900 placeholder:text-gray-500"
+            />
+          </div>
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900"
+          >
+            <option value="all">All Categories</option>
+            {categories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+          <select
+            value={selectedStatus}
+            onChange={(e) => setSelectedStatus(e.target.value)}
+            className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900"
+          >
+            <option value="all">All Status</option>
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
+            <option value="archived">Archived</option>
+          </select>
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <TrendingUp className="w-5 h-5" />
+            <span>{filteredArticles.length} article(s)</span>
+          </div>
+        </div>
+      </div>
 
-        {/* Articles Grid */}
-        {loading ? (
-          <Card>
-            <CardContent className="flex justify-center items-center py-12">
-              <RefreshCw className="w-8 h-8 animate-spin text-muted-foreground" />
-            </CardContent>
-          </Card>
-        ) : filteredArticles.length === 0 ? (
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center py-12">
-              <BookOpen className="w-16 h-16 text-muted-foreground mb-4" />
-              <p className="text-lg font-medium text-foreground mb-1">
-                No articles found
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {canEditArticles
-                  ? "Create your first article to get started!"
-                  : "Try adjusting your search or filters"}
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredArticles.map((article) => (
-              <Card
-                key={article.id}
-                className="cursor-pointer hover:shadow-md transition-all relative group"
-                onClick={() => handleView(article)}
-              >
-                <CardHeader>
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="line-clamp-2 flex-1">
+      {/* Articles Table */}
+      {loading ? (
+        <div className="text-center py-12">
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
+          <p className="mt-2 text-gray-500">Loading articles...</p>
+        </div>
+      ) : filteredArticles.length === 0 ? (
+        <div className="text-center py-12 text-gray-600">
+          <BookOpen className="w-12 h-12 mx-auto mb-4 text-gray-400" />
+          <p>No articles found. Create your first article to get started!</p>
+        </div>
+      ) : (
+        <div className="bg-white/80 backdrop-blur-xl rounded-lg shadow-sm overflow-hidden">
+          <table className="w-full">
+            <thead className="bg-gray-50 border-b border-gray-200">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Title
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Category
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {filteredArticles.map((article) => (
+                <tr key={article.id} className="hover:bg-gray-50">
+                  <td className="px-6 py-4">
+                    <div className="text-sm font-medium text-gray-900">
                       {article.title}
-                    </CardTitle>
-                    {canEditArticles && (
-                      <div
-                        className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingArticle(article);
-                            setFormData({
-                              title: article.title || "",
-                              content: article.content || "",
-                              summary: article.summary || "",
-                              category: article.category || "General",
-                              tags: article.tags || [],
-                              status: article.status || "draft",
-                            });
-                            setShowCreateModal(true);
-                          }}
-                        >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeleteConfirm(article);
-                          }}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                    </div>
+                    {article.summary && (
+                      <div className="text-sm text-gray-500 mt-1">
+                        {article.summary}
                       </div>
                     )}
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {article.summary && (
-                    <p className="text-sm text-muted-foreground mb-4 line-clamp-3">
-                      {article.summary}
-                    </p>
-                  )}
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <Badge variant="secondary">
-                      {article.category || "General"}
-                    </Badge>
-                    <Badge
-                      variant={
+                  </td>
+                  <td className="px-6 py-4">
+                    <span className="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded-full">
+                      {article.category}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">
+                    <span
+                      className={`px-2 py-1 text-xs font-medium rounded-full ${
                         article.status === "published"
-                          ? "default"
+                          ? "bg-green-100 text-green-800"
                           : article.status === "draft"
-                          ? "outline"
-                          : "secondary"
-                      }
-                      className={
-                        article.status === "published"
-                          ? "bg-green-100 text-green-800 hover:bg-green-100"
-                          : article.status === "draft"
-                          ? ""
-                          : ""
-                      }
+                          ? "bg-yellow-100 text-yellow-800"
+                          : "bg-gray-100 text-gray-800"
+                      }`}
                     >
                       {article.status}
-                    </Badge>
-                    {article.tags && article.tags.length > 0 && (
-                      <div className="flex items-center gap-1">
-                        <Tag className="w-3 h-3 text-muted-foreground" />
-                        <span className="text-xs text-muted-foreground">
-                          {article.tags.slice(0, 2).join(", ")}
-                          {article.tags.length > 2 &&
-                            ` +${article.tags.length - 2}`}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-
-        {/* View Article Modal */}
-        {viewingArticle && (
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="bg-card border border-border rounded-2xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col"
-            >
-              <div className="p-6 border-b border-border bg-card flex items-center justify-between shrink-0">
-                <h2 className="text-2xl font-bold text-foreground">
-                  Article Details
-                </h2>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setViewingArticle(null)}
-                >
-                  <X className="w-5 h-5" />
-                </Button>
-              </div>
-              <div className="p-6 bg-background overflow-y-auto flex-1">
-                <div className="space-y-4">
-                  <h1 className="text-2xl font-bold text-foreground mb-4">
-                    {viewingArticle.title}
-                  </h1>
-                  {viewingArticle.summary && (
-                    <div className="bg-muted border-l-4 border-primary p-4 mb-4 rounded-r-lg">
-                      <p className="text-sm font-medium text-foreground mb-1">
-                        Summary
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {viewingArticle.summary}
-                      </p>
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleView(article)}
+                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        title="View"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
+                      {canEditArticles && (
+                        <>
+                          <button
+                            onClick={() => {
+                              setEditingArticle(article);
+                              setFormData({
+                                title: article.title || "",
+                                content: article.content || "",
+                                summary: article.summary || "",
+                                category: article.category || "General",
+                                tags: article.tags || [],
+                                status: article.status || "draft",
+                              });
+                              setShowCreateModal(true);
+                            }}
+                            className="p-2 text-yellow-600 hover:bg-yellow-50 rounded-lg transition-colors"
+                            title="Edit"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => setDeleteConfirm(article)}
+                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
                     </div>
-                  )}
-                  <div className="flex gap-4 mb-4 text-sm">
-                    <Badge variant="outline">
-                      Category: {viewingArticle.category || "General"}
-                    </Badge>
-                    <Badge
-                      variant={
-                        viewingArticle.status === "published"
-                          ? "default"
-                          : viewingArticle.status === "draft"
-                          ? "outline"
-                          : "secondary"
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Create/Edit Modal */}
+      <AnimatePresence>
+        {showCreateModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+            onClick={() => {
+              setShowCreateModal(false);
+              resetForm();
+            }}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-lg shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto"
+            >
+              <div className="p-6">
+                <h2 className="text-2xl font-bold text-gray-900 mb-4">
+                  {editingArticle ? "Edit Article" : "Create New Article"}
+                </h2>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Title
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.title}
+                      onChange={(e) =>
+                        setFormData({ ...formData, title: e.target.value })
                       }
-                      className={
-                        viewingArticle.status === "published"
-                          ? "bg-green-100 text-green-800 hover:bg-green-100"
-                          : ""
-                      }
-                    >
-                      {viewingArticle.status}
-                    </Badge>
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
                   </div>
-                  {viewingArticle.tags && viewingArticle.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mb-4">
-                      {viewingArticle.tags.map((tag) => (
-                        <Badge key={tag} variant="secondary">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Summary
+                    </label>
+                    <textarea
+                      value={formData.summary}
+                      onChange={(e) =>
+                        setFormData({ ...formData, summary: e.target.value })
+                      }
+                      rows={2}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Content
+                    </label>
+                    <textarea
+                      value={formData.content}
+                      onChange={(e) =>
+                        setFormData({ ...formData, content: e.target.value })
+                      }
+                      rows={10}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Category
+                      </label>
+                      <select
+                        value={formData.category}
+                        onChange={(e) =>
+                          setFormData({ ...formData, category: e.target.value })
+                        }
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        {categories.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Status
+                      </label>
+                      <select
+                        value={formData.status}
+                        onChange={(e) =>
+                          setFormData({ ...formData, status: e.target.value })
+                        }
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="draft">Draft</option>
+                        <option value="published">Published</option>
+                        <option value="archived">Archived</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Tags
+                    </label>
+                    <div className="flex gap-2 mb-2">
+                      <input
+                        type="text"
+                        value={tagInput}
+                        onChange={(e) => setTagInput(e.target.value)}
+                        onKeyPress={(e) =>
+                          e.key === "Enter" && (e.preventDefault(), addTag())
+                        }
+                        placeholder="Add tag and press Enter"
+                        className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      />
+                      <button
+                        onClick={addTag}
+                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {formData.tags.map((tag, idx) => (
+                        <span
+                          key={idx}
+                          className="inline-flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-sm"
+                        >
                           {tag}
-                        </Badge>
+                          <button
+                            onClick={() => removeTag(tag)}
+                            className="hover:text-blue-900"
+                          >
+                            ×
+                          </button>
+                        </span>
                       ))}
                     </div>
-                  )}
-                  <div className="border-t border-border pt-6">
-                    <div className="space-y-6">
-                      <ReactMarkdown
-                        components={{
-                          h1: ({ node, ...props }) => (
-                            <h1
-                              className="text-2xl font-bold text-foreground mt-8 mb-4 first:mt-0 border-b-2 border-border pb-3"
-                              {...props}
-                            />
-                          ),
-                          h2: ({ node, ...props }) => (
-                            <h2
-                              className="text-xl font-bold text-foreground mt-6 mb-3 first:mt-0 border-b border-border pb-2"
-                              {...props}
-                            />
-                          ),
-                          h3: ({ node, ...props }) => (
-                            <h3
-                              className="text-lg font-bold text-foreground mt-5 mb-2.5 first:mt-0"
-                              {...props}
-                            />
-                          ),
-                          p: ({ node, ...props }) => (
-                            <p
-                              className="text-foreground leading-relaxed mb-4"
-                              {...props}
-                            />
-                          ),
-                          ul: ({ node, ...props }) => (
-                            <ul
-                              className="list-disc ml-6 mb-4 space-y-2 text-foreground"
-                              {...props}
-                            />
-                          ),
-                          ol: ({ node, ...props }) => (
-                            <ol
-                              className="list-decimal ml-6 mb-4 space-y-2 text-foreground"
-                              {...props}
-                            />
-                          ),
-                          li: ({ node, ...props }) => (
-                            <li
-                              className="text-foreground leading-relaxed"
-                              {...props}
-                            />
-                          ),
-                          strong: ({ node, ...props }) => (
-                            <strong
-                              className="text-foreground font-bold"
-                              {...props}
-                            />
-                          ),
-                          em: ({ node, ...props }) => (
-                            <em className="text-foreground italic" {...props} />
-                          ),
-                          code: ({ node, inline, ...props }) =>
-                            inline ? (
-                              <code
-                                className="text-foreground bg-muted px-2 py-1 rounded text-sm font-mono border border-border"
-                                {...props}
-                              />
-                            ) : (
-                              <code
-                                className="block text-foreground bg-muted px-4 py-3 rounded-lg text-sm font-mono my-4 border border-border overflow-x-auto"
-                                {...props}
-                              />
-                            ),
-                          pre: ({ node, ...props }) => (
-                            <pre
-                              className="bg-muted border border-border rounded-lg p-4 my-4 overflow-x-auto text-sm font-mono"
-                              {...props}
-                            />
-                          ),
-                          blockquote: ({ node, ...props }) => (
-                            <blockquote
-                              className="border-l-4 border-primary pl-4 italic text-muted-foreground my-4 bg-muted py-3 rounded-r-lg"
-                              {...props}
-                            />
-                          ),
-                          a: ({ node, ...props }) => (
-                            <a
-                              className="text-primary hover:text-primary/80 underline underline-offset-2 font-medium transition-colors"
-                              {...props}
-                            />
-                          ),
-                        }}
-                      >
-                        {viewingArticle.content}
-                      </ReactMarkdown>
-                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="p-6 border-t border-border flex justify-end gap-3 bg-card shrink-0">
-                <Button
-                  variant="outline"
-                  onClick={() => setViewingArticle(null)}
-                >
-                  Close
-                </Button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-
-        {/* Create/Edit Modal */}
-        <AnimatePresence>
-          {showCreateModal && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-              onClick={() => {
-                setShowCreateModal(false);
-                resetForm();
-              }}
-            >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                onClick={(e) => e.stopPropagation()}
-                className="bg-card border border-border rounded-2xl shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto"
-              >
-                <div className="p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-2xl font-bold text-foreground">
-                      {editingArticle ? "Edit Article" : "Create New Article"}
-                    </h2>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setShowCreateModal(false);
-                        resetForm();
-                      }}
-                    >
-                      <X className="w-5 h-5" />
-                    </Button>
-                  </div>
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-foreground mb-1">
-                        Title
-                      </label>
-                      <Input
-                        type="text"
-                        value={formData.title}
-                        onChange={(e) =>
-                          setFormData({ ...formData, title: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-foreground mb-1">
-                        Summary
-                      </label>
-                      <textarea
-                        value={formData.summary}
-                        onChange={(e) =>
-                          setFormData({ ...formData, summary: e.target.value })
-                        }
-                        rows={2}
-                        className="w-full px-3 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-foreground mb-1">
-                        Content
-                      </label>
-                      <textarea
-                        value={formData.content}
-                        onChange={(e) =>
-                          setFormData({ ...formData, content: e.target.value })
-                        }
-                        rows={10}
-                        className="w-full px-3 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground font-mono text-sm"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-foreground mb-1">
-                          Category
-                        </label>
-                        <Select
-                          value={formData.category}
-                          onValueChange={(value) =>
-                            setFormData({ ...formData, category: value })
-                          }
-                        >
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {categories.map((cat) => (
-                              <SelectItem key={cat} value={cat}>
-                                {cat}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-foreground mb-1">
-                          Status
-                        </label>
-                        <Select
-                          value={formData.status}
-                          onValueChange={(value) =>
-                            setFormData({ ...formData, status: value })
-                          }
-                        >
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="draft">Draft</SelectItem>
-                            <SelectItem value="published">Published</SelectItem>
-                            <SelectItem value="archived">Archived</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-foreground mb-1">
-                        Tags
-                      </label>
-                      <div className="flex gap-2 mb-2">
-                        <Input
-                          type="text"
-                          value={tagInput}
-                          onChange={(e) => setTagInput(e.target.value)}
-                          onKeyPress={(e) =>
-                            e.key === "Enter" && (e.preventDefault(), addTag())
-                          }
-                          placeholder="Add tag and press Enter"
-                          className="flex-1"
-                        />
-                        <Button onClick={addTag} variant="outline">
-                          Add
-                        </Button>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {formData.tags.map((tag, idx) => (
-                          <Badge key={idx} variant="secondary" className="gap-1">
-                            {tag}
-                            <button
-                              onClick={() => removeTag(tag)}
-                              className="hover:text-foreground ml-1"
-                            >
-                              ×
-                            </button>
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2 mt-6">
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setShowCreateModal(false);
-                        resetForm();
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      onClick={editingArticle ? handleUpdate : handleCreate}
-                    >
-                      {editingArticle ? "Update" : "Create"}
-                    </Button>
-                  </div>
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Delete Confirmation Modal */}
-        <AnimatePresence>
-          {deleteConfirm && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-              onClick={() => setDeleteConfirm(null)}
-            >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                onClick={(e) => e.stopPropagation()}
-                className="bg-card border border-border rounded-2xl shadow-xl p-6 max-w-md w-full"
-              >
-                <h3 className="text-lg font-bold text-foreground mb-2">
-                  Delete Article
-                </h3>
-                <p className="text-muted-foreground mb-4">
-                  Are you sure you want to delete "{deleteConfirm.title}"? This
-                  action cannot be undone.
-                </p>
-                <div className="flex justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => setDeleteConfirm(null)}
+                <div className="flex justify-end gap-2 mt-6">
+                  <button
+                    onClick={() => {
+                      setShowCreateModal(false);
+                      resetForm();
+                    }}
+                    className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
                   >
                     Cancel
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    onClick={() => handleDelete(deleteConfirm.id)}
+                  </button>
+                  <button
+                    onClick={editingArticle ? handleUpdate : handleCreate}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                   >
-                    Delete
-                  </Button>
+                    {editingArticle ? "Update" : "Create"}
+                  </button>
                 </div>
-              </motion.div>
+              </div>
             </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete Confirmation Modal */}
+      <AnimatePresence>
+        {deleteConfirm && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+            onClick={() => setDeleteConfirm(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-lg shadow-xl p-6 max-w-md w-full"
+            >
+              <h3 className="text-lg font-bold text-gray-900 mb-2">
+                Delete Article
+              </h3>
+              <p className="text-gray-600 mb-4">
+                Are you sure you want to delete "{deleteConfirm.title}"? This
+                action cannot be undone.
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  onClick={() => setDeleteConfirm(null)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => handleDelete(deleteConfirm.id)}
+                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+                >
+                  Delete
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

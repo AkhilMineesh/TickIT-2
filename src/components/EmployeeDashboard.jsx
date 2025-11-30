@@ -4,8 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import TicketStats from "./dashboard/TicketStats";
-import SearchOptions from "./dashboard/SearchOptions";
-import TicketOverlay from "./dashboard/TicketOverlay";
+import EmployeeCharts from "./dashboard/EmployeeCharts";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
 import { BookCopy } from "lucide-react";
@@ -77,16 +76,8 @@ export default function EmployeeDashboard() {
   // Error state
   const [error, setError] = useState(null);
 
-  // Search results shown in list - initialized from tickets
-  const [searchResults, setSearchResults] = useState([]);
-
-  // Selected ticket for overlay
-
   // Time range filter for stats cards
   const [statsTimeRange, setStatsTimeRange] = useState("all"); // '24h', '7days', '30days', 'all'
-
-  // Time range filter for search section (only filters displayed results)
-  const [searchTimeRange, setSearchTimeRange] = useState("all"); // '24h', '7days', '30days', 'all'
 
   /* -----------------------------
      Helper function to filter tickets by time range
@@ -236,8 +227,36 @@ export default function EmployeeDashboard() {
           .order("created_at", { ascending: false });
 
         if (fetchError) {
-          console.error("Supabase error fetching ticket_details:", fetchError);
-          throw fetchError;
+          // Check if error has meaningful content (not just an empty object)
+          const errorKeys = Object.keys(fetchError || {});
+          const hasErrorContent =
+            fetchError?.message ||
+            fetchError?.code ||
+            fetchError?.details ||
+            fetchError?.hint ||
+            (errorKeys.length > 0 && errorKeys.some((key) => fetchError[key]));
+
+          if (hasErrorContent) {
+            console.error("Supabase error fetching ticket_details:", {
+              message: fetchError.message,
+              code: fetchError.code,
+              details: fetchError.details,
+              hint: fetchError.hint,
+              fullError: fetchError,
+            });
+            // Set empty data and continue instead of throwing to prevent app crash
+            setTickets([]);
+            setSearchResults([]);
+            setError(fetchError.message || "Failed to fetch tickets");
+            setLoading(false);
+            return;
+          } else {
+            // If error is empty or malformed, log warning but continue with data
+            console.warn(
+              "Supabase returned an empty error object. Continuing with fetched data."
+            );
+            // Continue processing with the data (ticketDetailsData might still be valid)
+          }
         }
 
         // Fetch Solman tickets raised by this user
@@ -365,12 +384,6 @@ export default function EmployeeDashboard() {
         } else {
           console.log("EmployeeDashboard: No tickets found");
         }
-        // Initialize search results with time filter applied
-        const filteredForSearch = filterTicketsByTimeRange(
-          allTickets,
-          searchTimeRange
-        );
-        setSearchResults(filteredForSearch);
 
         if (allTickets.length === 0) {
           setError(null); // No error, just no data
@@ -485,114 +498,7 @@ export default function EmployeeDashboard() {
     };
   }, []); // Fetch once on mount, then auto-refresh and real-time updates
 
-  /* -----------------------------
-     Update search results when searchTimeRange changes
-     ----------------------------- */
-  useEffect(() => {
-    if (tickets.length > 0) {
-      const filtered = filterTicketsByTimeRange(tickets, searchTimeRange);
-      setSearchResults(filtered);
-    }
-  }, [searchTimeRange, tickets, filterTicketsByTimeRange]);
   console.log("Tickets", tickets);
-  /* -----------------------------
-     Search handler (useCallback)
-     - optimized and clearer than many if/else chains
-     ----------------------------- */
-  const handleSearch = useCallback(
-    (searchType, query = "") => {
-      setLoading(true);
-
-      if (!tickets || tickets.length === 0) {
-        setSearchResults([]);
-        setLoading(false);
-        return;
-      }
-
-      // First filter by searchTimeRange
-      let results = filterTicketsByTimeRange(tickets, searchTimeRange);
-
-      const q = (query || "").trim().toLowerCase();
-
-      if (searchType === "all") {
-        // Results already filtered by searchTimeRange, no additional filtering needed
-      } else if (searchType === "status") {
-        if (q === "") {
-          // Results already filtered by searchTimeRange
-        } else {
-          results = results.filter((t) => {
-            const status = t.status_label || t.status || "";
-            const normalizedStatus = status.toLowerCase();
-
-            // Handle multiple possible status values for each filter
-            if (q === "new" || q === "open") {
-              return (
-                normalizedStatus.includes("new") ||
-                normalizedStatus.includes("open")
-              );
-            } else if (q === "in progress") {
-              return (
-                normalizedStatus.includes("progress") ||
-                normalizedStatus.includes("processing") ||
-                normalizedStatus.includes("assigned") ||
-                normalizedStatus.includes("planned")
-              );
-            } else if (q === "solved" || q === "resolved") {
-              return (
-                normalizedStatus.includes("solved") ||
-                normalizedStatus.includes("resolved")
-              );
-            } else if (q === "closed") {
-              return normalizedStatus.includes("closed");
-            } else {
-              return normalizedStatus === q;
-            }
-          });
-        }
-      } else if (q !== "") {
-        // Your existing search logic for title, category, requester
-        const matchers = {
-          title: (t) => t.name?.toLowerCase().includes(q),
-          category: (t) => {
-            const category = t.itilcategory_label || t.category || "";
-            return category.toLowerCase().includes(q);
-          },
-          requester: (t) => {
-            const requester = t._users_requester_label || t.requester || "";
-            return requester.toLowerCase().includes(q);
-          },
-        };
-
-        const fn = matchers[searchType];
-        if (fn) {
-          results = results.filter(fn);
-        } else {
-          results = results.filter((t) => {
-            const category = t.itilcategory_label || t.category || "";
-            const requester = t._users_requester_label || t.requester || "";
-            return (
-              t.name?.toLowerCase().includes(q) ||
-              category.toLowerCase().includes(q) ||
-              requester.toLowerCase().includes(q)
-            );
-          });
-        }
-      }
-
-      setSearchResults(results);
-      setLoading(false);
-    },
-    [tickets, searchTimeRange, filterTicketsByTimeRange]
-  );
-  /* -----------------------------
-     Small handlers (wrapped in useCallback for stable refs)
-     ----------------------------- */
-  const handleTicketClick = useCallback(
-    (ticket) => {
-      router.push(`/employee/tickets/${ticket.id}`);
-    },
-    [router]
-  );
 
   const handleLogout = async () => {
     try {
@@ -608,20 +514,38 @@ export default function EmployeeDashboard() {
     }
   };
 
+  // Skeleton loading state with layout structure
+  if (loading) {
+    return (
+      <div className="flex flex-1 flex-col gap-6 p-6 lg:p-8 w-full overflow-hidden bg-gradient-to-br from-gray-50 to-white">
+        {/* Top row - Three smaller rectangles */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="h-48 bg-gray-200 rounded-2xl animate-pulse"></div>
+          <div className="h-48 bg-gray-200 rounded-2xl animate-pulse"></div>
+          <div className="h-48 bg-gray-200 rounded-2xl animate-pulse"></div>
+        </div>
+        {/* Large rectangle below */}
+        <div className="flex-1 bg-gray-200 rounded-2xl animate-pulse"></div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4 lg:p-6 w-full overflow-hidden">
-      {/* Time Range Filter */}
-      <div className="flex items-center justify-between gap-4">
+    <div className="flex flex-1 flex-col gap-6 p-6 lg:p-8 w-full overflow-hidden bg-gradient-to-br from-gray-50 to-white min-h-screen">
+      {/* Header Section */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">My Dashboard</h1>
-          <p className="text-muted-foreground mt-1">
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            My Dashboard
+          </h1>
+          <p className="text-gray-600 text-sm">
             View and manage your support tickets
           </p>
         </div>
         <select
           value={statsTimeRange}
           onChange={(e) => setStatsTimeRange(e.target.value)}
-          className="cursor-pointer text-foreground text-sm bg-card border border-border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
+          className="cursor-pointer text-gray-700 text-sm bg-white border border-gray-200 rounded-xl px-4 py-2.5 shadow-sm hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
         >
           <option value="all">All Time</option>
           <option value="24h">Last 24 hours</option>
@@ -666,119 +590,22 @@ export default function EmployeeDashboard() {
         <TicketStats stats={stats} loading={loading} />
       </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 -mt-6">
-        {/* Left Column - Recent Activity */}
-        <div className="lg:col-span-4 order-2 lg:order-1">
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            className="bg-card rounded-xl sm:rounded-2xl border border-border shadow-lg p-4 sm:p-6 flex flex-col h-[calc(360px+6rem)]"
-          >
-            <div className="flex items-center justify-between mb-4 flex-shrink-0">
-              <h3 className="text-sm sm:text-base font-semibold text-foreground">
-                Recent Activity
-              </h3>
-              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">
-                Last 24h
-              </span>
-            </div>
-            <div className="space-y-3 sm:space-y-4 flex-1 overflow-y-auto min-h-0">
-              {recentTickets.slice(0, 6).map((ticket, index) => {
-                // Map database schema fields with fallback to legacy fields
-                const status = ticket.status_label || ticket.status || "Open";
-                const assignedTeam =
-                  ticket._groups_assign_label || ticket.assigned_team || "";
-                const urgencyId = ticket.urgency_id || ticket.urgency;
-
-                return (
-                  <motion.div
-                    key={ticket.id}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.3 + index * 0.1 }}
-                    className="flex items-center gap-2 sm:gap-3 p-2 sm:p-3 hover:bg-muted/50 rounded-lg sm:rounded-xl transition-all duration-200 group cursor-pointer"
-                    onClick={() => handleTicketClick(ticket)}
-                  >
-                    <div
-                      className={`w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full flex-shrink-0 ${statusToDotClass(
-                        status
-                      )}`}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs sm:text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors">
-                        {ticket.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {assignedTeam || "Unassigned"} •{" "}
-                        {formatTime(ticket.created_at)}
-                      </p>
-                    </div>
-                    {urgencyId && (
-                      <span
-                        className={`px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-xs font-medium whitespace-nowrap flex-shrink-0 ${urgencyBadgeClass(
-                          urgencyId
-                        )}`}
-                      >
-                        U{urgencyId}
-                      </span>
-                    )}
-                  </motion.div>
-                );
-              })}
-            </div>
-
-            {/* View All Button */}
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              className="w-full mt-3 sm:mt-4 px-4 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-lg sm:rounded-xl transition-all duration-200 text-xs sm:text-sm font-medium flex-shrink-0"
-            >
-              View All Activity
-            </motion.button>
-          </motion.div>
+      {/* Analytics & Visualizations */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6 }}
+      >
+        <div className="mb-6">
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">
+            Analytics & Insights
+          </h2>
+          <p className="text-gray-600 text-sm">
+            Visual insights into your ticket data and trends
+          </p>
         </div>
-
-        {/* Right Column - Main Search Interface */}
-        <div className="lg:col-span-8 order-1 lg:order-2">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="bg-card rounded-xl sm:rounded-2xl border border-border shadow-lg p-3 sm:p-4 md:p-6 flex flex-col h-[calc(360px+6rem)]"
-          >
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-2 sm:mb-3 gap-2 sm:gap-3 flex-shrink-0">
-              <div className="flex-1 min-w-0">
-                <h2 className="text-base sm:text-lg md:text-xl font-semibold text-foreground">
-                  Ticket Search & Management
-                </h2>
-                <p className="text-muted-foreground text-xs sm:text-sm mt-0.5 hidden sm:block">
-                  Find and manage support tickets efficiently
-                </p>
-              </div>
-              <div className="flex w-full sm:w-auto">
-                <select
-                  value={searchTimeRange}
-                  onChange={(e) => setSearchTimeRange(e.target.value)}
-                  className="cursor-pointer text-foreground text-xs sm:text-sm bg-card border border-border rounded-lg sm:rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
-                >
-                  <option value="all">All Time</option>
-                  <option value="24h">Last 24 hours</option>
-                  <option value="7days">Last 7 days</option>
-                  <option value="30days">Last 30 days</option>
-                </select>
-              </div>
-            </div>
-
-            <SearchOptions
-              onSearch={handleSearch}
-              searchResults={searchResults}
-              onTicketClick={handleTicketClick}
-              loading={loading}
-            />
-          </motion.div>
-        </div>
-      </div>
+        <EmployeeCharts tickets={tickets} stats={stats} />
+      </motion.div>
     </div>
   );
 }
