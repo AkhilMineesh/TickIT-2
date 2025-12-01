@@ -417,6 +417,41 @@ html {
   }
 }
 
+/* Compact content inside support dashboard - keep containers same size, shrink content */
+.h-screen .flex-1 {
+  font-size: 0.85em;
+}
+.h-screen .text-lg {
+  font-size: 0.9rem !important;
+}
+.h-screen .text-sm {
+  font-size: 0.75rem !important;
+}
+.h-screen .text-xs {
+  font-size: 0.65rem !important;
+}
+.h-screen .p-4 {
+  padding: 0.5rem !important;
+}
+.h-screen .p-3 {
+  padding: 0.4rem !important;
+}
+.h-screen .py-3 {
+  padding-top: 0.4rem !important;
+  padding-bottom: 0.4rem !important;
+}
+.h-screen .px-5 {
+  padding-left: 0.75rem !important;
+  padding-right: 0.75rem !important;
+}
+.h-screen .space-y-3 \u003e * + * {
+  margin-top: 0.5rem !important;
+}
+.h-screen .gap-2 {
+  gap: 0.35rem !important;
+}
+
+
 /* Tremor BarChart - Blue for Resolution Time by Priority */
 [data-chart="resolution-time"] .recharts-rectangle,
 [data-chart="resolution-time"] .recharts-bar-rectangle,

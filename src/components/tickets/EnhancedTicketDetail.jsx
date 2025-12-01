@@ -793,6 +793,7 @@ export default function EnhancedTicketDetail({
               : "Unknown");
   const ticketCategory = category || itilcategory_label || "Uncategorized";
   const ticketPriority = priority || priority_label || "Medium";
+  const ticketUrgency = urgency_label || "Medium";
   const ticketCreatedAt = created_at || date;
   const ticketUpdatedAt = updated_at;
   const ticketRequester =
@@ -1001,7 +1002,7 @@ export default function EnhancedTicketDetail({
                   </div>
 
                   {/* Additional Details Section */}
-                  <div className="bg-muted border rounded-lg p-3 flex-shrink-0 w-1/3">
+                  {/* <div className="bg-muted border rounded-lg p-3 flex-shrink-0 w-1/3">
                     <div className="flex items-start gap-2">
                       <div className="flex-shrink-0 w-4 h-4 text-primary mt-0.5">
                         ℹ️
@@ -1015,7 +1016,7 @@ export default function EnhancedTicketDetail({
                         </p>
                       </div>
                     </div>
-                  </div>
+                  </div> */}
                 </div>
               </div>
 
@@ -1044,6 +1045,9 @@ export default function EnhancedTicketDetail({
                       <InfoRow label="Status" value={ticketStatus} />
                       {ticketPriority && (
                         <InfoRow label="Priority" value={ticketPriority} />
+                      )}
+                      {ticketUrgency && (
+                        <InfoRow label="Urgency" value={ticketUrgency} />
                       )}
                       <InfoRow label="Category" value={ticketCategory} />
                       <InfoRow label="Source" value={source} />
@@ -1812,7 +1816,7 @@ export default function EnhancedTicketDetail({
                   className="bg-blue-100/35 backdrop-blur-3xl border border-blue-200/70 rounded-2xl p-3 shadow-xl ring-2 ring-blue-200/40 flex-shrink-0 w-1/3"
                   style={{ backdropFilter: "blur(40px)" }}
                 >
-                  <div className="flex items-start gap-2">
+                  {/* <div className="flex items-start gap-2">
                     <div className="flex-shrink-0 w-4 h-4 text-blue-600 mt-0.5">
                       ℹ️
                     </div>
@@ -1824,7 +1828,7 @@ export default function EnhancedTicketDetail({
                         Imported from {source}
                       </p>
                     </div>
-                  </div>
+                  </div> */}
                 </div>
               </div>
             </div>
