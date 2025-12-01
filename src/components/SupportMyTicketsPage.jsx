@@ -318,12 +318,12 @@ export default function SupportMyTicketsPage() {
   }
 
   return (
-    <div className="h-screen bg-background flex flex-col overflow-hidden">
+    <div className="h-full bg-background flex flex-col overflow-hidden">
       <div className="bg-card text-foreground border-b border-border shrink-0">
         <div className="flex items-center justify-between px-4 py-2 gap-4">
           <div className="flex items-center gap-3">
             <div className="text-lg font-semibold text-black uppercase tracking-wider">
-              {getCurrentPageTitle()}
+              My Tickets
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -344,7 +344,7 @@ export default function SupportMyTicketsPage() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-hidden flex flex-col">
+      <div className="flex-1 overflow-hidden flex flex-col" style={{ minHeight: 0 }}>
         {/* Filters */}
         <Card className="rounded-none border-x-0 border-t-0 shadow-none shrink-0">
           <CardContent className="pt-4 pb-3">

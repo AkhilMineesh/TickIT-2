@@ -5,6 +5,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import { Menu, X } from "lucide-react";
 import ChatHistorySidebar from "./ChatHistorySidebar";
+import ChatFAQs from "./ChatFAQs";
+import { getUser } from "@/lib/auth";
 import {
   getUserChatSessions,
   createChatSession,
@@ -628,9 +630,16 @@ export default function ChatInterface() {
   const [currentChatId, setCurrentChatId] = useState(null);
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [savingMessage, setSavingMessage] = useState(false);
+  const [user, setUser] = useState(null);
 
   const textareaRef = useRef(null);
   const messagesEndRef = useRef(null);
+
+  // Initialize user
+  useEffect(() => {
+    const currentUser = getUser();
+    setUser(currentUser);
+  }, []);
 
   // Handle window resize to adjust sidebar state
   useEffect(() => {
@@ -973,10 +982,19 @@ export default function ChatInterface() {
     }
   }
 
-  const handleSend = async () => {
-    const trimmed = input.trim();
-    if (!trimmed || isLoading) return;
+  const handleSend = async (messageToSend = null) => {
+    // Use provided message or input state
+    const message = messageToSend !== null ? messageToSend : input.trim();
+    if (!message || isLoading) return;
+    
+    const trimmed = message.trim();
+    if (!trimmed) return;
 
+    // Clear input if we're using the state
+    if (messageToSend === null) {
+      setInput("");
+    }
+    
     // Optimize the user prompt
     const { optimizedPrompt, intent, context } = optimizeUserPrompt(trimmed);
 
@@ -1005,7 +1023,9 @@ export default function ChatInterface() {
       content: trimmed,
     };
     setMessages((m) => [...m, userMessage]);
-    setInput("");
+    if (messageToSend === null) {
+      setInput("");
+    }
     setIsLoading(true);
     setAssistantTyping(true);
     setSavingMessage(true);
@@ -1561,21 +1581,42 @@ Error: ${err.message || "Unknown error"}`;
             aria-live="polite"
           >
             <div className="w-full space-y-6">
-              {/* Empty State */}
+              {/* Empty State with FAQs */}
               {messages.length === 0 && (
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.7 }}
-                  className="text-center mt-8 md:mt-16"
-                >
-                  <h1 className="text-4xl md:text-5xl font-black mb-4 text-foreground">
-                    Chat
-                  </h1>
-                  <p className="text-lg max-w-xl mx-auto mb-8 leading-relaxed text-muted-foreground">
-                    Start a conversation.
-                  </p>
-                </motion.div>
+                <>
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.7 }}
+                    className="text-center mt-8 md:mt-16 mb-8"
+                  >
+                    <h1 className="text-4xl md:text-5xl font-black mb-4 text-foreground">
+                      Chat
+                    </h1>
+                    <p className="text-lg max-w-xl mx-auto mb-8 leading-relaxed text-muted-foreground">
+                      Start a conversation.
+                    </p>
+                  </motion.div>
+                  
+                  {/* FAQ Suggestions - Only show when chat is empty */}
+                  <div className="w-full">
+                    <ChatFAQs
+                      userId={user?.user_id}
+                      userGlpiId={user?.glpi_id}
+                      showOnlyWhenEmpty={true}
+                      onFAQClick={(question, sendImmediately = false) => {
+                        if (sendImmediately) {
+                          // Send the question as a user message immediately
+                          handleSend(question);
+                        } else {
+                          // Just insert into input
+                          setInput(question);
+                          textareaRef.current?.focus();
+                        }
+                      }}
+                    />
+                  </div>
+                </>
               )}
 
               {/* Messages */}
@@ -1715,6 +1756,7 @@ Error: ${err.message || "Unknown error"}`;
               <div ref={messagesEndRef} />
             </div>
           </main>
+
 
           {/* Fixed Input Bar */}
           <div className="flex-shrink-0 backdrop-blur-xl border-t border-border z-40 shadow-lg bg-background/95">

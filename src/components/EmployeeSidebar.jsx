@@ -55,27 +55,24 @@ export function EmployeeSidebar({ ...props }) {
         icon: IconDashboard,
       },
       {
-        title: "My Tickets",
+        title: "All Tickets",
         url: "/employee/tickets",
         icon: IconTicket,
-        items: [
-          {
-            title: "All Tickets",
-            url: "/employee/tickets",
-          },
-          {
-            title: "In Progress",
-            url: "/employee/tickets?status=In Progress",
-          },
-          {
-            title: "Pending",
-            url: "/employee/tickets?status=Pending",
-          },
-          {
-            title: "Solved",
-            url: "/employee/tickets?status=Solved",
-          },
-        ],
+      },
+      {
+        title: "In Progress",
+        url: "/employee/tickets?status=In Progress",
+        icon: IconTicket,
+      },
+      {
+        title: "Pending",
+        url: "/employee/tickets?status=Pending",
+        icon: IconTicket,
+      },
+      {
+        title: "Solved",
+        url: "/employee/tickets?status=Solved",
+        icon: IconTicket,
       },
       {
         title: "Ticket History",

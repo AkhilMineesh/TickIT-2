@@ -145,12 +145,12 @@ export default function SupportTeamPage() {
   }
 
   return (
-    <div className="h-screen bg-background flex flex-col overflow-hidden">
+    <div className="h-full bg-background flex flex-col overflow-hidden">
           <div className="bg-card text-foreground border-b border-border shrink-0">
             <div className="flex items-center justify-between px-4 py-2 gap-4">
               <div className="flex items-center gap-3">
                 <div className="text-lg font-semibold text-black uppercase tracking-wider">
-                  {getCurrentPageTitle()}
+                  Team
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -159,7 +159,7 @@ export default function SupportTeamPage() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="flex-1 overflow-y-auto p-6" style={{ minHeight: 0 }}>
             <div className="max-w-7xl mx-auto">
               {/* Header Section */}
               <div className="mb-6">

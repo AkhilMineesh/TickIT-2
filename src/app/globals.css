@@ -462,19 +462,84 @@ html {
   gap: 0.35rem !important;
 }
 
-/* Tremor BarChart Color Overrides - Force colors for bar charts */
+
+/* Tremor BarChart - Blue for Resolution Time by Priority */
 [data-chart="resolution-time"] .recharts-rectangle,
 [data-chart="resolution-time"] .recharts-bar-rectangle,
-[data-chart="resolution-time"] rect {
-  fill: #f97316 !important;
+[data-chart="resolution-time"] rect[class*="recharts-bar"],
+[data-chart="resolution-time"] rect[fill] {
+  transform: none !important;
+  transition: none !important;
+  fill: #3b82f6 !important; /* Blue */
+  stroke: #3b82f6 !important;
+}
+
+[data-chart="resolution-time"] .recharts-rectangle:hover,
+[data-chart="resolution-time"] .recharts-bar-rectangle:hover,
+[data-chart="resolution-time"] rect:hover {
+  transform: none !important;
+  scale: 1 !important;
+  fill: #3b82f6 !important; /* Keep blue on hover */
+  stroke: #3b82f6 !important;
+}
+
+/* Tremor BarChart - Orange for Activity by Day of Week (Tickets by Category) */
+[data-chart="activity-day"] .recharts-rectangle,
+[data-chart="activity-day"] .recharts-bar-rectangle,
+[data-chart="activity-day"] rect[class*="recharts-bar"],
+[data-chart="activity-day"] rect[fill] {
+  transform: none !important;
+  transition: none !important;
+  fill: #f97316 !important; /* Orange */
   stroke: #f97316 !important;
 }
 
-[data-chart="activity-day"] .recharts-rectangle,
-[data-chart="activity-day"] .recharts-bar-rectangle,
-[data-chart="activity-day"] rect {
-  fill: #3b82f6 !important;
-  stroke: #3b82f6 !important;
+[data-chart="activity-day"] .recharts-rectangle:hover,
+[data-chart="activity-day"] .recharts-bar-rectangle:hover,
+[data-chart="activity-day"] rect:hover {
+  transform: none !important;
+  scale: 1 !important;
+  fill: #f97316 !important; /* Keep orange on hover */
+  stroke: #f97316 !important;
+}
+
+/* Add spacing between category labels on Y-axis */
+[data-chart="activity-day"] .recharts-yAxis .recharts-cartesian-axis-tick {
+  margin: 8px 0 !important;
+}
+
+[data-chart="activity-day"] .recharts-yAxis .recharts-label {
+  padding: 6px 0 !important;
+  margin: 4px 0 !important;
+}
+
+[data-chart="activity-day"] .recharts-yAxis text {
+  transform: translateY(4px) !important;
+}
+
+[data-chart="activity-day"] .recharts-bar {
+  margin: 4px 0 !important;
+}
+
+/* Increase spacing between bars in vertical layout */
+[data-chart="activity-day"] .recharts-bar-rectangle {
+  y: calc(var(--bar-y) + 2px) !important;
+}
+
+/* Disable all hover animations on bar charts */
+[data-chart="resolution-time"] .recharts-bar,
+[data-chart="resolution-time"] .recharts-bar-rectangle,
+[data-chart="activity-day"] .recharts-bar,
+[data-chart="activity-day"] .recharts-bar-rectangle {
+  cursor: default !important;
+}
+
+[data-chart="resolution-time"] .recharts-bar:hover .recharts-rectangle,
+[data-chart="resolution-time"] .recharts-bar-rectangle:hover,
+[data-chart="activity-day"] .recharts-bar:hover .recharts-rectangle,
+[data-chart="activity-day"] .recharts-bar-rectangle:hover {
+  transform: scale(1) !important;
+  transform-origin: center !important;
 }
 
 /* Tremor DonutChart Color Overrides - Force colors for priority distribution */
