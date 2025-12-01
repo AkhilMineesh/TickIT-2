@@ -339,13 +339,10 @@ export default function SupportReportsPage() {
     const openTickets = newTickets + processing + pending;
     const resolutionRate = total > 0 ? ((resolved / total) * 100).toFixed(1) : 0;
 
-    // Status breakdown
+    // Status breakdown (excluding New, Pending, and Closed)
     const statusBreakdown = {
-      New: newTickets,
       Processing: processing,
-      Pending: pending,
       Solved: solved,
-      Closed: closed,
     };
 
     // Priority breakdown
@@ -457,32 +454,287 @@ export default function SupportReportsPage() {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Ticket Report</title>
+          <title>TickIT Ticket Report</title>
           <style>
-            body {
-              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-              padding: 40px;
-              color: #333;
+            * {
+              margin: 0;
+              padding: 0;
+              box-sizing: border-box;
             }
-            h1 { font-size: 24px; margin-bottom: 10px; }
-            h2 { font-size: 18px; margin-top: 30px; margin-bottom: 15px; border-bottom: 2px solid #333; padding-bottom: 5px; }
-            h3 { font-size: 16px; margin-top: 20px; margin-bottom: 10px; }
-            table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-            th { background-color: #f2f2f2; font-weight: bold; }
-            .stat-box { display: inline-block; margin: 10px 15px; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
-            .stat-value { font-size: 24px; font-weight: bold; }
-            .stat-label { font-size: 12px; color: #666; }
-            .breakdown { margin: 15px 0; }
-            .breakdown-item { margin: 8px 0; }
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+              padding: 0;
+              color: oklch(0.145 0 0);
+              background: oklch(1 0 0);
+              line-height: 1.6;
+            }
+            .report-container {
+              max-width: 1200px;
+              margin: 0 auto;
+              background: oklch(1 0 0);
+              box-shadow: 0 2px 8px oklch(0 0 0 / 0.1);
+            }
+            .report-header {
+              background: oklch(1 0 0);
+              padding: 40px;
+              color: oklch(0.145 0 0);
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              border-bottom: 2px solid oklch(0.922 0 0);
+            }
+            .header-left {
+              display: flex;
+              align-items: center;
+              gap: 20px;
+            }
+            .logo-container {
+              width: 80px;
+              height: 80px;
+              background: oklch(0.97 0 0);
+              border-radius: 10px;
+              padding: 8px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              border: 1px solid oklch(0.922 0 0);
+            }
+            .logo-container img {
+              width: 100%;
+              height: 100%;
+              object-fit: contain;
+              border-radius: 8px;
+            }
+            .header-text h1 {
+              font-size: 32px;
+              font-weight: 700;
+              margin-bottom: 5px;
+              color: oklch(0.145 0 0);
+            }
+            .header-text p {
+              font-size: 14px;
+              color: oklch(0.556 0 0);
+            }
+            .report-meta {
+              background: oklch(0.97 0 0);
+              padding: 25px 40px;
+              border-bottom: 1px solid oklch(0.922 0 0);
+            }
+            .meta-grid {
+              display: grid;
+              grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+              gap: 20px;
+            }
+            .meta-item {
+              display: flex;
+              flex-direction: column;
+            }
+            .meta-label {
+              font-size: 11px;
+              text-transform: uppercase;
+              color: oklch(0.556 0 0);
+              font-weight: 600;
+              letter-spacing: 0.5px;
+              margin-bottom: 4px;
+            }
+            .meta-value {
+              font-size: 14px;
+              color: oklch(0.145 0 0);
+              font-weight: 500;
+            }
+            .report-content {
+              padding: 40px;
+            }
+            h2 {
+              font-size: 22px;
+              margin-top: 40px;
+              margin-bottom: 20px;
+              color: oklch(0.145 0 0);
+              font-weight: 700;
+              padding-bottom: 10px;
+              border-bottom: 2px solid oklch(0.922 0 0);
+              position: relative;
+            }
+            h2:first-of-type {
+              margin-top: 0;
+            }
+            h3 {
+              font-size: 18px;
+              margin-top: 25px;
+              margin-bottom: 12px;
+              color: oklch(0.145 0 0);
+              font-weight: 600;
+            }
+            .insights-section {
+              background: oklch(0.97 0 0);
+              padding: 30px;
+              border-radius: 10px;
+              border: 1px solid oklch(0.922 0 0);
+              margin: 25px 0;
+            }
+            .insight-item {
+              margin-bottom: 20px;
+              padding-bottom: 20px;
+              border-bottom: 1px solid oklch(0.922 0 0);
+            }
+            .insight-item:last-child {
+              border-bottom: none;
+              margin-bottom: 0;
+              padding-bottom: 0;
+            }
+            .insight-title {
+              font-size: 16px;
+              font-weight: 600;
+              color: oklch(0.145 0 0);
+              margin-bottom: 8px;
+            }
+            .insight-text {
+              font-size: 14px;
+              color: oklch(0.556 0 0);
+              line-height: 1.7;
+            }
+            .insight-value {
+              font-size: 28px;
+              font-weight: 700;
+              color: oklch(0.145 0 0);
+              display: inline-block;
+              margin-right: 8px;
+            }
+            .stats-summary {
+              display: grid;
+              grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+              gap: 20px;
+              margin: 25px 0;
+            }
+            .stats-grid {
+              display: flex;
+              flex-direction: row;
+              flex-wrap: wrap;
+              gap: 15px;
+              margin: 25px 0;
+            }
+            .stat-box {
+              background: oklch(0.97 0 0);
+              padding: 20px;
+              border-radius: 8px;
+              border: 1px solid oklch(0.922 0 0);
+              flex: 1 1 auto;
+              min-width: 120px;
+            }
+            .stat-item {
+              background: oklch(0.97 0 0);
+              padding: 20px;
+              border-radius: 8px;
+              border: 1px solid oklch(0.922 0 0);
+            }
+            .stat-value {
+              font-size: 32px;
+              font-weight: 700;
+              margin-bottom: 5px;
+              color: oklch(0.145 0 0);
+            }
+            .stat-label {
+              font-size: 13px;
+              color: oklch(0.556 0 0);
+              font-weight: 500;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin: 25px 0;
+              background: oklch(1 0 0);
+              border-radius: 8px;
+              overflow: hidden;
+              border: 1px solid oklch(0.922 0 0);
+            }
+            th {
+              background: oklch(0.97 0 0);
+              color: oklch(0.145 0 0);
+              padding: 15px 12px;
+              text-align: left;
+              font-weight: 600;
+              font-size: 13px;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+              border-bottom: 2px solid oklch(0.922 0 0);
+            }
+            td {
+              padding: 12px;
+              border-bottom: 1px solid oklch(0.922 0 0);
+              font-size: 14px;
+              color: oklch(0.145 0 0);
+            }
+            tr:hover {
+              background-color: oklch(0.97 0 0);
+            }
+            tr:last-child td {
+              border-bottom: none;
+            }
+            .breakdown {
+              margin: 20px 0;
+              display: grid;
+              grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+              gap: 15px;
+            }
+            .breakdown-item {
+              background: oklch(0.97 0 0);
+              padding: 15px 20px;
+              border-radius: 8px;
+              border-left: 3px solid oklch(0.145 0 0);
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              border: 1px solid oklch(0.922 0 0);
+            }
+            .breakdown-item strong {
+              color: oklch(0.145 0 0);
+              font-weight: 600;
+            }
+            .breakdown-item span {
+              color: oklch(0.145 0 0);
+              font-weight: 700;
+              font-size: 18px;
+            }
+            .footer {
+              background: oklch(0.97 0 0);
+              padding: 20px 40px;
+              text-align: center;
+              border-top: 1px solid oklch(0.922 0 0);
+              color: oklch(0.556 0 0);
+              font-size: 12px;
+            }
             @media print {
-              body { padding: 20px; }
-              @page { margin: 1cm; }
+              body {
+                background: white;
+              }
+              .report-container {
+                box-shadow: none;
+              }
+              .report-header {
+                page-break-inside: avoid;
+              }
+              table {
+                page-break-inside: auto;
+              }
+              tr {
+                page-break-inside: avoid;
+                page-break-after: auto;
+              }
+              @page {
+                margin: 1cm;
+              }
             }
           </style>
         </head>
         <body>
-          ${reportHTML}
+          <div class="report-container">
+            ${reportHTML}
+            <div class="footer">
+              <p>Generated by TickIT Support Portal | ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+            </div>
+          </div>
         </body>
       </html>
     `);
@@ -496,61 +748,80 @@ export default function SupportReportsPage() {
 
   // Generate HTML content for PDF report
   const generateReportHTML = () => {
+    const timeRangeLabel =
+      timeRange === "24h"
+        ? "Last 24 Hours"
+        : timeRange === "7d"
+        ? "Last 7 Days"
+        : timeRange === "30d"
+        ? "Last 30 Days"
+        : timeRange === "90d"
+        ? "Last 90 Days"
+        : "All Time";
+
     let html = `
-      <h1>Ticket Report</h1>
-      <p><strong>Generated:</strong> ${new Date().toLocaleString()}</p>
-      <p><strong>Time Range:</strong> ${
-        timeRange === "24h"
-          ? "Last 24 Hours"
-          : timeRange === "7d"
-          ? "Last 7 Days"
-          : timeRange === "30d"
-          ? "Last 30 Days"
-          : timeRange === "90d"
-          ? "Last 90 Days"
-          : "All Time"
-      }</p>
-      <p><strong>Generated By:</strong> ${user?.full_name || user?.email || "Unknown"}</p>
+      <div class="report-header">
+        <div class="header-left">
+          <div class="logo-container">
+            <img src="${window.location.origin}/tickit_logo.jpeg" alt="TickIT Logo" onerror="this.style.display='none'; this.parentElement.innerHTML='<div style=\\'color: white; font-size: 32px; font-weight: bold;\\'>T</div>'">
+          </div>
+          <div class="header-text">
+            <h1>TickIT Support Report</h1>
+            <p>Ticket Analytics & Insights</p>
+          </div>
+        </div>
+      </div>
+      <div class="report-meta">
+        <div class="meta-grid">
+          <div class="meta-item">
+            <span class="meta-label">Generated</span>
+            <span class="meta-value">${new Date().toLocaleString()}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Time Range</span>
+            <span class="meta-value">${timeRangeLabel}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Generated By</span>
+            <span class="meta-value">${user?.full_name || user?.email || "Unknown"}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Total Tickets</span>
+            <span class="meta-value">${statistics.total}</span>
+          </div>
+        </div>
+      </div>
+      <div class="report-content">
     `;
 
     if (includeOptions.statistics) {
       html += `
         <h2>Statistics Overview</h2>
-        <div class="stat-box">
-          <div class="stat-value">${statistics.total}</div>
-          <div class="stat-label">Total Tickets</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-value">${statistics.openTickets}</div>
-          <div class="stat-label">Open Tickets</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-value">${statistics.resolved}</div>
-          <div class="stat-label">Resolved</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-value">${statistics.resolutionRate}%</div>
-          <div class="stat-label">Resolution Rate</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-value">${statistics.newTickets}</div>
-          <div class="stat-label">New</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-value">${statistics.processing}</div>
-          <div class="stat-label">Processing</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-value">${statistics.pending}</div>
-          <div class="stat-label">Pending</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-value">${statistics.solved}</div>
-          <div class="stat-label">Solved</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-value">${statistics.closed}</div>
-          <div class="stat-label">Closed</div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-value">${statistics.total}</div>
+            <div class="stat-label">Total Tickets</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value">${statistics.openTickets}</div>
+            <div class="stat-label">Open Tickets</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value">${statistics.resolved}</div>
+            <div class="stat-label">Resolved</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value">${statistics.resolutionRate}%</div>
+            <div class="stat-label">Resolution Rate</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value">${statistics.processing}</div>
+            <div class="stat-label">Processing</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value">${statistics.solved}</div>
+            <div class="stat-label">Solved</div>
+          </div>
         </div>
       `;
     }
@@ -562,7 +833,7 @@ export default function SupportReportsPage() {
           ${Object.entries(statistics.statusBreakdown)
             .map(
               ([status, count]) =>
-                `<div class="breakdown-item"><strong>${status}:</strong> ${count}</div>`
+                `<div class="breakdown-item"><strong>${status}</strong><span>${count}</span></div>`
             )
             .join("")}
         </div>
@@ -576,7 +847,7 @@ export default function SupportReportsPage() {
           ${Object.entries(statistics.priorityBreakdown)
             .map(
               ([priority, count]) =>
-                `<div class="breakdown-item"><strong>${priority}:</strong> ${count}</div>`
+                `<div class="breakdown-item"><strong>${priority}</strong><span>${count}</span></div>`
             )
             .join("")}
         </div>
@@ -590,7 +861,7 @@ export default function SupportReportsPage() {
           ${Object.entries(statistics.sourceBreakdown)
             .map(
               ([source, count]) =>
-                `<div class="breakdown-item"><strong>${source}:</strong> ${count}</div>`
+                `<div class="breakdown-item"><strong>${source}</strong><span>${count}</span></div>`
             )
             .join("")}
         </div>
@@ -633,6 +904,10 @@ export default function SupportReportsPage() {
       `;
     }
 
+    html += `
+      </div>
+    `;
+
     return html;
   };
 
@@ -657,7 +932,7 @@ export default function SupportReportsPage() {
   }
 
   return (
-    <div className="h-screen bg-background flex flex-col overflow-hidden">
+    <div className="flex flex-1 flex-col overflow-hidden bg-background" style={{ minHeight: 0 }}>
       {/* Header */}
       <div className="bg-card text-foreground border-b border-border shrink-0">
         <div className="flex items-center justify-between px-4 py-2 gap-4">
@@ -680,7 +955,7 @@ export default function SupportReportsPage() {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-6" style={{ minHeight: 0 }}>
         <div className="max-w-6xl mx-auto space-y-6">
           {/* Configuration Card */}
           <Card>

@@ -10,13 +10,17 @@ import {
   Clock,
   AlertCircle,
   Ticket,
+  Loader2,
+  CheckCircle,
 } from "lucide-react";
+import { motion } from "framer-motion";
 import { supabase } from "@/lib/supabaseClient";
 import { getUser } from "@/lib/auth";
 import NotificationBell from "./NotificationBell";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "./ui/chart";
+import { MagicCard } from "./ui/magic-card";
 import {
   Area,
   AreaChart,
@@ -31,13 +35,9 @@ import {
   Line,
   LineChart,
   ComposedChart,
-  Radar,
-  RadarChart,
-  PolarGrid,
-  PolarAngleAxis,
-  PolarRadiusAxis,
   RadialBar,
   RadialBarChart,
+  PolarGrid,
   ResponsiveContainer,
   Legend,
   Treemap,
@@ -57,6 +57,14 @@ const COLORS = {
     3: "hsl(38, 92%, 50%)", // Medium
     4: "hsl(25, 95%, 53%)", // High
     5: "hsl(0, 84%, 60%)", // Very High
+  },
+  source: {
+    Chat: "hsl(239, 84%, 67%)", // Modern Indigo/Purple Blue
+    Email: "hsl(0, 72%, 51%)", // Rich Red/Coral
+    Web: "hsl(142, 76%, 36%)", // Emerald Green
+    "GLPI Website": "hsl(271, 81%, 56%)", // Vibrant Purple
+    Solman: "hsl(188, 94%, 43%)", // Bright Cyan
+    Other: "hsl(215, 16%, 47%)", // Neutral Slate Gray
   },
 };
 
@@ -82,6 +90,35 @@ const getPriorityLabel = (priorityId) => {
   return priorities[priorityId] || "Medium";
 };
 
+const getSourceColor = (sourceName) => {
+  // Normalize source name for color matching
+  const normalizedName = sourceName?.trim() || "Other";
+  
+  // Direct match
+  if (COLORS.source[normalizedName]) {
+    return COLORS.source[normalizedName];
+  }
+  
+  // Try case-insensitive match
+  const lowerName = normalizedName.toLowerCase();
+  for (const [key, color] of Object.entries(COLORS.source)) {
+    if (key.toLowerCase() === lowerName) {
+      return color;
+    }
+  }
+  
+  // Check for partial matches
+  if (lowerName.includes("chat")) return COLORS.source.Chat;
+  if (lowerName.includes("email") || lowerName.includes("mail")) return COLORS.source.Email;
+  if (lowerName.includes("web") || lowerName.includes("website")) {
+    return lowerName.includes("glpi") ? COLORS.source["GLPI Website"] : COLORS.source.Web;
+  }
+  if (lowerName.includes("solman")) return COLORS.source.Solman;
+  
+  // Default fallback
+  return COLORS.source.Other;
+};
+
 export default function SupportAnalyticsPage() {
   const router = useRouter();
   const pathname = usePathname();
@@ -89,6 +126,7 @@ export default function SupportAnalyticsPage() {
   const [myTickets, setMyTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [mounted, setMounted] = useState(false);
+  const [activeStatusIndex, setActiveStatusIndex] = useState(null);
 
   useEffect(() => {
     setMounted(true);
@@ -308,6 +346,7 @@ export default function SupportAnalyticsPage() {
     return Object.entries(sourceCounts).map(([name, value]) => ({
       name,
       value,
+      fill: getSourceColor(name),
     }));
   }, [myTickets]);
 
@@ -356,6 +395,47 @@ export default function SupportAnalyticsPage() {
           if (dayData) {
             dayData.resolved++;
           }
+        }
+      }
+    });
+
+    return last30Days;
+  }, [myTickets]);
+
+  // Priority distribution over time chart data (last 30 days)
+  // Shows how many tickets of each priority were created each day
+  const priorityDistributionOverTimeData = useMemo(() => {
+    const last30Days = [];
+    const today = new Date();
+
+    // Initialize last 30 days with 0 counts for each priority
+    for (let i = 29; i >= 0; i--) {
+      const date = new Date(today);
+      date.setDate(date.getDate() - i);
+      date.setHours(0, 0, 0, 0);
+      last30Days.push({
+        date: date.toISOString().split("T")[0],
+        "Very Low": 0,
+        "Low": 0,
+        "Medium": 0,
+        "High": 0,
+        "Very High": 0,
+      });
+    }
+
+    // Count tickets by priority created each day
+    myTickets.forEach((ticket) => {
+      if (!ticket.created_at) return;
+
+      const createdDate = new Date(ticket.created_at);
+      createdDate.setHours(0, 0, 0, 0);
+      const dateStr = createdDate.toISOString().split("T")[0];
+
+      const dayData = last30Days.find((d) => d.date === dateStr);
+      if (dayData) {
+        const priorityLabel = getPriorityLabel(ticket.priority_id || 3);
+        if (dayData.hasOwnProperty(priorityLabel)) {
+          dayData[priorityLabel]++;
         }
       }
     });
@@ -449,15 +529,38 @@ export default function SupportAnalyticsPage() {
     },
   };
 
+  const priorityChartConfig = {
+    "Very Low": {
+      label: "Very Low",
+      color: COLORS.priority[1],
+    },
+    "Low": {
+      label: "Low",
+      color: COLORS.priority[2],
+    },
+    "Medium": {
+      label: "Medium",
+      color: COLORS.priority[3],
+    },
+    "High": {
+      label: "High",
+      color: COLORS.priority[4],
+    },
+    "Very High": {
+      label: "Very High",
+      color: COLORS.priority[5],
+    },
+  };
+
   const getCurrentPageTitle = () => "Analytics";
 
   return (
-    <div className="h-screen bg-background flex flex-col">
+    <div className="h-full bg-background flex flex-col overflow-hidden">
       <div className="bg-card text-foreground border-b border-border shrink-0">
         <div className="flex items-center justify-between px-4 py-2 gap-4">
           <div className="flex items-center gap-3">
             <div className="text-lg font-semibold text-black uppercase tracking-wider">
-              {getCurrentPageTitle()}
+              Analytics
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -478,7 +581,7 @@ export default function SupportAnalyticsPage() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-6" style={{ minHeight: 0 }}>
         <div className="max-w-7xl mx-auto space-y-6">
           {/* Summary Stats Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -561,20 +664,52 @@ export default function SupportAnalyticsPage() {
             </Card>
           ) : (
             <>
-              {/* Line Chart - Tickets Over Time */}
+              {/* Interactive Bar Chart - Tickets Over Time */}
               <Card>
                 <CardHeader>
-                  <CardTitle>Tickets Over Time - Line Chart (Last 30 Days)</CardTitle>
+                  <CardTitle>Tickets Over Time - Interactive Bar Chart (Last 30 Days)</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <ChartContainer config={chartConfig} className="h-[300px]">
-                    <LineChart data={timeSeriesData}>
+                <CardContent className="flex items-center justify-center">
+                  <ChartContainer config={chartConfig} className="h-[400px] w-full">
+                    <BarChart 
+                      data={timeSeriesData}
+                      margin={{ top: 10, right: 30, bottom: 80, left: 20 }}
+                    >
+                      <defs>
+                        <linearGradient id="fillCreated" x1="0" y1="0" x2="0" y2="1">
+                          <stop
+                            offset="5%"
+                            stopColor="var(--color-created)"
+                            stopOpacity={0.9}
+                          />
+                          <stop
+                            offset="95%"
+                            stopColor="var(--color-created)"
+                            stopOpacity={0.4}
+                          />
+                        </linearGradient>
+                        <linearGradient id="fillResolved" x1="0" y1="0" x2="0" y2="1">
+                          <stop
+                            offset="5%"
+                            stopColor="var(--color-resolved)"
+                            stopOpacity={0.9}
+                          />
+                          <stop
+                            offset="95%"
+                            stopColor="var(--color-resolved)"
+                            stopOpacity={0.4}
+                          />
+                        </linearGradient>
+                      </defs>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} />
                       <XAxis
                         dataKey="date"
                         tickLine={false}
                         axisLine={false}
                         tickMargin={8}
+                        angle={-45}
+                        textAnchor="end"
+                        height={80}
                         tickFormatter={(value) => {
                           const date = new Date(value);
                           return date.toLocaleDateString("en-US", {
@@ -583,9 +718,9 @@ export default function SupportAnalyticsPage() {
                           });
                         }}
                       />
-                      <YAxis tickLine={false} axisLine={false} />
+                      <YAxis tickLine={false} axisLine={false} width={50} />
                       <ChartTooltip
-                        cursor={{ stroke: "hsl(217, 91%, 60%)", strokeWidth: 1 }}
+                        cursor={{ fill: "rgba(0, 0, 0, 0.05)", radius: 8 }}
                         content={
                           <ChartTooltipContent
                             labelFormatter={(value) => {
@@ -602,31 +737,31 @@ export default function SupportAnalyticsPage() {
                         }
                       />
                       <Legend />
-                      <Line
-                        type="monotone"
+                      <Bar
                         dataKey="created"
-                        stroke="var(--color-created)"
-                        strokeWidth={2}
-                        dot={{ r: 4 }}
-                        activeDot={{ r: 6 }}
+                        fill="url(#fillCreated)"
+                        radius={[4, 4, 0, 0]}
                         name="Created"
+                        animationDuration={800}
+                        animationBegin={0}
+                        isAnimationActive={true}
                       />
-                      <Line
-                        type="monotone"
+                      <Bar
                         dataKey="resolved"
-                        stroke="var(--color-resolved)"
-                        strokeWidth={2}
-                        dot={{ r: 4 }}
-                        activeDot={{ r: 6 }}
+                        fill="url(#fillResolved)"
+                        radius={[4, 4, 0, 0]}
                         name="Resolved"
+                        animationDuration={800}
+                        animationBegin={200}
+                        isAnimationActive={true}
                       />
-                    </LineChart>
+                    </BarChart>
                   </ChartContainer>
                 </CardContent>
               </Card>
 
               {/* Composed Chart - Combined Bar and Line */}
-              <Card>
+              {/* <Card>
                 <CardHeader>
                   <CardTitle>Ticket Trends - Composed Chart (Last 30 Days)</CardTitle>
                 </CardHeader>
@@ -680,98 +815,124 @@ export default function SupportAnalyticsPage() {
                     </ComposedChart>
                   </ChartContainer>
                 </CardContent>
+              </Card> */}
+
+              {/* Priority Trends Over Time - Multi-Line Chart */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Priority Trends Over Time (Last 30 Days)</CardTitle>
+                </CardHeader>
+                <CardContent className="flex items-center justify-center">
+                  <ChartContainer config={priorityChartConfig} className="h-[400px] w-full">
+                    <LineChart 
+                      data={priorityDistributionOverTimeData}
+                      margin={{ top: 10, right: 30, bottom: 60, left: 20 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <XAxis
+                        dataKey="date"
+                        tickLine={false}
+                        axisLine={false}
+                        tickMargin={8}
+                        angle={-45}
+                        textAnchor="end"
+                        height={80}
+                        tickFormatter={(value) => {
+                          const date = new Date(value);
+                          return date.toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                          });
+                        }}
+                      />
+                      <YAxis tickLine={false} axisLine={false} width={50} />
+                      <ChartTooltip
+                        cursor={{ stroke: "hsl(217, 91%, 60%)", strokeWidth: 1 }}
+                        content={
+                          <ChartTooltipContent
+                            labelFormatter={(value) => {
+                              return new Date(value).toLocaleDateString(
+                                "en-US",
+                                {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                }
+                              );
+                            }}
+                          />
+                        }
+                      />
+                      <Legend />
+                      <Line
+                        type="monotone"
+                        dataKey="Very High"
+                        stroke="var(--color-Very High)"
+                        strokeWidth={2}
+                        dot={{ r: 3 }}
+                        activeDot={{ r: 5 }}
+                        name="Very High"
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="High"
+                        stroke="var(--color-High)"
+                        strokeWidth={2}
+                        dot={{ r: 3 }}
+                        activeDot={{ r: 5 }}
+                        name="High"
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="Medium"
+                        stroke="var(--color-Medium)"
+                        strokeWidth={2}
+                        dot={{ r: 3 }}
+                        activeDot={{ r: 5 }}
+                        name="Medium"
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="Low"
+                        stroke="var(--color-Low)"
+                        strokeWidth={2}
+                        dot={{ r: 3 }}
+                        activeDot={{ r: 5 }}
+                        name="Low"
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="Very Low"
+                        stroke="var(--color-Very Low)"
+                        strokeWidth={2}
+                        dot={{ r: 3 }}
+                        activeDot={{ r: 5 }}
+                        name="Very Low"
+                      />
+                    </LineChart>
+                  </ChartContainer>
+                </CardContent>
               </Card>
+            
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Radar Chart - Status Distribution */}
+                {/* Interactive Pie Chart - Status */}
                 <Card>
                   <CardHeader>
-                    <CardTitle>Status Distribution - Radar Chart</CardTitle>
+                    <CardTitle>Tickets by Status - Interactive Pie Chart</CardTitle>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="flex items-center justify-center p-6">
                     <ChartContainer
                       config={{
                         status: { label: "Status" },
                       }}
-                      className="h-[300px]"
-                    >
-                      <RadarChart data={radarChartData}>
-                        <PolarGrid />
-                        <PolarAngleAxis dataKey="subject" />
-                        <PolarRadiusAxis angle={90} domain={[0, 'dataMax']} />
-                        <Radar
-                          name="Tickets"
-                          dataKey="value"
-                          stroke="var(--color-primary)"
-                          fill="var(--color-primary)"
-                          fillOpacity={0.6}
-                        />
-                        <ChartTooltip content={<ChartTooltipContent />} />
-                      </RadarChart>
-                    </ChartContainer>
-                  </CardContent>
-                </Card>
-
-                {/* Radial Bar Chart - Priority */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Priority Distribution - Radial Bar Chart</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ChartContainer
-                      config={{
-                        priority: { label: "Priority" },
-                      }}
-                      className="h-[300px]"
-                    >
-                      <RadialBarChart
-                        cx="50%"
-                        cy="50%"
-                        innerRadius="20%"
-                        outerRadius="80%"
-                        data={radialBarChartData}
-                        startAngle={90}
-                        endAngle={-270}
-                      >
-                        <PolarGrid />
-                        <RadialBar
-                          dataKey="value"
-                          cornerRadius={4}
-                          fill={(entry) => entry.fill}
-                        />
-                        <ChartTooltip
-                          content={<ChartTooltipContent />}
-                        />
-                        <Legend
-                          iconSize={12}
-                          layout="vertical"
-                          verticalAlign="middle"
-                          align="right"
-                        />
-                      </RadialBarChart>
-                    </ChartContainer>
-                  </CardContent>
-                </Card>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Pie Chart - Status */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Tickets by Status - Pie Chart</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ChartContainer
-                      config={{
-                        status: { label: "Status" },
-                      }}
-                      className="h-[300px]"
+                      className="h-[350px] w-full max-w-full"
                     >
                       <PieChart>
                         <Pie
                           data={statusChartData}
                           cx="50%"
-                          cy="45%"
+                          cy="50%"
                           labelLine={false}
                           label={(entry) => {
                             // Only show label if percentage is >= 5% to avoid overlapping
@@ -779,29 +940,68 @@ export default function SupportAnalyticsPage() {
                               ? `${entry.name}: ${(entry.percent * 100).toFixed(0)}%`
                               : '';
                           }}
-                          outerRadius={80}
+                          outerRadius={activeStatusIndex !== null ? 110 : 90}
+                          innerRadius={20}
                           fill="#8884d8"
                           dataKey="value"
+                          animationBegin={0}
+                          animationDuration={800}
+                          isAnimationActive={true}
+                          onMouseEnter={(_, index) => setActiveStatusIndex(index)}
+                          onMouseLeave={() => setActiveStatusIndex(null)}
+                          onClick={(_, index) => {
+                            setActiveStatusIndex(activeStatusIndex === index ? null : index);
+                          }}
                         >
-                          {statusChartData.map((entry, index) => (
-                            <Cell
-                              key={`cell-${index}`}
-                              fill={
-                                COLORS.status[entry.statusId] ||
-                                "hsl(220, 13%, 46%)"
-                              }
-                            />
-                          ))}
+                          {statusChartData.map((entry, index) => {
+                            const isActive = activeStatusIndex === index;
+                            const fillColor = COLORS.status[entry.statusId] || "hsl(220, 13%, 46%)";
+                            
+                            return (
+                              <Cell
+                                key={`cell-${index}`}
+                                fill={fillColor}
+                                stroke={isActive ? "#fff" : "transparent"}
+                                strokeWidth={isActive ? 3 : 0}
+                                style={{
+                                  filter: isActive ? "brightness(1.2) drop-shadow(0 4px 8px rgba(0,0,0,0.3))" : "none",
+                                  cursor: "pointer",
+                                  transition: "all 0.3s ease",
+                                }}
+                              />
+                            );
+                          })}
                         </Pie>
                         <ChartTooltip
-                          content={<ChartTooltipContent />}
+                          cursor={{ stroke: "#fff", strokeWidth: 2 }}
+                          content={
+                            <ChartTooltipContent
+                              formatter={(value, name) => {
+                                const total = statusChartData.reduce((sum, item) => sum + item.value, 0);
+                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                return [`${value} tickets (${percentage}%)`, name];
+                              }}
+                            />
+                          }
                         />
                         <Legend
                           verticalAlign="bottom"
                           height={36}
-                          formatter={(value, entry) => {
+                          iconType="circle"
+                          formatter={(value) => {
                             const data = statusChartData.find(d => d.name === value);
-                            return data ? `${value} (${data.value})` : value;
+                            const isActive = activeStatusIndex !== null && 
+                              statusChartData.findIndex(d => d.name === value) === activeStatusIndex;
+                            return (
+                              <span
+                                style={{
+                                  color: isActive ? COLORS.status[data?.statusId] : undefined,
+                                  fontWeight: isActive ? "bold" : "normal",
+                                }}
+                              >
+                                {data ? `${value} (${data.value})` : value}
+                              </span>
+                            );
                           }}
                         />
                       </PieChart>
@@ -810,7 +1010,7 @@ export default function SupportAnalyticsPage() {
                 </Card>
 
                 {/* Bar Chart - Priority */}
-                <Card>
+                {/* <Card>
                   <CardHeader>
                     <CardTitle>Tickets by Priority - Bar Chart</CardTitle>
                   </CardHeader>
@@ -850,11 +1050,11 @@ export default function SupportAnalyticsPage() {
                       </BarChart>
                     </ChartContainer>
                   </CardContent>
-                </Card>
-              </div>
+                </Card> */}
+              
 
               {/* Treemap - Category Distribution */}
-              {categoryChartData.length > 0 && (
+              {/* {categoryChartData.length > 0 && (
                 <Card>
                   <CardHeader>
                     <CardTitle>Category Distribution - Treemap</CardTitle>
@@ -925,19 +1125,22 @@ export default function SupportAnalyticsPage() {
                     </ChartContainer>
                   </CardContent>
                 </Card>
-              )}
+              )} */}
 
-              {/* Area Chart - Tickets Over Time */}
+              {/* Area Chart - Priority Distribution Over Time */}
               <Card>
                 <CardHeader>
-                  <CardTitle>Tickets Over Time - Area Chart (Last 30 Days)</CardTitle>
+                  <CardTitle>Priority Distribution Over Time (Last 30 Days)</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <ChartContainer config={chartConfig} className="h-[300px]">
-                    <AreaChart data={timeSeriesData}>
+                <CardContent className="flex items-center justify-center p-6">
+                  <ChartContainer config={priorityChartConfig} className="h-[300px] w-full max-w-full">
+                    <AreaChart 
+                      data={priorityDistributionOverTimeData}
+                      margin={{ top: 10, right: 30, bottom: 60, left: 20 }}
+                    >
                       <defs>
                         <linearGradient
-                          id="fillCreated"
+                          id="fillVeryLow"
                           x1="0"
                           y1="0"
                           x2="0"
@@ -945,17 +1148,17 @@ export default function SupportAnalyticsPage() {
                         >
                           <stop
                             offset="5%"
-                            stopColor="var(--color-created)"
+                            stopColor="var(--color-Very Low)"
                             stopOpacity={0.8}
                           />
                           <stop
                             offset="95%"
-                            stopColor="var(--color-created)"
+                            stopColor="var(--color-Very Low)"
                             stopOpacity={0.1}
                           />
                         </linearGradient>
                         <linearGradient
-                          id="fillResolved"
+                          id="fillLow"
                           x1="0"
                           y1="0"
                           x2="0"
@@ -963,12 +1166,66 @@ export default function SupportAnalyticsPage() {
                         >
                           <stop
                             offset="5%"
-                            stopColor="var(--color-resolved)"
+                            stopColor="var(--color-Low)"
                             stopOpacity={0.8}
                           />
                           <stop
                             offset="95%"
-                            stopColor="var(--color-resolved)"
+                            stopColor="var(--color-Low)"
+                            stopOpacity={0.1}
+                          />
+                        </linearGradient>
+                        <linearGradient
+                          id="fillMedium"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="5%"
+                            stopColor="var(--color-Medium)"
+                            stopOpacity={0.8}
+                          />
+                          <stop
+                            offset="95%"
+                            stopColor="var(--color-Medium)"
+                            stopOpacity={0.1}
+                          />
+                        </linearGradient>
+                        <linearGradient
+                          id="fillHigh"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="5%"
+                            stopColor="var(--color-High)"
+                            stopOpacity={0.8}
+                          />
+                          <stop
+                            offset="95%"
+                            stopColor="var(--color-High)"
+                            stopOpacity={0.1}
+                          />
+                        </linearGradient>
+                        <linearGradient
+                          id="fillVeryHigh"
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="5%"
+                            stopColor="var(--color-Very High)"
+                            stopOpacity={0.8}
+                          />
+                          <stop
+                            offset="95%"
+                            stopColor="var(--color-Very High)"
                             stopOpacity={0.1}
                           />
                         </linearGradient>
@@ -979,6 +1236,9 @@ export default function SupportAnalyticsPage() {
                         tickLine={false}
                         axisLine={false}
                         tickMargin={8}
+                        angle={-45}
+                        textAnchor="end"
+                        height={80}
                         tickFormatter={(value) => {
                           const date = new Date(value);
                           return date.toLocaleDateString("en-US", {
@@ -987,7 +1247,7 @@ export default function SupportAnalyticsPage() {
                           });
                         }}
                       />
-                      <YAxis tickLine={false} axisLine={false} />
+                      <YAxis tickLine={false} axisLine={false} width={50} />
                       <ChartTooltip
                         cursor={false}
                         content={
@@ -1007,70 +1267,117 @@ export default function SupportAnalyticsPage() {
                       />
                       <Legend />
                       <Area
-                        dataKey="created"
+                        dataKey="Very Low"
                         type="natural"
-                        fill="url(#fillCreated)"
-                        stroke="var(--color-created)"
+                        fill="url(#fillVeryLow)"
+                        stroke="var(--color-Very Low)"
                         stackId="a"
-                        name="Created"
+                        name="Very Low"
                       />
                       <Area
-                        dataKey="resolved"
+                        dataKey="Low"
                         type="natural"
-                        fill="url(#fillResolved)"
-                        stroke="var(--color-resolved)"
+                        fill="url(#fillLow)"
+                        stroke="var(--color-Low)"
                         stackId="a"
-                        name="Resolved"
+                        name="Low"
+                      />
+                      <Area
+                        dataKey="Medium"
+                        type="natural"
+                        fill="url(#fillMedium)"
+                        stroke="var(--color-Medium)"
+                        stackId="a"
+                        name="Medium"
+                      />
+                      <Area
+                        dataKey="High"
+                        type="natural"
+                        fill="url(#fillHigh)"
+                        stroke="var(--color-High)"
+                        stackId="a"
+                        name="High"
+                      />
+                      <Area
+                        dataKey="Very High"
+                        type="natural"
+                        fill="url(#fillVeryHigh)"
+                        stroke="var(--color-Very High)"
+                        stackId="a"
+                        name="Very High"
                       />
                     </AreaChart>
                   </ChartContainer>
                 </CardContent>
               </Card>
-
+              </div>
               {/* Tickets by Source - Horizontal Bar */}
               {sourceChartData.length > 0 && (
                 <Card>
                   <CardHeader>
                     <CardTitle>Tickets by Source - Horizontal Bar Chart</CardTitle>
+                    <CardDescription>
+                      Distribution of tickets by source
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <ChartContainer
                       config={{
-                        source: { label: "Source" },
+                        source: {
+                          label: "Source",
+                          color: "var(--chart-1)",
+                        },
                       }}
-                      className="h-[300px]"
+                      className="h-[300px] w-full"
                     >
                       <BarChart
-                        layout="vertical"
+                        accessibilityLayer
                         data={sourceChartData}
+                        layout="vertical"
+                        margin={{
+                          left: 120,
+                          right: 20,
+                          top: 10,
+                          bottom: 10,
+                        }}
                       >
-                        <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                        <XAxis type="number" tickLine={false} axisLine={false} />
+                        <XAxis type="number" dataKey="value" hide />
                         <YAxis
                           dataKey="name"
                           type="category"
                           tickLine={false}
+                          tickMargin={10}
                           axisLine={false}
-                          width={80}
+                          width={100}
+                          tick={{ fontSize: 12 }}
+                          interval={0}
                         />
                         <ChartTooltip
                           cursor={false}
-                          content={<ChartTooltipContent />}
+                          content={<ChartTooltipContent hideLabel />}
                         />
-                        <Bar
-                          dataKey="value"
-                          radius={[0, 4, 4, 0]}
+                        <Bar 
+                          dataKey="value" 
+                          radius={5}
                         >
                           {sourceChartData.map((entry, index) => (
                             <Cell
                               key={`cell-${index}`}
-                              fill={`hsl(${(index * 60) % 360}, 70%, 50%)`}
+                              fill={entry.fill}
                             />
                           ))}
                         </Bar>
                       </BarChart>
                     </ChartContainer>
                   </CardContent>
+                  <CardFooter className="flex-col items-start gap-2 text-sm">
+                    <div className="flex gap-2 leading-none font-medium">
+                      Total tickets from {sourceChartData.length} different sources
+                    </div>
+                    <div className="text-muted-foreground leading-none">
+                      Showing ticket distribution across all sources
+                    </div>
+                  </CardFooter>
                 </Card>
               )}
             </>

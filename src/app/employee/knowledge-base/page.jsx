@@ -332,7 +332,7 @@ export default function EmployeeKnowledgeBasePage() {
                           variant="outline"
                           size="sm"
                           className="w-full mt-auto"
-                          onClick={() => router.push(`/kb/${article.id}`)}
+                          onClick={() => router.push(`/employee/knowledge-base/${article.id}`)}
                         >
                           <ExternalLink className="w-4 h-4 mr-2" />
                           Read Article
