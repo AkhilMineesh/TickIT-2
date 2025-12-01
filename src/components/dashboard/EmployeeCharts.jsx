@@ -20,6 +20,12 @@ import {
   YAxis,
   Legend,
   LabelList,
+  RadarChart,
+  Radar,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
+  ResponsiveContainer,
 } from "recharts";
 import {
   ChartContainer,
@@ -208,7 +214,7 @@ export default function EmployeeCharts({ tickets, stats, user }) {
     return Math.round(change * 10) / 10; // Round to 1 decimal
   }, [resolutionRateTrend]);
 
-  // 3. Average Resolution Time by Priority
+  // 3. Average Resolution Time by Priority (for Radar Chart)
   const resolutionTimeByPriority = useMemo(() => {
     const priorityMap = {
       1: "Very Low",
@@ -242,12 +248,25 @@ export default function EmployeeCharts({ tickets, stats, user }) {
         priorityData[priority].count++;
       });
 
-    return Object.entries(priorityData)
-      .filter(([_, data]) => data.count > 0)
-      .map(([priority, data]) => ({
-        Priority: priorityMap[priority] || `Priority ${priority}`,
-        "Avg Hours": Math.round(data.total / data.count),
-      }));
+    // Include all priorities even if count is 0, for proper radar chart shape
+    const data = [1, 2, 3, 4, 5].map((priority) => {
+      const dataEntry = priorityData[priority];
+      const avgHours =
+        dataEntry.count > 0 ? Math.round(dataEntry.total / dataEntry.count) : 0;
+      return {
+        subject: priorityMap[priority] || `Priority ${priority}`,
+        value: avgHours,
+      };
+    });
+
+    // Calculate max value for fullMark (add padding)
+    const maxValue = Math.max(...data.map((d) => d.value), 100);
+    const fullMark = Math.max(Math.ceil(maxValue * 1.2), 100); // At least 100, or 20% more than max
+
+    return data.map((item) => ({
+      ...item,
+      fullMark,
+    }));
   }, [myTickets]);
 
   // 4. Workload Distribution (Assigned vs Resolved)
@@ -332,32 +351,38 @@ export default function EmployeeCharts({ tickets, stats, user }) {
       }));
   }, [myTickets]);
 
-  // 6. Ticket Activity by Day of Week
-  const activityByDay = useMemo(() => {
-    const dayCounts = {
-      Monday: 0,
-      Tuesday: 0,
-      Wednesday: 0,
-      Thursday: 0,
-      Friday: 0,
-      Saturday: 0,
-      Sunday: 0,
-    };
+  // 6. Tickets by Category
+  const ticketsByCategory = useMemo(() => {
+    const categoryCounts = {};
 
     myTickets.forEach((ticket) => {
-      const date = new Date(ticket.created_at);
-      const dayName = date.toLocaleDateString("en-US", { weekday: "long" });
-      if (dayCounts.hasOwnProperty(dayName)) {
-        dayCounts[dayName]++;
-      }
+      // Try multiple possible category field names
+      const category =
+        ticket.itilcategory_label ||
+        ticket.itilcategories_label ||
+        ticket.category_label ||
+        ticket.itilcategory ||
+        ticket.itilcategories ||
+        ticket.category ||
+        ticket._itilcategories_id ||
+        (ticket.itilcategories_id && `Category ${ticket.itilcategories_id}`) ||
+        (ticket.itilcategory_id && `Category ${ticket.itilcategory_id}`) ||
+        "Uncategorized";
+
+      // Ensure category is a valid string
+      const categoryName = category ? String(category).trim() : "Uncategorized";
+      categoryCounts[categoryName] = (categoryCounts[categoryName] || 0) + 1;
     });
 
-    return Object.entries(dayCounts)
-      .filter(([_, count]) => count > 0)
-      .map(([name, value]) => ({
-        Day: name,
-        Tickets: value,
-      }));
+    // Convert to array, sort by count, and take all categories (not just top 7)
+    const sortedCategories = Object.entries(categoryCounts).sort(
+      ([, a], [, b]) => b - a
+    ); // Sort by count descending
+
+    return sortedCategories.map(([name, value]) => ({
+      Category: name.length > 25 ? name.substring(0, 25) + "..." : name,
+      Tickets: value,
+    }));
   }, [myTickets]);
 
   return (
@@ -480,7 +505,7 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                 >
                   <LineChart
                     data={resolutionRateTrend}
-                    margin={{ top: 20, right: 10, left: 10, bottom: 20 }}
+                    margin={{ top: 30, right: 10, left: 20, bottom: 50 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis
@@ -491,6 +516,17 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                       tick={{ fill: "#6b7280", fontSize: 12 }}
                       stroke="#000000"
                       tickLine={{ stroke: "#000000" }}
+                      label={{
+                        value: "Week",
+                        position: "insideBottom",
+                        offset: 10,
+                        style: {
+                          textAnchor: "middle",
+                          fill: "#374151",
+                          fontSize: 14,
+                          fontWeight: 500,
+                        },
+                      }}
                     />
                     <YAxis
                       tickLine={true}
@@ -500,6 +536,17 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                       tickFormatter={(value) => `${value}%`}
                       stroke="#000000"
                       tickLine={{ stroke: "#000000" }}
+                      label={{
+                        value: "Resolution Rate (%)",
+                        angle: -90,
+                        position: "insideLeft",
+                        style: {
+                          textAnchor: "middle",
+                          fill: "#374151",
+                          fontSize: 14,
+                          fontWeight: 500,
+                        },
+                      }}
                     />
                     <ChartTooltip
                       content={
@@ -531,9 +578,10 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                         formatter={(value) => `${value}%`}
                         style={{
                           fill: "#374151",
-                          fontSize: 12,
+                          fontSize: 11,
                           fontWeight: 500,
                         }}
+                        offset={10}
                       />
                     </Line>
                   </LineChart>
@@ -679,27 +727,66 @@ export default function EmployeeCharts({ tickets, stats, user }) {
               </div>
             </div>
             {resolutionTimeByPriority.length > 0 ? (
-              <div data-chart="resolution-time">
-                <BarChart
-                  data={resolutionTimeByPriority}
-                  index="Priority"
-                  categories={["Avg Hours"]}
-                  colors={["#f97316"]}
-                  className="h-80"
-                  yAxisWidth={60}
-                  layout="vertical"
-                  showLegend={false}
-                />
+              <div data-chart="resolution-time" className="h-96">
+                <ChartContainer
+                  config={{
+                    resolutionTime: {
+                      label: "Avg Hours",
+                      color: "hsl(217, 91%, 60%)",
+                    },
+                  }}
+                  className="h-full w-full"
+                >
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RadarChart data={resolutionTimeByPriority}>
+                      <PolarGrid stroke="#e5e7eb" />
+                      <PolarAngleAxis
+                        dataKey="subject"
+                        tick={{ fill: "#374151", fontSize: 12 }}
+                      />
+                      <PolarRadiusAxis
+                        angle={90}
+                        domain={[0, "dataMax"]}
+                        tick={{ fill: "#6b7280", fontSize: 10 }}
+                      />
+                      <Radar
+                        name="Avg Hours"
+                        dataKey="value"
+                        stroke="#3b82f6"
+                        fill="#3b82f6"
+                        fillOpacity={0.6}
+                        strokeWidth={2}
+                      />
+                      <ChartTooltip
+                        content={({ active, payload }) => {
+                          if (active && payload && payload.length) {
+                            return (
+                              <div className="rounded-lg border bg-white p-2 shadow-md">
+                                <p className="font-semibold text-gray-900">
+                                  {payload[0].payload.subject}
+                                </p>
+                                <p className="text-sm text-blue-600">
+                                  {payload[0].value} hours
+                                </p>
+                              </div>
+                            );
+                          }
+                          return null;
+                        }}
+                      />
+                    </RadarChart>
+                  </ResponsiveContainer>
+                </ChartContainer>
               </div>
             ) : (
-              <div className="h-80 flex items-center justify-center text-gray-500">
+              <div className="h-96 flex items-center justify-center text-gray-500">
                 No data available
               </div>
             )}
           </Card>
         </motion.div>
 
-        {/* Ticket Activity by Day of Week */}
+        {/* Tickets by Category */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -708,22 +795,23 @@ export default function EmployeeCharts({ tickets, stats, user }) {
           <Card>
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-amber-100 rounded-lg">
-                <Zap className="w-5 h-5 text-amber-600" />
+                <AlertCircle className="w-5 h-5 text-amber-600" />
               </div>
               <div>
-                <Title>Activity by Day of Week</Title>
-                <Text>Ticket creation patterns</Text>
+                <Title>Tickets by Category</Title>
+                <Text>Distribution of tickets by issue type</Text>
               </div>
             </div>
-            {activityByDay.length > 0 ? (
+            {ticketsByCategory.length > 0 ? (
               <div data-chart="activity-day">
                 <BarChart
-                  data={activityByDay}
-                  index="Day"
+                  data={ticketsByCategory}
+                  index="Category"
                   categories={["Tickets"]}
-                  colors={["#3b82f6"]}
-                  className="h-80"
-                  yAxisWidth={60}
+                  colors={["#f97316"]}
+                  className="h-96"
+                  yAxisWidth={140}
+                  layout="vertical"
                   showLegend={false}
                 />
               </div>
@@ -748,7 +836,6 @@ export default function EmployeeCharts({ tickets, stats, user }) {
               <Activity className="w-5 h-5 text-cyan-600" />
             </div>
             <div>
-              <Title>Workload Distribution</Title>
               <Text>Assigned vs Resolved tickets over time</Text>
             </div>
           </div>
@@ -768,7 +855,7 @@ export default function EmployeeCharts({ tickets, stats, user }) {
             >
               <LineChart
                 data={workloadDistribution}
-                margin={{ top: 5, right: 10, left: 10, bottom: 5 }}
+                margin={{ top: 5, right: 10, left: 20, bottom: 50 }}
               >
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis
@@ -779,6 +866,17 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                   tick={{ fill: "#6b7280", fontSize: 12 }}
                   stroke="#000000"
                   tickLine={{ stroke: "#000000" }}
+                  label={{
+                    value: "Date",
+                    position: "bottom",
+                    offset: 5,
+                    style: {
+                      textAnchor: "middle",
+                      fill: "#374151",
+                      fontSize: 14,
+                      fontWeight: 500,
+                    },
+                  }}
                 />
                 <YAxis
                   tickLine={true}
@@ -787,6 +885,17 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                   width={60}
                   stroke="#000000"
                   tickLine={{ stroke: "#000000" }}
+                  label={{
+                    value: "Number of Tickets",
+                    angle: -90,
+                    position: "left",
+                    style: {
+                      textAnchor: "middle",
+                      fill: "#374151",
+                      fontSize: 14,
+                      fontWeight: 500,
+                    },
+                  }}
                 />
                 <ChartTooltip
                   content={
