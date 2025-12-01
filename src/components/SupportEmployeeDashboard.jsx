@@ -888,9 +888,9 @@ export default function SupportEmployeeDashboard() {
   const radarData = useMemo(() => {
     const total = myTickets.length || 1;
     return [
-      { subject: "New", A: (stats.new / total) * 100, fullMark: 100 },
+      { subject: "New Tickets", A: (stats.new / total) * 100, fullMark: 100 },
       {
-        subject: "Processing",
+        subject: "In Processing",
         A: (stats.processing / total) * 100,
         fullMark: 100,
       },
@@ -938,20 +938,34 @@ export default function SupportEmployeeDashboard() {
   }, [myTickets]);
 
   const composedData = useMemo(() => {
-    return chartData.map((day) => ({
+    // Calculate totals for each day
+    const dataWithTotals = chartData.map((day) => ({
       ...day,
       total: day.new + day.processing + day.pending + day.solved + day.closed,
-      avg: Math.round(
-        (day.new + day.processing + day.pending + day.solved + day.closed) / 5
-      ),
     }));
+
+    // Calculate 7-day rolling average for better trend visualization
+    return dataWithTotals.map((day, index) => {
+      // Calculate average of all days up to current day
+      const previousDays = dataWithTotals.slice(0, index + 1);
+      const rollingAvg = previousDays.length > 0
+        ? Math.round(
+            previousDays.reduce((sum, d) => sum + d.total, 0) / previousDays.length
+          )
+        : day.total;
+
+      return {
+        ...day,
+        weeklyAverage: rollingAvg,
+      };
+    });
   }, [chartData]);
 
   const statusChartData = useMemo(() => {
     return [
-      { subject: "New", value: stats.new, color: COLORS.new },
+      { subject: "New Tickets", value: stats.new, color: COLORS.new },
       {
-        subject: "Processing",
+        subject: "In Processing",
         value: stats.processing,
         color: COLORS.processing,
       },
@@ -2309,18 +2323,66 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                           <CartesianGrid strokeDasharray="3 3" />
                           <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                           <YAxis tick={{ fontSize: 10 }} />
-                          <ChartTooltip content={<ChartTooltipContent />} />
+                          <ChartTooltip 
+                            content={({ active, payload }) => {
+                              if (active && payload && payload.length) {
+                                const data = payload[0].payload;
+                                return (
+                                  <div className="rounded-lg border bg-background p-2 shadow-sm">
+                                    <div className="grid gap-2">
+                                      <div className="flex flex-col">
+                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
+                                          Date
+                                        </span>
+                                        <span className="font-bold text-sm">
+                                          {data.date}
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-col">
+                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
+                                          Total Tickets
+                                        </span>
+                                        <span className="font-bold text-sm text-blue-600">
+                                          {data.total}
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-col">
+                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
+                                          Weekly Average
+                                        </span>
+                                        <span className="font-bold text-sm text-green-600">
+                                          {data.weeklyAverage}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              }
+                              return null;
+                            }}
+                          />
+                          <Legend 
+                            wrapperStyle={{ paddingTop: '10px' }}
+                            formatter={(value) => {
+                              if (value === 'total') return 'Daily Total';
+                              if (value === 'weeklyAverage') return 'Weekly Average';
+                              return value;
+                            }}
+                          />
                           <Line
                             dataKey="total"
+                            name="Daily Total"
                             stroke="#3b82f6"
                             strokeWidth={2}
                             dot={{ r: 3 }}
                           />
                           <Line
-                            dataKey="avg"
+                            dataKey="weeklyAverage"
+                            name="Weekly Average"
                             stroke="#10b981"
                             strokeWidth={2}
                             dot={{ r: 3 }}
+                            strokeDasharray="5 5"
                           />
                         </LineChart>
                       )}
@@ -2371,13 +2433,50 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                           <CartesianGrid strokeDasharray="3 3" vertical={false} />
                           <XAxis
                             dataKey="name"
-                            tick={{ fontSize: 10 }}
+                            tick={{ fontSize: 9 }}
                             angle={-45}
                             textAnchor="end"
-                            height={80}
+                            height={100}
+                            interval={0}
+                            tickFormatter={(value) => {
+                              // Truncate long category names for X-axis
+                              if (value && value.length > 15) {
+                                return value.substring(0, 12) + "...";
+                              }
+                              return value;
+                            }}
                           />
                           <YAxis tick={{ fontSize: 10 }} />
-                          <ChartTooltip content={<ChartTooltipContent />} />
+                          <ChartTooltip 
+                            content={({ active, payload }) => {
+                              if (active && payload && payload.length) {
+                                const data = payload[0].payload;
+                                return (
+                                  <div className="rounded-lg border bg-background p-2 shadow-sm">
+                                    <div className="grid gap-2">
+                                      <div className="flex flex-col">
+                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
+                                          Category
+                                        </span>
+                                        <span className="font-bold text-sm">
+                                          {data.name}
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-col">
+                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
+                                          Tickets
+                                        </span>
+                                        <span className="font-bold text-sm">
+                                          {data.value}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              }
+                              return null;
+                            }}
+                          />
                           <Area
                             type="monotone"
                             dataKey="value"
@@ -2411,14 +2510,17 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                   </div>
                 )}
                 {trendMode === "category" && (
-                  <div className="text-xs text-muted-foreground grid grid-cols-2 gap-2">
-                    {treemapData.slice(0, 4).map((entry) => (
+                  <div className="text-xs text-muted-foreground grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {treemapData.slice(0, 6).map((entry) => (
                       <div
                         key={entry.name}
-                        className="flex items-center justify-between bg-muted px-3 py-2 rounded-xl"
+                        className="flex items-center justify-between bg-muted px-3 py-2 rounded-xl group relative"
+                        title={entry.name}
                       >
-                        <span className="truncate">{entry.name}</span>
-                        <strong className="text-foreground">
+                        <span className="truncate flex-1 min-w-0 pr-2" title={entry.name}>
+                          {entry.name}
+                        </span>
+                        <strong className="text-foreground shrink-0">
                           {entry.value}
                         </strong>
                       </div>

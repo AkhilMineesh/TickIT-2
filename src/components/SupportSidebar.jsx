@@ -108,14 +108,14 @@ export function SupportSidebar({ ...props }) {
   };
 
   return (
-    <Sidebar collapsible="icon" className="overflow-x-hidden" {...props}>
-      <SidebarHeader className="overflow-x-hidden">
+    <Sidebar collapsible="icon" {...props}>
+      <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild size="lg">
               <Link href="/support">
                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <img className="rounded-lg" src="tickit_logo.jpeg" />
+                  <img className="rounded-lg" src="/tickit_logo.jpeg" alt="TickIT" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">TickIT</span>
@@ -128,10 +128,10 @@ export function SupportSidebar({ ...props }) {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent className="overflow-x-hidden">
-        <SidebarGroup className="overflow-x-hidden">
+      <SidebarContent>
+        <SidebarGroup>
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
-          <SidebarGroupContent className="overflow-x-hidden">
+          <SidebarGroupContent>
             <SidebarMenu>
               {supportNavItems.map((item) => {
                 const isActive =
@@ -142,17 +142,13 @@ export function SupportSidebar({ ...props }) {
                     !pathname?.includes("/analytics") &&
                     !pathname?.includes("/reports"));
                 return (
-                  <SidebarMenuItem
-                    key={item.title}
-                    className="overflow-x-hidden"
-                  >
+                  <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       asChild
                       tooltip={item.title}
                       isActive={isActive}
-                      className="overflow-x-hidden"
                     >
-                      <Link href={item.url} className="overflow-x-hidden">
+                      <Link href={item.url}>
                         <span className="flex items-center justify-center shrink-0">
                           <item.icon className="h-4 w-4" />
                         </span>
@@ -166,25 +162,21 @@ export function SupportSidebar({ ...props }) {
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarSeparator />
-        <SidebarGroup className="overflow-x-hidden">
+        <SidebarGroup>
           <SidebarGroupLabel>Resources</SidebarGroupLabel>
-          <SidebarGroupContent className="overflow-x-hidden">
+          <SidebarGroupContent>
             <SidebarMenu>
               {supportNavResources.map((item) => {
                 const isActive =
                   pathname === item.url || pathname?.startsWith(item.url);
                 return (
-                  <SidebarMenuItem
-                    key={item.title}
-                    className="overflow-x-hidden"
-                  >
+                  <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       asChild
                       tooltip={item.title}
                       isActive={isActive}
-                      className="overflow-x-hidden"
                     >
-                      <Link href={item.url} className="overflow-x-hidden">
+                      <Link href={item.url}>
                         <span className="flex items-center justify-center shrink-0">
                           <item.icon className="h-4 w-4" />
                         </span>
@@ -198,16 +190,12 @@ export function SupportSidebar({ ...props }) {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="overflow-x-hidden">
+      <SidebarFooter>
         <SidebarMenu>
           {supportNavFooter.map((item) => (
-            <SidebarMenuItem key={item.title} className="overflow-x-hidden">
-              <SidebarMenuButton
-                asChild
-                tooltip={item.title}
-                className="overflow-x-hidden"
-              >
-                <Link href={item.url} className="overflow-x-hidden">
+            <SidebarMenuItem key={item.title}>
+              <SidebarMenuButton asChild tooltip={item.title}>
+                <Link href={item.url}>
                   <span className="flex items-center justify-center shrink-0">
                     <item.icon className="h-4 w-4" />
                   </span>
@@ -216,12 +204,12 @@ export function SupportSidebar({ ...props }) {
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
-          <SidebarMenuItem className="overflow-x-hidden">
+          <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton
                   size="lg"
-                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground overflow-x-hidden"
+                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                 >
                   <Avatar className="h-8 w-8 rounded-lg shrink-0">
                     <AvatarImage src="" alt={user?.full_name || "User"} />
@@ -241,10 +229,6 @@ export function SupportSidebar({ ...props }) {
                   </div>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
-              <section className="flex flex-row justify-center gap-6 items-center p-2">
-                <img className=" h-full w-[40%] " src="Powergrid-logo.png" />
-                <img className=" h-full w-[35%]" src="power.svg" />
-              </section>
               <DropdownMenuContent
                 className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
                 side="right"
@@ -291,6 +275,18 @@ export function SupportSidebar({ ...props }) {
             </DropdownMenu>
           </SidebarMenuItem>
         </SidebarMenu>
+        <div className="flex flex-row justify-center gap-10 items-center p-2">
+          <img
+            className="h-8 w-auto object-contain"
+            src="/Powergrid-logo.png"
+            alt="PowerGrid"
+          />
+          <img
+            className="h-8 w-auto object-contain"
+            src="/power.svg"
+            alt="Ministry of Power"
+          />
+        </div>
       </SidebarFooter>
 
       {/* Profile Modal */}
