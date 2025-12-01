@@ -13,8 +13,6 @@ import {
 import ReactMarkdown from "react-markdown";
 import { getUser } from "@/lib/auth";
 import NotificationBell from "./NotificationBell";
-import { SupportSidebar } from "./SupportSidebar";
-import { SidebarProvider, SidebarInset } from "./ui/sidebar";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -92,36 +90,33 @@ export default function SupportKnowledgeBasePage() {
   const getCurrentPageTitle = () => "Knowledge Base";
 
   return (
-    <SidebarProvider>
-      <SupportSidebar />
-      <SidebarInset>
-        <div className="h-screen bg-background flex flex-col">
-          <div className="bg-card text-foreground border-b border-border shrink-0">
-            <div className="flex items-center justify-between px-4 py-2 gap-4">
-              <div className="flex items-center gap-3">
-                <div className="text-lg font-semibold text-black uppercase tracking-wider">
-                  {getCurrentPageTitle()}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={fetchArticles}
-                  disabled={loading}
-                  className="text-xs"
-                >
-                  <RefreshCw
-                    className={`w-3 h-3 mr-2 ${loading ? "animate-spin" : ""}`}
-                  />
-                  Refresh
-                </Button>
-                {user?.user_id && <NotificationBell userId={user.user_id} />}
-              </div>
+    <div className="h-full bg-background flex flex-col overflow-hidden">
+      <div className="bg-card text-foreground border-b border-border shrink-0">
+        <div className="flex items-center justify-between px-4 py-2 gap-4">
+          <div className="flex items-center gap-3">
+            <div className="text-lg font-semibold text-black uppercase tracking-wider">
+              Knowledge Base
             </div>
           </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={fetchArticles}
+              disabled={loading}
+              className="text-xs"
+            >
+              <RefreshCw
+                className={`w-3 h-3 mr-2 ${loading ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </Button>
+            {user?.user_id && <NotificationBell userId={user.user_id} />}
+          </div>
+        </div>
+      </div>
 
-          <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-6" style={{ minHeight: 0 }}>
             <div className="max-w-7xl mx-auto space-y-6">
               {/* Filters */}
               <Card>
@@ -371,8 +366,6 @@ export default function SupportKnowledgeBasePage() {
             </div>
           </div>
         </div>
-      </SidebarInset>
-    </SidebarProvider>
   );
 }
 
