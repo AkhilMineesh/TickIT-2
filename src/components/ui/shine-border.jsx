@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 
 export function ShineBorder({
   borderWidth = 1,
-  duration = 14,
-  shineColor = "#000000",
+  duration = 5,
+  shineColor = "#141e30",
   className,
   style,
   ...props
@@ -21,7 +21,6 @@ export function ShineBorder({
           Array.isArray(shineColor) ? shineColor.join(",") : shineColor
         },transparent,transparent)`,
         backgroundSize: "300% 300%",
-        mask: `linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)`,
         WebkitMask: `linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)`,
         WebkitMaskComposite: "xor",
         maskComposite: "exclude",

@@ -196,6 +196,17 @@
       opacity: 0;
     }
   }
+  @keyframes shine {
+  0% {
+    background-position: 0% 0%;
+    }
+  50% {
+    background-position: 100% 100%;
+    }
+  to {
+    background-position: 0% 0%;
+    }
+  }
 }
 
 @keyframes fadeInUp {
@@ -450,7 +461,6 @@ html {
 .h-screen .gap-2 {
   gap: 0.35rem !important;
 }
-
 
 /* Tremor BarChart Color Overrides - Force colors for bar charts */
 [data-chart="resolution-time"] .recharts-rectangle,
