@@ -75,7 +75,17 @@ export function LoginForm({ className, ...props }) {
         setIsSubmitting(false);
         return;
       }
-      if (!userRow || userRow.password_hash !== formData.password) {
+      // Hash the password for comparison (using SHA-256 to match password reset)
+      // Use Web Crypto API for client-side hashing
+      const encoder = new TextEncoder();
+      const data = encoder.encode(formData.password);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      const hashedPassword = hashArray
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      if (!userRow || userRow.password_hash !== hashedPassword) {
         setAuthError("Invalid email or password.");
         setIsSubmitting(false);
         return;
@@ -159,7 +169,12 @@ export function LoginForm({ className, ...props }) {
                     href="#"
                     className="ml-auto inline-block text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                   >
-                    Forgot your password?
+                    <a
+                      href="/reset-password"
+                      className="text-sm text-primary hover:underline"
+                    >
+                      Forgot your password?
+                    </a>
                   </a>
                 </div>
                 <div className="relative">

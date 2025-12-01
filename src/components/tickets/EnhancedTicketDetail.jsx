@@ -17,6 +17,7 @@ import SlaStatusCard from "../sla/SlaStatusCard";
 import { getUser } from "@/lib/auth";
 import ResolutionFormModal from "./ResolutionFormModal";
 import CreateKBFromTicketModal from "./CreateKBFromTicketModal";
+import VerificationRequiredBanner from "./VerificationRequiredBanner";
 import { supabase } from "@/lib/supabaseClient";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
@@ -125,11 +126,11 @@ const canUserResolveTicket = (user, ticket) => {
       (assignedUserId &&
         user.email &&
         String(assignedUserId).toLowerCase() ===
-        String(user.email).toLowerCase()) ||
+          String(user.email).toLowerCase()) ||
       (assignedUserId &&
         user.username &&
         String(assignedUserId).toLowerCase() ===
-        String(user.username).toLowerCase());
+          String(user.username).toLowerCase());
 
     console.log("canUserResolveTicket - Assignment check:", {
       isSolman: ticket._is_solman || ticket._source === "solman",
@@ -268,8 +269,9 @@ export default function EnhancedTicketDetail({
             seenIds.add(conv.id);
 
             // Also deduplicate by message content and sender within a short time window
-            const messageKey = `${conv.message?.substring(0, 100)}_${conv.sender_id
-              }_${conv.sender_type}`;
+            const messageKey = `${conv.message?.substring(0, 100)}_${
+              conv.sender_id
+            }_${conv.sender_type}`;
             if (seenMessages.has(messageKey)) {
               return false;
             }
@@ -409,11 +411,14 @@ export default function EnhancedTicketDetail({
     const ticketType = ticket._is_solman ? "sap" : "glpi";
     const channelName = `ticket_conversations_${ticketId}_${ticketType}`;
 
-    console.log("Setting up conversations subscription in EnhancedTicketDetail:", {
-      ticketId,
-      ticketType,
-      channelName,
-    });
+    console.log(
+      "Setting up conversations subscription in EnhancedTicketDetail:",
+      {
+        ticketId,
+        ticketType,
+        channelName,
+      }
+    );
 
     let channel;
     try {
@@ -428,7 +433,10 @@ export default function EnhancedTicketDetail({
             filter: `ticket_id=eq.${ticketId} AND ticket_type=eq.${ticketType}`,
           },
           (payload) => {
-            console.log("📨 Raw INSERT event received in EnhancedTicketDetail:", payload);
+            console.log(
+              "📨 Raw INSERT event received in EnhancedTicketDetail:",
+              payload
+            );
 
             const newConv = payload.new;
             if (!newConv) {
@@ -462,7 +470,7 @@ export default function EnhancedTicketDetail({
               const existsByContent = prev.some((c) => {
                 const timeDiff = Math.abs(
                   new Date(c.timestamp).getTime() -
-                  new Date(newConv.created_at).getTime()
+                    new Date(newConv.created_at).getTime()
                 );
                 return (
                   c.message === newConv.message &&
@@ -507,7 +515,10 @@ export default function EnhancedTicketDetail({
             filter: `ticket_id=eq.${ticketId} AND ticket_type=eq.${ticketType}`,
           },
           (payload) => {
-            console.log("📝 Raw UPDATE event received in EnhancedTicketDetail:", payload);
+            console.log(
+              "📝 Raw UPDATE event received in EnhancedTicketDetail:",
+              payload
+            );
 
             const updatedConv = payload.new;
             if (!updatedConv) {
@@ -542,27 +553,51 @@ export default function EnhancedTicketDetail({
           }
         )
         .subscribe((status, err) => {
-          const errorMessage = err?.message || err?.toString() || err || "Unknown error";
-          console.log("🔔 Conversations subscription status in EnhancedTicketDetail:", status, err ? errorMessage : "No error");
+          const errorMessage =
+            err?.message || err?.toString() || err || "Unknown error";
+          console.log(
+            "🔔 Conversations subscription status in EnhancedTicketDetail:",
+            status,
+            err ? errorMessage : "No error"
+          );
 
           if (status === "SUBSCRIBED") {
-            console.log("✅ Successfully subscribed to ticket_conversations real-time updates");
+            console.log(
+              "✅ Successfully subscribed to ticket_conversations real-time updates"
+            );
             console.log("📋 Channel name:", channelName);
             console.log("🎫 Ticket ID:", ticketId, "Type:", ticketType);
-            console.log("🧪 To test: Send a message from another window and check console logs");
+            console.log(
+              "🧪 To test: Send a message from another window and check console logs"
+            );
           } else if (status === "CHANNEL_ERROR") {
-            console.error("❌ Error subscribing to ticket_conversations:", errorMessage);
+            console.error(
+              "❌ Error subscribing to ticket_conversations:",
+              errorMessage
+            );
             if (err) {
               console.error("Error details:", err);
             }
             console.error("💡 Troubleshooting steps:");
-            console.error("   1. Run the migration: 011_enable_realtime_conversations.sql");
-            console.error("   2. Check Supabase Dashboard > Database > Replication");
-            console.error("   3. Verify ticket_conversations table is enabled for real-time");
-            console.error("   4. Check Supabase project settings > API > Realtime is enabled");
+            console.error(
+              "   1. Run the migration: 011_enable_realtime_conversations.sql"
+            );
+            console.error(
+              "   2. Check Supabase Dashboard > Database > Replication"
+            );
+            console.error(
+              "   3. Verify ticket_conversations table is enabled for real-time"
+            );
+            console.error(
+              "   4. Check Supabase project settings > API > Realtime is enabled"
+            );
           } else if (status === "TIMED_OUT") {
-            console.error("⏱️ Subscription timed out - check network connection");
-            console.error("   This might indicate a network issue or Supabase Realtime is unavailable");
+            console.error(
+              "⏱️ Subscription timed out - check network connection"
+            );
+            console.error(
+              "   This might indicate a network issue or Supabase Realtime is unavailable"
+            );
           } else if (status === "CLOSED") {
             console.warn("⚠️ Subscription closed");
             if (err) {
@@ -576,7 +611,10 @@ export default function EnhancedTicketDetail({
           }
         });
     } catch (subscriptionError) {
-      console.error("❌ Error setting up conversations subscription:", subscriptionError);
+      console.error(
+        "❌ Error setting up conversations subscription:",
+        subscriptionError
+      );
     }
 
     return () => {
@@ -671,19 +709,19 @@ export default function EnhancedTicketDetail({
         prev.map((m) =>
           m.id === optimisticMessage.id
             ? {
-              id: savedMessage.id,
-              message: savedMessage.message,
-              senderType:
-                savedMessage.sender_type === "requester"
-                  ? "user"
-                  : savedMessage.sender_type,
-              senderName: savedMessage.sender_name || "Unknown",
-              senderId: savedMessage.sender_id,
-              timestamp: savedMessage.created_at,
-              messageType: savedMessage.message_type,
-              isEdited: savedMessage.is_edited,
-              editedAt: savedMessage.edited_at,
-            }
+                id: savedMessage.id,
+                message: savedMessage.message,
+                senderType:
+                  savedMessage.sender_type === "requester"
+                    ? "user"
+                    : savedMessage.sender_type,
+                senderName: savedMessage.sender_name || "Unknown",
+                senderId: savedMessage.sender_id,
+                timestamp: savedMessage.created_at,
+                messageType: savedMessage.message_type,
+                isEdited: savedMessage.is_edited,
+                editedAt: savedMessage.edited_at,
+              }
             : m
         )
       );
@@ -783,14 +821,14 @@ export default function EnhancedTicketDetail({
     (status_id === 1
       ? "New"
       : status_id === 2
-        ? "Processing (assigned)"
-        : status_id === 3
-          ? "Pending"
-          : status_id === 4
-            ? "Solved"
-            : status_id === 5
-              ? "Closed"
-              : "Unknown");
+      ? "Processing (assigned)"
+      : status_id === 3
+      ? "Pending"
+      : status_id === 4
+      ? "Solved"
+      : status_id === 5
+      ? "Closed"
+      : "Unknown");
   const ticketCategory = category || itilcategory_label || "Uncategorized";
   const ticketPriority = priority || priority_label || "Medium";
   const ticketUrgency = urgency_label || "Medium";
@@ -942,10 +980,11 @@ export default function EnhancedTicketDetail({
   const timeline = [
     {
       label: "Ticket created",
-      detail: `Submitted by ${ticketRequester?.split("@")[0]?.replace(/\./g, " ") ||
+      detail: `Submitted by ${
+        ticketRequester?.split("@")[0]?.replace(/\./g, " ") ||
         ticketRequester ||
         "Unknown"
-        }`,
+      }`,
       timestamp: ticketCreatedAt,
       icon: "📝",
     },
@@ -1133,6 +1172,61 @@ export default function EnhancedTicketDetail({
               {/* Right Column - Description & Details */}
               <div className="p-6">
                 <div className="space-y-6">
+                  {/* Verification Required Banner */}
+                  {(() => {
+                    // Parse verification info from ticket
+                    let verificationInfo = null;
+                    if (ticket.verification_info) {
+                      try {
+                        verificationInfo =
+                          typeof ticket.verification_info === "string"
+                            ? JSON.parse(ticket.verification_info)
+                            : ticket.verification_info;
+                      } catch (e) {
+                        console.error("Error parsing verification_info:", e);
+                      }
+                    }
+
+                    return verificationInfo?.requiresVerification ? (
+                      <VerificationRequiredBanner
+                        ticket={ticket}
+                        verificationInfo={verificationInfo}
+                        onVerificationComplete={async (result) => {
+                          console.log("Verification completed:", result);
+                          // Update ticket status to Solved
+                          try {
+                            const { error } = await supabase
+                              .from("ticket_details")
+                              .update({
+                                status_id: 5,
+                                status_label: "Solved",
+                                verification_info: null, // Clear verification info
+                              })
+                              .eq("id", ticket.id);
+
+                            if (!error && onTicketUpdated) {
+                              onTicketUpdated({
+                                ...ticket,
+                                status_id: 5,
+                                status_label: "Solved",
+                                status: "Solved",
+                                verification_info: null,
+                              });
+                            }
+                          } catch (err) {
+                            console.error(
+                              "Error updating ticket after verification:",
+                              err
+                            );
+                          }
+                        }}
+                        onVerificationFailed={(error) => {
+                          console.error("Verification failed:", error);
+                        }}
+                      />
+                    ) : null;
+                  })()}
+
                   {/* Issue Description */}
                   <div>
                     <h3 className="font-semibold text-foreground text-base mb-4 flex items-center gap-2">
@@ -1141,7 +1235,8 @@ export default function EnhancedTicketDetail({
                     </h3>
                     <div className="bg-card border rounded-lg p-6">
                       {(ticket.issue_description || ticketDescription) &&
-                        (ticket.issue_description || ticketDescription) !== "No description provided" ? (
+                      (ticket.issue_description || ticketDescription) !==
+                        "No description provided" ? (
                         <div className="max-w-none">
                           <ReactMarkdown
                             components={{
@@ -1246,7 +1341,7 @@ export default function EnhancedTicketDetail({
                             No troubleshooting attempts recorded
                           </p>
                         )}
-                      </div>  
+                      </div>
                     </div>
                   </div>
 
@@ -1339,54 +1434,54 @@ export default function EnhancedTicketDetail({
                         urgency_label ||
                         impact_label ||
                         type_label) && (
-                          <div>
-                            <h4 className="font-semibold text-foreground text-sm mb-2">
-                              Request Details
-                            </h4>
-                            <div className="space-y-1">
-                              {requesttypes_label && (
-                                <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                                  <span className="text-sm text-muted-foreground">
-                                    Request Type
-                                  </span>
-                                  <span className="text-sm font-medium text-foreground">
-                                    {requesttypes_label}
-                                  </span>
-                                </div>
-                              )}
-                              {type_label && (
-                                <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                                  <span className="text-sm text-muted-foreground">
-                                    Ticket Type
-                                  </span>
-                                  <span className="text-sm font-medium text-foreground">
-                                    {type_label}
-                                  </span>
-                                </div>
-                              )}
-                              {urgency_label && (
-                                <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                                  <span className="text-sm text-muted-foreground">
-                                    Urgency
-                                  </span>
-                                  <span className="text-sm font-medium text-foreground">
-                                    {urgency_label}
-                                  </span>
-                                </div>
-                              )}
-                              {impact_label && (
-                                <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                                  <span className="text-sm text-muted-foreground">
-                                    Impact
-                                  </span>
-                                  <span className="text-sm font-medium text-foreground">
-                                    {impact_label}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
+                        <div>
+                          <h4 className="font-semibold text-foreground text-sm mb-2">
+                            Request Details
+                          </h4>
+                          <div className="space-y-1">
+                            {requesttypes_label && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                <span className="text-sm text-muted-foreground">
+                                  Request Type
+                                </span>
+                                <span className="text-sm font-medium text-foreground">
+                                  {requesttypes_label}
+                                </span>
+                              </div>
+                            )}
+                            {type_label && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                <span className="text-sm text-muted-foreground">
+                                  Ticket Type
+                                </span>
+                                <span className="text-sm font-medium text-foreground">
+                                  {type_label}
+                                </span>
+                              </div>
+                            )}
+                            {urgency_label && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                <span className="text-sm text-muted-foreground">
+                                  Urgency
+                                </span>
+                                <span className="text-sm font-medium text-foreground">
+                                  {urgency_label}
+                                </span>
+                              </div>
+                            )}
+                            {impact_label && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                <span className="text-sm text-muted-foreground">
+                                  Impact
+                                </span>
+                                <span className="text-sm font-medium text-foreground">
+                                  {impact_label}
+                                </span>
+                              </div>
+                            )}
                           </div>
-                        )}
+                        </div>
+                      )}
 
                       {/* System Information (for Solman tickets) */}
                       {(system_id || component) && (
@@ -1476,15 +1571,25 @@ export default function EnhancedTicketDetail({
                             // Messages from current user align right, all others align left
                             // Compare by user_id (string) or email
                             const currentUser = user || getUser();
-                            const currentUserIdStr = currentUser?.user_id ? String(currentUser.user_id) : null;
-                            const currentUserEmail = currentUser?.email?.toLowerCase() || null;
+                            const currentUserIdStr = currentUser?.user_id
+                              ? String(currentUser.user_id)
+                              : null;
+                            const currentUserEmail =
+                              currentUser?.email?.toLowerCase() || null;
 
-                            const msgSenderIdStr = msg.senderId ? String(msg.senderId) : null;
-                            const msgSenderEmail = msg.sender_email?.toLowerCase() || null;
+                            const msgSenderIdStr = msg.senderId
+                              ? String(msg.senderId)
+                              : null;
+                            const msgSenderEmail =
+                              msg.sender_email?.toLowerCase() || null;
 
                             const isFromCurrentUser =
-                              (currentUserIdStr && msgSenderIdStr && currentUserIdStr === msgSenderIdStr) ||
-                              (currentUserEmail && msgSenderEmail && currentUserEmail === msgSenderEmail);
+                              (currentUserIdStr &&
+                                msgSenderIdStr &&
+                                currentUserIdStr === msgSenderIdStr) ||
+                              (currentUserEmail &&
+                                msgSenderEmail &&
+                                currentUserEmail === msgSenderEmail);
 
                             // Only messages from current user should align right
                             // Support team messages align left for ticket raiser, ticket raiser messages align left for support team
@@ -1493,9 +1598,9 @@ export default function EnhancedTicketDetail({
                             const showDateSeparator =
                               idx === 0 ||
                               new Date(msg.timestamp).toDateString() !==
-                              new Date(
-                                conversations[idx - 1].timestamp
-                              ).toDateString();
+                                new Date(
+                                  conversations[idx - 1].timestamp
+                                ).toDateString();
 
                             return (
                               <div
@@ -1520,8 +1625,11 @@ export default function EnhancedTicketDetail({
 
                                 {/* Message Bubble */}
                                 <div
-                                  className={`flex gap-3 ${isCurrentUserMessage ? "justify-end" : "justify-start"
-                                    }`}
+                                  className={`flex gap-3 ${
+                                    isCurrentUserMessage
+                                      ? "justify-end"
+                                      : "justify-start"
+                                  }`}
                                 >
                                   {!isCurrentUserMessage && (
                                     <div className="w-8 h-8 rounded-full bg-muted border border-border flex items-center justify-center shrink-0">
@@ -1529,12 +1637,18 @@ export default function EnhancedTicketDetail({
                                     </div>
                                   )}
                                   <div
-                                    className={`flex flex-col max-w-[70%] ${isCurrentUserMessage ? "items-end" : "items-start"
-                                      }`}
+                                    className={`flex flex-col max-w-[70%] ${
+                                      isCurrentUserMessage
+                                        ? "items-end"
+                                        : "items-start"
+                                    }`}
                                   >
                                     <div
-                                      className={`flex items-center gap-2 mb-1 px-1 ${isCurrentUserMessage ? "flex-row-reverse" : ""
-                                        }`}
+                                      className={`flex items-center gap-2 mb-1 px-1 ${
+                                        isCurrentUserMessage
+                                          ? "flex-row-reverse"
+                                          : ""
+                                      }`}
                                     >
                                       <span className="text-xs font-medium text-foreground">
                                         {msg.senderName ||
@@ -1552,10 +1666,11 @@ export default function EnhancedTicketDetail({
                                       </span>
                                     </div>
                                     <div
-                                      className={`rounded-2xl px-4 py-2.5 shadow-sm ${isCurrentUserMessage
+                                      className={`rounded-2xl px-4 py-2.5 shadow-sm ${
+                                        isCurrentUserMessage
                                           ? "bg-primary text-primary-foreground rounded-tr-sm"
                                           : "bg-card text-foreground border border-border rounded-tl-sm"
-                                        }`}
+                                      }`}
                                     >
                                       <p className="text-sm whitespace-pre-wrap leading-relaxed">
                                         {msg.message}
@@ -1984,7 +2099,7 @@ export default function EnhancedTicketDetail({
                     style={{ backdropFilter: "blur(40px)" }}
                   >
                     {ticketDescription &&
-                      ticketDescription !== "No description provided" ? (
+                    ticketDescription !== "No description provided" ? (
                       <div className="max-w-none">
                         <ReactMarkdown
                           components={{
@@ -2088,54 +2203,54 @@ export default function EnhancedTicketDetail({
                       urgency_label ||
                       impact_label ||
                       type_label) && (
-                        <div>
-                          <h4 className="font-semibold text-gray-900 text-sm mb-2">
-                            Request Details
-                          </h4>
-                          <div className="space-y-1">
-                            {requesttypes_label && (
-                              <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
-                                <span className="text-sm text-gray-600">
-                                  Request Type
-                                </span>
-                                <span className="text-sm font-medium text-gray-900">
-                                  {requesttypes_label}
-                                </span>
-                              </div>
-                            )}
-                            {type_label && (
-                              <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
-                                <span className="text-sm text-gray-600">
-                                  Ticket Type
-                                </span>
-                                <span className="text-sm font-medium text-gray-900">
-                                  {type_label}
-                                </span>
-                              </div>
-                            )}
-                            {urgency_label && (
-                              <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
-                                <span className="text-sm text-gray-600">
-                                  Urgency
-                                </span>
-                                <span className="text-sm font-medium text-gray-900">
-                                  {urgency_label}
-                                </span>
-                              </div>
-                            )}
-                            {impact_label && (
-                              <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
-                                <span className="text-sm text-gray-600">
-                                  Impact
-                                </span>
-                                <span className="text-sm font-medium text-gray-900">
-                                  {impact_label}
-                                </span>
-                              </div>
-                            )}
-                          </div>
+                      <div>
+                        <h4 className="font-semibold text-gray-900 text-sm mb-2">
+                          Request Details
+                        </h4>
+                        <div className="space-y-1">
+                          {requesttypes_label && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Request Type
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {requesttypes_label}
+                              </span>
+                            </div>
+                          )}
+                          {type_label && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Ticket Type
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {type_label}
+                              </span>
+                            </div>
+                          )}
+                          {urgency_label && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Urgency
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {urgency_label}
+                              </span>
+                            </div>
+                          )}
+                          {impact_label && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Impact
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {impact_label}
+                              </span>
+                            </div>
+                          )}
                         </div>
-                      )}
+                      </div>
+                    )}
 
                     {/* System Information (for Solman tickets) */}
                     {(system_id || component) && (

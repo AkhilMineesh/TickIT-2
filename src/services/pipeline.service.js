@@ -8,6 +8,10 @@ import { slaEngine } from "./sla-engine.service";
 import { ticketAssignment } from "./ticket-assignment.service";
 import { ticketRateLimiter } from "./ticket-rate-limiter.service";
 import { glpiPollingService } from "./glpi-polling.service";
+import { ticketAutoResolution } from "./ticket-auto-resolution.service";
+import { actionExecutor } from "./action-executor.service";
+import { verificationService } from "./verification.service";
+import { createClient } from "@supabase/supabase-js";
 
 /**
  * Detect if a ticket is SAP-related
@@ -54,7 +58,127 @@ export async function processUserRequest(
   console.log("🔍 Skip KB search:", skipKB);
 
   try {
-    // PART 1: Check Knowledge Base FIRST (before any ticket creation)
+    // PART 0.5: Check for direct password reset requests FIRST (before KB search and ticket creation)
+    // If user says "I forgot my password" or similar, handle it directly - NO KB articles, NO tickets
+    const passwordResetPatterns = [
+      "forgot password",
+      "forgot my password",
+      "reset password",
+      "reset my password",
+      "can't login",
+      "cannot login",
+      "password expired",
+      "password reset",
+      "i forgot my password",
+      "i need to reset my password",
+    ];
+
+    const messageLower = userMessage.toLowerCase();
+    const isPasswordResetRequest = passwordResetPatterns.some((pattern) =>
+      messageLower.includes(pattern)
+    );
+
+    if (isPasswordResetRequest && userEmail) {
+      console.log(
+        "🔐 Password reset request detected - handling directly (no KB, no ticket)"
+      );
+
+      try {
+        // Ensure userEmail is a string
+        const emailString =
+          typeof userEmail === "string"
+            ? userEmail.toLowerCase().trim()
+            : String(userEmail || "")
+                .toLowerCase()
+                .trim();
+
+        if (!emailString) {
+          return {
+            success: false,
+            action: "password_reset",
+            error: "Email address is required for password reset",
+            message:
+              "I need your email address to reset your password. Please make sure you're logged in or provide your email.",
+            ticket_created: false,
+          };
+        }
+
+        // Get user from database
+        const supabase = createClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL,
+          process.env.SUPABASE_SERVICE_ROLE_KEY
+        );
+
+        const { data: user, error: userError } = await supabase
+          .from("users")
+          .select("user_id, email, full_name, username")
+          .eq("email", emailString)
+          .maybeSingle();
+
+        if (userError || !user) {
+          return {
+            success: true,
+            action: "password_reset",
+            requiresVerification: true,
+            error: "User not found. Please check your email address.",
+            message:
+              "I couldn't find your account. Please make sure you're using the correct email address.",
+            ticket_created: false,
+            prevent_ticket_creation: true,
+          };
+        }
+
+        // Initiate verification
+        const verificationResult =
+          await verificationService.initiateVerification(
+            user,
+            "password_reset",
+            "email"
+          );
+
+        if (verificationResult.success) {
+          return {
+            success: true,
+            action: "password_reset",
+            requiresVerification: true,
+            verificationMethod: verificationResult.method,
+            contact: user.email,
+            user_id: user.user_id,
+            message: `I've sent a verification code to ${user.email.replace(
+              /(.{2})(.*)(@.*)/,
+              "$1***$3"
+            )}. Please enter the code to reset your password.`,
+            // Don't create ticket - handle directly
+            ticket_created: false,
+            prevent_ticket_creation: true,
+          };
+        } else {
+          return {
+            success: false,
+            action: "password_reset",
+            error:
+              verificationResult.error || "Failed to send verification code",
+            message:
+              "I'm having trouble sending the verification code. Please try again or contact IT support.",
+            ticket_created: false,
+            prevent_ticket_creation: true,
+          };
+        }
+      } catch (error) {
+        console.error("Error handling password reset:", error);
+        return {
+          success: false,
+          action: "password_reset",
+          error: error.message,
+          message:
+            "An error occurred while processing your password reset request. Please try again.",
+          ticket_created: false,
+          prevent_ticket_creation: true,
+        };
+      }
+    }
+
+    // PART 1: Check Knowledge Base (after password reset check)
     // This prevents ticket creation if a relevant KB article exists
     // Skip if user explicitly requested ticket creation after viewing KB articles
     let kbResults = { articles: [], total: 0 };
@@ -437,6 +561,41 @@ export async function processUserRequest(
           `ℹ️  Skipping SLA tracking for SAP ticket ${solmanTicketId} (solman_tickets table)`
         );
 
+        // Check if ticket can be auto-resolved (basic tasks)
+        let autoResolutionResult = null;
+        try {
+          console.log(
+            `🤖 Checking if SAP ticket ${solmanTicketId} can be auto-resolved...`
+          );
+          autoResolutionResult = await ticketAutoResolution.checkAndAutoResolve(
+            {
+              ...solmanTicket,
+              id: solmanTicketId,
+            },
+            "solman"
+          );
+
+          if (autoResolutionResult.autoResolved) {
+            console.log(`✅ SAP ticket ${solmanTicketId} auto-resolved by AI`);
+            console.log(
+              `   Solution: ${autoResolutionResult.solution?.substring(
+                0,
+                100
+              )}...`
+            );
+          } else {
+            console.log(
+              `ℹ️  SAP ticket ${solmanTicketId} requires human intervention: ${autoResolutionResult.reason}`
+            );
+          }
+        } catch (autoResError) {
+          console.error(
+            "❌ Auto-resolution check failed (non-critical):",
+            autoResError
+          );
+          // Don't fail ticket creation if auto-resolution check fails
+        }
+
         // Create result
         result = {
           success: true,
@@ -658,6 +817,61 @@ export async function processUserRequest(
               );
             }
 
+            // Check if ticket can be auto-resolved (basic tasks)
+            // Only check after ticket is synced to Supabase
+            let autoResolutionResult = null;
+            if (action === "create" && glpiResponse?.id && syncSuccess) {
+              try {
+                console.log(
+                  `🤖 Checking if ticket ${glpiResponse.id} can be auto-resolved...`
+                );
+
+                // Create Supabase client for fetching ticket
+                const { createClient } = await import("@supabase/supabase-js");
+                const supabaseClient = createClient(
+                  process.env.NEXT_PUBLIC_SUPABASE_URL,
+                  process.env.SUPABASE_SERVICE_ROLE_KEY
+                );
+
+                // Fetch the ticket from Supabase to get full details
+                const { data: supabaseTicket } = await supabaseClient
+                  .from("ticket_details")
+                  .select("*")
+                  .eq("id", glpiResponse.id)
+                  .single();
+
+                if (supabaseTicket) {
+                  autoResolutionResult =
+                    await ticketAutoResolution.checkAndAutoResolve(
+                      supabaseTicket,
+                      "glpi"
+                    );
+
+                  if (autoResolutionResult.autoResolved) {
+                    console.log(
+                      `✅ Ticket ${glpiResponse.id} auto-resolved by AI`
+                    );
+                    console.log(
+                      `   Solution: ${autoResolutionResult.solution?.substring(
+                        0,
+                        100
+                      )}...`
+                    );
+                  } else {
+                    console.log(
+                      `ℹ️  Ticket ${glpiResponse.id} requires human intervention: ${autoResolutionResult.reason}`
+                    );
+                  }
+                }
+              } catch (autoResError) {
+                console.error(
+                  "❌ Auto-resolution check failed (non-critical):",
+                  autoResError
+                );
+                // Don't fail ticket creation if auto-resolution check fails
+              }
+            }
+
             // Create result with assignment info
             result = {
               success: true,
@@ -672,6 +886,8 @@ export async function processUserRequest(
               assignedTo: assignmentInfo.assignedTo,
               assignedToName: assignmentInfo.assignedToName,
               assignmentMethod: assignmentInfo.assignmentMethod,
+              autoResolved: autoResolutionResult?.autoResolved || false,
+              autoResolutionResult: autoResolutionResult || null,
             };
           } else {
             // For non-create actions, create result without assignment info
