@@ -8,7 +8,9 @@ function getSupabaseClient() {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) {
-      throw new Error("Supabase environment variables not configured. Required: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY");
+      throw new Error(
+        "Supabase environment variables not configured. Required: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY"
+      );
     }
     supabase = createClient(url, key);
   }
@@ -17,7 +19,7 @@ function getSupabaseClient() {
 
 /**
  * GLPI Polling Service
- * 
+ *
  * Polls GLPI REST API and syncs ticket data to Supabase.
  * Handles:
  * - Authentication with GLPI API
@@ -38,7 +40,7 @@ class GLPIPollingService {
   /**
    * Get or initialize last sync time from Supabase
    * Falls back to environment variable or default (last 1 hour)
-   * 
+   *
    * Note: If sync_config table doesn't exist, run the migration:
    * src/migrations/create_sync_config_table.sql
    */
@@ -53,7 +55,9 @@ class GLPIPollingService {
 
       if (!error && data?.value) {
         this.lastSyncTime = new Date(data.value);
-        console.log(`📅 Last sync time from DB: ${this.lastSyncTime.toISOString()}`);
+        console.log(
+          `📅 Last sync time from DB: ${this.lastSyncTime.toISOString()}`
+        );
         return this.lastSyncTime;
       }
 
@@ -67,7 +71,9 @@ class GLPIPollingService {
       // Fallback: Check environment variable
       if (process.env.GLPI_LAST_SYNC) {
         this.lastSyncTime = new Date(process.env.GLPI_LAST_SYNC);
-        console.log(`📅 Last sync time from env: ${this.lastSyncTime.toISOString()}`);
+        console.log(
+          `📅 Last sync time from env: ${this.lastSyncTime.toISOString()}`
+        );
         return this.lastSyncTime;
       }
 
@@ -75,10 +81,15 @@ class GLPIPollingService {
       const defaultTime = new Date();
       defaultTime.setHours(defaultTime.getHours() - 1);
       this.lastSyncTime = defaultTime;
-      console.log(`📅 Using default sync time (last hour): ${this.lastSyncTime.toISOString()}`);
+      console.log(
+        `📅 Using default sync time (last hour): ${this.lastSyncTime.toISOString()}`
+      );
       return this.lastSyncTime;
     } catch (error) {
-      console.warn("⚠️ Could not retrieve last sync time, using default:", error.message);
+      console.warn(
+        "⚠️ Could not retrieve last sync time, using default:",
+        error.message
+      );
       const defaultTime = new Date();
       defaultTime.setHours(defaultTime.getHours() - 1);
       this.lastSyncTime = defaultTime;
@@ -104,7 +115,10 @@ class GLPIPollingService {
         );
 
       if (error) {
-        console.warn("⚠️ Could not update last sync time in DB:", error.message);
+        console.warn(
+          "⚠️ Could not update last sync time in DB:",
+          error.message
+        );
         // Fallback: Could set environment variable or use file-based storage
       } else {
         this.lastSyncTime = timestamp;
@@ -118,17 +132,17 @@ class GLPIPollingService {
   /**
    * Normalize GLPI ticket data to Supabase schema
    * Maps GLPI API response structure to ticket_details table format
-   * 
+   *
    * IMPORTANT: Adjust field mappings based on your actual GLPI API response structure.
    * GLPI API field names may vary by version. Check your GLPI API documentation.
    */
   normalizeGLPITicket(glpiTicket) {
     // GLPI API returns tickets in different formats depending on endpoint
     // Handle both single ticket and search result formats
-    
+
     // Extract ticket data (GLPI search returns array with ticket objects)
     const ticket = Array.isArray(glpiTicket) ? glpiTicket[0] : glpiTicket;
-    
+
     if (!ticket || !ticket.id) {
       throw new Error("Invalid GLPI ticket data: missing id");
     }
@@ -140,7 +154,7 @@ class GLPIPollingService {
     // - _users_id_requester / _users_requester_id (requester user)
     // - _groups_id_assign / _groups_assign_id (assigned group)
     // - itilcategories_id / itilcategory_id (category)
-    
+
     // Decode HTML entities and strip HTML tags from content and name
     const rawContent = ticket.content || ticket.description || "";
     const rawName = ticket.name || ticket.title || "";
@@ -148,66 +162,75 @@ class GLPIPollingService {
     const decodedName = this.decodeHtmlEntities(rawName);
     const cleanContent = this.stripHtmlTags(decodedContent);
     const cleanName = this.stripHtmlTags(decodedName);
-    
+
     // Group assignments (GLPI uses various field name formats)
     // Check multiple possible field names GLPI might use
-    const groupsAssignId = 
-      ticket._groups_id_assign || 
-      ticket._groups_assign_id || 
-      ticket.groups_id_assign || 
+    const groupsAssignId =
+      ticket._groups_id_assign ||
+      ticket._groups_assign_id ||
+      ticket.groups_id_assign ||
       ticket.groups_assign_id ||
       ticket._groups_id_tech_assign ||
       ticket.groups_id_tech_assign ||
       null;
-    
+
     // Log group assignment for debugging
     if (groupsAssignId && groupsAssignId !== 0) {
       console.log(`📋 Ticket ${ticket.id} group assignment found:`, {
         group_id: groupsAssignId,
-        available_fields: Object.keys(ticket).filter(k => k.toLowerCase().includes('group')),
+        available_fields: Object.keys(ticket).filter((k) =>
+          k.toLowerCase().includes("group")
+        ),
       });
     } else {
       // Log all ticket fields to help debug group assignment
-      console.log(`🔍 Ticket ${ticket.id} - No group assignment found. Available fields:`, {
-        all_fields: Object.keys(ticket),
-        group_related_fields: Object.keys(ticket).filter(k => k.toLowerCase().includes('group')),
-        sample_values: Object.entries(ticket).slice(0, 10).map(([k, v]) => ({ [k]: typeof v === 'object' ? 'object' : v })),
-      });
+      console.log(
+        `🔍 Ticket ${ticket.id} - No group assignment found. Available fields:`,
+        {
+          all_fields: Object.keys(ticket),
+          group_related_fields: Object.keys(ticket).filter((k) =>
+            k.toLowerCase().includes("group")
+          ),
+          sample_values: Object.entries(ticket)
+            .slice(0, 10)
+            .map(([k, v]) => ({ [k]: typeof v === "object" ? "object" : v })),
+        }
+      );
     }
-    
+
     const normalized = {
       id: ticket.id,
       name: cleanName,
       content: cleanContent,
-      
+
       // Status fields
       status_id: ticket.status || ticket.status_id,
-      
+
       // Request type - Always set to GLPI (8) for tickets polled from GLPI
       // GLPI Website = 8 (see REQUESTTYPE_LABELS in supabase.service.js)
       requesttypes_id: 8,
-      
+
       // Priority/Urgency/Impact
       urgency_id: ticket.urgency || ticket.urgency_id,
       impact_id: ticket.impact || ticket.impact_id,
       priority_id: ticket.priority || ticket.priority_id,
-      
+
       // Category (use 0 as default if not set, as database may require NOT NULL)
       itilcategory_id: ticket.itilcategories_id || ticket.itilcategory_id || 0,
-      
+
       // User assignments (GLPI uses various field name formats)
-      _users_requester_id: 
-        ticket._users_id_requester || 
-        ticket._users_requester_id || 
+      _users_requester_id:
+        ticket._users_id_requester ||
+        ticket._users_requester_id ||
         ticket.users_id_recipient ||
         ticket.users_id_requester,
-      
+
       // Group assignments (use null if not set, database should allow NULL)
       _groups_assign_id: groupsAssignId || null,
-      
+
       // Type
       type_id: ticket.type || ticket.type_id,
-      
+
       // Timestamps (GLPI uses Unix timestamps or ISO strings)
       // Convert to ISO string if needed
       // Use current time as fallback if parsing fails
@@ -215,21 +238,28 @@ class GLPIPollingService {
         const rawCreatedAt = ticket.date_creation || ticket.date;
         const parsed = this.parseGLPITimestamp(rawCreatedAt);
         if (!parsed && rawCreatedAt) {
-          console.warn(`⚠️ Failed to parse created_at timestamp for ticket ${ticket.id}:`, {
-            raw_value: rawCreatedAt,
-            type: typeof rawCreatedAt,
-          });
+          console.warn(
+            `⚠️ Failed to parse created_at timestamp for ticket ${ticket.id}:`,
+            {
+              raw_value: rawCreatedAt,
+              type: typeof rawCreatedAt,
+            }
+          );
         }
         return parsed || new Date().toISOString();
       })(),
       updated_at: (() => {
-        const rawUpdatedAt = ticket.date_mod || ticket.date_creation || ticket.date;
+        const rawUpdatedAt =
+          ticket.date_mod || ticket.date_creation || ticket.date;
         const parsed = this.parseGLPITimestamp(rawUpdatedAt);
         if (!parsed && rawUpdatedAt) {
-          console.warn(`⚠️ Failed to parse updated_at timestamp for ticket ${ticket.id}:`, {
-            raw_value: rawUpdatedAt,
-            type: typeof rawUpdatedAt,
-          });
+          console.warn(
+            `⚠️ Failed to parse updated_at timestamp for ticket ${ticket.id}:`,
+            {
+              raw_value: rawUpdatedAt,
+              type: typeof rawUpdatedAt,
+            }
+          );
         }
         return parsed || new Date().toISOString();
       })(),
@@ -252,12 +282,12 @@ class GLPIPollingService {
    */
   parseGLPITimestamp(timestamp) {
     if (!timestamp) return null;
-    
+
     // If it's already a Date object, convert to ISO
     if (timestamp instanceof Date) {
       return timestamp.toISOString();
     }
-    
+
     // If it's already an ISO string, return as-is (but ensure it's valid)
     if (typeof timestamp === "string" && timestamp.includes("T")) {
       const date = new Date(timestamp);
@@ -265,27 +295,31 @@ class GLPIPollingService {
         return date.toISOString();
       }
     }
-    
+
     // Handle GLPI date format: "YYYY-MM-DD HH:MM:SS" (without timezone)
     // GLPI often returns dates in this format
     if (typeof timestamp === "string") {
       // Try to parse "YYYY-MM-DD HH:MM:SS" format
-      const glpiDateMatch = timestamp.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/);
+      const glpiDateMatch = timestamp.match(
+        /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/
+      );
       if (glpiDateMatch) {
         const [, year, month, day, hour, minute, second] = glpiDateMatch;
-        const date = new Date(Date.UTC(
-          parseInt(year, 10),
-          parseInt(month, 10) - 1, // Month is 0-indexed
-          parseInt(day, 10),
-          parseInt(hour, 10),
-          parseInt(minute, 10),
-          parseInt(second, 10)
-        ));
+        const date = new Date(
+          Date.UTC(
+            parseInt(year, 10),
+            parseInt(month, 10) - 1, // Month is 0-indexed
+            parseInt(day, 10),
+            parseInt(hour, 10),
+            parseInt(minute, 10),
+            parseInt(second, 10)
+          )
+        );
         if (!isNaN(date.getTime())) {
           return date.toISOString();
         }
       }
-      
+
       // Try to parse as regular date string
       const date = new Date(timestamp);
       if (!isNaN(date.getTime()) && date.getFullYear() > 1970) {
@@ -293,22 +327,28 @@ class GLPIPollingService {
         return date.toISOString();
       }
     }
-    
+
     // If it's a Unix timestamp (number or string number)
     // GLPI may return timestamps in seconds (not milliseconds)
-    const unixTime = typeof timestamp === "number" ? timestamp : parseInt(timestamp, 10);
+    const unixTime =
+      typeof timestamp === "number" ? timestamp : parseInt(timestamp, 10);
     if (!isNaN(unixTime) && unixTime > 0) {
       // Check if it's in seconds (less than year 2100 in seconds) or milliseconds
-      const date = unixTime > 10000000000 
-        ? new Date(unixTime) // Milliseconds
-        : new Date(unixTime * 1000); // Seconds
-      
+      const date =
+        unixTime > 10000000000
+          ? new Date(unixTime) // Milliseconds
+          : new Date(unixTime * 1000); // Seconds
+
       // Only accept reasonable dates (after 1970 and before 2100)
-      if (!isNaN(date.getTime()) && date.getFullYear() > 1970 && date.getFullYear() < 2100) {
+      if (
+        !isNaN(date.getTime()) &&
+        date.getFullYear() > 1970 &&
+        date.getFullYear() < 2100
+      ) {
         return date.toISOString();
       }
     }
-    
+
     return null;
   }
 
@@ -381,13 +421,13 @@ class GLPIPollingService {
   /**
    * Fetch tickets from GLPI API with pagination support
    * Uses date_mod filter to get tickets updated since last sync
-   * 
+   *
    * GLPI Search API format:
    * - criteria: JSON array of search criteria
    * - range: "start-end" format for pagination
    * - sort: field ID to sort by
    * - order: "ASC" or "DESC"
-   * 
+   *
    * Note: GLPI search returns tickets with field IDs as keys (e.g., '1' = name, '2' = id, '19' = date_mod)
    * We need to fetch full ticket details for each ticket to get proper field names
    */
@@ -395,13 +435,15 @@ class GLPIPollingService {
     const { limit = 100, start = 0 } = options;
 
     try {
-      console.log(`🔍 Fetching tickets from GLPI since ${sinceDate.toISOString()}...`);
+      console.log(
+        `🔍 Fetching tickets from GLPI since ${sinceDate.toISOString()}...`
+      );
 
       // GLPI search API criteria
       // Search for tickets that were EITHER created OR modified since last sync
       // This ensures newly created tickets are detected even if they haven't been modified
       const unixTimestamp = Math.floor(sinceDate.getTime() / 1000);
-      
+
       // Try with date filter: search for tickets modified OR created since last sync
       // Use OR logic to catch both newly created and recently modified tickets
       const searchCriteria = [
@@ -442,50 +484,58 @@ class GLPIPollingService {
 
       // Handle null/empty responses - if date filter returns empty, try without filter
       if (!response || (response.data && response.data.length === 0)) {
-        console.log("⚠️ Date filter returned no results, trying without date filter...");
-        
+        console.log(
+          "⚠️ Date filter returned no results, trying without date filter..."
+        );
+
         // Fallback: Fetch tickets without date filter and filter in code
         const fallbackParams = {
           range: `${start}-${start + limit - 1}`,
           sort: 19,
           order: "DESC",
         };
-        
+
         response = await glpi.searchTickets(fallbackParams);
-        
+
         if (response && response.data && response.data.length > 0) {
-          console.log(`📦 Fetched ${response.data.length} tickets without date filter, filtering in code...`);
-          
+          console.log(
+            `📦 Fetched ${response.data.length} tickets without date filter, filtering in code...`
+          );
+
           // Filter tickets by date_mod OR date_creation in code
           // GLPI returns dates as "YYYY-MM-DD HH:MM:SS" format
-          const filteredTickets = response.data.filter(ticket => {
+          const filteredTickets = response.data.filter((ticket) => {
             // Check both date_mod (field 19) and date_creation (field 15)
-            const dateModStr = ticket['19'] || ticket.date_mod;
-            const dateCreationStr = ticket['15'] || ticket.date_creation;
-            
+            const dateModStr = ticket["19"] || ticket.date_mod;
+            const dateCreationStr = ticket["15"] || ticket.date_creation;
+
             // Parse and check date_mod
             if (dateModStr) {
               try {
-                const ticketDateMod = new Date(dateModStr.replace(' ', 'T') + 'Z');
+                const ticketDateMod = new Date(
+                  dateModStr.replace(" ", "T") + "Z"
+                );
                 if (ticketDateMod > sinceDate) return true;
               } catch (e) {
                 // Ignore parsing errors
               }
             }
-            
+
             // Parse and check date_creation (for newly created tickets)
             if (dateCreationStr) {
               try {
-                const ticketDateCreation = new Date(dateCreationStr.replace(' ', 'T') + 'Z');
+                const ticketDateCreation = new Date(
+                  dateCreationStr.replace(" ", "T") + "Z"
+                );
                 if (ticketDateCreation > sinceDate) return true;
               } catch (e) {
                 // Ignore parsing errors
               }
             }
-            
+
             return false;
           });
-          
+
           // Replace response data with filtered results
           response = {
             ...response,
@@ -493,8 +543,10 @@ class GLPIPollingService {
             count: filteredTickets.length,
             totalcount: filteredTickets.length, // Approximate
           };
-          
-          console.log(`✅ Filtered to ${filteredTickets.length} tickets matching date criteria`);
+
+          console.log(
+            `✅ Filtered to ${filteredTickets.length} tickets matching date criteria`
+          );
         }
       }
 
@@ -520,12 +572,16 @@ class GLPIPollingService {
         totalCount = response.length;
       } else if (response.data && Array.isArray(response.data)) {
         ticketData = response.data;
-        totalCount = response.totalcount || response.count || response.data.length;
+        totalCount =
+          response.totalcount || response.count || response.data.length;
       } else if (response[0] && Array.isArray(response[0])) {
         // GLPI can return nested array: [[tickets...], totalcount]
         ticketData = response[0];
         totalCount = response[1] || response[0].length;
-      } else if (typeof response === 'object' && response.length !== undefined) {
+      } else if (
+        typeof response === "object" &&
+        response.length !== undefined
+      ) {
         // Array-like object
         ticketData = Array.from(response);
         totalCount = ticketData.length;
@@ -535,19 +591,23 @@ class GLPIPollingService {
         ticketData = [];
       }
 
-      console.log(`📦 Received ${ticketData.length} tickets from GLPI (total available: ${totalCount})`);
+      console.log(
+        `📦 Received ${ticketData.length} tickets from GLPI (total available: ${totalCount})`
+      );
 
       // GLPI search returns tickets with field IDs as keys (e.g., '1', '2', '19')
       // We need to extract ticket IDs and fetch full details
       // Field '2' is typically the ticket ID in GLPI search results
       const ticketIds = ticketData
-        .map(ticket => {
+        .map((ticket) => {
           // Handle both formats: field ID keys or named fields
-          return ticket['2'] || ticket.id || ticket[0]?.id;
+          return ticket["2"] || ticket.id || ticket[0]?.id;
         })
-        .filter(id => id != null);
+        .filter((id) => id != null);
 
-      console.log(`🔄 Fetching full details for ${ticketIds.length} tickets...`);
+      console.log(
+        `🔄 Fetching full details for ${ticketIds.length} tickets...`
+      );
 
       // Fetch full ticket details for each ticket ID
       // This gives us proper field names instead of field IDs
@@ -557,9 +617,14 @@ class GLPIPollingService {
           const fullTicket = await glpi.getTicket(ticketId);
           fullTickets.push(fullTicket);
         } catch (error) {
-          console.warn(`⚠️ Failed to fetch full details for ticket ${ticketId}:`, error.message);
+          console.warn(
+            `⚠️ Failed to fetch full details for ticket ${ticketId}:`,
+            error.message
+          );
           // Fall back to search result if available
-          const searchTicket = ticketData.find(t => (t['2'] || t.id) === ticketId);
+          const searchTicket = ticketData.find(
+            (t) => (t["2"] || t.id) === ticketId
+          );
           if (searchTicket) {
             fullTickets.push(searchTicket);
           }
@@ -567,7 +632,7 @@ class GLPIPollingService {
       }
 
       // Determine if there are more results
-      const hasMore = ticketData.length === limit && (start + limit < totalCount);
+      const hasMore = ticketData.length === limit && start + limit < totalCount;
 
       return {
         tickets: fullTickets,
@@ -592,18 +657,22 @@ class GLPIPollingService {
   async fetchTicketGroupAssignment(ticketId) {
     try {
       // Fetch group assignments from GLPI Group_Ticket endpoint
-      const groupResponse = await glpi.request(`/Ticket/${ticketId}/Group_Ticket`);
-      
+      const groupResponse = await glpi.request(
+        `/Ticket/${ticketId}/Group_Ticket`
+      );
+
       if (!groupResponse) {
         return null;
       }
 
       // GLPI can return array or object
-      const groups = Array.isArray(groupResponse) ? groupResponse : (groupResponse.data || [groupResponse]);
-      
+      const groups = Array.isArray(groupResponse)
+        ? groupResponse
+        : groupResponse.data || [groupResponse];
+
       // Find the assigned group (type = 2 means assigned, type = 1 means observer)
-      const assignedGroup = groups.find(g => g.type === 2 || g.groups_id);
-      
+      const assignedGroup = groups.find((g) => g.type === 2 || g.groups_id);
+
       if (assignedGroup) {
         const groupId = assignedGroup.groups_id || assignedGroup.id;
         console.log(`📋 Found group assignment for ticket ${ticketId}:`, {
@@ -612,10 +681,13 @@ class GLPIPollingService {
         });
         return groupId;
       }
-      
+
       return null;
     } catch (error) {
-      console.warn(`⚠️ Failed to fetch group assignment for ticket ${ticketId}:`, error.message);
+      console.warn(
+        `⚠️ Failed to fetch group assignment for ticket ${ticketId}:`,
+        error.message
+      );
       return null;
     }
   }
@@ -635,20 +707,30 @@ class GLPIPollingService {
         .maybeSingle();
 
       if (error) {
-        console.warn(`⚠️ Error mapping GLPI user ID ${glpiUserId} to Supabase user ID:`, error.message);
+        console.warn(
+          `⚠️ Error mapping GLPI user ID ${glpiUserId} to Supabase user ID:`,
+          error.message
+        );
         return null;
       }
 
       if (data) {
-        console.log(`✅ Mapped GLPI user ID ${glpiUserId} to Supabase user ID: ${data.user_id}`);
+        console.log(
+          `✅ Mapped GLPI user ID ${glpiUserId} to Supabase user ID: ${data.user_id}`
+        );
         return data.user_id;
       }
 
       // User not found in Supabase - log warning
-      console.warn(`⚠️ GLPI user ID ${glpiUserId} not found in Supabase users table`);
+      console.warn(
+        `⚠️ GLPI user ID ${glpiUserId} not found in Supabase users table`
+      );
       return null;
     } catch (error) {
-      console.warn(`⚠️ Failed to map GLPI user ID ${glpiUserId}:`, error.message);
+      console.warn(
+        `⚠️ Failed to map GLPI user ID ${glpiUserId}:`,
+        error.message
+      );
       return null;
     }
   }
@@ -660,33 +742,55 @@ class GLPIPollingService {
   async syncSingleTicket(glpiTicket) {
     try {
       const normalized = this.normalizeGLPITicket(glpiTicket);
-      
+
       if (!normalized.id) {
         throw new Error("Ticket ID is required for sync");
       }
 
       // If group assignment is missing, try to fetch it from GLPI Group_Ticket endpoint
       if (!normalized._groups_assign_id || normalized._groups_assign_id === 0) {
-        console.log(`🔍 Group assignment missing for ticket ${normalized.id}, fetching from GLPI...`);
+        console.log(
+          `🔍 Group assignment missing for ticket ${normalized.id}, fetching from GLPI...`
+        );
         const groupId = await this.fetchTicketGroupAssignment(normalized.id);
         if (groupId) {
           normalized._groups_assign_id = groupId;
-          console.log(`✅ Updated group assignment for ticket ${normalized.id}: ${groupId}`);
+          console.log(
+            `✅ Updated group assignment for ticket ${normalized.id}: ${groupId}`
+          );
         } else {
           // Use intelligent auto-assignment if no group is assigned
-          console.log(`🤖 No group assignment found for ticket ${normalized.id}, using intelligent auto-assignment...`);
+          console.log(
+            `🤖 No group assignment found for ticket ${normalized.id}, using intelligent auto-assignment...`
+          );
           try {
-            const { ticketAutoAssignment } = await import("./ticket-auto-assignment.service.js");
-            const assignment = await ticketAutoAssignment.checkAndAssign(normalized, 'glpi');
+            const { ticketAutoAssignment } = await import(
+              "./ticket-auto-assignment.service.js"
+            );
+            const assignment = await ticketAutoAssignment.checkAndAssign(
+              normalized,
+              "glpi"
+            );
             if (assignment.assigned && assignment.team_id) {
               normalized._groups_assign_id = assignment.team_id;
-              normalized._groups_assign_label = assignment.team_name || `Team ${assignment.team_id}`;
-              console.log(`✅ Auto-assigned ticket ${normalized.id} to Team ${assignment.team_id} (${assignment.team_name || 'Unknown'})`);
-              console.log(`   Confidence: ${assignment.confidence || 'N/A'}% | Reasoning: ${assignment.reasoning || 'N/A'}`);
+              normalized._groups_assign_label =
+                assignment.team_name || `Team ${assignment.team_id}`;
+              console.log(
+                `✅ Auto-assigned ticket ${normalized.id} to Team ${
+                  assignment.team_id
+                } (${assignment.team_name || "Unknown"})`
+              );
+              console.log(
+                `   Confidence: ${
+                  assignment.confidence || "N/A"
+                }% | Reasoning: ${assignment.reasoning || "N/A"}`
+              );
             } else {
               // Fallback to default group ID (1 = Network Team) if auto-assignment fails
               normalized._groups_assign_id = 1;
-              console.log(`⚠️ Auto-assignment failed, using default group ID: 1`);
+              console.log(
+                `⚠️ Auto-assignment failed, using default group ID: 1`
+              );
             }
           } catch (error) {
             console.error(`❌ Error in auto-assignment:`, error);
@@ -700,8 +804,13 @@ class GLPIPollingService {
       // Ensure _users_requester_id is set (database requires NOT NULL)
       // Use GLPI user ID directly since _users_requester_id is bigint (integer)
       // If no requester ID, use default user ID (1) to satisfy NOT NULL constraint
-      if (!normalized._users_requester_id || normalized._users_requester_id === 0) {
-        console.warn(`⚠️ No requester ID found for ticket ${normalized.id}, using default user ID: 1`);
+      if (
+        !normalized._users_requester_id ||
+        normalized._users_requester_id === 0
+      ) {
+        console.warn(
+          `⚠️ No requester ID found for ticket ${normalized.id}, using default user ID: 1`
+        );
         normalized._users_requester_id = 1; // Default user ID
       }
       // Keep GLPI user ID as-is since _users_requester_id column expects bigint (integer)
@@ -709,7 +818,7 @@ class GLPIPollingService {
       // Ensure all required fields have values (especially labels)
       // Import the mapping function from supabase service
       const { mapTicketFieldLabels } = await import("./supabase.service.js");
-      
+
       // Generate labels if missing
       const labels = mapTicketFieldLabels({
         status: normalized.status_id,
@@ -725,22 +834,48 @@ class GLPIPollingService {
       // Merge labels into normalized data, only if not already present
       // Ensure all required fields have non-null values
       // Provide defaults for fields that might be null but are required by database
+      // Remove 'content' field as it doesn't exist in ticket_details table
+      const { content, ...normalizedWithoutContent } = normalized;
       const finalData = {
-        ...normalized,
-        status_label: normalized.status_label || labels.status_label || "Unknown",
-        requesttypes_label: normalized.requesttypes_label || labels.requesttypes_label || "Unknown",
-        urgency_label: normalized.urgency_label || labels.urgency_label || "Unknown",
-        impact_label: normalized.impact_label || labels.impact_label || "Unknown",
-        priority_label: normalized.priority_label || labels.priority_label || "Unknown",
-        itilcategory_label: normalized.itilcategory_label || labels.itilcategory_label || "Uncategorized",
-        _users_requester_label: normalized._users_requester_label || normalized._users_requester_id || "",
+        ...normalizedWithoutContent,
+        status_label:
+          normalized.status_label || labels.status_label || "Unknown",
+        requesttypes_label:
+          normalized.requesttypes_label ||
+          labels.requesttypes_label ||
+          "Unknown",
+        urgency_label:
+          normalized.urgency_label || labels.urgency_label || "Unknown",
+        impact_label:
+          normalized.impact_label || labels.impact_label || "Unknown",
+        priority_label:
+          normalized.priority_label || labels.priority_label || "Unknown",
+        itilcategory_label:
+          normalized.itilcategory_label ||
+          labels.itilcategory_label ||
+          "Uncategorized",
+        _users_requester_label:
+          normalized._users_requester_label ||
+          normalized._users_requester_id ||
+          "",
         // Ensure _users_requester_id is set (database requires NOT NULL)
         // Use GLPI user ID directly (bigint) or default to 1
-        _users_requester_id: (normalized._users_requester_id && normalized._users_requester_id !== 0) ? normalized._users_requester_id : 1,
+        _users_requester_id:
+          normalized._users_requester_id && normalized._users_requester_id !== 0
+            ? normalized._users_requester_id
+            : 1,
         // Use default group ID (1) if not set (database requires NOT NULL for _groups_assign_id)
         // Convert 0 or null to default group ID 1
-        _groups_assign_id: (normalized._groups_assign_id && normalized._groups_assign_id !== 0) ? normalized._groups_assign_id : 1,
-        _groups_assign_label: normalized._groups_assign_label || labels._groups_id_assign_label || (normalized._groups_assign_id ? `Group ${normalized._groups_assign_id}` : "Unassigned"),
+        _groups_assign_id:
+          normalized._groups_assign_id && normalized._groups_assign_id !== 0
+            ? normalized._groups_assign_id
+            : 1,
+        _groups_assign_label:
+          normalized._groups_assign_label ||
+          labels._groups_id_assign_label ||
+          (normalized._groups_assign_id
+            ? `Group ${normalized._groups_assign_id}`
+            : "Unassigned"),
         type_label: normalized.type_label || labels.type_label || "Unknown",
       };
 
@@ -765,7 +900,10 @@ class GLPIPollingService {
         data,
       };
     } catch (error) {
-      console.error(`❌ Failed to sync ticket ${glpiTicket?.id || "unknown"}:`, error);
+      console.error(
+        `❌ Failed to sync ticket ${glpiTicket?.id || "unknown"}:`,
+        error
+      );
       return {
         success: false,
         ticket_id: glpiTicket?.id || "unknown",
@@ -782,25 +920,25 @@ class GLPIPollingService {
   async syncTicketById(ticketId) {
     try {
       console.log(`🔍 Fetching ticket ${ticketId} from GLPI...`);
-      
+
       // Fetch the ticket from GLPI
       const glpiTicket = await glpi.request(`/Ticket/${ticketId}`);
-      
+
       if (!glpiTicket) {
         throw new Error(`Ticket ${ticketId} not found in GLPI`);
       }
 
       console.log(`✅ Fetched ticket ${ticketId} from GLPI`);
-      
+
       // Sync the ticket
       const result = await this.syncSingleTicket(glpiTicket);
-      
+
       if (result.success) {
         console.log(`✅ Successfully synced ticket ${ticketId} to Supabase`);
       } else {
         console.error(`❌ Failed to sync ticket ${ticketId}:`, result.error);
       }
-      
+
       return result;
     } catch (error) {
       console.error(`❌ Error syncing ticket ${ticketId}:`, error);
@@ -839,12 +977,16 @@ class GLPIPollingService {
       if (sinceMinutes) {
         sinceDate = new Date();
         sinceDate.setMinutes(sinceDate.getMinutes() - sinceMinutes);
-        console.log(`⏰ Using override sync window: last ${sinceMinutes} minutes`);
+        console.log(
+          `⏰ Using override sync window: last ${sinceMinutes} minutes`
+        );
       } else {
         sinceDate = await this.getLastSyncTime();
       }
 
-      console.log(`📅 Syncing tickets updated since: ${sinceDate.toISOString()}`);
+      console.log(
+        `📅 Syncing tickets updated since: ${sinceDate.toISOString()}`
+      );
 
       // Fetch tickets with pagination
       let allTickets = [];
@@ -869,7 +1011,9 @@ class GLPIPollingService {
 
         // Safety limit to prevent infinite loops
         if (fetchCount > 50) {
-          console.warn("⚠️ Reached maximum fetch iterations (50), stopping pagination");
+          console.warn(
+            "⚠️ Reached maximum fetch iterations (50), stopping pagination"
+          );
           break;
         }
       }
@@ -887,21 +1031,25 @@ class GLPIPollingService {
       // When syncing from GLPI, we want to capture all tickets created in GLPI
       // The requesttypes_id will be set to 8 (GLPI Website) during normalization if not already set
       const glpiTickets = allTickets;
-      
-      console.log(`🔄 Syncing ${glpiTickets.length} tickets from GLPI to Supabase...`);
+
+      console.log(
+        `🔄 Syncing ${glpiTickets.length} tickets from GLPI to Supabase...`
+      );
       let syncedCount = 0;
       let failedCount = 0;
 
       for (const glpiTicket of glpiTickets) {
         try {
           const result = await this.syncSingleTicket(glpiTicket);
-          
+
           if (result.success) {
             results.synced.push(result);
             syncedCount++;
-            
+
             if (syncedCount % 10 === 0) {
-              console.log(`  ✓ Synced ${syncedCount}/${allTickets.length} tickets...`);
+              console.log(
+                `  ✓ Synced ${syncedCount}/${allTickets.length} tickets...`
+              );
             }
           } else {
             results.failed.push(result);
@@ -959,7 +1107,7 @@ class GLPIPollingService {
    */
   async getSyncStatus() {
     const lastSync = await this.getLastSyncTime();
-    
+
     return {
       lastSyncTime: lastSync?.toISOString() || null,
       service: "glpi-polling",
@@ -969,5 +1117,3 @@ class GLPIPollingService {
 }
 
 export const glpiPollingService = new GLPIPollingService();
-
-

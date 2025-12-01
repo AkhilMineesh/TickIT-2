@@ -7,6 +7,7 @@ import { executeTicketAction } from "./supabase.service";
 import { slaEngine } from "./sla-engine.service";
 import { ticketAssignment } from "./ticket-assignment.service";
 import { ticketRateLimiter } from "./ticket-rate-limiter.service";
+import { glpiPollingService } from "./glpi-polling.service";
 
 /**
  * Detect if a ticket is SAP-related
@@ -534,12 +535,14 @@ export async function processUserRequest(
           };
 
           // Try to sync to Supabase first
+          let syncSuccess = false;
           try {
             const supabasePayload = {
               ...requestBody,
               ...(glpiResponse?.id ? { id: glpiResponse.id } : {}),
             };
             await executeTicketAction(action, supabasePayload);
+            syncSuccess = true;
 
             // Initialize SLA tracking for new tickets
             if (action === "create" && glpiResponse?.id) {
@@ -574,44 +577,80 @@ export async function processUserRequest(
             }
           } catch (supabaseError) {
             console.error("Supabase ticket sync failed:", supabaseError);
-            // Continue with assignment even if Supabase sync fails
+            syncSuccess = false;
           }
 
-          // Assign ticket to team member (if team is assigned) - RUNS EVEN IF SUPABASE SYNC FAILED
-          // This uses workload calculation to find the least busy support employee
+          // For new tickets, ensure they exist in Supabase before assignment
+          // If direct sync failed, try syncing from GLPI
+          if (action === "create" && glpiResponse?.id && !syncSuccess) {
+            console.log(
+              `🔄 Direct sync failed, attempting to sync ticket ${glpiResponse.id} from GLPI...`
+            );
+            try {
+              const syncResult = await glpiPollingService.syncTicketById(
+                glpiResponse.id
+              );
+              if (syncResult.success) {
+                console.log(
+                  `✅ Successfully synced ticket ${glpiResponse.id} from GLPI`
+                );
+                syncSuccess = true;
+              } else {
+                console.error(
+                  `❌ Failed to sync ticket ${glpiResponse.id} from GLPI:`,
+                  syncResult.error
+                );
+              }
+            } catch (syncError) {
+              console.error(
+                `❌ Error syncing ticket ${glpiResponse.id} from GLPI:`,
+                syncError
+              );
+            }
+          }
+
+          // Assign ticket to team member (if team is assigned)
+          // Only attempt if ticket exists in Supabase
           if (action === "create" && glpiResponse?.id) {
             if (
               requestBody._groups_id_assign ||
               requestBody._groups_assign_id
             ) {
-              try {
-                const teamId =
-                  requestBody._groups_id_assign ||
-                  requestBody._groups_assign_id;
-                console.log(
-                  `👤 Calculating workload and assigning ticket ${glpiResponse.id} to team ${teamId} member...`
+              // Verify ticket exists in Supabase before assignment
+              if (!syncSuccess) {
+                console.warn(
+                  `⚠️ Ticket ${glpiResponse.id} not in Supabase yet - skipping assignment. Ticket will be assigned on next sync.`
                 );
-                const assignmentResult =
-                  await ticketAssignment.assignTicketToMember(
-                    glpiResponse.id,
-                    teamId
+              } else {
+                try {
+                  const teamId =
+                    requestBody._groups_id_assign ||
+                    requestBody._groups_assign_id;
+                  console.log(
+                    `👤 Calculating workload and assigning ticket ${glpiResponse.id} to team ${teamId} member...`
                   );
-                console.log(
-                  `✅ Ticket ${glpiResponse.id} assigned to support employee ${assignmentResult.assignedTo} (workload-based assignment)`
-                );
+                  const assignmentResult =
+                    await ticketAssignment.assignTicketToMember(
+                      glpiResponse.id,
+                      teamId
+                    );
+                  console.log(
+                    `✅ Ticket ${glpiResponse.id} assigned to support employee ${assignmentResult.assignedTo} (workload-based assignment)`
+                  );
 
-                // Store assignment info for result
-                assignmentInfo = {
-                  assignedTo: assignmentResult.assignedTo,
-                  assignedToName: assignmentResult.assignedToName,
-                  assignmentMethod: "workload_based",
-                };
-              } catch (assignmentError) {
-                console.error(
-                  "Ticket assignment failed (non-critical):",
-                  assignmentError
-                );
-                // Don't fail ticket creation if assignment fails
+                  // Store assignment info for result
+                  assignmentInfo = {
+                    assignedTo: assignmentResult.assignedTo,
+                    assignedToName: assignmentResult.assignedToName,
+                    assignmentMethod: "workload_based",
+                  };
+                } catch (assignmentError) {
+                  console.error(
+                    "Ticket assignment failed (non-critical):",
+                    assignmentError
+                  );
+                  // Don't fail ticket creation if assignment fails
+                }
               }
             } else {
               console.log(
