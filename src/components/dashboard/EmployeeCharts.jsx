@@ -394,17 +394,19 @@ export default function EmployeeCharts({ tickets, stats, user }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <Card>
-            <Flex justifyContent="start" className="space-x-4">
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <Target className="w-5 h-5 text-blue-600" />
-              </div>
-              <div>
-                <Text>Resolution Rate</Text>
-                <Metric>{performanceMetrics.resolutionRate}%</Metric>
-              </div>
-            </Flex>
-          </Card>
+          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+            <Card className="border-0 bg-transparent shadow-none">
+              <Flex justifyContent="start" className="space-x-4">
+                <div className="p-2 bg-blue-100 rounded-lg">
+                  <Target className="w-5 h-5 text-blue-600" />
+                </div>
+                <div>
+                  <Text>Resolution Rate</Text>
+                  <Metric>{performanceMetrics.resolutionRate}%</Metric>
+                </div>
+              </Flex>
+            </Card>
+          </div>
         </motion.div>
 
         <motion.div
@@ -412,17 +414,19 @@ export default function EmployeeCharts({ tickets, stats, user }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
         >
-          <Card>
-            <Flex justifyContent="start" className="space-x-4">
-              <div className="p-2 bg-green-100 rounded-lg">
-                <Clock className="w-5 h-5 text-green-600" />
-              </div>
-              <div>
-                <Text>Avg Resolution Time</Text>
-                <Metric>{performanceMetrics.avgResolutionTime}h</Metric>
-              </div>
-            </Flex>
-          </Card>
+          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+            <Card className="border-0 bg-transparent shadow-none">
+              <Flex justifyContent="start" className="space-x-4">
+                <div className="p-2 bg-green-100 rounded-lg">
+                  <Clock className="w-5 h-5 text-green-600" />
+                </div>
+                <div>
+                  <Text>Avg Resolution Time</Text>
+                  <Metric>{performanceMetrics.avgResolutionTime}h</Metric>
+                </div>
+              </Flex>
+            </Card>
+          </div>
         </motion.div>
 
         <motion.div
@@ -430,17 +434,19 @@ export default function EmployeeCharts({ tickets, stats, user }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.2 }}
         >
-          <Card>
-            <Flex justifyContent="start" className="space-x-4">
-              <div className="p-2 bg-purple-100 rounded-lg">
-                <Award className="w-5 h-5 text-purple-600" />
-              </div>
-              <div>
-                <Text>Resolved This Month</Text>
-                <Metric>{performanceMetrics.thisMonthResolved}</Metric>
-              </div>
-            </Flex>
-          </Card>
+          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+            <Card className="border-0 bg-transparent shadow-none">
+              <Flex justifyContent="start" className="space-x-4">
+                <div className="p-2 bg-purple-100 rounded-lg">
+                  <Award className="w-5 h-5 text-purple-600" />
+                </div>
+                <div>
+                  <Text>Resolved This Month</Text>
+                  <Metric>{performanceMetrics.thisMonthResolved}</Metric>
+                </div>
+              </Flex>
+            </Card>
+          </div>
         </motion.div>
 
         <motion.div
@@ -448,17 +454,19 @@ export default function EmployeeCharts({ tickets, stats, user }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
         >
-          <Card>
-            <Flex justifyContent="start" className="space-x-4">
-              <div className="p-2 bg-orange-100 rounded-lg">
-                <Activity className="w-5 h-5 text-orange-600" />
-              </div>
-              <div>
-                <Text>Active Tickets</Text>
-                <Metric>{performanceMetrics.totalActive}</Metric>
-              </div>
-            </Flex>
-          </Card>
+          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+            <Card className="border-0 bg-transparent shadow-none">
+              <Flex justifyContent="start" className="space-x-4">
+                <div className="p-2 bg-orange-100 rounded-lg">
+                  <Activity className="w-5 h-5 text-orange-600" />
+                </div>
+                <div>
+                  <Text>Active Tickets</Text>
+                  <Metric>{performanceMetrics.totalActive}</Metric>
+                </div>
+              </Flex>
+            </Card>
+          </div>
         </motion.div>
       </div>
 
@@ -470,7 +478,8 @@ export default function EmployeeCharts({ tickets, stats, user }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <Card>
+          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+            <Card className="border-0 bg-transparent shadow-none">
             <div className="flex items-center justify-between mb-6">
               <div>
                 <Title>Resolution Rate Trend</Title>
@@ -510,12 +519,11 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis
                       dataKey="week"
-                      tickLine={true}
+                      tickLine={{ stroke: "#000000" }}
                       axisLine={true}
                       tickMargin={8}
                       tick={{ fill: "#6b7280", fontSize: 12 }}
                       stroke="#000000"
-                      tickLine={{ stroke: "#000000" }}
                       label={{
                         value: "Week",
                         position: "insideBottom",
@@ -529,13 +537,12 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                       }}
                     />
                     <YAxis
-                      tickLine={true}
+                      tickLine={{ stroke: "#000000" }}
                       axisLine={true}
                       tick={{ fill: "#6b7280", fontSize: 12 }}
                       width={60}
                       tickFormatter={(value) => `${value}%`}
                       stroke="#000000"
-                      tickLine={{ stroke: "#000000" }}
                       label={{
                         value: "Resolution Rate (%)",
                         angle: -90,
@@ -614,6 +621,7 @@ export default function EmployeeCharts({ tickets, stats, user }) {
               </div>
             )}
           </Card>
+          </div>
         </motion.div>
 
         {/* Priority Distribution */}
@@ -622,7 +630,8 @@ export default function EmployeeCharts({ tickets, stats, user }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
         >
-          <Card>
+          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+            <Card className="border-0 bg-transparent shadow-none">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-indigo-100 rounded-lg">
                 <AlertCircle className="w-5 h-5 text-indigo-600" />
@@ -708,6 +717,7 @@ export default function EmployeeCharts({ tickets, stats, user }) {
               </div>
             )}
           </Card>
+          </div>
         </motion.div>
 
         {/* Average Resolution Time by Priority */}
@@ -716,7 +726,8 @@ export default function EmployeeCharts({ tickets, stats, user }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.2 }}
         >
-          <Card>
+          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+            <Card className="border-0 bg-transparent shadow-none">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-rose-100 rounded-lg">
                 <TrendingDown className="w-5 h-5 text-rose-600" />
@@ -784,6 +795,7 @@ export default function EmployeeCharts({ tickets, stats, user }) {
               </div>
             )}
           </Card>
+          </div>
         </motion.div>
 
         {/* Tickets by Category */}
@@ -792,7 +804,8 @@ export default function EmployeeCharts({ tickets, stats, user }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
         >
-          <Card>
+          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+            <Card className="border-0 bg-transparent shadow-none">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-amber-100 rounded-lg">
                 <AlertCircle className="w-5 h-5 text-amber-600" />
@@ -821,6 +834,7 @@ export default function EmployeeCharts({ tickets, stats, user }) {
               </div>
             )}
           </Card>
+          </div>
         </motion.div>
       </div>
 
@@ -830,7 +844,8 @@ export default function EmployeeCharts({ tickets, stats, user }) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, delay: 0.4 }}
       >
-        <Card>
+        <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+          <Card className="border-0 bg-transparent shadow-none">
           <div className="flex items-center gap-3 mb-6">
             <div className="p-2 bg-cyan-100 rounded-lg">
               <Activity className="w-5 h-5 text-cyan-600" />
@@ -860,12 +875,11 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis
                   dataKey="date"
-                  tickLine={true}
+                  tickLine={{ stroke: "#000000" }}
                   axisLine={true}
                   tickMargin={8}
                   tick={{ fill: "#6b7280", fontSize: 12 }}
                   stroke="#000000"
-                  tickLine={{ stroke: "#000000" }}
                   label={{
                     value: "Date",
                     position: "bottom",
@@ -879,12 +893,11 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                   }}
                 />
                 <YAxis
-                  tickLine={true}
+                  tickLine={{ stroke: "#000000" }}
                   axisLine={true}
                   tick={{ fill: "#6b7280", fontSize: 12 }}
                   width={60}
                   stroke="#000000"
-                  tickLine={{ stroke: "#000000" }}
                   label={{
                     value: "Number of Tickets",
                     angle: -90,
@@ -927,6 +940,7 @@ export default function EmployeeCharts({ tickets, stats, user }) {
             </div>
           )}
         </Card>
+        </div>
       </motion.div>
     </div>
   );
