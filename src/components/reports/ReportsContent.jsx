@@ -181,7 +181,7 @@ export default function ReportsContent() {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-4 lg:p-6 w-full overflow-y-auto">
+    <div className="flex flex-1 flex-col gap-6 p-4 lg:p-6 w-full overflow-y-auto items-center justify-center">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -266,7 +266,7 @@ export default function ReportsContent() {
         </div>
 
         {/* Ticket Volume Analytics */}
-        <TabsContent value="volume" className="space-y-6">
+        <TabsContent value="volume" className="flex items-center justify-center space-y-6">
           <TicketVolumeAnalytics tickets={allTickets} />
         </TabsContent>
 

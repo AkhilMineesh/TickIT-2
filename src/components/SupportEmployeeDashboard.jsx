@@ -1159,9 +1159,9 @@ export default function SupportEmployeeDashboard() {
       const slaDeadline = slaDeadlines[ticket.id];
       
     return (
-      <div className="flex h-full flex-col gap-4 overflow-hidden">
+      <div className="flex h-full flex-col overflow-hidden">
         {/* Ticket Details Section - 50% */}
-        <div className="flex flex-col flex-[0.5] min-h-0 overflow-hidden">
+        <div className="flex flex-col min-h-0 overflow-hidden">
           <div className="border-b border-border pb-4 space-y-3 shrink-0">
             <div className="flex items-center justify-between gap-4">
               <div>
@@ -1216,9 +1216,8 @@ export default function SupportEmployeeDashboard() {
             </div>
           </div>
 
-          <div className="space-y-2 flex-1 grid grid-cols-3 gap-2 min-h-0 p-1 pt-2 pb-0">
-            {/* SLA Deadline Section - Prominent Display */}
-            {/* {slaDeadline && (
+          {/* <div className="space-y-2 flex-1 grid grid-cols-3 gap-2 min-h-0 p-1 pt-2 pb-0">
+            {slaDeadline && (
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold text-foreground">
                   SLA Deadline
@@ -1232,7 +1231,7 @@ export default function SupportEmployeeDashboard() {
                   </div>
                 </div>
               </section>
-            )} */}
+            )}
 
             <section className="space-y-2 border-r text-muted-foreground">
               <h3 className="text-sm font-semibold text-foreground text-center w-full">
@@ -1263,12 +1262,12 @@ export default function SupportEmployeeDashboard() {
                   "No system details available."}
               </p>
             </section>
-          </div>
+          </div> */}
         </div>
 
         {/* Conversation Section - 50% */}
-        <div className="border-t border-border pt-3 flex flex-col flex-[0.5] min-h-0 overflow-hidden">
-          <div className="flex items-center justify-between mb-2 shrink-0">
+        <div className="border-t border-border pt-3 flex flex-col flex-[0.9%] overflow-hidden">
+          <div className="flex items-center justify-between mb-2 px-5 shrink-0">
             <h3 className="text-sm font-semibold text-foreground">
               Conversation
             </h3>

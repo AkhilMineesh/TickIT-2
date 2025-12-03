@@ -5,9 +5,20 @@ import Image from "next/image";
 import { useEffect, useState, useRef } from "react";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import TextAnimate from "@/components/ui/text-animate";
-import { Lock, Ticket, ShieldCheck, CheckCircle, FileText, FileEdit, FolderOpen, RefreshCw, Flag, Zap, Bot, BarChart3, Shield, ArrowRight } from "lucide-react";
+import { Lock, Ticket, ShieldCheck, CheckCircle, FileText, FileEdit, FolderOpen, RefreshCw, Flag, Zap, Bot, BarChart3, Shield, ArrowRight, CheckCircle2, Target, Rocket, Gem, MessageCircle, Inbox, Tags, GitBranch, BookOpen, Bell } from "lucide-react";
 import { LayoutTextFlip } from "@/components/ui/layout-text-flip";
-import tickitDashboard from "../../tickit-dashboard.png";
+import tickitDashboard from "../../public/tickit-dashboard.png";
+import { ShineBorder } from "@/components/ui/shine-border";
+import { EncryptedText } from "@/components/ui/encrypted-text";
+import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
+import ticketlogo from "../../public/image.png"
+import { Bitcount_Prop_Single } from "next/font/google"
+
+const bitcount = Bitcount_Prop_Single({
+  subsets: ["latin"],
+  weight: ["300"],
+});
+
 function Splash({ onFinish }) {
   useEffect(() => {
     const t = setTimeout(() => onFinish(), 1600);
@@ -15,24 +26,24 @@ function Splash({ onFinish }) {
   }, [onFinish]);
 
   return (
-    <div className="fixed inset-0 bg-white z-50 flex items-center justify-center">
-      <div className="flex flex-col items-center gap-8 animate-fadeIn">
+    <div className="fixed w-full h-full bg-white z-50 flex items-center justify-center">
+      <div className="flex flex-col items-center gap-1 animate-fadeIn">
         <img
           src="/page-loader.gif"
           alt="loading"
           className="w-48 h-48 object-contain"
         />
 
-        <div className="flex items-center gap-3 text-2xl font-black">
+        <div className="flex items-center gap-3 text-4xl font-black bg-linear-to-t from-[#1e1e1f] to-[#b0b2b5] bg-clip-text">
           {/* Gradient PowerGrid */}
-          <span className="bg-gradient-to-r from-[#0A2D7A] to-[#1E50D3] text-transparent bg-clip-text">
+          <span className="text-transparent bg-clip-text">
             PowerGrid
           </span>
 
           <span className="text-gray-400 font-medium">•</span>
 
           {/* Gradient TickIT */}
-          <span className="bg-gradient-to-r from-[#0A2D7A] to-[#1E50D3] text-transparent bg-clip-text">
+          <span className="text-transparent bg-clip-text">
             TickIT
           </span>
         </div>
@@ -272,7 +283,7 @@ function TicketFlow() {
             repeat: Infinity,
             repeatDelay: PAUSE_DELAY
           }}
-          className="hidden md:flex absolute top-6 -ml-4 z-0 items-center justify-center w-8 h-8 bg-primary text-primary-foreground rounded-full shadow-lg border-2 border-white"
+          className="hidden md:flex absolute top-6 -ml-4 z-0 items-center justify-center w-8 h-8 bg-black bg-clip-text scale-250"
         >
           <Ticket className="w-4 h-4" />
         </motion.div>
@@ -386,7 +397,7 @@ function TicketFlow() {
                   );
                 })()}
               </div>
-              <div className="w-40 md:w-64 h-28 md:h-40 rounded-lg overflow-hidden bg-muted/40 border border-border/50">
+              {/* <div className="w-40 md:w-64 h-28 md:h-40 rounded-lg overflow-hidden bg-muted/40 border border-border/50">
                 {(() => {
                   const explicit = steps[selectedStep]?.image;
                   const lbl = steps[selectedStep]?.label?.toLowerCase().replace(/\s+/g, "-");
@@ -400,7 +411,7 @@ function TicketFlow() {
                     />
                   );
                 })()}
-              </div>
+              </div> */}
             </div>
           </motion.div>
         )}
@@ -434,21 +445,40 @@ export default function LandingPage() {
 
   const features = [
     {
-      title: "AI-Powered Resolution",
+      title: "Unified Ticket Ingestion",
       description:
-        "Smart automation handles common issues instantly with machine learning",
+        "Bring all employee queries from chatbots, emails, GLPI, Solman, and other portals into one centralized system—no more juggling multiple platforms.",
+      icon: "inbox",
     },
     {
-      title: "Real-Time Analytics",
-      description: "Comprehensive dashboard with live metrics and insights",
+      title: "Automated Ticket Classification",
+      description:
+        "Advanced NLP instantly interprets employee queries and auto-categorizes tickets, eliminating manual sorting and reducing response delays.",
+      icon: "tag",
     },
     {
-      title: "Enterprise Security",
-      description: "Bank-level security with end-to-end encryption",
+      title: "Intelligent AI-Driven Routing",
+      description:
+        "The system analyzes context, urgency, and historical patterns to assign tickets to the right team automatically, ensuring faster and more accurate resolutions.",
+      icon: "route",
     },
     {
-      title: "Lightning Fast",
-      description: "Sub-second response times for all operations",
+      title: "Instant Self-Service Resolutions",
+      description:
+        "AI chatbots resolve common IT issues—like password resets, VPN access, or account unlocks—within seconds, without requiring human intervention.",
+      icon: "bot",
+    },
+    {
+      title: "Smart Knowledge Base Suggestions",
+      description:
+        "The platform suggests relevant articles in real time and identifies gaps, recommending new knowledge-base content based on emerging ticket trends.",
+      icon: "book",
+    },
+    {
+      title: "Multi-Channel Alerts & Notifications",
+      description:
+        "Configurable email and SMS alerts keep employees and IT teams notified about ticket updates, escalations, and resolutions across web and mobile.",
+      icon: "bell",
     },
   ];
   const testimonials = [
@@ -532,7 +562,7 @@ export default function LandingPage() {
       flex
       justify-between
       items-center
-      py-3
+      py-1
       px-10
       border-b border-border
       bg-card
@@ -556,9 +586,8 @@ export default function LandingPage() {
               >
                 TickIT
               </h1>
-              <p className="text-xs text-gray-600 -mt-1">
-                A Government of India Enterprise
-              </p>
+              {/* <img className = "h-20 w-50 object-cover" src = "./image.png" alt="TickIT" /> */}
+
             </div>
           </div>
 
@@ -642,7 +671,7 @@ export default function LandingPage() {
               About <span className="text-black font-black font-stretch-90% text-4xl">TickIT</span>
             </p>
 
-            <p className="text-gray-700 text-lg leading-relaxed font-normal">
+            <p className="text-gray-700 text-lg leading-relaxed font-normal ">
               TickIT is a unified IT ticketing ecosystem built to simplify how
               employees raise, track, and resolve technical queries. Instead of
               navigating multiple portals, TickIT brings every interaction into
@@ -657,15 +686,15 @@ export default function LandingPage() {
               frustration-free.
             </p>
 
-            <div className="flex flex-wrap gap-4 mt-8">
+            <div className="grid grid-cols-3 gap-2 mt-8">
               <div className="px-5 py-3 text-black bg-white backdrop-blur-xl shadow-lg rounded-xl border border-gray-200">
-                🚀 Faster Ticket Lifecycle
+                Faster Ticket Lifecycle
               </div>
               <div className="px-5 py-3 text-black bg-white backdrop-blur-xl shadow-lg rounded-xl border border-gray-200">
-                🤖 Smart AI Assistance
+                Smart AI Assistance
               </div>
               <div className="px-5 py-3 text-black bg-white backdrop-blur-xl shadow-lg rounded-xl border border-gray-200">
-                📊 Centralized Operations
+                Centralized Operations
               </div>
             </div>
           </motion.div>
@@ -683,19 +712,19 @@ export default function LandingPage() {
               </h3>
               <ul className="space-y-3 text-gray-700 text-lg">
                 <li className="flex items-start gap-3">
-                  <span className="text-blue-600 text-xl">✔</span>
+                  <CheckCircle2 className="bg-black bg-clip-text w-5 h-5 mt-1 shrink-0" />
                   One platform for all IT requests and service needs.
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-blue-600 text-xl">✔</span>
+                  <CheckCircle2 className="bg-black bg-clip-text w-5 h-5 mt-1 shrink-0" />
                   Eliminates portal confusion and reduces manual interventions.
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-blue-600 text-xl">✔</span>
+                  <CheckCircle2 className="bg-black bg-clip-text w-5 h-5 mt-1 shrink-0" />
                   Ensures transparency, accountability, and faster closures.
                 </li>
                 <li className="flex items-start gap-3">
-                  <span className="text-blue-600 text-xl">✔</span>
+                  <CheckCircle2 className="bg-black bg-clip-text w-5 h-5 mt-1 shrink-0" />
                   Empowers employees with automated responses and knowledge
                   access.
                 </li>
@@ -703,8 +732,8 @@ export default function LandingPage() {
             </div>
 
             {/* Floating Icon */}
-            <div className="absolute -top-8 -right-8 bg-blue-600 text-white w-20 h-20 rounded-3xl shadow-xl flex items-center justify-center text-4xl">
-              ⚡
+            <div className="absolute -top-8 -right-8 bg-blue-600 text-white w-50 h-20 rounded-3xl shadow-xl flex items-center justify-center text-4xl">
+              <img className="object-cover rounded-3xl w-full h-full" src="./image.png" />
             </div>
           </motion.div>
         </div>
@@ -714,7 +743,7 @@ export default function LandingPage() {
       <section className="bg-card py-20 select-none">
         <div className="max-w-7xl mx-auto px-6">
           <h2
-            className="text-center text-4xl font-bold bg-gradient-to-r from-[#0B3B8C] via-blue-700 to-[#0B3B8C]
+            className="text-center text-9xl font-bold bg-linear-to-b from-[#000000] via-[#aba9a9] to-[#d7dbe2]
                    text-transparent bg-clip-text tracking-tight"
           >
             The Foundation Behind TickIT
@@ -727,28 +756,30 @@ export default function LandingPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-12 mt-20">
             {/* CARD 1 */}
+
             <div
               className="group relative bg-card rounded-3xl shadow-sm border border-border
                       hover:border-primary hover:shadow-md transition-all duration-500 p-10 pt-20"
             >
               {/* IMAGE HOLDER */}
+              <ShineBorder />
               <div
                 className="absolute -top-12 left-1/2 -translate-x-1/2 w-24 h-24 bg-white
                         rounded-3xl shadow-lg border border-blue-200 flex items-center justify-center"
               >
-                <span className="text-5xl text-[#0B3B8C]">🎯</span>
+                <Target className="w-12 h-12 " />
               </div>
 
               <h3
-                className="text-2xl font-bold text-[#0B3B8C] text-center transition-all duration-500
+                className="text-2xl group-hover:text-4xl font-bold  text-center transition-all duration-500
                        group-hover:-translate-y-2"
               >
-                Our Vision
+                The Vision
               </h3>
 
               <p
-                className="opacity-0 group-hover:opacity-100 group-hover:translate-y-3 text-center mt-3 
-                      text-gray-600 text-sm transition-all duration-500"
+                className="group-hover:translate-y-1 text-center mt-3 
+                     text-md transition-all duration-500"
               >
                 To transform IT ticketing into a unified, intelligent, and
                 self-evolving system that eliminates delays, confusion, and
@@ -761,23 +792,24 @@ export default function LandingPage() {
               className="group relative bg-card rounded-3xl shadow-sm border border-border
                       hover:border-primary hover:shadow-md transition-all duration-500 p-10 pt-20"
             >
+              <ShineBorder />
               <div
                 className="absolute -top-12 left-1/2 -translate-x-1/2 w-24 h-24 bg-white
                         rounded-3xl shadow-lg border border-blue-200 flex items-center justify-center"
               >
-                <span className="text-5xl text-[#0B3B8C]">🚀</span>
+                <Rocket className="w-12 h-12" />
               </div>
 
               <h3
-                className="text-2xl font-bold text-[#0B3B8C] text-center transition-all duration-500
+                className="text-2xl group-hover:text-4xl font-bold  text-center transition-all duration-500
                        group-hover:-translate-y-2"
               >
-                Our Mission
+                The Mission
               </h3>
 
               <p
-                className="opacity-0 group-hover:opacity-100 group-hover:translate-y-3 text-center mt-3 
-                      text-gray-600 text-sm transition-all duration-500"
+                className="group-hover:translate-y-1 text-center mt-3 
+                     text-md transition-all duration-500"
               >
                 To automate ticket resolution using AI, provide seamless
                 omnichannel access, and enable smart routing that ensures every
@@ -790,23 +822,25 @@ export default function LandingPage() {
               className="group relative bg-card rounded-3xl shadow-sm border border-border
                       hover:border-primary hover:shadow-md transition-all duration-500 p-10 pt-20"
             >
+              <ShineBorder />
               <div
                 className="absolute -top-12 left-1/2 -translate-x-1/2 w-24 h-24 bg-white
                         rounded-3xl shadow-lg border border-blue-200 flex items-center justify-center"
               >
-                <span className="text-5xl text-[#0B3B8C]">💎</span>
+                <Gem className="w-12 h-12" />
               </div>
 
               <h3
-                className="text-2xl font-bold text-[#0B3B8C] text-center transition-all duration-500
+                className="text-2xl group-hover:text-4xl font-bold text-center transition-all duration-500
                        group-hover:-translate-y-2"
               >
-                Our Values
+
+                The Values
               </h3>
 
               <p
-                className="opacity-0 group-hover:opacity-100 group-hover:translate-y-3 text-center mt-3 
-                      text-gray-600 text-sm transition-all duration-500"
+                className="group-hover:translate-y-1 text-center mt-3 
+                       text-md transition-all duration-500"
               >
                 Reliability, transparency, speed, and a human-centric
                 approach—ensuring that technology empowers people rather than
@@ -822,13 +856,13 @@ export default function LandingPage() {
         id="services"
         className="py-20 bg-muted/30 select-none"
       >
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="mx-auto px-6 max-w-[90%]">
           {/* TITLE */}
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold text-blue-900 tracking-wide">
-              TickIT – Built for Modern IT Ecosystems
+          <div className="text-center">
+            <h2 className="text-7xl font-bold text-[#7a7777] tracking-wide transition-all">
+              Built for <span className="text-[#000000] font-semibold">Modern IT Ecosystems</span>
             </h2>
-            <p className="mt-2 text-gray-600 text-base max-w-3xl mx-auto font-normal">
+            <p className="mt-2 text-gray-600 text-2xl max-w-full justify-center mx-auto font-normal">
               A unified, AI-driven platform engineered to streamline IT service
               operations with automation, intelligent routing, and intuitive
               user experience — ensuring faster resolution and confident
@@ -836,14 +870,17 @@ export default function LandingPage() {
             </p>
           </div>
 
-          {/* Centered emoji timeline with alternating feature cards */}
-          <div className="relative max-w-5xl mx-auto px-4 md:px-10 py-10">
+          {/* Centered icon timeline with alternating feature cards */}
+          <div className="relative max-w-[90%] mx-auto px-4 md:px-10 py-10">
             {/* Floating decorative shapes */}
             <div className="hidden md:block absolute -z-10 top-0 left-1/2 -translate-x-1/2 w-64 h-64 bg-blue-200 rounded-full blur-3xl opacity-30" />
             <div className="hidden md:block absolute -z-10 bottom-0 left-1/2 -translate-x-1/2 w-80 h-80 bg-pink-200 rounded-full blur-3xl opacity-30" />
 
             {/* Vertical line down the center */}
-            <div className="hidden md:block absolute left-1/2 top-0 bottom-0 w-[2px] -translate-x-1/2 bg-gradient-to-b from-blue-200 via-blue-400 to-blue-200" />
+
+            <div className="hidden md:block absolute left-1/2 top-0 bottom-0 w-[1px] -translate-x-1/2 border">
+              <ShineBorder />
+            </div>
 
             <div className="space-y-16">
               {[
@@ -851,25 +888,25 @@ export default function LandingPage() {
                   title: "Unified Ticket Management",
                   description:
                     "Streamlines ticket creation, tracking, and resolution in a single console — eliminating system switching and ensuring complete lifecycle visibility.",
-                  emoji: "🎫",
+                  icon: Ticket,
                 },
                 {
                   title: "Cognitive Ticket Intelligence",
                   description:
                     "Auto-classifies and prioritizes tickets using NLP and ML — reducing manual effort and ensuring every request reaches the right desk at the right time.",
-                  emoji: "🤖",
+                  icon: Bot,
                 },
                 {
                   title: "Autonomous Routing Engine",
                   description:
                     "Distributes tickets intelligently based on skillset, workload, and history — minimizing SLA breaches and accelerating issue resolution.",
-                  emoji: "🔄",
+                  icon: RefreshCw,
                 },
                 {
                   title: "Conversational Helpdesk Assistant",
                   description:
                     "Enables employees to resolve common tasks instantly — from password resets to software access — reducing dependency on IT teams.",
-                  emoji: "💬",
+                  icon: MessageCircle,
                 },
               ].map((item, idx) => {
                 const isLeft = idx % 2 === 0;
@@ -889,30 +926,43 @@ export default function LandingPage() {
                     initial={{ opacity: 0, x: isLeft ? -40 : 40 }}
                     whileInView={{ opacity: 1, x: 0 }}
                     transition={{ duration: 0.6 }}
-                    className="relative flex flex-col md:flex-row items-center"
+                    className="relative flex flex-col md:flex-row items-center justify-between w-full"
                   >
-                    {/* Text card */}
-                    <div
-                      className={`w-full md:w-1/2 mt-16 md:mt-0 ${isLeft
-                          ? "md:pr-16 md:text-right"
-                          : "md:pl-16 md:ml-auto md:text-left"
-                        } text-center md:text-inherit`}
-                    >
-                      <h3
-                        className={`text-2xl md:text-3xl font-black mb-3 ${titleColor}`}
-                      >
-                        {item.title}
-                      </h3>
-                      <p className="text-gray-700 text-base md:text-lg leading-relaxed font-normal">
-                        {item.description}
-                      </p>
+                    {/* Left side - Heading for even, Content for odd */}
+                    <div className="w-full md:w-[45%] mt-16 md:mt-0 md:pr-8 text-center md:text-right">
+                      {isLeft ? (
+                        // Even index: Show heading on left
+                        <h3 className={`text-2xl md:text-5xl font-black mb-3 ${titleColor}`}>
+                          {item.title}
+                        </h3>
+                      ) : (
+                        // Odd index: Show content on left
+                        <p className="text-gray-700 text-base md:text-xl leading-relaxed font-bold">
+                          {item.description}
+                        </p>
+                      )}
                     </div>
 
-                    {/* Center emoji */}
+                    {/* Center icon */}
                     <div className="absolute left-1/2 -translate-x-1/2 -top-2 md:top-1/2 md:-translate-y-1/2">
-                      <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-gradient-to-tr from-blue-600 to-blue-400 flex items-center justify-center text-white text-3xl md:text-4xl shadow-xl">
-                        {item.emoji}
+                      <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-gradient-to-tr from-[#000000] to-[#908e8e] flex items-center justify-center text-white shadow-xl">
+                        <item.icon className="w-8 h-8 md:w-10 md:h-10" />
                       </div>
+                    </div>
+
+                    {/* Right side - Content for even, Heading for odd */}
+                    <div className="w-full md:w-[45%] mt-16 md:mt-0 md:pl-8 text-center md:text-left">
+                      {isLeft ? (
+                        // Even index: Show content on right
+                        <p className="text-gray-700 text-base md:text-xl leading-relaxed font-bold">
+                          {item.description}
+                        </p>
+                      ) : (
+                        // Odd index: Show heading on right
+                        <h3 className={`text-2xl md:text-5xl font-black mb-3 ${titleColor}`}>
+                          {item.title}
+                        </h3>
+                      )}
                     </div>
                   </motion.div>
                 );
@@ -929,13 +979,13 @@ export default function LandingPage() {
           <motion.h2
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
-            className="text-4xl font-black bg-gradient-to-r from-blue-900 via-blue-700 to-blue-900
+            className="text-5xl md:text-7xl font-black bg-black
                  text-transparent bg-clip-text tracking-tight text-center mb-12"
           >
-            Why Choose TickIT?
+            <TextGenerateEffect words="Why Should You Choose TickIT?" />
           </motion.h2>
 
-          <p className="max-w-3xl mx-auto text-center text-gray-600 text-lg mb-20 font-light">
+          <p className="max-w-[80%] mx-auto text-center text-gray-600 text-xl mb-20 font-semibold">
             TickIT is purpose-built to unify IT support operations, eliminate
             platform fragmentation, and bring AI-powered intelligence into
             everyday service workflows — without changing how you work.
@@ -947,17 +997,16 @@ export default function LandingPage() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              className="flex flex-col items-center bg-card
-               border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
+              className="flex flex-col items-center bg-card border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
                hover:shadow-md transition-all duration-500"
             >
-              <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
+              <div className="w-max h-max items-center justify-center text-gray-300 text-9xl font-bold">
                 01
               </div>
-              <h3 className="mt-4 text-xl font-bold text-blue-900 text-center">
+              <h3 className="mt-4 text-2xl font-bold text-black text-center">
                 Unified Ticketing Hub
               </h3>
-              <p className="text-gray-700 text-base mt-2 text-center leading-relaxed">
+              <p className="text-black text-md text-justify font-medium mt-2 leading-relaxed">
                 No more switching between multiple portals. Emails, chat
                 queries, and legacy systems are seamlessly merged into one
                 intelligent platform.
@@ -972,13 +1021,13 @@ export default function LandingPage() {
                border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
                hover:shadow-md transition-all duration-500"
             >
-              <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
+              <div className="w-max h-max items-center justify-center text-gray-300 text-9xl font-bold">
                 02
               </div>
-              <h3 className="mt-4 text-xl font-bold text-blue-900 text-center">
+              <h3 className="mt-4 text-2xl font-bold text-black text-center">
                 AI-Powered Resolution
               </h3>
-              <p className="text-gray-700 text-base mt-2 text-center leading-relaxed">
+              <p className="text-black text-md text-justify font-medium mt-2 leading-relaxed">
                 Leverages NLP and Machine Learning to classify, route, and
                 resolve tickets automatically — drastically reducing
                 intervention time and human error.
@@ -993,13 +1042,13 @@ export default function LandingPage() {
                border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
                hover:shadow-md transition-all duration-500"
             >
-              <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
+              <div className="w-max h-max items-center justify-center text-gray-300 text-9xl font-bold">
                 03
               </div>
-              <h3 className="mt-4 text-xl font-bold text-blue-900 text-center">
+              <h3 className="mt-4 text-2xl font-bold text-black text-center">
                 Zero Learning Curve
               </h3>
-              <p className="text-gray-700 text-base mt-2 text-center leading-relaxed">
+              <p className="text-black text-md text-justify font-medium mt-2 leading-relaxed">
                 Users interact using natural language through chatbot, email, or
                 existing portals — TickIT fits into existing workflows without
                 retraining.
@@ -1014,13 +1063,13 @@ export default function LandingPage() {
                border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
                hover:shadow-md transition-all duration-500"
             >
-              <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
+              <div className="w-max h-max items-center justify-center text-gray-300 text-9xl font-bold">
                 04
               </div>
-              <h3 className="mt-4 text-xl font-bold text-blue-900 text-center">
+              <h3 className="mt-4 text-2xl font-bold text-black text-center">
                 Faster Closure, Happier Users
               </h3>
-              <p className="text-gray-700 text-base mt-2 text-center leading-relaxed">
+              <p className="text-black text-md text-justify font-medium mt-2 leading-relaxed">
                 Automated routing and self-service reduce waiting time, SLA
                 breaches, repeated follow-ups, and ticket pile-ups.
               </p>
@@ -1034,13 +1083,13 @@ export default function LandingPage() {
                border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
                hover:shadow-md transition-all duration-500"
             >
-              <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
+              <div className="w-max h-max items-center justify-center text-gray-300 text-9xl font-bold">
                 05
               </div>
-              <h3 className="mt-4 text-xl font-bold text-blue-900 text-center">
+              <h3 className="mt-4 text-2xl font-bold text-black text-center">
                 Enterprise-Grade Security
               </h3>
-              <p className="text-gray-700 text-base mt-2 text-center leading-relaxed">
+              <p className="text-black text-md text-justify font-medium mt-2 leading-relaxed">
                 Built with compliance-first architecture, ensuring data
                 integrity, audit logging, and secure multi-level access control.
               </p>
@@ -1054,23 +1103,23 @@ export default function LandingPage() {
                border border-border rounded-3xl shadow-sm p-10 hover:-translate-y-3
                hover:shadow-md transition-all duration-500"
             >
-              <div className="w-16 h-16 flex items-center justify-center rounded-2xl bg-blue-900 text-white text-2xl font-bold">
+              <div className="w-max h-max items-center justify-center text-gray-300 text-9xl font-bold">
                 06
               </div>
-              <h3 className="mt-4 text-xl font-bold text-blue-900 text-center">
+              <h3 className="mt-4 text-2xl font-bold text-black text-center">
                 Insight-Driven Decisions
               </h3>
-              <p className="text-gray-700 text-base mt-2 text-center leading-relaxed">
+              <p className="text-black text-md text-justify font-medium mt-2 leading-relaxed">
                 Dashboards reveal patterns, recurring issues, and service gaps —
                 enabling leadership to act proactively, not reactively.
               </p>
             </motion.div>
           </div>
         </div>
-      </section>
+      </section >
 
       {/* ---------------- WORKFLOW / PROCESS FLOW ---------------- */}
-      <section
+      < section
         id="workflow"
         className="py-24 bg-muted/30 relative overflow-hidden select-none"
       >
@@ -1078,66 +1127,69 @@ export default function LandingPage() {
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-200 rounded-full blur-3xl opacity-20 -z-10"></div>
 
         <TicketFlow />
-      </section>
+      </section >
 
       {/* ---------------- TICKIT CAPABILITIES ---------------- */}
-      <section id="tickit-capabilities" className="py-24 bg-card select-none">
-        <div className="max-w-6xl mx-auto px-6 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+      < section id="tickit-capabilities" className="py-24 bg-card select-none" >
+        <div className=" mx-auto px-6 gap-20 items-center">
           {/* LEFT TEXT CONTENT */}
           <div>
-            <h2
-              className="text-4xl font-black tracking-tight 
-                     bg-gradient-to-r from-blue-900 via-blue-700 to-blue-900
+            <span
+              className="text-6xl font-black tracking-tight 
+                     bg-black
                      text-transparent bg-clip-text"
             >
-              Helpdesk Ticketing Reinvented.
-            </h2>
+              Helpdesk Ticketing <span className="bg-gradient-to-t bg-clip-text from-[#000000] via-[#706f6f] to-[#e5e3e3]">Reinvented.</span>
+            </span>
 
-            <p className="mt-6 text-gray-700 text-lg leading-relaxed font-normal">
-              TickIT isn&apos;t just another support tool — it&apos;s an
-              intelligent workflow engine that understands your organization. By
-              simplifying ticket creation, auto-assigning tasks to the right
-              teams, and offering instant visibility, TickIT turns operational
-              chaos into a structured, predictable, and efficient process.
-            </p>
+            <div className="flex flex-row items-center justify-center text-justify gap-10 mb-10">
+              <p className="mt-6 text-gray-700 text-lg text-justify leading-relaxed font-normal border-r-1 pr-10">
+                TickIT isn&apos;t just another support tool — it&apos;s an
+                <strong> intelligent workflow engine</strong> that understands your organization. By
+                simplifying <strong>ticket creation</strong>, <strong>auto-assigning tasks</strong> to the right
+                teams, and offering <strong>instant visibility</strong>, TickIT turns operational
+                chaos into a <strong>structured, predictable, and efficient process</strong>.
+              </p>
 
-            <p className="mt-4 text-gray-700 text-lg leading-relaxed font-normal">
-              From IT service requests to infrastructure issues and field
-              escalations, TickIT accelerates resolution times, boosts
-              accountability, and ensures no ticket is ever lost, ignored, or
-              misrouted — finally delivering support the way it should be.
-            </p>
+              <p className="mt-4 text-gray-700 text-lg text-justify leading-relaxed font-normal">
+                From <strong>IT service requests</strong> to <strong>infrastructure issues</strong> and <strong>field
+                  escalations</strong>, TickIT <strong>accelerates resolution times</strong>, boosts
+                <strong> accountability</strong>, and ensures <strong>no ticket is ever lost, ignored, or
+                  misrouted</strong> — finally delivering support the way it should be.
+              </p>
+            </div>
 
-            <button
+
+            {/* <button
               className="mt-8 px-8 py-4 bg-blue-700 text-white rounded-xl text-lg font-medium
                          hover:bg-blue-800 transition-all duration-300 shadow-md hover:shadow-xl"
               suppressHydrationWarning
             >
               Book a Demo
-            </button>
+            </button> */}
           </div>
 
           {/* RIGHT VISUAL / IMAGE SLOT */}
-          <div className="flex justify-center">
+          <div className="flex justify-center w-full">
             <div
-              className="relative w-full max-w-3xl rounded-3xl overflow-hidden shadow-xl border border-blue-100"
+              className="relative w-full max-w-7xl rounded-3xl overflow-hidden shadow-xl border border-blue-100"
               style={{ aspectRatio: "1024/468" }}
             >
               <Image
                 src={tickitDashboard}
                 alt="TickIT Dashboard"
                 fill
-                className="absolute inset-0 w-full h-full object-cover hover:-translate-y-1 transition-transform duration-300"
-                sizes="(min-width: 1024px) 1024px, 100vw"
+                className="w-full h-full object-cover"
+                sizes="(min-width: 1024px) 100vw, 100vw"
                 priority={false}
               />
             </div>
           </div>
         </div>
-      </section>
+      </section >
 
       {/* ---------------- FEATURES ---------------- */}
-      <section className="py-20 bg-muted/30" id="features">
+      < section className="py-20 bg-muted/30" id="features" >
         <div className="max-w-7xl mx-auto px-6">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -1145,70 +1197,75 @@ export default function LandingPage() {
             transition={{ duration: 0.6 }}
             className="text-center mb-16"
           >
-            <h2 className="text-4xl font-extrabold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-4">
-              Powerful Features
-            </h2>
+            <span className="flex flex-col gap-y-3 text-5xl font-extrabold mb-4">
+              Alright, enough talk - straight to the &nbsp;
+              <span className={`${bitcount.className} text-9xl uppercase text-black`}>
+                core features
+              </span>
+            </span>
             <p className="text-gray-600 text-lg max-w-2xl mx-auto font-light">
               Everything you need to streamline your support operations and
               deliver exceptional service.
             </p>
           </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {features.map((feature, index) => (
-              <motion.div
-                key={feature.title}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-                whileHover={{ y: -5 }}
-                className="bg-card rounded-2xl border border-border p-6 shadow-sm hover:shadow-md transition-all duration-300 group"
-              >
-                <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform duration-300">
-                  {/* icon placeholder */}
-                  <svg
-                    className="w-6 h-6"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M13 10V3L4 14h7v7l9-11h-7z"
-                    />
-                  </svg>
-                </div>
-                <h3 className="text-xl font-bold text-foreground mb-3">
-                  <TextAnimate
-                    as="span"
-                    by="word"
-                    animation="slideUp"
-                    delay={0.1 + index * 0.1}
-                    className="block"
-                  >
-                    {feature.title}
-                  </TextAnimate>
-                </h3>
-                <p className="text-muted-foreground leading-relaxed">
-                  <TextAnimate
-                    as="span"
-                    by="word"
-                    animation="fadeIn"
-                    delay={0.2 + index * 0.1}
-                    className="block"
-                  >
-                    {feature.description}
-                  </TextAnimate>
-                </p>
-              </motion.div>
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {features.map((feature, index) => {
+              // Icon mapping
+              const iconMap = {
+                inbox: Inbox,
+                tag: Tags,
+                route: GitBranch,
+                bot: Bot,
+                book: BookOpen,
+                bell: Bell,
+              };
+              const IconComponent = iconMap[feature.icon] || Zap;
+
+              return (
+                <motion.div
+                  key={feature.title}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.1, duration: 0.5 }}
+                  whileHover={{ y: -8, scale: 1.02 }}
+                  className="relative bg-card rounded-3xl border border-border p-8 shadow-sm hover:shadow-xl transition-all duration-300 group overflow-hidden"
+                >
+                  {/* Background gradient effect on hover */}
+                  <div className="absolute inset-0 bg-gradient-to-br from-blue-50/50 to-indigo-50/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-3xl" />
+
+                  {/* Number badge */}
+                  <div className="absolute top-6 right-6 w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center text-sm font-bold text-blue-700 group-hover:scale-110 transition-transform duration-300">
+                    {index + 1}
+                  </div>
+
+                  <div className="relative z-10">
+                    {/* Icon container */}
+                    <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center bg-clip-text text-2xl mb-6 group-hover:scale-110 group-hover:rotate-3 transition-all duration-300 shadow-lg">
+                      <IconComponent className="w-8 h-8" />
+                    </div>
+
+                    {/* Title */}
+                    <h3 className="text-2xl font-bold text-foreground mb-4 transition-colors duration-300">
+                      {feature.title}
+                    </h3>
+
+                    {/* Description */}
+                    <p className="text-muted-foreground leading-relaxed text-base">
+                      {feature.description}
+                    </p>
+
+                    {/* Decorative bottom accent */}
+                    <div className="mt-6 h-1 w-0 group-hover:w-full bg-linear-to-r from-[#000000] to-[#f3f3f3] rounded-full transition-all duration-500" />
+                  </div>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
-      </section>
+      </section >
       {/* ---------------- CITIZEN / EMPLOYEE IMPACT ---------------- */}
-      <section
+      < section
         id="impact"
         className="py-24 bg-card select-none relative overflow-hidden"
       >
@@ -1269,10 +1326,10 @@ export default function LandingPage() {
             </motion.div>
           </div>
         </div>
-      </section>
+      </section >
 
       {/* ---------------- CONTACT SECTION ---------------- */}
-      <section id="contact" className="py-20 bg-card select-none">
+      < section id="contact" className="py-20 bg-card select-none" >
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
           {/* LEFT SIDE CONTENT */}
           <div className="space-y-5">
@@ -1293,17 +1350,17 @@ export default function LandingPage() {
 
             <ul className="space-y-3 text-gray-700">
               <li className="flex items-start gap-3">
-                <span className="text-blue-700 text-xl">✔</span>
+                <CheckCircle2 className="text-blue-700 w-5 h-5 mt-1 shrink-0" />
                 Unified ticket creation from multiple sources
               </li>
 
               <li className="flex items-start gap-3">
-                <span className="text-blue-700 text-xl">✔</span>
+                <CheckCircle2 className="text-blue-700 w-5 h-5 mt-1 shrink-0" />
                 AI-classified issues with smart routing
               </li>
 
               <li className="flex items-start gap-3">
-                <span className="text-blue-700 text-xl">✔</span>
+                <CheckCircle2 className="text-blue-700 w-5 h-5 mt-1 shrink-0" />
                 Automated updates, alerts & reminders
               </li>
             </ul>
@@ -1352,10 +1409,10 @@ export default function LandingPage() {
             </p>
           </div>
         </div>
-      </section>
+      </section >
 
       {/* ---------------- SECURITY & COMPLIANCE ---------------- */}
-      <section
+      < section
         id="security"
         className="py-20 bg-muted/30 select-none"
       >
@@ -1465,10 +1522,10 @@ export default function LandingPage() {
             </motion.div>
           </div>
         </div>
-      </section>
+      </section >
 
       {/* ---------------- TESTIMONIALS ---------------- */}
-      <section className="py-20" id="testimonials">
+      < section className="py-20" id="testimonials" >
         <div className="max-w-7xl mx-auto px-6">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -1519,10 +1576,10 @@ export default function LandingPage() {
             ))}
           </div>
         </div>
-      </section>
+      </section >
 
       {/* ---------------- CTA ---------------- */}
-      <section className="py-20 bg-[#0B3B8C]">
+      < section className="py-20 bg-[#0B3B8C]" >
         <div className="max-w-4xl mx-auto px-6 text-center">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -1560,9 +1617,9 @@ export default function LandingPage() {
             </div>
           </motion.div>
         </div>
-      </section>
+      </section >
       {/* ---------------- FAQ / QUICK GUIDE ---------------- */}
-      <section
+      < section
         id="faq"
         className="py-24 bg-muted/30 select-none relative overflow-hidden"
       >
@@ -1650,14 +1707,14 @@ export default function LandingPage() {
                 <div className="text-3xl font-black">{stat.value}</div>
                 <div className="text-sm mt-2 font-medium">{stat.label}</div>
                 {/* Floating Icon */}
-                <div className="absolute -top-3 -right-3 w-12 h-12 bg-white/30 rounded-full flex items-center justify-center text-xl">
-                  ⚡
+                <div className="absolute -top-3 -right-3 w-12 h-12 bg-white/30 rounded-full flex items-center justify-center">
+                  <Zap className="w-6 h-6" />
                 </div>
               </motion.div>
             ))}
           </div>
         </div>
-      </section>
+      </section >
 
       <footer className="w-full">
         {/* ================= TOP GOV LOGOS ================ */}
@@ -1786,6 +1843,6 @@ export default function LandingPage() {
           (POWERGRID), Ministry of Power. All Rights Reserved
         </div>
       </footer>
-    </div>
+    </div >
   );
 }
