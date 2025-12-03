@@ -206,39 +206,41 @@ export default function RemoteSupportModal({ isOpen, onClose, ticket, user }) {
         {/* Content */}
         <div className="p-6 space-y-4">
           {/* Ticket Info */}
-          <div className="p-4 bg-muted rounded-lg">
-            <p className="text-sm text-muted-foreground mb-1">Ticket ID</p>
-            <p className="text-sm font-semibold text-foreground">
-              {ticket?.id || "N/A"}
-            </p>
-          </div>
-
-          {/* Existing Agent Info */}
-          {agent && success && (
-            <div className="p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
-              <div className="flex items-center gap-2 mb-2">
-                <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400" />
-                <p className="text-sm font-medium text-green-900 dark:text-green-100">
-                  Installation code already assigned
-                </p>
-              </div>
-              <div className="space-y-2 text-sm">
-                <p>
-                  <span className="font-medium">Agent:</span> {agent.agent_name}
-                </p>
-                <p>
-                  <span className="font-medium">Status:</span>{" "}
-                  <span className="capitalize">{agent.device_status}</span>
-                </p>
-                {agent.device_name && (
-                  <p>
-                    <span className="font-medium">Device:</span>{" "}
-                    {agent.device_name}
-                  </p>
-                )}
-              </div>
+          <div className="flex flex-row gap-4 justify-between">
+            <div className="w-1/2 p-4 bg-muted rounded-lg">
+              <p className="text-md text-muted-foreground mb-1">Ticket ID</p>
+              <p className="text-lg font-semibold text-foreground">
+                {ticket?.id || "N/A"}
+              </p>
             </div>
-          )}
+
+            {/* Existing Agent Info */}
+            {agent && success && (
+              <div className="w-1/2 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
+                <div className="flex items-center gap-2 mb-2">
+                  <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400" />
+                  <p className="text-sm font-medium text-green-900 dark:text-green-100">
+                    Installation code already assigned
+                  </p>
+                </div>
+                <div className="space-y-2 text-sm">
+                  <p>
+                    <span className="font-medium">Agent:</span> {agent.agent_name}
+                  </p>
+                  <p>
+                    <span className="font-medium">Status:</span>{" "}
+                    <span className="capitalize">{agent.device_status}</span>
+                  </p>
+                  {agent.device_name && (
+                    <p>
+                      <span className="font-medium">Device:</span>{" "}
+                      {agent.device_name}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Installation Code Input - Only show for support staff (not read-only) */}
           {!success && !isReadOnly && (
@@ -326,7 +328,7 @@ export default function RemoteSupportModal({ isOpen, onClose, ticket, user }) {
                   onClick={handleCopyCode}
                   variant="outline"
                   size="sm"
-                  className="shrink-0"
+                  className=" cursor-pointer shrink-0"
                 >
                   {copied ? (
                     <>
@@ -364,9 +366,9 @@ export default function RemoteSupportModal({ isOpen, onClose, ticket, user }) {
                       }
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs text-primary hover:underline flex items-center gap-1"
+                      className="text-md text-primary underline flex items-center gap-1"
                     >
-                      <Download className="w-3 h-3" />
+                      <Download className="w-4 h-4" />
                       Download DWAgent (Windows, Mac, Linux)
                     </a>
                   </div>
@@ -397,13 +399,13 @@ export default function RemoteSupportModal({ isOpen, onClose, ticket, user }) {
           <Button
             onClick={handleOpenDashboard}
             variant="outline"
-            className="flex items-center gap-2"
+            className="cursor-pointer flex items-center gap-2"
           >
             <ExternalLink className="w-4 h-4" />
             Open DWService Dashboard
           </Button>
           <div className="flex items-center gap-3">
-            <Button onClick={onClose} variant="outline" disabled={loading}>
+            <Button className = "cursor-pointer" onClick={onClose} variant="outline" disabled={loading}>
               {success ? "Close" : "Cancel"}
             </Button>
             {!success && (
