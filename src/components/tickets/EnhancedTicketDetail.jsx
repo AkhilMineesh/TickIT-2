@@ -854,22 +854,30 @@ export default function EnhancedTicketDetail({
   // Check if current user can resolve this ticket
   const canResolve = canUserResolveTicket(user, ticket);
   const canInitiateRemote = canInitiateRemoteSupport(ticket, user);
-  
+
   // Check if current user is the ticket requester (for employees to view installation code)
   const isRequester = useMemo(() => {
     if (!user || !ticket) return false;
     const userRole = user.role?.toLowerCase();
     if (userRole !== "employee") return false;
-    
+
     // Check various requester fields
-    const requesterId = ticket.requester_user_id || ticket._users_id_requester || ticket.users?.user_id;
+    const requesterId =
+      ticket.requester_user_id ||
+      ticket._users_id_requester ||
+      ticket.users?.user_id;
     const requesterEmail = ticket.users?.email || ticket.requester_email;
-    const requesterUsername = ticket.users?.username || ticket.requester_username;
-    
+    const requesterUsername =
+      ticket.users?.username || ticket.requester_username;
+
     return (
       (requesterId && String(requesterId) === String(user.user_id)) ||
-      (requesterEmail && String(requesterEmail).toLowerCase() === String(user.email).toLowerCase()) ||
-      (requesterUsername && String(requesterUsername).toLowerCase() === String(user.username).toLowerCase())
+      (requesterEmail &&
+        String(requesterEmail).toLowerCase() ===
+          String(user.email).toLowerCase()) ||
+      (requesterUsername &&
+        String(requesterUsername).toLowerCase() ===
+          String(user.username).toLowerCase())
     );
   }, [user, ticket]);
 
