@@ -114,111 +114,195 @@ export function TeamPerformanceChart({
         </p>
       </div>
 
-      {/* Leaderboard */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Award className="w-5 h-5 text-primary" />
-            <CardTitle>Team Leaderboard</CardTitle>
-          </div>
-          <CardDescription>Top performers by tickets closed</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ChartContainer config={chartConfig} className="h-[400px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={teamPerformance} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis
-                  type="number"
-                  stroke="var(--muted-foreground)"
-                  tick={{ fill: "var(--muted-foreground)" }}
-                />
-                <YAxis
-                  dataKey="name"
-                  type="category"
-                  stroke="var(--muted-foreground)"
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-                  width={120}
-                />
-                <Tooltip
-                  content={({ active, payload }) => {
-                    if (active && payload && payload.length) {
-                      const data = payload[0].payload;
-                      return (
-                        <div className="rounded-lg border bg-background p-2 shadow-sm">
-                          <div className="font-medium">{data.name}</div>
-                          <div className="text-sm text-muted-foreground">
-                            Tickets Closed: {data.ticketsClosed}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Leaderboard */}
+        <Card>
+          <CardHeader className="relative">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Award className="w-5 h-5 text-primary" />
+                  <CardTitle>Team Leaderboard</CardTitle>
+                </div>
+                <CardDescription>
+                  Top performers by tickets closed
+                </CardDescription>
+              </div>
+              <div className="flex flex-col items-end gap-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2 min-w-fit">
+                  <div className="h-3 w-3 shrink-0 rounded-sm bg-primary/20 border border-primary/40"></div>
+                  <span className="whitespace-nowrap">
+                    Number of Tickets Closed
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 min-w-fit">
+                  <div className="h-3 w-3 shrink-0 rounded-sm bg-primary/20 border border-primary/40"></div>
+                  <span className="whitespace-nowrap">Team Member</span>
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="overflow-hidden flex items-center justify-center">
+            <ChartContainer config={chartConfig} className="h-[450px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={teamPerformance}
+                  layout="vertical"
+                  margin={{ top: 20, right: 50, left: 70, bottom: 20 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis
+                    type="number"
+                    stroke="var(--muted-foreground)"
+                    tick={{ fill: "var(--muted-foreground)" }}
+                  />
+                  <YAxis
+                    dataKey="name"
+                    type="category"
+                    stroke="var(--muted-foreground)"
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                    width={70}
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        const data = payload[0].payload;
+                        return (
+                          <div className="rounded-lg border bg-background p-2 shadow-sm">
+                            <div className="font-medium">{data.name}</div>
+                            <div className="text-sm text-muted-foreground">
+                              Tickets Closed: {data.ticketsClosed}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              SLA Breaches: {data.slaBreaches}
+                            </div>
                           </div>
-                          <div className="text-sm text-muted-foreground">
-                            SLA Breaches: {data.slaBreaches}
-                          </div>
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-                <Bar
-                  dataKey="ticketsClosed"
-                  fill="var(--color-chart-1)"
-                  radius={[0, 8, 8, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartContainer>
-        </CardContent>
-      </Card>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Bar
+                    dataKey="ticketsClosed"
+                    fill="var(--color-chart-1)"
+                    radius={[0, 8, 8, 0]}
+                    barSize={40}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartContainer>
+          </CardContent>
+        </Card>
 
-      {/* SLA Breach Count */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-primary" />
-            <CardTitle>SLA Breach Count by Team Member</CardTitle>
-          </div>
-          <CardDescription>
-            Track SLA violations per team member
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {teamPerformance
-              .filter((member) => member.slaBreaches > 0)
-              .sort((a, b) => b.slaBreaches - a.slaBreaches)
-              .slice(0, 10)
-              .map((member, index) => (
+        {/* SLA Breach Count */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-primary" />
+              <CardTitle>SLA Breach Count</CardTitle>
+            </div>
+            <CardDescription>
+              Track SLA violations per team member
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3 h-[300px] overflow-y-auto">
+              {teamPerformance
+                .filter((member) => member.slaBreaches > 0)
+                .sort((a, b) => b.slaBreaches - a.slaBreaches)
+                .slice(0, 10)
+                .map((member, index) => (
+                  <div
+                    key={member.userId}
+                    className="flex items-center justify-between p-3 border rounded-lg"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
+                        {index + 1}
+                      </div>
+                      <div>
+                        <div className="font-medium">{member.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {member.ticketsClosed} tickets closed
+                        </div>
+                      </div>
+                    </div>
+                    <Badge variant="destructive">
+                      {member.slaBreaches} breach
+                      {member.slaBreaches !== 1 ? "es" : ""}
+                    </Badge>
+                  </div>
+                ))}
+              {teamPerformance.filter((member) => member.slaBreaches > 0)
+                .length === 0 && (
+                <div className="text-center py-8 text-muted-foreground">
+                  <CheckCircle2 className="w-12 h-12 mx-auto mb-2 text-green-500" />
+                  <p>No SLA breaches recorded!</p>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Top Performers Summary */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Top Performers Summary</CardTitle>
+            <CardDescription>
+              Overview of team performance metrics
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4 h-[300px] flex flex-col justify-center">
+              <div className="p-4 bg-primary/10 rounded-lg">
+                <div className="text-sm text-muted-foreground mb-1">
+                  Total Team Members
+                </div>
+                <div className="text-3xl font-bold">
+                  {teamPerformance.length}
+                </div>
+              </div>
+              <div className="p-4 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-900">
+                <div className="text-sm text-muted-foreground mb-1">
+                  Total Tickets Closed
+                </div>
+                <div className="text-3xl font-bold text-green-600 dark:text-green-400">
+                  {teamPerformance.reduce((sum, m) => sum + m.ticketsClosed, 0)}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Performance Stats */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Performance Statistics</CardTitle>
+            <CardDescription>Key performance indicators</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3 h-[300px] overflow-y-auto">
+              {teamPerformance.slice(0, 5).map((member, index) => (
                 <div
                   key={member.userId}
                   className="flex items-center justify-between p-3 border rounded-lg"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
-                      {index + 1}
-                    </div>
+                    <Users className="w-5 h-5 text-primary" />
                     <div>
                       <div className="font-medium">{member.name}</div>
                       <div className="text-xs text-muted-foreground">
-                        {member.ticketsClosed} tickets closed
+                        {member.ticketsClosed} closed
                       </div>
                     </div>
                   </div>
-                  <Badge variant="destructive">
-                    {member.slaBreaches} breach
-                    {member.slaBreaches !== 1 ? "es" : ""}
-                  </Badge>
+                  <Badge variant="outline">#{index + 1}</Badge>
                 </div>
               ))}
-            {teamPerformance.filter((member) => member.slaBreaches > 0)
-              .length === 0 && (
-              <div className="text-center py-8 text-muted-foreground">
-                <CheckCircle2 className="w-12 h-12 mx-auto mb-2 text-green-500" />
-                <p>No SLA breaches recorded!</p>
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

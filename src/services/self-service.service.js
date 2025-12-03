@@ -46,7 +46,7 @@ export async function handleGeneralQuery(userMessage) {
 
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-4", // Upgraded to GPT-4 for better formatting and comprehension
+      model: "gpt-4o-mini", // Using cost-effective model (switched from gpt-4 to avoid quota issues)
       temperature: 0.3,
       messages: [{ role: "user", content: prompt }],
       max_tokens: 800, // Increased for more comprehensive responses

@@ -7,6 +7,8 @@ import { Menu, X } from "lucide-react";
 import ChatHistorySidebar from "./ChatHistorySidebar";
 import ChatFAQs from "./ChatFAQs";
 import { getUser } from "@/lib/auth";
+import VerificationModal from "@/components/verification/VerificationModal";
+import { useVerification } from "@/components/verification/useVerification";
 import {
   getUserChatSessions,
   createChatSession,
@@ -631,6 +633,59 @@ export default function ChatInterface() {
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [savingMessage, setSavingMessage] = useState(false);
   const [user, setUser] = useState(null);
+  const [showVerificationModal, setShowVerificationModal] = useState(false);
+  const [verificationData, setVerificationData] = useState(null);
+
+  // Persist verification state to localStorage
+  useEffect(() => {
+    // Load verification state on mount
+    const savedVerification = localStorage.getItem("pending_verification");
+    if (savedVerification) {
+      try {
+        const data = JSON.parse(savedVerification);
+        // Check if verification is still valid (not expired - 10 minutes)
+        const savedTime = new Date(data.timestamp);
+        const now = new Date();
+        const minutesElapsed = (now - savedTime) / (1000 * 60);
+
+        if (minutesElapsed < 10) {
+          setVerificationData(data);
+          setShowVerificationModal(true);
+          console.log("🔄 Restored pending verification from localStorage");
+        } else {
+          // Expired - remove it
+          localStorage.removeItem("pending_verification");
+          console.log("⏰ Pending verification expired");
+        }
+      } catch (err) {
+        console.error("Error loading verification state:", err);
+        localStorage.removeItem("pending_verification");
+      }
+    }
+  }, []);
+
+  // Save verification state when it changes
+  useEffect(() => {
+    if (verificationData) {
+      localStorage.setItem(
+        "pending_verification",
+        JSON.stringify({
+          ...verificationData,
+          timestamp: new Date().toISOString(),
+        })
+      );
+    } else {
+      localStorage.removeItem("pending_verification");
+    }
+  }, [verificationData]);
+
+  const {
+    initiateVerification,
+    verifyCode,
+    resendCode,
+    isVerifying,
+    error: verificationError,
+  } = useVerification();
 
   const textareaRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -679,7 +734,7 @@ export default function ChatInterface() {
       if (!currentChatId && sessions.length > 0) {
         setCurrentChatId(sessions[0].id);
       }
-      
+
       return sessions;
     } catch (error) {
       console.error("Error loading chat sessions:", error);
@@ -722,7 +777,7 @@ export default function ChatInterface() {
       try {
         // Update ref immediately to prevent title updates for wrong session
         messagesSessionIdRef.current = currentChatId;
-        
+
         const { data, error } = await getChatMessages(currentChatId);
         if (error) {
           console.error("Error loading chat messages:", error);
@@ -766,10 +821,10 @@ export default function ChatInterface() {
   // Update session title when first user message is sent (only for current session and only once)
   useEffect(() => {
     if (!currentChatId || savingMessage) return;
-    
+
     // Only update title if messages belong to current session
     if (messagesSessionIdRef.current !== currentChatId) return;
-    
+
     // Don't update title if it's already been set for this session
     if (sessionTitleSetRef.current.has(currentChatId)) return;
 
@@ -777,14 +832,17 @@ export default function ChatInterface() {
       // Triple-check that we're still on the same session
       if (messagesSessionIdRef.current !== currentChatId) return;
       if (sessionTitleSetRef.current.has(currentChatId)) return;
-      
+
       if (messages.length > 0) {
         const firstUserMessage = messages.find((m) => m.role === "user");
         if (firstUserMessage) {
           const title = generateChatTitle(firstUserMessage);
           try {
             // Final check before updating
-            if (messagesSessionIdRef.current === currentChatId && !sessionTitleSetRef.current.has(currentChatId)) {
+            if (
+              messagesSessionIdRef.current === currentChatId &&
+              !sessionTitleSetRef.current.has(currentChatId)
+            ) {
               await updateChatSessionTitle(currentChatId, title);
               // Mark this session as having its title set
               sessionTitleSetRef.current.add(currentChatId);
@@ -803,7 +861,6 @@ export default function ChatInterface() {
     return () => clearTimeout(timeoutId);
   }, [messages, currentChatId, loadChatSessions, savingMessage]);
 
-
   const toggleTheme = () => {
     setIsDark(!isDark);
   };
@@ -816,13 +873,13 @@ export default function ChatInterface() {
       setIsLoading(false);
       setAssistantTyping(false);
       setShowClearConfirm(false);
-      
+
       // Reset messages session ref to prevent title updates for old session
       messagesSessionIdRef.current = null;
 
       // Create a new chat session in Supabase
       const { data: newSession, error } = await createChatSession("New Chat");
-      
+
       if (error || !newSession) {
         console.error("Error creating new chat session:", error);
         return;
@@ -831,7 +888,7 @@ export default function ChatInterface() {
       // Set the new chat ID and update ref immediately
       setCurrentChatId(newSession.id);
       messagesSessionIdRef.current = newSession.id;
-      
+
       // Don't mark title as set for new session - let it be set when first message is sent
       sessionTitleSetRef.current.delete(newSession.id);
 
@@ -896,10 +953,10 @@ export default function ChatInterface() {
           console.error("Error clearing all chat sessions:", error);
           return;
         }
-        
+
         // Clear title tracking for all sessions
         sessionTitleSetRef.current.clear();
-        
+
         await loadChatSessions();
         await handleNewChat();
         setShowClearConfirm(false);
@@ -934,10 +991,10 @@ export default function ChatInterface() {
         setMessages([]);
         setInput("");
         setShowClearConfirm(false);
-        
+
         // Remove title flag so it can be set again when user sends a new message
         sessionTitleSetRef.current.delete(currentChatId);
-        
+
         // Reload sessions to update title in sidebar
         await loadChatSessions();
       } catch (error) {
@@ -986,7 +1043,7 @@ export default function ChatInterface() {
     // Use provided message or input state
     const message = messageToSend !== null ? messageToSend : input.trim();
     if (!message || isLoading) return;
-    
+
     const trimmed = message.trim();
     if (!trimmed) return;
 
@@ -994,7 +1051,7 @@ export default function ChatInterface() {
     if (messageToSend === null) {
       setInput("");
     }
-    
+
     // Optimize the user prompt
     const { optimizedPrompt, intent, context } = optimizeUserPrompt(trimmed);
 
@@ -1003,7 +1060,8 @@ export default function ChatInterface() {
     if (!sessionId) {
       try {
         // Create a new session if none exists
-        const { data: newSession, error: sessionError } = await createChatSession("New Chat");
+        const { data: newSession, error: sessionError } =
+          await createChatSession("New Chat");
         if (sessionError || !newSession) {
           console.error("Error creating session:", sessionError);
           return;
@@ -1043,7 +1101,7 @@ export default function ChatInterface() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: trimmed, // Send raw user message - the pipeline will handle optimization
-          user_email: 8,
+          user_email: user?.email || null,
           intent: intent,
           context: context,
         }),
@@ -1135,6 +1193,35 @@ ${
 - 📞 Phone: x5555
 
 We'll keep you updated on the progress of your ticket.`;
+        }
+        // Check if this is a password reset request (requires verification)
+        else if (
+          data.pipeline?.action === "password_reset" &&
+          data.pipeline?.requiresVerification
+        ) {
+          console.log(
+            "🔐 Password reset detected - showing verification modal"
+          );
+          formatted =
+            data.pipeline?.message ||
+            "I've sent a verification code to your email. Please enter it to reset your password.";
+
+          // IMPORTANT: Only store verification data - DO NOT execute password reset yet
+          // Password reset will ONLY happen when user enters code in modal
+          setVerificationData({
+            user_id: data.pipeline?.user_id,
+            email: data.pipeline?.contact,
+            method: data.pipeline?.verificationMethod || "email",
+            action: "password_reset",
+          });
+
+          // Show modal - user must enter code before password reset executes
+          setShowVerificationModal(true);
+
+          // CRITICAL: Do NOT execute password reset here - wait for user to enter code
+          console.log(
+            "⏳ Waiting for user to enter verification code before executing password reset"
+          );
         }
         // Check if this is a general query response (from self-service)
         else if (
@@ -1228,8 +1315,8 @@ I'm currently unable to reach our support systems. This is usually temporary.
 
       const errorMessage = {
         id: `temp_${Date.now()}`,
-          role: "assistant",
-          content: errMsg,
+        role: "assistant",
+        content: errMsg,
       };
       setMessages((m) => [...m, errorMessage]);
 
@@ -1297,7 +1384,8 @@ I'm currently unable to reach our support systems. This is usually temporary.
 
       // Ensure we have a chat session
       if (!currentChatId) {
-        const { data: newSession, error: sessionError } = await createChatSession("New Chat");
+        const { data: newSession, error: sessionError } =
+          await createChatSession("New Chat");
         if (sessionError || !newSession) {
           console.error("Error creating session:", sessionError);
           return;
@@ -1392,7 +1480,7 @@ If you need urgent assistance, please contact support directly.`;
           content: formatted,
         };
         setMessages((m) => [...m, assistantMessage]);
-        
+
         // Save message to Supabase
         if (currentChatId) {
           try {
@@ -1401,7 +1489,7 @@ If you need urgent assistance, please contact support directly.`;
             console.error("Error saving rate limit message:", error);
           }
         }
-        
+
         setIsLoading(false);
         setAssistantTyping(false);
         return;
@@ -1523,7 +1611,9 @@ Error: ${err.message || "Unknown error"}`;
       // Save error message to Supabase
       if (currentChatId) {
         try {
-          await addChatMessage(currentChatId, "assistant", errorMsg, { error: true });
+          await addChatMessage(currentChatId, "assistant", errorMsg, {
+            error: true,
+          });
         } catch (error) {
           console.error("Error saving error message:", error);
         }
@@ -1572,263 +1662,374 @@ Error: ${err.message || "Unknown error"}`;
         formatDate={formatDate}
       />
 
-        {/* Chat Area with Fixed Input */}
-      <div className="flex-1 flex flex-col overflow-y-scroll h-screen min-w-0 " >
-          {/* Messages Container */}
-          <main
-            className="flex-1 overflow-y-auto px-4 md:px-6 py-6"
-            style={{ minHeight: 0, height: 0 }}
-            aria-live="polite"
-          >
-            <div className="w-full space-y-6">
-              {/* Empty State with FAQs */}
-              {messages.length === 0 && (
-                <>
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.7 }}
-                    className="text-center mt-8 md:mt-16 mb-8"
-                  >
-                    <h1 className="text-4xl md:text-5xl font-black mb-4 text-foreground">
-                      Chat
-                    </h1>
-                    <p className="text-lg max-w-xl mx-auto mb-8 leading-relaxed text-muted-foreground">
-                      Start a conversation.
-                    </p>
-                  </motion.div>
-                  
-                  {/* FAQ Suggestions - Only show when chat is empty */}
-                  <div className="w-full">
-                    <ChatFAQs
-                      userId={user?.user_id}
-                      userGlpiId={user?.glpi_id}
-                      showOnlyWhenEmpty={true}
-                      onFAQClick={(question, sendImmediately = false) => {
-                        if (sendImmediately) {
-                          // Send the question as a user message immediately
-                          handleSend(question);
-                        } else {
-                          // Just insert into input
-                          setInput(question);
-                          textareaRef.current?.focus();
-                        }
-                      }}
-                    />
-                  </div>
-                </>
-              )}
+      {/* Chat Area with Fixed Input */}
+      <div className="flex-1 flex flex-col overflow-y-scroll h-screen min-w-0 ">
+        {/* Messages Container */}
+        <main
+          className="flex-1 overflow-y-auto px-4 md:px-6 py-6"
+          style={{ minHeight: 0, height: 0 }}
+          aria-live="polite"
+        >
+          <div className="w-full space-y-6">
+            {/* Empty State with FAQs */}
+            {messages.length === 0 && (
+              <>
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.7 }}
+                  className="text-center mt-8 md:mt-16 mb-8"
+                >
+                  <h1 className="text-4xl md:text-5xl font-black mb-4 text-foreground">
+                    Chat
+                  </h1>
+                  <p className="text-lg max-w-xl mx-auto mb-8 leading-relaxed text-muted-foreground">
+                    Start a conversation.
+                  </p>
+                </motion.div>
 
-              {/* Messages */}
-              <div className="space-y-4 pb-4">
-                <AnimatePresence initial={false}>
-                  {messages.map((msg) => {
-                    const isUser = msg.role === "user";
-                    return (
+                {/* FAQ Suggestions - Only show when chat is empty */}
+                <div className="w-full">
+                  <ChatFAQs
+                    userId={user?.user_id}
+                    userGlpiId={user?.glpi_id}
+                    showOnlyWhenEmpty={true}
+                    onFAQClick={(question, sendImmediately = false) => {
+                      if (sendImmediately) {
+                        // Send the question as a user message immediately
+                        handleSend(question);
+                      } else {
+                        // Just insert into input
+                        setInput(question);
+                        textareaRef.current?.focus();
+                      }
+                    }}
+                  />
+                </div>
+              </>
+            )}
+
+            {/* Messages */}
+            <div className="space-y-4 pb-4">
+              <AnimatePresence initial={false}>
+                {messages.map((msg) => {
+                  const isUser = msg.role === "user";
+                  return (
+                    <motion.div
+                      key={msg.id}
+                      initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                      transition={{
+                        duration: 0.4,
+                        ease: [0.25, 0.46, 0.45, 0.94],
+                      }}
+                      className={`flex items-start gap-3 w-full ${
+                        isUser ? "justify-end" : "justify-start"
+                      }`}
+                    >
+                      {/* Assistant Avatar - Left Side */}
+                      {!isUser && (
+                        <div className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/10 text-primary"></div>
+                      )}
+
+                      {/* Message Bubble */}
                       <motion.div
-                        key={msg.id}
-                        initial={{ opacity: 0, y: 20, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -10, scale: 0.95 }}
-                        transition={{
-                          duration: 0.4,
-                          ease: [0.25, 0.46, 0.45, 0.94],
-                        }}
-                        className={`flex items-start gap-3 w-full ${
-                          isUser ? "justify-end" : "justify-start"
+                        whileHover={{ scale: 1.01 }}
+                        className={`relative break-words px-6 py-4 rounded-3xl shadow-lg max-w-[85%] md:max-w-[70%] ${
+                          isUser
+                            ? "bg-primary text-primary-foreground rounded-br-xl"
+                            : "bg-card border border-border text-foreground rounded-bl-xl shadow-sm"
                         }`}
                       >
-                        {/* Assistant Avatar - Left Side */}
-                        {!isUser && (
-                          <div className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/10 text-primary"></div>
-                        )}
+                        <div className="prose prose-sm max-w-none">
+                          <MarkdownRenderer isUser={isUser}>
+                            {msg.content}
+                          </MarkdownRenderer>
+                        </div>
 
-                        {/* Message Bubble */}
-                        <motion.div
-                          whileHover={{ scale: 1.01 }}
-                          className={`relative break-words px-6 py-4 rounded-3xl shadow-lg max-w-[85%] md:max-w-[70%] ${
+                        {/* KB Article Action Buttons */}
+                        {!isUser &&
+                          msg.kb_articles &&
+                          msg.kb_articles.length > 0 && (
+                            <div className="mt-4 space-y-2 pt-4 border-t border-border/50">
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  onClick={() =>
+                                    handleKBHelpful(
+                                      msg.kb_articles,
+                                      msg.kb_query
+                                    )
+                                  }
+                                  className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg text-sm font-medium transition-colors"
+                                >
+                                  ✅ Yes, this helped
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    handleKBNotHelpful(msg.kb_query)
+                                  }
+                                  className="px-4 py-2 bg-destructive hover:bg-destructive/90 text-destructive-foreground rounded-lg text-sm font-medium transition-colors"
+                                >
+                                  ❌ No, I still need help
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                        <div
+                          className={`text-xs mt-3 flex items-center gap-2 ${
                             isUser
-                              ? "bg-primary text-primary-foreground rounded-br-xl"
-                              : "bg-card border border-border text-foreground rounded-bl-xl shadow-sm"
+                              ? "text-primary-foreground/70"
+                              : "text-muted-foreground"
                           }`}
                         >
-                          <div className="prose prose-sm max-w-none">
-                            <MarkdownRenderer isUser={isUser}>
-                              {msg.content}
-                            </MarkdownRenderer>
-                          </div>
+                          <span>{isUser ? "You" : "AI Assistant"}</span>
+                          <span>•</span>
+                          <span>
+                            {new Date().toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
 
-                          {/* KB Article Action Buttons */}
-                          {!isUser &&
-                            msg.kb_articles &&
-                            msg.kb_articles.length > 0 && (
-                              <div className="mt-4 space-y-2 pt-4 border-t border-border/50">
-                                <div className="flex flex-wrap gap-2">
-                                  <button
-                                    onClick={() =>
-                                      handleKBHelpful(
-                                        msg.kb_articles,
-                                        msg.kb_query
-                                      )
-                                    }
-                                    className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg text-sm font-medium transition-colors"
-                                  >
-                                    ✅ Yes, this helped
-                                  </button>
-                                  <button
-                                    onClick={() =>
-                                      handleKBNotHelpful(msg.kb_query)
-                                    }
-                                    className="px-4 py-2 bg-destructive hover:bg-destructive/90 text-destructive-foreground rounded-lg text-sm font-medium transition-colors"
-                                  >
-                                    ❌ No, I still need help
-                                  </button>
-                                </div>
-                              </div>
-                            )}
-
-                          <div
-                            className={`text-xs mt-3 flex items-center gap-2 ${
-                              isUser
-                                ? "text-primary-foreground/70"
-                                : "text-muted-foreground"
-                            }`}
-                          >
-                            <span>{isUser ? "You" : "AI Assistant"}</span>
-                            <span>•</span>
-                            <span>
-                              {new Date().toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </span>
-                          </div>
-
-                          {/* Tail for message bubble */}
-                          <div
-                            className={`absolute bottom-0 ${
-                              isUser ? "-right-1" : "-left-1"
-                            } w-4 h-4 ${
-                              isUser
-                                ? "bg-primary"
-                                : "bg-card border-l border-b border-border"
-                            } rounded-br-lg transform rotate-45`}
-                          />
-                        </motion.div>
-
-                        {/* User Avatar - Right Side */}
-                        {isUser && (
-                          <div className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/20 text-primary"></div>
-                        )}
-                      </motion.div>
-                    );
-                  })}
-                </AnimatePresence>
-
-                {/* Typing Indicator */}
-                {assistantTyping && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3 }}
-                    className="flex items-start gap-3 justify-start"
-                  >
-                    <div className="hidden sm:flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/10 text-primary"></div>
-
-                    <motion.div
-                      initial={{ scale: 0.9 }}
-                      animate={{ scale: 1 }}
-                      className="bg-card border border-border px-6 py-4 rounded-3xl rounded-bl-xl shadow-sm"
-                    >
-                      <div className="flex items-center gap-2 text-foreground">
-                        <span className="w-2 h-2 rounded-full bg-muted-foreground" />
-                        <span className="w-2 h-2 rounded-full bg-muted-foreground" />
-                        <span className="w-2 h-2 rounded-full bg-muted-foreground" />
-                        <span className="text-sm font-medium ml-2 text-muted-foreground">
-                          Typing...
-                        </span>
-                      </div>
-                    </motion.div>
-                  </motion.div>
-                )}
-              </div>
-
-              <div ref={messagesEndRef} />
-            </div>
-          </main>
-
-
-          {/* Fixed Input Bar */}
-          <div className="flex-shrink-0 backdrop-blur-xl border-t border-border z-40 shadow-lg bg-background/95">
-            <div className="max-w-4xl mx-auto px-4 md:px-6 py-4">
-              <motion.div
-                layout
-                className="flex items-end gap-3 backdrop-blur-sm border border-border rounded-2xl p-3 shadow-lg bg-card/80"
-              >
-                <textarea
-                  ref={textareaRef}
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Type a message and press Enter to send"
-                  rows={1}
-                  className="flex-1 min-h-[50px] max-h-[150px] resize-none px-4 py-3 bg-transparent border-0 focus:outline-none focus:ring-0 text-base leading-relaxed text-foreground placeholder:text-muted-foreground bg-red-400"
-                />
-
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <motion.button
-                    onClick={() => setInput("")}
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    className="hidden sm:inline-flex px-4 py-2 text-sm font-medium rounded-xl transition-colors text-muted-foreground hover:text-foreground hover:bg-muted"
-                  >
-                    Clear
-                  </motion.button>
-
-                  <motion.button
-                    onClick={handleSend}
-                    whileHover={{
-                      scale: 1.05,
-                      boxShadow: "0 10px 25px -5px rgba(59, 130, 246, 0.4)",
-                    }}
-                    whileTap={{ scale: 0.95 }}
-                    disabled={!input.trim() || isLoading}
-                    className="bg-primary text-primary-foreground p-3 rounded-xl shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 relative overflow-hidden"
-                    aria-label="Send message"
-                  >
-                    <div className="relative z-10">
-                      {isLoading ? (
-                        <motion.div
-                          animate={{ rotate: 360 }}
-                          transition={{
-                            duration: 1,
-                            repeat: Infinity,
-                            ease: "linear",
-                          }}
-                          className="w-5 h-5 border-2 border-white border-t-transparent rounded-full"
+                        {/* Tail for message bubble */}
+                        <div
+                          className={`absolute bottom-0 ${
+                            isUser ? "-right-1" : "-left-1"
+                          } w-4 h-4 ${
+                            isUser
+                              ? "bg-primary"
+                              : "bg-card border-l border-b border-border"
+                          } rounded-br-lg transform rotate-45`}
                         />
-                      ) : (
-                        <motion.span
-                          initial={{ scale: 0.8 }}
-                          animate={{ scale: 1 }}
-                          className="text-lg font-semibold"
-                        >
-                          ↗
-                        </motion.span>
-                      )}
-                    </div>
+                      </motion.div>
 
-                    <motion.div
-                      initial={{ x: -20, opacity: 0 }}
-                      whileHover={{ x: 0, opacity: 1 }}
-                      className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent transform -skew-x-12"
-                    />
-                  </motion.button>
-                </div>
-              </motion.div>
+                      {/* User Avatar - Right Side */}
+                      {isUser && (
+                        <div className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/20 text-primary"></div>
+                      )}
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+
+              {/* Typing Indicator */}
+              {assistantTyping && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="flex items-start gap-3 justify-start"
+                >
+                  <div className="hidden sm:flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/10 text-primary"></div>
+
+                  <motion.div
+                    initial={{ scale: 0.9 }}
+                    animate={{ scale: 1 }}
+                    className="bg-card border border-border px-6 py-4 rounded-3xl rounded-bl-xl shadow-sm"
+                  >
+                    <div className="flex items-center gap-2 text-foreground">
+                      <span className="w-2 h-2 rounded-full bg-muted-foreground" />
+                      <span className="w-2 h-2 rounded-full bg-muted-foreground" />
+                      <span className="w-2 h-2 rounded-full bg-muted-foreground" />
+                      <span className="text-sm font-medium ml-2 text-muted-foreground">
+                        Typing...
+                      </span>
+                    </div>
+                  </motion.div>
+                </motion.div>
+              )}
+            </div>
+
+            <div ref={messagesEndRef} />
+          </div>
+        </main>
+
+        {/* Fixed Input Bar */}
+        <div className="flex-shrink-0 backdrop-blur-xl border-t border-border z-40 shadow-lg bg-background/95">
+          <div className="max-w-4xl mx-auto px-4 md:px-6 py-4">
+            <motion.div
+              layout
+              className="flex items-end gap-3 backdrop-blur-sm border border-border rounded-2xl p-3 shadow-lg bg-card/80"
+            >
+              <textarea
+                ref={textareaRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Type a message and press Enter to send"
+                rows={1}
+                className="flex-1 min-h-[50px] max-h-[150px] resize-none px-4 py-3 bg-transparent border-0 focus:outline-none focus:ring-0 text-base leading-relaxed text-foreground placeholder:text-muted-foreground bg-red-400"
+              />
+
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <motion.button
+                  onClick={() => setInput("")}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="hidden sm:inline-flex px-4 py-2 text-sm font-medium rounded-xl transition-colors text-muted-foreground hover:text-foreground hover:bg-muted"
+                >
+                  Clear
+                </motion.button>
+
+                <motion.button
+                  onClick={handleSend}
+                  whileHover={{
+                    scale: 1.05,
+                    boxShadow: "0 10px 25px -5px rgba(59, 130, 246, 0.4)",
+                  }}
+                  whileTap={{ scale: 0.95 }}
+                  disabled={!input.trim() || isLoading}
+                  className="bg-primary text-primary-foreground p-3 rounded-xl shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 relative overflow-hidden"
+                  aria-label="Send message"
+                >
+                  <div className="relative z-10">
+                    {isLoading ? (
+                      <motion.div
+                        animate={{ rotate: 360 }}
+                        transition={{
+                          duration: 1,
+                          repeat: Infinity,
+                          ease: "linear",
+                        }}
+                        className="w-5 h-5 border-2 border-white border-t-transparent rounded-full"
+                      />
+                    ) : (
+                      <motion.span
+                        initial={{ scale: 0.8 }}
+                        animate={{ scale: 1 }}
+                        className="text-lg font-semibold"
+                      >
+                        ↗
+                      </motion.span>
+                    )}
+                  </div>
+
+                  <motion.div
+                    initial={{ x: -20, opacity: 0 }}
+                    whileHover={{ x: 0, opacity: 1 }}
+                    className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent transform -skew-x-12"
+                  />
+                </motion.button>
+              </div>
+            </motion.div>
           </div>
         </div>
       </div>
+
+      {/* Password Reset Verification Modal */}
+      {showVerificationModal && verificationData && (
+        <VerificationModal
+          isOpen={showVerificationModal}
+          onClose={() => {
+            // Only allow closing if verification is successful
+            // For password reset, modal should stay open until code is verified
+            if (verificationData.action === "password_reset") {
+              console.log(
+                "⚠️ Cannot close password reset modal - verification required"
+              );
+              return; // Don't close
+            }
+            setShowVerificationModal(false);
+            setVerificationData(null);
+            localStorage.removeItem("pending_verification");
+          }}
+          allowClose={verificationData.action !== "password_reset"} // Disable close for password reset
+          onVerify={async (code) => {
+            try {
+              console.log(
+                "🔐 User entered verification code - executing password reset..."
+              );
+
+              // ONLY execute password reset AFTER user enters code
+              const response = await fetch(
+                "/api/verification/execute-password-reset",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    user_id: verificationData.user_id,
+                    code: code,
+                    email: verificationData.email,
+                  }),
+                }
+              );
+
+              const result = await response.json();
+              console.log("🔐 Password reset API response:", result);
+
+              if (result.success && result.passwordReset) {
+                console.log(
+                  "✅ Password reset successful - closing modal and adding success message"
+                );
+
+                // Close modal FIRST (only after successful verification)
+                setShowVerificationModal(false);
+                setVerificationData(null);
+                // Clear from localStorage
+                localStorage.removeItem("pending_verification");
+
+                // THEN add success message to chat
+                const successMessage = {
+                  id: `temp_${Date.now()}`,
+                  role: "assistant",
+                  content: `## ✅ Password Reset Successful!\n\n${
+                    result.message ||
+                    "Your password has been reset successfully! Check your email for the new password."
+                  }`,
+                };
+                setMessages((m) => [...m, successMessage]);
+
+                // Save to chat history
+                if (currentChatId) {
+                  try {
+                    await addChatMessage(
+                      currentChatId,
+                      "assistant",
+                      successMessage.content,
+                      {}
+                    );
+                  } catch (err) {
+                    console.error("Error saving success message:", err);
+                  }
+                }
+
+                return { success: true, message: result.message };
+              } else {
+                return {
+                  success: false,
+                  error: result.error || "Password reset failed",
+                };
+              }
+            } catch (err) {
+              console.error("Error verifying code:", err);
+              return { success: false, error: err.message };
+            }
+          }}
+          method={verificationData.method}
+          email={verificationData.email}
+          expiresIn={600} // 10 minutes
+          onResend={async () => {
+            try {
+              await resendCode(
+                {
+                  user_id: verificationData.user_id,
+                  email: verificationData.email,
+                  full_name: user?.full_name || "",
+                },
+                verificationData.action,
+                verificationData.method
+              );
+            } catch (err) {
+              console.error("Error resending code:", err);
+            }
+          }}
+          isLoading={isVerifying}
+          error={verificationError}
+        />
+      )}
     </div>
   );
 }

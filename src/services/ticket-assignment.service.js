@@ -126,16 +126,40 @@ class TicketAssignmentService {
     }
 
     try {
-      // Get current ticket info
-      const { data: ticket, error: ticketError } = await supabase
-        .from(TICKET_TABLE)
-        .select("id, _users_id_assign, _groups_assign_id, status_id")
-        .eq("id", ticketId)
-        .single();
+      // Get current ticket info with retry mechanism
+      // Sometimes the ticket might not be immediately available after creation
+      let ticket = null;
+      let ticketError = null;
+      const maxRetries = 5;
+      const retryDelay = 1000; // 1 second delay between retries
+
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        const { data, error } = await supabase
+          .from(TICKET_TABLE)
+          .select("id, _users_id_assign, _groups_assign_id, status_id")
+          .eq("id", ticketId)
+          .maybeSingle();
+
+        ticket = data;
+        ticketError = error;
+
+        if (ticket && !ticketError) {
+          break; // Ticket found, exit retry loop
+        }
+
+        if (attempt < maxRetries) {
+          console.log(
+            `⏳ Ticket ${ticketId} not found yet, retrying (attempt ${attempt}/${maxRetries})...`
+          );
+          await new Promise((resolve) => setTimeout(resolve, retryDelay));
+        }
+      }
 
       if (ticketError || !ticket) {
         throw new Error(
-          `Ticket ${ticketId} not found: ${ticketError?.message}`
+          `Ticket ${ticketId} not found: ${
+            ticketError?.message || "Ticket not available in database"
+          }`
         );
       }
 
@@ -244,15 +268,40 @@ class TicketAssignmentService {
     }
 
     try {
-      // Get ticket's team
-      const { data: ticket, error: ticketError } = await supabase
-        .from(TICKET_TABLE)
-        .select("_groups_assign_id")
-        .eq("id", ticketId)
-        .single();
+      // Get ticket's team with retry mechanism
+      let ticket = null;
+      let ticketError = null;
+      const maxRetries = 5;
+      const retryDelay = 1000; // 1 second delay between retries
+
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        const { data, error } = await supabase
+          .from(TICKET_TABLE)
+          .select("_groups_assign_id")
+          .eq("id", ticketId)
+          .maybeSingle();
+
+        ticket = data;
+        ticketError = error;
+
+        if (ticket && !ticketError) {
+          break; // Ticket found, exit retry loop
+        }
+
+        if (attempt < maxRetries) {
+          console.log(
+            `⏳ Ticket ${ticketId} not found yet, retrying (attempt ${attempt}/${maxRetries})...`
+          );
+          await new Promise((resolve) => setTimeout(resolve, retryDelay));
+        }
+      }
 
       if (ticketError || !ticket) {
-        throw new Error(`Ticket ${ticketId} not found`);
+        throw new Error(
+          `Ticket ${ticketId} not found: ${
+            ticketError?.message || "Ticket not available in database"
+          }`
+        );
       }
 
       const teamId = ticket._groups_assign_id;

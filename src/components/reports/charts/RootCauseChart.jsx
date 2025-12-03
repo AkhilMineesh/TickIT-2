@@ -18,6 +18,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ChartContainer } from "@/components/ui/chart";
+import { Badge } from "@/components/ui/badge";
 import { Search, TrendingUp } from "lucide-react";
 
 export function RootCauseChart({ tickets = [], timeRange = "30d" }) {
@@ -146,118 +147,195 @@ export function RootCauseChart({ tickets = [], timeRange = "30d" }) {
         </p>
       </div>
 
-      {/* Most Common Problems */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Search className="w-5 h-5 text-primary" />
-            <CardTitle>Most Common Problems</CardTitle>
-          </div>
-          <CardDescription>
-            Top recurring issues identified from ticket content
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ChartContainer config={chartConfig} className="h-[400px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={commonProblems} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis
-                  type="number"
-                  stroke="var(--muted-foreground)"
-                  tick={{ fill: "var(--muted-foreground)" }}
-                />
-                <YAxis
-                  dataKey="name"
-                  type="category"
-                  stroke="var(--muted-foreground)"
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-                  width={150}
-                />
-                <Tooltip
-                  content={({ active, payload }) => {
-                    if (active && payload && payload.length) {
-                      return (
-                        <div className="rounded-lg border bg-background p-2 shadow-sm">
-                          <div className="font-medium">
-                            {payload[0].payload.name}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Most Common Problems */}
+        <Card>
+          <CardHeader className="relative">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Search className="w-5 h-5 text-primary" />
+                  <CardTitle>Most Common Problems</CardTitle>
+                </div>
+                <CardDescription>
+                  Top recurring issues identified from ticket content
+                </CardDescription>
+              </div>
+              <div className="flex flex-col items-end gap-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2 min-w-fit">
+                  <div className="h-3 w-3 shrink-0 rounded-sm bg-primary/20 border border-primary/40"></div>
+                  <span className="whitespace-nowrap">
+                    Number of Occurrences
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 min-w-fit">
+                  <div className="h-3 w-3 shrink-0 rounded-sm bg-primary/20 border border-primary/40"></div>
+                  <span className="whitespace-nowrap">Problem Category</span>
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="overflow-hidden flex items-center justify-center">
+            <ChartContainer config={chartConfig} className="h-[450px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={commonProblems}
+                  layout="vertical"
+                  margin={{ top: 20, right: 50, left: 80, bottom: 20 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis
+                    type="number"
+                    stroke="var(--muted-foreground)"
+                    tick={{ fill: "var(--muted-foreground)" }}
+                  />
+                  <YAxis
+                    dataKey="name"
+                    type="category"
+                    stroke="var(--muted-foreground)"
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                    width={80}
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        return (
+                          <div className="rounded-lg border bg-background p-2 shadow-sm">
+                            <div className="font-medium">
+                              {payload[0].payload.name}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {payload[0].value} occurrence
+                              {payload[0].value !== 1 ? "s" : ""}
+                            </div>
                           </div>
-                          <div className="text-sm text-muted-foreground">
-                            {payload[0].value} occurrence
-                            {payload[0].value !== 1 ? "s" : ""}
-                          </div>
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-                <Bar
-                  dataKey="value"
-                  fill="var(--color-chart-1)"
-                  radius={[0, 8, 8, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartContainer>
-        </CardContent>
-      </Card>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Bar
+                    dataKey="value"
+                    fill="var(--color-chart-1)"
+                    radius={[0, 8, 8, 0]}
+                    barSize={40}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartContainer>
+          </CardContent>
+        </Card>
 
-      {/* Trend Comparison */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-primary" />
-            <CardTitle>VPN Issues Trend</CardTitle>
-          </div>
-          <CardDescription>
-            Comparison of VPN issues between periods
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="p-4 border rounded-lg">
-              <div className="text-sm text-muted-foreground mb-1">
-                Previous Period
-              </div>
-              <div className="text-2xl font-bold">
-                {trendComparison.previous}
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                VPN issues
-              </div>
-            </div>
-            <div className="p-4 border rounded-lg">
-              <div className="text-sm text-muted-foreground mb-1">
-                Current Period
-              </div>
-              <div className="text-2xl font-bold">
-                {trendComparison.current}
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                VPN issues
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 p-4 bg-muted rounded-lg">
+        {/* Trend Comparison */}
+        <Card>
+          <CardHeader>
             <div className="flex items-center gap-2">
-              {trendComparison.change >= 0 ? (
-                <TrendingUp className="w-4 h-4 text-red-500" />
-              ) : (
-                <TrendingUp className="w-4 h-4 text-green-500 rotate-180" />
-              )}
-              <span className="text-sm font-medium">
-                {trendComparison.change >= 0 ? "+" : ""}
-                {trendComparison.change} issues
-              </span>
-              <span className="text-xs text-muted-foreground">
-                ({trendComparison.changePercent >= 0 ? "+" : ""}
-                {trendComparison.changePercent}%)
-              </span>
+              <TrendingUp className="w-5 h-5 text-primary" />
+              <CardTitle>VPN Issues Trend</CardTitle>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+            <CardDescription>
+              Comparison of VPN issues between periods
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[300px] flex flex-col justify-center space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 border rounded-lg">
+                  <div className="text-sm text-muted-foreground mb-1">
+                    Previous Period
+                  </div>
+                  <div className="text-3xl font-bold">
+                    {trendComparison.previous}
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    VPN issues
+                  </div>
+                </div>
+                <div className="p-4 border rounded-lg">
+                  <div className="text-sm text-muted-foreground mb-1">
+                    Current Period
+                  </div>
+                  <div className="text-3xl font-bold">
+                    {trendComparison.current}
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    VPN issues
+                  </div>
+                </div>
+              </div>
+              <div className="p-4 bg-muted rounded-lg">
+                <div className="flex items-center gap-2">
+                  {trendComparison.change >= 0 ? (
+                    <TrendingUp className="w-4 h-4 text-red-500" />
+                  ) : (
+                    <TrendingUp className="w-4 h-4 text-green-500 rotate-180" />
+                  )}
+                  <span className="text-sm font-medium">
+                    {trendComparison.change >= 0 ? "+" : ""}
+                    {trendComparison.change} issues
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    ({trendComparison.changePercent >= 0 ? "+" : ""}
+                    {trendComparison.changePercent}%)
+                  </span>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Top Problems Summary */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Top Problems Summary</CardTitle>
+            <CardDescription>Overview of most common issues</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3 h-[300px] overflow-y-auto">
+              {commonProblems.slice(0, 5).map((problem, index) => (
+                <div
+                  key={problem.name}
+                  className="flex items-center justify-between p-3 border rounded-lg"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
+                      {index + 1}
+                    </div>
+                    <div>
+                      <div className="font-medium">{problem.name}</div>
+                    </div>
+                  </div>
+                  <Badge variant="outline">{problem.value}</Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Problem Categories Overview */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Problem Categories</CardTitle>
+            <CardDescription>Distribution of issue types</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[300px] flex items-center justify-center">
+              <div className="text-center">
+                <div className="text-5xl font-bold mb-2">
+                  {commonProblems.length}
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Problem Categories Identified
+                </p>
+                <p className="text-xs text-muted-foreground mt-2">
+                  Total occurrences:{" "}
+                  {commonProblems.reduce((sum, p) => sum + p.value, 0)}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

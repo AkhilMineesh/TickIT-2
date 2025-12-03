@@ -53,18 +53,19 @@ export default function NotificationBell({ userId = null }) {
       const { data: dataWithRead, error: errorWithRead } = await query;
 
       if (errorWithRead) {
-        // If error is about missing column, try without is_read filter
+        // Extract error information
         const errorMessage = errorWithRead?.message || "";
         const errorCode = errorWithRead?.code || "";
         const errorKeys = Object.keys(errorWithRead || {});
 
-        // Check if error object is empty or has no meaningful error information
+        // Check if error object is truly empty (no keys or only empty values)
         const isEmptyError =
           errorKeys.length === 0 ||
           (errorKeys.length === 1 &&
             errorKeys[0] === "message" &&
             !errorMessage) ||
-          (!errorMessage && !errorCode && errorKeys.length === 0);
+          (errorKeys.length === 1 && errorKeys[0] === "code" && !errorCode) ||
+          (!errorMessage && !errorCode && errorKeys.length <= 1);
 
         // Check if error is about missing column
         const isColumnError =
@@ -73,9 +74,13 @@ export default function NotificationBell({ userId = null }) {
 
         // If error is about missing column OR if error object is empty/unclear, try fallback
         if (isColumnError || isEmptyError) {
-          console.warn(
-            "is_read column not found or query error, fetching all breach alerts"
-          );
+          // Only log warning if it's a column error, not for empty errors
+          if (isColumnError) {
+            console.warn(
+              "is_read column not found, fetching all breach alerts"
+            );
+          }
+          // Silently handle empty errors - they're likely due to missing column
 
           // Build fallback query without is_read filter
           let fallbackQuery = supabase
@@ -96,17 +101,47 @@ export default function NotificationBell({ userId = null }) {
             .limit(50);
 
           if (allError) {
-            console.error("Error fetching all alerts:", allError);
+            // Only log if it's a meaningful error (has message or code)
+            if (allError.message || allError.code) {
+              console.error("Error fetching all alerts:", allError);
+            }
             throw allError;
           }
           alertsData = allData || [];
         } else {
           // Only log and throw if it's a real error with meaningful information
-          console.error(
-            "Error fetching alerts with is_read filter:",
-            errorWithRead
-          );
-          throw errorWithRead;
+          // Double-check that we have actual error content before logging
+          if (errorMessage || errorCode) {
+            console.error(
+              "Error fetching alerts with is_read filter:",
+              errorWithRead
+            );
+            throw errorWithRead;
+          } else {
+            // If somehow we got here but error is still empty, silently fallback
+            // Build fallback query without is_read filter
+            let fallbackQuery = supabase
+              .from("sla_alerts")
+              .select("*")
+              .eq("alert_type", "breached")
+              .neq("alert_category", "response");
+
+            if (userId !== null) {
+              fallbackQuery = fallbackQuery.eq("assigned_user_id", userId);
+            } else {
+              fallbackQuery = fallbackQuery.is("assigned_user_id", null);
+            }
+
+            const { data: allData, error: allError } = await fallbackQuery
+              .order("sent_at", { ascending: false })
+              .limit(50);
+
+            if (allError && (allError.message || allError.code)) {
+              console.error("Error fetching all alerts:", allError);
+              throw allError;
+            }
+            alertsData = allData || [];
+          }
         }
       } else {
         alertsData = dataWithRead || [];
