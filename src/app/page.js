@@ -13,6 +13,7 @@ import { EncryptedText } from "@/components/ui/encrypted-text";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
 import ticketlogo from "../../public/image.png"
 import { Bitcount_Prop_Single } from "next/font/google"
+// import { LineShadowText } from "@/components/ui/line-shadow-text"
 
 const bitcount = Bitcount_Prop_Single({
   subsets: ["latin"],
@@ -1189,7 +1190,7 @@ export default function LandingPage() {
       </section >
 
       {/* ---------------- FEATURES ---------------- */}
-      < section className="py-20 bg-muted/30" id="features" >
+      < section className="py-20" id="features" >
         <div className="max-w-7xl mx-auto px-6">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -1203,13 +1204,13 @@ export default function LandingPage() {
                 core features
               </span>
             </span>
-            <p className="text-gray-600 text-lg max-w-2xl mx-auto font-light">
+            {/* <p className="text-gray-600 text-lg max-w-2xl mx-auto font-light">
               Everything you need to streamline your support operations and
               deliver exceptional service.
-            </p>
+            </p> */}
           </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="pl-[2%] pr-[2%] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {features.map((feature, index) => {
               // Icon mapping
               const iconMap = {
@@ -1231,32 +1232,38 @@ export default function LandingPage() {
                   whileHover={{ y: -8, scale: 1.02 }}
                   className="relative bg-card rounded-3xl border border-border p-8 shadow-sm hover:shadow-xl transition-all duration-300 group overflow-hidden"
                 >
-                  {/* Background gradient effect on hover */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-blue-50/50 to-indigo-50/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-3xl" />
-
-                  {/* Number badge */}
-                  <div className="absolute top-6 right-6 w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center text-sm font-bold text-blue-700 group-hover:scale-110 transition-transform duration-300">
-                    {index + 1}
+                  {/* Large muted icon background */}
+                  <div className="absolute inset-0 flex items-center justify-center opacity-[0.05] group-hover:opacity-[0.1] transition-opacity duration-500 pointer-events-none">
+                    <IconComponent className="w-64 h-64 bg-gradient-to-br from-[#000000] to-[#d1c4c4] bg-clip-text transition-all" strokeWidth={0.5} />
                   </div>
 
-                  <div className="relative z-10">
-                    {/* Icon container */}
-                    <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center bg-clip-text text-2xl mb-6 group-hover:scale-110 group-hover:rotate-3 transition-all duration-300 shadow-lg">
-                      <IconComponent className="w-8 h-8" />
-                    </div>
+                  {/* Gradient overlay on hover */}
+                  <div className="absolute inset-0 bg-clip-text bg-gradient-to-br from-[#000000] to-[#d1c4c4] opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-3xl" />
+
+                  {/* 
+                  <div className="absolute top-6 right-6 w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center text-sm font-bold text-blue-700 group-hover:scale-110 transition-transform duration-300 z-20">
+                    {index + 1}
+                  </div> */}
+
+                  {/* Content overlay */}
+                  <div className="relative z-10 flex flex-col items-center justify-center">
+                    {/* Small icon indicator */}
+                    {/* <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center text-white mb-6 group-hover:scale-110 transition-all duration-300 shadow-md">
+                      <IconComponent className="w-7 h-7" strokeWidth={2} />
+                    </div> */}
 
                     {/* Title */}
-                    <h3 className="text-2xl font-bold text-foreground mb-4 transition-colors duration-300">
+                    <h3 className="text-2xl text-center font-bold text-foreground mb-4 transition-colors duration-300">
                       {feature.title}
                     </h3>
 
                     {/* Description */}
-                    <p className="text-muted-foreground leading-relaxed text-base">
+                    <p className="text-center text-muted-foreground leading-relaxed text-base">
                       {feature.description}
                     </p>
 
                     {/* Decorative bottom accent */}
-                    <div className="mt-6 h-1 w-0 group-hover:w-full bg-linear-to-r from-[#000000] to-[#f3f3f3] rounded-full transition-all duration-500" />
+                    {/* <div className="mt-6 h-1 w-0 group-hover:w-full bg-linear-to-r from-[#000000] to-[#f3f3f3] rounded-full transition-all duration-500" /> */}
                   </div>
                 </motion.div>
               );
@@ -1267,13 +1274,13 @@ export default function LandingPage() {
       {/* ---------------- CITIZEN / EMPLOYEE IMPACT ---------------- */}
       < section
         id="impact"
-        className="py-24 bg-card select-none relative overflow-hidden"
+        className="pt-[5%] bg-card select-none relative overflow-hidden"
       >
         <div className="absolute top-0 right-0 w-64 h-64 bg-pink-200 rounded-full blur-3xl opacity-20 -z-10"></div>
         <div className="absolute bottom-0 left-0 w-96 h-96 bg-purple-200 rounded-full blur-3xl opacity-20 -z-10"></div>
 
         <div className="max-w-6xl mx-auto px-6 text-center space-y-16">
-          <h2 className="text-4xl md:text-5xl font-black text-blue-900">
+          <h2 className="text-4xl md:text-5xl font-black text-[#000000]">
             Transforming Government Service
           </h2>
           <p className="text-gray-700 text-lg max-w-3xl mx-auto font-light">
@@ -1281,7 +1288,7 @@ export default function LandingPage() {
             transparent, and empowered service — backed by data-driven insights.
           </p>
 
-          <div className="flex flex-col md:flex-row justify-center items-center gap-12 md:gap-24">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12">
             {/* Stat 1 */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -1289,11 +1296,12 @@ export default function LandingPage() {
               transition={{ duration: 0.6 }}
               className="flex flex-col items-center"
             >
-              <div className="text-5xl font-black text-blue-600 mb-2">
-                3x
+              <div className="text-5xl md:text-6xl font-black text-blue-600 mb-2">
+                <EncryptedText text = "65%"/>
               </div>
-              <div className="text-lg text-gray-700 font-medium">
-                Faster Ticket Resolution
+              
+              <div className="text-base md:text-lg text-gray-700 font-medium text-center">
+                Reduction in Average Resolution Time
               </div>
             </motion.div>
 
@@ -1301,27 +1309,44 @@ export default function LandingPage() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.2 }}
+              transition={{ duration: 0.6, delay: 0.15 }}
               className="flex flex-col items-center"
             >
-              <div className="text-5xl font-black text-purple-600 mb-2">
-                0
+              <div className="text-5xl md:text-6xl font-black text-purple-600 mb-2">
+                <EncryptedText text = "92%"/>
               </div>
-              <div className="text-lg text-gray-700 font-medium">Misrouted Requests</div>
+              <div className="text-base md:text-lg text-gray-700 font-medium text-center">
+                First-Contact Resolution Rate
+              </div>
             </motion.div>
 
             {/* Stat 3 */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.4 }}
+              transition={{ duration: 0.6, delay: 0.3 }}
               className="flex flex-col items-center"
             >
-              <div className="text-5xl font-black text-pink-600 mb-2">
-                70%
+              <div className="text-5xl md:text-6xl font-black text-pink-600 mb-2">
+                <EncryptedText text = "80%"/>
               </div>
-              <div className="text-lg text-gray-700 font-medium">
-                Issues Solved by Employees Themselves
+              <div className="text-base md:text-lg text-gray-700 font-medium text-center">
+                Employee Satisfaction Score
+              </div>
+            </motion.div>
+
+            {/* Stat 4 */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.45 }}
+              className="flex flex-col items-center"
+            >
+              <div className="text-5xl md:text-6xl font-black text-indigo-600 mb-2">
+                <EncryptedText text = "40%"/>
+              </div>
+              <div className="text-base md:text-lg text-gray-700 font-medium text-center">
+                Reduction in IT Team Workload
               </div>
             </motion.div>
           </div>
@@ -1329,9 +1354,8 @@ export default function LandingPage() {
       </section >
 
       {/* ---------------- CONTACT SECTION ---------------- */}
-      < section id="contact" className="py-20 bg-card select-none" >
+      {/* < section id="contact" className="py-20 bg-card select-none" >
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
-          {/* LEFT SIDE CONTENT */}
           <div className="space-y-5">
             <h2
               className="text-4xl font-extrabold leading-tight
@@ -1371,7 +1395,7 @@ export default function LandingPage() {
             </p>
           </div>
 
-          {/* RIGHT SIDE CONTACT BOX */}
+          
           <div
             className="bg-card border border-border shadow-sm rounded-2xl p-8 space-y-6
                     hover:shadow-md transition-all duration-500"
@@ -1409,12 +1433,12 @@ export default function LandingPage() {
             </p>
           </div>
         </div>
-      </section >
+      </section > */}
 
       {/* ---------------- SECURITY & COMPLIANCE ---------------- */}
       < section
         id="security"
-        className="py-20 bg-muted/30 select-none"
+        className="pt-[5%] select-none"
       >
         <div className="max-w-7xl mx-auto px-6">
           {/* TITLE */}
