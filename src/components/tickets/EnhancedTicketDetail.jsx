@@ -12,12 +12,15 @@ import {
   Send,
   RefreshCw,
   CheckCircle2,
+  Monitor,
 } from "lucide-react";
 import SlaStatusCard from "../sla/SlaStatusCard";
 import { getUser } from "@/lib/auth";
 import ResolutionFormModal from "./ResolutionFormModal";
 import CreateKBFromTicketModal from "./CreateKBFromTicketModal";
 import VerificationRequiredBanner from "./VerificationRequiredBanner";
+import RemoteSupportModal from "./RemoteSupportModal";
+import { canInitiateRemoteSupport } from "@/services/dwservice.service";
 import { supabase } from "@/lib/supabaseClient";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
@@ -162,6 +165,7 @@ export default function EnhancedTicketDetail({
 }) {
   const [showResolutionModal, setShowResolutionModal] = useState(false);
   const [showKBModal, setShowKBModal] = useState(false);
+  const [showRemoteSupportModal, setShowRemoteSupportModal] = useState(false);
   const [kbTicket, setKbTicket] = useState(null);
   const [localTicketStatus, setLocalTicketStatus] = useState(
     ticket?.status || ticket?.status_label
@@ -849,6 +853,25 @@ export default function EnhancedTicketDetail({
 
   // Check if current user can resolve this ticket
   const canResolve = canUserResolveTicket(user, ticket);
+  const canInitiateRemote = canInitiateRemoteSupport(ticket, user);
+  
+  // Check if current user is the ticket requester (for employees to view installation code)
+  const isRequester = useMemo(() => {
+    if (!user || !ticket) return false;
+    const userRole = user.role?.toLowerCase();
+    if (userRole !== "employee") return false;
+    
+    // Check various requester fields
+    const requesterId = ticket.requester_user_id || ticket._users_id_requester || ticket.users?.user_id;
+    const requesterEmail = ticket.users?.email || ticket.requester_email;
+    const requesterUsername = ticket.users?.username || ticket.requester_username;
+    
+    return (
+      (requesterId && String(requesterId) === String(user.user_id)) ||
+      (requesterEmail && String(requesterEmail).toLowerCase() === String(user.email).toLowerCase()) ||
+      (requesterUsername && String(requesterUsername).toLowerCase() === String(user.username).toLowerCase())
+    );
+  }, [user, ticket]);
 
   // Debug logging to help diagnose button visibility
   useEffect(() => {
@@ -1768,6 +1791,26 @@ export default function EnhancedTicketDetail({
               Last updated: {formatDate(ticketUpdatedAt)}
             </p>
             <div className="flex items-center gap-3">
+              {/* Show "View Installation Code" for employees who are requesters */}
+              {isRequester && (
+                <button
+                  onClick={() => setShowRemoteSupportModal(true)}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-all text-sm font-medium flex items-center gap-2"
+                >
+                  <Monitor className="w-4 h-4" />
+                  View Installation Code
+                </button>
+              )}
+              {/* Show "Remote Support" for support staff */}
+              {!isResolved && canInitiateRemote && (
+                <button
+                  onClick={() => setShowRemoteSupportModal(true)}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-all text-sm font-medium flex items-center gap-2"
+                >
+                  <Monitor className="w-4 h-4" />
+                  Remote Support
+                </button>
+              )}
               {!isResolved && canResolve && (
                 <button
                   onClick={handleResolveClick}
@@ -1812,6 +1855,16 @@ export default function EnhancedTicketDetail({
             ticketSource={source}
             ticketData={kbTicket}
             resolutionSteps={kbTicket.resolution_notes || kbTicket.resolution}
+          />
+        )}
+
+        {/* Remote Support Modal */}
+        {showRemoteSupportModal && (
+          <RemoteSupportModal
+            isOpen={showRemoteSupportModal}
+            onClose={() => setShowRemoteSupportModal(false)}
+            ticket={ticket}
+            user={user}
           />
         )}
 

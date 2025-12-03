@@ -8,12 +8,7 @@ import { useVerification } from "@/components/verification/useVerification";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
+import { supabase } from "@/lib/supabaseClient";
 
 export default function ResetPasswordPage() {
   const [email, setEmail] = useState("");
@@ -36,6 +31,14 @@ export default function ResetPasswordPage() {
     setError("");
     setStatus("sending");
 
+    if (!supabase) {
+      setError(
+        "Database connection error. Please refresh the page and try again."
+      );
+      setStatus("error");
+      return;
+    }
+
     try {
       // Find user by email
       const { data: userData, error: userError } = await supabase
@@ -44,14 +47,23 @@ export default function ResetPasswordPage() {
         .eq("email", email.toLowerCase().trim())
         .maybeSingle();
 
-      if (userError || !userData) {
+      if (userError) {
+        console.error("Supabase error:", userError);
+        setError(
+          `Database error: ${userError.message || "Unable to find user"}`
+        );
+        setStatus("error");
+        return;
+      }
+
+      if (!userData) {
         setError("User not found. Please check your email address.");
         setStatus("error");
         return;
       }
 
-      // Initiate verification
-      const result = await initiateVerification(
+      // Initiate verification with timeout
+      const verificationPromise = initiateVerification(
         {
           user_id: userData.user_id,
           email: userData.email,
@@ -60,6 +72,16 @@ export default function ResetPasswordPage() {
         "password_reset",
         "email"
       );
+
+      // Add timeout to prevent infinite loading
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Request timed out. Please try again.")),
+          30000
+        )
+      );
+
+      const result = await Promise.race([verificationPromise, timeoutPromise]);
 
       if (result.success) {
         setUser(userData);
@@ -242,6 +264,7 @@ export default function ResetPasswordPage() {
           isLoading={isVerifying || status === "verifying"}
           error={verificationError || error}
           success={status === "success"}
+          allowClose={true}
         />
       </motion.div>
     </div>

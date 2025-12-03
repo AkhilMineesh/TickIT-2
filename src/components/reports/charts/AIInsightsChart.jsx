@@ -118,7 +118,7 @@ export function AIInsightsChart({ tickets = [] }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Escalation Insights */}
         <Card>
           <CardHeader>
@@ -131,7 +131,7 @@ export function AIInsightsChart({ tickets = [] }) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="space-y-3 h-[300px] overflow-y-auto">
               {escalationInsights.length > 0 ? (
                 escalationInsights.map((metric, index) => (
                   <div
@@ -181,7 +181,7 @@ export function AIInsightsChart({ tickets = [] }) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="space-y-3 h-[300px] overflow-y-auto">
               {repeatIssues.length > 0 ? (
                 repeatIssues.map((issue, index) => (
                   <div
@@ -209,31 +209,60 @@ export function AIInsightsChart({ tickets = [] }) {
           </CardContent>
         </Card>
 
-        {/* Domain with Most Repeats */}
-        <Card className="lg:col-span-2">
+        {/* Domain Activity Distribution */}
+        <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-primary" />
-              <CardTitle>Domain Activity Distribution</CardTitle>
+              <CardTitle>Domain Activity</CardTitle>
             </div>
             <CardDescription>Ticket volume by domain/category</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <div className="space-y-3 h-[300px] overflow-y-auto">
               {domainRepeatCounts.map((item, index) => (
                 <div
                   key={item.domain}
-                  className="p-4 border rounded-lg text-center"
+                  className="flex items-center justify-between p-3 border rounded-lg"
                 >
-                  <div className="text-2xl font-bold mb-1">{item.count}</div>
-                  <div
-                    className="text-xs text-muted-foreground truncate"
-                    title={item.domain}
-                  >
-                    {item.domain}
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
+                      {index + 1}
+                    </div>
+                    <div className="font-medium truncate">{item.domain}</div>
                   </div>
+                  <Badge variant="outline">{item.count}</Badge>
                 </div>
               ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* AI Insights Summary */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-primary" />
+              <CardTitle>AI Insights Summary</CardTitle>
+            </div>
+            <CardDescription>Overview of intelligent analysis</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4 h-[300px] flex flex-col justify-center">
+              <div className="p-4 bg-primary/10 rounded-lg">
+                <div className="text-sm text-muted-foreground mb-1">
+                  Escalation Risks Identified
+                </div>
+                <div className="text-3xl font-bold">
+                  {escalationInsights.length}
+                </div>
+              </div>
+              <div className="p-4 bg-primary/10 rounded-lg">
+                <div className="text-sm text-muted-foreground mb-1">
+                  Repeated Issues Found
+                </div>
+                <div className="text-3xl font-bold">{repeatIssues.length}</div>
+              </div>
             </div>
           </CardContent>
         </Card>

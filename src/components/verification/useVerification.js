@@ -19,17 +19,45 @@ export function useVerification() {
       setError(null);
 
       // Call API route instead of service directly (to avoid client-side env var issues)
-      const response = await fetch("/api/verification/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          user_id: user.user_id,
-          email: user.email,
-          username: user.username,
-          action: action,
-          method: preferredMethod,
-        }),
-      });
+      // Add timeout to prevent hanging
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
+
+      let response;
+      try {
+        response = await fetch("/api/verification/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: user.user_id,
+            email: user.email,
+            username: user.username,
+            action: action,
+            method: preferredMethod,
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+      } catch (fetchError) {
+        clearTimeout(timeoutId);
+        if (fetchError.name === "AbortError") {
+          throw new Error(
+            "Request timed out. Please check your connection and try again."
+          );
+        }
+        throw fetchError;
+      }
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorData;
+        try {
+          errorData = JSON.parse(errorText);
+        } catch {
+          errorData = { error: errorText || `HTTP ${response.status}` };
+        }
+        throw new Error(errorData.error || "Failed to send verification code");
+      }
 
       const result = await response.json();
 

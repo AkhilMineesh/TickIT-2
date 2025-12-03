@@ -213,52 +213,52 @@ export default function ReportsContent() {
         className="w-full"
       >
         <div className="w-full mb-6">
-          <TabsList className="inline-flex w-full h-auto p-3 gap-3 rounded-lg flex-wrap">
+          <TabsList className="grid grid-cols-4 w-full h-auto p-3 gap-3 rounded-lg">
             <TabsTrigger
               value="volume"
-              className="px-5 py-2.5 text-sm whitespace-nowrap flex-1 sm:flex-none"
+              className="px-5 py-2.5 text-sm whitespace-nowrap"
             >
               Volume Analytics
             </TabsTrigger>
             <TabsTrigger
               value="sla"
-              className="px-5 py-2.5 text-sm whitespace-nowrap flex-1 sm:flex-none"
+              className="px-5 py-2.5 text-sm whitespace-nowrap"
             >
               SLA Performance
             </TabsTrigger>
             <TabsTrigger
               value="priority"
-              className="px-5 py-2.5 text-sm whitespace-nowrap flex-1 sm:flex-none"
+              className="px-5 py-2.5 text-sm whitespace-nowrap"
             >
               Priority & Severity
             </TabsTrigger>
             <TabsTrigger
               value="resolution"
-              className="px-5 py-2.5 text-sm whitespace-nowrap flex-1 sm:flex-none"
+              className="px-5 py-2.5 text-sm whitespace-nowrap"
             >
               Resolution Quality
             </TabsTrigger>
             <TabsTrigger
               value="team"
-              className="px-5 py-2.5 text-sm whitespace-nowrap flex-1 sm:flex-none"
+              className="px-5 py-2.5 text-sm whitespace-nowrap"
             >
               Team Performance
             </TabsTrigger>
             <TabsTrigger
               value="rootcause"
-              className="px-5 py-2.5 text-sm whitespace-nowrap flex-1 sm:flex-none"
+              className="px-5 py-2.5 text-sm whitespace-nowrap"
             >
               Root Cause
             </TabsTrigger>
             <TabsTrigger
               value="lifecycle"
-              className="px-5 py-2.5 text-sm whitespace-nowrap flex-1 sm:flex-none"
+              className="px-5 py-2.5 text-sm whitespace-nowrap"
             >
               Lifecycle Funnel
             </TabsTrigger>
             <TabsTrigger
               value="insights"
-              className="px-5 py-2.5 text-sm whitespace-nowrap flex-1 sm:flex-none"
+              className="px-5 py-2.5 text-sm whitespace-nowrap"
             >
               AI Insights
             </TabsTrigger>

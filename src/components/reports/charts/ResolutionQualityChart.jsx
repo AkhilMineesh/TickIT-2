@@ -134,128 +134,149 @@ export function ResolutionQualityChart({ tickets = [] }) {
         </p>
       </div>
 
-      {/* Metric Boxes */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Line Chart: Average Resolution Time Trend */}
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Fastest Resolution
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
+          <CardHeader>
             <div className="flex items-center gap-2">
-              <Zap className="w-5 h-5 text-green-500" />
-              <div className="text-2xl font-bold">
-                {resolutionStats.fastest}h
-              </div>
+              <TrendingDown className="w-5 h-5 text-primary" />
+              <CardTitle>Average Resolution Time Trend</CardTitle>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Best case resolution time
-            </p>
+            <CardDescription>
+              Daily average resolution time over the last 30 days (
+              {resolutionStats.count} resolved tickets)
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-hidden">
+            <ChartContainer config={chartConfig} className="h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart
+                  data={resolutionTimeTrend}
+                  margin={{ top: 20, right: 20, left: 20, bottom: 20 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis
+                    dataKey="date"
+                    stroke="var(--muted-foreground)"
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                  />
+                  <YAxis
+                    stroke="var(--muted-foreground)"
+                    tick={{ fill: "var(--muted-foreground)" }}
+                    label={{
+                      value: "Hours",
+                      angle: -90,
+                      position: "insideLeft",
+                    }}
+                  />
+                  <Tooltip
+                    content={({ active, payload }) => {
+                      if (
+                        active &&
+                        payload &&
+                        payload.length &&
+                        payload[0].value > 0
+                      ) {
+                        return (
+                          <div className="rounded-lg border bg-background p-2 shadow-sm">
+                            <div className="font-medium">
+                              {payload[0].payload.date}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              Avg: {payload[0].value} hours
+                            </div>
+                          </div>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="avgHours"
+                    stroke="var(--color-chart-1)"
+                    strokeWidth={2}
+                    dot={{ fill: "var(--color-chart-1)", r: 3 }}
+                    activeDot={{ r: 5 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </ChartContainer>
           </CardContent>
         </Card>
 
+        {/* Fastest Resolution */}
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Average Resolution
-            </CardTitle>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Zap className="w-5 h-5 text-primary" />
+              <CardTitle>Fastest Resolution</CardTitle>
+            </div>
+            <CardDescription>Best case resolution time</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center gap-2">
-              <Clock className="w-5 h-5 text-blue-500" />
-              <div className="text-2xl font-bold">
-                {resolutionStats.average}h
+            <div className="h-[300px] flex items-center justify-center">
+              <div className="text-center">
+                <div className="text-5xl font-bold text-green-600 dark:text-green-400 mb-2">
+                  {resolutionStats.fastest}h
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Best case resolution time
+                </p>
               </div>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Mean resolution time
-            </p>
           </CardContent>
         </Card>
 
+        {/* Average Resolution */}
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Slowest Resolution
-            </CardTitle>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Clock className="w-5 h-5 text-primary" />
+              <CardTitle>Average Resolution</CardTitle>
+            </div>
+            <CardDescription>Mean resolution time</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-amber-500" />
-              <div className="text-2xl font-bold">
-                {resolutionStats.slowest}h
+            <div className="h-[300px] flex items-center justify-center">
+              <div className="text-center">
+                <div className="text-5xl font-bold text-blue-600 dark:text-blue-400 mb-2">
+                  {resolutionStats.average}h
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Mean resolution time
+                </p>
+                <p className="text-xs text-muted-foreground mt-2">
+                  Based on {resolutionStats.count} resolved tickets
+                </p>
               </div>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Longest resolution time
-            </p>
+          </CardContent>
+        </Card>
+
+        {/* Slowest Resolution */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-primary" />
+              <CardTitle>Slowest Resolution</CardTitle>
+            </div>
+            <CardDescription>Longest resolution time</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[300px] flex items-center justify-center">
+              <div className="text-center">
+                <div className="text-5xl font-bold text-amber-600 dark:text-amber-400 mb-2">
+                  {resolutionStats.slowest}h
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Longest resolution time
+                </p>
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>
-
-      {/* Line Chart: Average Resolution Time Trend */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <TrendingDown className="w-5 h-5 text-primary" />
-            <CardTitle>Average Resolution Time Trend</CardTitle>
-          </div>
-          <CardDescription>
-            Daily average resolution time over the last 30 days (
-            {resolutionStats.count} resolved tickets)
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ChartContainer config={chartConfig} className="h-[300px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={resolutionTimeTrend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis
-                  dataKey="date"
-                  stroke="var(--muted-foreground)"
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
-                />
-                <YAxis
-                  stroke="var(--muted-foreground)"
-                  tick={{ fill: "var(--muted-foreground)" }}
-                  label={{ value: "Hours", angle: -90, position: "insideLeft" }}
-                />
-                <Tooltip
-                  content={({ active, payload }) => {
-                    if (
-                      active &&
-                      payload &&
-                      payload.length &&
-                      payload[0].value > 0
-                    ) {
-                      return (
-                        <div className="rounded-lg border bg-background p-2 shadow-sm">
-                          <div className="font-medium">
-                            {payload[0].payload.date}
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            Avg: {payload[0].value} hours
-                          </div>
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="avgHours"
-                  stroke="var(--color-chart-1)"
-                  strokeWidth={2}
-                  dot={{ fill: "var(--color-chart-1)", r: 3 }}
-                  activeDot={{ r: 5 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </ChartContainer>
-        </CardContent>
-      </Card>
     </div>
   );
 }
