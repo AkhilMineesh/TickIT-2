@@ -5,13 +5,19 @@ import Image from "next/image";
 import { useEffect, useState, useRef } from "react";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import TextAnimate from "@/components/ui/text-animate";
-import { Lock, Ticket, ShieldCheck, CheckCircle, FileText, FileEdit, FolderOpen, RefreshCw, Flag, Zap, Bot, BarChart3, Shield, ArrowRight, CheckCircle2, Target, Rocket, Gem, MessageCircle } from "lucide-react";
+import { Lock, Ticket, ShieldCheck, CheckCircle, FileText, FileEdit, FolderOpen, RefreshCw, Flag, Zap, Bot, BarChart3, Shield, ArrowRight, CheckCircle2, Target, Rocket, Gem, MessageCircle, Inbox, Tags, GitBranch, BookOpen, Bell } from "lucide-react";
 import { LayoutTextFlip } from "@/components/ui/layout-text-flip";
 import tickitDashboard from "../../public/tickit-dashboard.png";
 import { ShineBorder } from "@/components/ui/shine-border";
 import { EncryptedText } from "@/components/ui/encrypted-text";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
 import ticketlogo from "../../public/image.png"
+import { Bitcount_Prop_Single } from "next/font/google"
+
+const bitcount = Bitcount_Prop_Single({
+  subsets: ["latin"],
+  weight: ["300"],
+});
 
 function Splash({ onFinish }) {
   useEffect(() => {
@@ -277,7 +283,7 @@ function TicketFlow() {
             repeat: Infinity,
             repeatDelay: PAUSE_DELAY
           }}
-          className="hidden md:flex absolute top-6 -ml-4 z-0 items-center justify-center w-8 h-8 bg-primary text-primary-foreground rounded-full shadow-lg border-2 border-white"
+          className="hidden md:flex absolute top-6 -ml-4 z-0 items-center justify-center w-8 h-8 bg-black bg-clip-text scale-250"
         >
           <Ticket className="w-4 h-4" />
         </motion.div>
@@ -391,7 +397,7 @@ function TicketFlow() {
                   );
                 })()}
               </div>
-              <div className="w-40 md:w-64 h-28 md:h-40 rounded-lg overflow-hidden bg-muted/40 border border-border/50">
+              {/* <div className="w-40 md:w-64 h-28 md:h-40 rounded-lg overflow-hidden bg-muted/40 border border-border/50">
                 {(() => {
                   const explicit = steps[selectedStep]?.image;
                   const lbl = steps[selectedStep]?.label?.toLowerCase().replace(/\s+/g, "-");
@@ -405,7 +411,7 @@ function TicketFlow() {
                     />
                   );
                 })()}
-              </div>
+              </div> */}
             </div>
           </motion.div>
         )}
@@ -439,21 +445,40 @@ export default function LandingPage() {
 
   const features = [
     {
-      title: "AI-Powered Resolution",
+      title: "Unified Ticket Ingestion",
       description:
-        "Smart automation handles common issues instantly with machine learning",
+        "Bring all employee queries from chatbots, emails, GLPI, Solman, and other portals into one centralized system—no more juggling multiple platforms.",
+      icon: "inbox",
     },
     {
-      title: "Real-Time Analytics",
-      description: "Comprehensive dashboard with live metrics and insights",
+      title: "Automated Ticket Classification",
+      description:
+        "Advanced NLP instantly interprets employee queries and auto-categorizes tickets, eliminating manual sorting and reducing response delays.",
+      icon: "tag",
     },
     {
-      title: "Enterprise Security",
-      description: "Bank-level security with end-to-end encryption",
+      title: "Intelligent AI-Driven Routing",
+      description:
+        "The system analyzes context, urgency, and historical patterns to assign tickets to the right team automatically, ensuring faster and more accurate resolutions.",
+      icon: "route",
     },
     {
-      title: "Lightning Fast",
-      description: "Sub-second response times for all operations",
+      title: "Instant Self-Service Resolutions",
+      description:
+        "AI chatbots resolve common IT issues—like password resets, VPN access, or account unlocks—within seconds, without requiring human intervention.",
+      icon: "bot",
+    },
+    {
+      title: "Smart Knowledge Base Suggestions",
+      description:
+        "The platform suggests relevant articles in real time and identifies gaps, recommending new knowledge-base content based on emerging ticket trends.",
+      icon: "book",
+    },
+    {
+      title: "Multi-Channel Alerts & Notifications",
+      description:
+        "Configurable email and SMS alerts keep employees and IT teams notified about ticket updates, escalations, and resolutions across web and mobile.",
+      icon: "bell",
     },
   ];
   const testimonials = [
@@ -543,7 +568,7 @@ export default function LandingPage() {
       bg-card
   "
         >
-          {/* <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4">
             <img
               src="/Powergrid-logo.png"
               alt="PowerGrid"
@@ -561,10 +586,10 @@ export default function LandingPage() {
               >
                 TickIT
               </h1>
-              <img className = "h-20 w-50 object-cover" src = "./image.png" alt="TickIT" />
-              
+              {/* <img className = "h-20 w-50 object-cover" src = "./image.png" alt="TickIT" /> */}
+
             </div>
-          </div> */}
+          </div>
 
           <nav className="hidden md:flex gap-6 text-[17px] font-medium">
             {/* Navbar Items */}
@@ -646,7 +671,7 @@ export default function LandingPage() {
               About <span className="text-black font-black font-stretch-90% text-4xl">TickIT</span>
             </p>
 
-            <p className="text-gray-700 text-lg leading-relaxed font-normal">
+            <p className="text-gray-700 text-lg leading-relaxed font-normal ">
               TickIT is a unified IT ticketing ecosystem built to simplify how
               employees raise, track, and resolve technical queries. Instead of
               navigating multiple portals, TickIT brings every interaction into
@@ -1118,7 +1143,7 @@ export default function LandingPage() {
             </span>
 
             <div className="flex flex-row items-center justify-center text-justify gap-10 mb-10">
-              <p className="mt-6 text-gray-700 text-lg text-justify leading-relaxed font-normal">
+              <p className="mt-6 text-gray-700 text-lg text-justify leading-relaxed font-normal border-r-1 pr-10">
                 TickIT isn&apos;t just another support tool — it&apos;s an
                 <strong> intelligent workflow engine</strong> that understands your organization. By
                 simplifying <strong>ticket creation</strong>, <strong>auto-assigning tasks</strong> to the right
@@ -1172,65 +1197,70 @@ export default function LandingPage() {
             transition={{ duration: 0.6 }}
             className="text-center mb-16"
           >
-            <h2 className="text-4xl font-extrabold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-4">
-              Powerful Features
-            </h2>
+            <span className="flex flex-col gap-y-3 text-5xl font-extrabold mb-4">
+              Alright, enough talk - straight to the &nbsp;
+              <span className={`${bitcount.className} text-9xl uppercase text-black`}>
+                core features
+              </span>
+            </span>
             <p className="text-gray-600 text-lg max-w-2xl mx-auto font-light">
               Everything you need to streamline your support operations and
               deliver exceptional service.
             </p>
           </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {features.map((feature, index) => (
-              <motion.div
-                key={feature.title}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-                whileHover={{ y: -5 }}
-                className="bg-card rounded-2xl border border-border p-6 shadow-sm hover:shadow-md transition-all duration-300 group"
-              >
-                <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center text-white mb-4 group-hover:scale-110 transition-transform duration-300">
-                  {/* icon placeholder */}
-                  <svg
-                    className="w-6 h-6"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M13 10V3L4 14h7v7l9-11h-7z"
-                    />
-                  </svg>
-                </div>
-                <h3 className="text-xl font-bold text-foreground mb-3">
-                  <TextAnimate
-                    as="span"
-                    by="word"
-                    animation="slideUp"
-                    delay={0.1 + index * 0.1}
-                    className="block"
-                  >
-                    {feature.title}
-                  </TextAnimate>
-                </h3>
-                <p className="text-muted-foreground leading-relaxed">
-                  <TextAnimate
-                    as="span"
-                    by="word"
-                    animation="fadeIn"
-                    delay={0.2 + index * 0.1}
-                    className="block"
-                  >
-                    {feature.description}
-                  </TextAnimate>
-                </p>
-              </motion.div>
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {features.map((feature, index) => {
+              // Icon mapping
+              const iconMap = {
+                inbox: Inbox,
+                tag: Tags,
+                route: GitBranch,
+                bot: Bot,
+                book: BookOpen,
+                bell: Bell,
+              };
+              const IconComponent = iconMap[feature.icon] || Zap;
+
+              return (
+                <motion.div
+                  key={feature.title}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.1, duration: 0.5 }}
+                  whileHover={{ y: -8, scale: 1.02 }}
+                  className="relative bg-card rounded-3xl border border-border p-8 shadow-sm hover:shadow-xl transition-all duration-300 group overflow-hidden"
+                >
+                  {/* Background gradient effect on hover */}
+                  <div className="absolute inset-0 bg-gradient-to-br from-blue-50/50 to-indigo-50/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-3xl" />
+
+                  {/* Number badge */}
+                  <div className="absolute top-6 right-6 w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center text-sm font-bold text-blue-700 group-hover:scale-110 transition-transform duration-300">
+                    {index + 1}
+                  </div>
+
+                  <div className="relative z-10">
+                    {/* Icon container */}
+                    <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center bg-clip-text text-2xl mb-6 group-hover:scale-110 group-hover:rotate-3 transition-all duration-300 shadow-lg">
+                      <IconComponent className="w-8 h-8" />
+                    </div>
+
+                    {/* Title */}
+                    <h3 className="text-2xl font-bold text-foreground mb-4 transition-colors duration-300">
+                      {feature.title}
+                    </h3>
+
+                    {/* Description */}
+                    <p className="text-muted-foreground leading-relaxed text-base">
+                      {feature.description}
+                    </p>
+
+                    {/* Decorative bottom accent */}
+                    <div className="mt-6 h-1 w-0 group-hover:w-full bg-linear-to-r from-[#000000] to-[#f3f3f3] rounded-full transition-all duration-500" />
+                  </div>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </section >
