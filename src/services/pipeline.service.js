@@ -7,6 +7,11 @@ import { executeTicketAction } from "./supabase.service";
 import { slaEngine } from "./sla-engine.service";
 import { ticketAssignment } from "./ticket-assignment.service";
 import { ticketRateLimiter } from "./ticket-rate-limiter.service";
+import { glpiPollingService } from "./glpi-polling.service";
+import { ticketAutoResolution } from "./ticket-auto-resolution.service";
+import { actionExecutor } from "./action-executor.service";
+import { verificationService } from "./verification.service";
+import { createClient } from "@supabase/supabase-js";
 
 /**
  * Detect if a ticket is SAP-related
@@ -53,7 +58,127 @@ export async function processUserRequest(
   console.log("🔍 Skip KB search:", skipKB);
 
   try {
-    // PART 1: Check Knowledge Base FIRST (before any ticket creation)
+    // PART 0.5: Check for direct password reset requests FIRST (before KB search and ticket creation)
+    // If user says "I forgot my password" or similar, handle it directly - NO KB articles, NO tickets
+    const passwordResetPatterns = [
+      "forgot password",
+      "forgot my password",
+      "reset password",
+      "reset my password",
+      "can't login",
+      "cannot login",
+      "password expired",
+      "password reset",
+      "i forgot my password",
+      "i need to reset my password",
+    ];
+
+    const messageLower = userMessage.toLowerCase();
+    const isPasswordResetRequest = passwordResetPatterns.some((pattern) =>
+      messageLower.includes(pattern)
+    );
+
+    if (isPasswordResetRequest && userEmail) {
+      console.log(
+        "🔐 Password reset request detected - handling directly (no KB, no ticket)"
+      );
+
+      try {
+        // Ensure userEmail is a string
+        const emailString =
+          typeof userEmail === "string"
+            ? userEmail.toLowerCase().trim()
+            : String(userEmail || "")
+                .toLowerCase()
+                .trim();
+
+        if (!emailString) {
+          return {
+            success: false,
+            action: "password_reset",
+            error: "Email address is required for password reset",
+            message:
+              "I need your email address to reset your password. Please make sure you're logged in or provide your email.",
+            ticket_created: false,
+          };
+        }
+
+        // Get user from database
+        const supabase = createClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL,
+          process.env.SUPABASE_SERVICE_ROLE_KEY
+        );
+
+        const { data: user, error: userError } = await supabase
+          .from("users")
+          .select("user_id, email, full_name, username")
+          .eq("email", emailString)
+          .maybeSingle();
+
+        if (userError || !user) {
+          return {
+            success: true,
+            action: "password_reset",
+            requiresVerification: true,
+            error: "User not found. Please check your email address.",
+            message:
+              "I couldn't find your account. Please make sure you're using the correct email address.",
+            ticket_created: false,
+            prevent_ticket_creation: true,
+          };
+        }
+
+        // Initiate verification
+        const verificationResult =
+          await verificationService.initiateVerification(
+            user,
+            "password_reset",
+            "email"
+          );
+
+        if (verificationResult.success) {
+          return {
+            success: true,
+            action: "password_reset",
+            requiresVerification: true,
+            verificationMethod: verificationResult.method,
+            contact: user.email,
+            user_id: user.user_id,
+            message: `I've sent a verification code to ${user.email.replace(
+              /(.{2})(.*)(@.*)/,
+              "$1***$3"
+            )}. Please enter the code to reset your password.`,
+            // Don't create ticket - handle directly
+            ticket_created: false,
+            prevent_ticket_creation: true,
+          };
+        } else {
+          return {
+            success: false,
+            action: "password_reset",
+            error:
+              verificationResult.error || "Failed to send verification code",
+            message:
+              "I'm having trouble sending the verification code. Please try again or contact IT support.",
+            ticket_created: false,
+            prevent_ticket_creation: true,
+          };
+        }
+      } catch (error) {
+        console.error("Error handling password reset:", error);
+        return {
+          success: false,
+          action: "password_reset",
+          error: error.message,
+          message:
+            "An error occurred while processing your password reset request. Please try again.",
+          ticket_created: false,
+          prevent_ticket_creation: true,
+        };
+      }
+    }
+
+    // PART 1: Check Knowledge Base (after password reset check)
     // This prevents ticket creation if a relevant KB article exists
     // Skip if user explicitly requested ticket creation after viewing KB articles
     let kbResults = { articles: [], total: 0 };
@@ -436,6 +561,41 @@ export async function processUserRequest(
           `ℹ️  Skipping SLA tracking for SAP ticket ${solmanTicketId} (solman_tickets table)`
         );
 
+        // Check if ticket can be auto-resolved (basic tasks)
+        let autoResolutionResult = null;
+        try {
+          console.log(
+            `🤖 Checking if SAP ticket ${solmanTicketId} can be auto-resolved...`
+          );
+          autoResolutionResult = await ticketAutoResolution.checkAndAutoResolve(
+            {
+              ...solmanTicket,
+              id: solmanTicketId,
+            },
+            "solman"
+          );
+
+          if (autoResolutionResult.autoResolved) {
+            console.log(`✅ SAP ticket ${solmanTicketId} auto-resolved by AI`);
+            console.log(
+              `   Solution: ${autoResolutionResult.solution?.substring(
+                0,
+                100
+              )}...`
+            );
+          } else {
+            console.log(
+              `ℹ️  SAP ticket ${solmanTicketId} requires human intervention: ${autoResolutionResult.reason}`
+            );
+          }
+        } catch (autoResError) {
+          console.error(
+            "❌ Auto-resolution check failed (non-critical):",
+            autoResError
+          );
+          // Don't fail ticket creation if auto-resolution check fails
+        }
+
         // Create result
         result = {
           success: true,
@@ -534,12 +694,14 @@ export async function processUserRequest(
           };
 
           // Try to sync to Supabase first
+          let syncSuccess = false;
           try {
             const supabasePayload = {
               ...requestBody,
               ...(glpiResponse?.id ? { id: glpiResponse.id } : {}),
             };
             await executeTicketAction(action, supabasePayload);
+            syncSuccess = true;
 
             // Initialize SLA tracking for new tickets
             if (action === "create" && glpiResponse?.id) {
@@ -574,49 +736,140 @@ export async function processUserRequest(
             }
           } catch (supabaseError) {
             console.error("Supabase ticket sync failed:", supabaseError);
-            // Continue with assignment even if Supabase sync fails
+            syncSuccess = false;
           }
 
-          // Assign ticket to team member (if team is assigned) - RUNS EVEN IF SUPABASE SYNC FAILED
-          // This uses workload calculation to find the least busy support employee
+          // For new tickets, ensure they exist in Supabase before assignment
+          // If direct sync failed, try syncing from GLPI
+          if (action === "create" && glpiResponse?.id && !syncSuccess) {
+            console.log(
+              `🔄 Direct sync failed, attempting to sync ticket ${glpiResponse.id} from GLPI...`
+            );
+            try {
+              const syncResult = await glpiPollingService.syncTicketById(
+                glpiResponse.id
+              );
+              if (syncResult.success) {
+                console.log(
+                  `✅ Successfully synced ticket ${glpiResponse.id} from GLPI`
+                );
+                syncSuccess = true;
+              } else {
+                console.error(
+                  `❌ Failed to sync ticket ${glpiResponse.id} from GLPI:`,
+                  syncResult.error
+                );
+              }
+            } catch (syncError) {
+              console.error(
+                `❌ Error syncing ticket ${glpiResponse.id} from GLPI:`,
+                syncError
+              );
+            }
+          }
+
+          // Assign ticket to team member (if team is assigned)
+          // Only attempt if ticket exists in Supabase
           if (action === "create" && glpiResponse?.id) {
             if (
               requestBody._groups_id_assign ||
               requestBody._groups_assign_id
             ) {
-              try {
-                const teamId =
-                  requestBody._groups_id_assign ||
-                  requestBody._groups_assign_id;
-                console.log(
-                  `👤 Calculating workload and assigning ticket ${glpiResponse.id} to team ${teamId} member...`
+              // Verify ticket exists in Supabase before assignment
+              if (!syncSuccess) {
+                console.warn(
+                  `⚠️ Ticket ${glpiResponse.id} not in Supabase yet - skipping assignment. Ticket will be assigned on next sync.`
                 );
-                const assignmentResult =
-                  await ticketAssignment.assignTicketToMember(
-                    glpiResponse.id,
-                    teamId
+              } else {
+                try {
+                  const teamId =
+                    requestBody._groups_id_assign ||
+                    requestBody._groups_assign_id;
+                  console.log(
+                    `👤 Calculating workload and assigning ticket ${glpiResponse.id} to team ${teamId} member...`
                   );
-                console.log(
-                  `✅ Ticket ${glpiResponse.id} assigned to support employee ${assignmentResult.assignedTo} (workload-based assignment)`
-                );
+                  const assignmentResult =
+                    await ticketAssignment.assignTicketToMember(
+                      glpiResponse.id,
+                      teamId
+                    );
+                  console.log(
+                    `✅ Ticket ${glpiResponse.id} assigned to support employee ${assignmentResult.assignedTo} (workload-based assignment)`
+                  );
 
-                // Store assignment info for result
-                assignmentInfo = {
-                  assignedTo: assignmentResult.assignedTo,
-                  assignedToName: assignmentResult.assignedToName,
-                  assignmentMethod: "workload_based",
-                };
-              } catch (assignmentError) {
-                console.error(
-                  "Ticket assignment failed (non-critical):",
-                  assignmentError
-                );
-                // Don't fail ticket creation if assignment fails
+                  // Store assignment info for result
+                  assignmentInfo = {
+                    assignedTo: assignmentResult.assignedTo,
+                    assignedToName: assignmentResult.assignedToName,
+                    assignmentMethod: "workload_based",
+                  };
+                } catch (assignmentError) {
+                  console.error(
+                    "Ticket assignment failed (non-critical):",
+                    assignmentError
+                  );
+                  // Don't fail ticket creation if assignment fails
+                }
               }
             } else {
               console.log(
                 `⚠️ Ticket ${glpiResponse.id} has no team assignment - skipping auto-assignment`
               );
+            }
+
+            // Check if ticket can be auto-resolved (basic tasks)
+            // Only check after ticket is synced to Supabase
+            let autoResolutionResult = null;
+            if (action === "create" && glpiResponse?.id && syncSuccess) {
+              try {
+                console.log(
+                  `🤖 Checking if ticket ${glpiResponse.id} can be auto-resolved...`
+                );
+
+                // Create Supabase client for fetching ticket
+                const { createClient } = await import("@supabase/supabase-js");
+                const supabaseClient = createClient(
+                  process.env.NEXT_PUBLIC_SUPABASE_URL,
+                  process.env.SUPABASE_SERVICE_ROLE_KEY
+                );
+
+                // Fetch the ticket from Supabase to get full details
+                const { data: supabaseTicket } = await supabaseClient
+                  .from("ticket_details")
+                  .select("*")
+                  .eq("id", glpiResponse.id)
+                  .single();
+
+                if (supabaseTicket) {
+                  autoResolutionResult =
+                    await ticketAutoResolution.checkAndAutoResolve(
+                      supabaseTicket,
+                      "glpi"
+                    );
+
+                  if (autoResolutionResult.autoResolved) {
+                    console.log(
+                      `✅ Ticket ${glpiResponse.id} auto-resolved by AI`
+                    );
+                    console.log(
+                      `   Solution: ${autoResolutionResult.solution?.substring(
+                        0,
+                        100
+                      )}...`
+                    );
+                  } else {
+                    console.log(
+                      `ℹ️  Ticket ${glpiResponse.id} requires human intervention: ${autoResolutionResult.reason}`
+                    );
+                  }
+                }
+              } catch (autoResError) {
+                console.error(
+                  "❌ Auto-resolution check failed (non-critical):",
+                  autoResError
+                );
+                // Don't fail ticket creation if auto-resolution check fails
+              }
             }
 
             // Create result with assignment info
@@ -633,6 +886,8 @@ export async function processUserRequest(
               assignedTo: assignmentInfo.assignedTo,
               assignedToName: assignmentInfo.assignedToName,
               assignmentMethod: assignmentInfo.assignmentMethod,
+              autoResolved: autoResolutionResult?.autoResolved || false,
+              autoResolutionResult: autoResolutionResult || null,
             };
           } else {
             // For non-create actions, create result without assignment info

@@ -7,6 +7,7 @@
 ## Technology Stack
 
 ### Frontend
+
 - **Framework**: Next.js 15.5.4 (App Router, Turbopack)
 - **React**: 19.1.0
 - **Styling**: Tailwind CSS 4.1.14
@@ -16,16 +17,19 @@
 - **Markdown**: React Markdown 10.1.0
 
 ### Backend & Database
+
 - **Database**: Supabase (PostgreSQL)
 - **ORM/Client**: @supabase/supabase-js 2.57.4
 - **API**: Next.js API Routes (Server Actions)
 
 ### AI & Integrations
+
 - **AI Providers**: OpenAI (GPT), Google Gemini
 - **Email**: Gmail API (googleapis), Nodemailer
 - **External Systems**: GLPI (ITSM), SolMan (SAP Solution Manager)
 
 ### Deployment
+
 - **Platform**: Vercel
 - **Environment**: Node.js with ES Modules
 
@@ -72,6 +76,7 @@
 ### Authentication Flow
 
 1. **Login** (`/login`):
+
    - User submits email/password
    - Supabase query: `SELECT * FROM users WHERE email = ?`
    - Password comparison (plain text hash stored in DB - **Note: This is a security concern**)
@@ -83,6 +88,7 @@
      - `employee` → `/employee`
 
 2. **Route Protection** (`RouteGuard` component):
+
    - Checks `localStorage` for user data
    - Validates role against `allowedRoles` prop
    - Redirects unauthorized users to appropriate dashboard
@@ -98,6 +104,7 @@
 ### Core Tables
 
 #### `users`
+
 - `user_id` (PK)
 - `email`, `password_hash`
 - `full_name`, `username`
@@ -107,6 +114,7 @@
 - `glpi_id` (for GLPI integration)
 
 #### `ticket_details`
+
 - `id` (PK, GLPI ticket ID)
 - `name`, `content`
 - `status_id`, `status_label` (New, Processing (assigned), Processing (planned), Pending, Solved, Closed)
@@ -121,6 +129,7 @@
 - `created_at`, `updated_at`
 
 #### `solman_tickets`
+
 - `id` (PK)
 - `title`, `description`
 - `status`, `priority`, `incident_type`
@@ -130,21 +139,25 @@
 - `created_at`, `updated_at`
 
 #### `groups`
+
 - `id` (PK)
 - `name` (e.g., "Hardware Team", "Software Team")
 - Other metadata
 
 #### `sla_definitions`
+
 - SLA rules based on priority, category, etc.
 - Business hours configuration
 - Deadline calculations
 
 #### `sla_tracking`
+
 - Tracks SLA status per ticket
 - Calculated deadlines
 - Business hours elapsed
 
 #### `sla_alerts`
+
 - Alert notifications for SLA violations
 - Read/unread status
 
@@ -153,23 +166,27 @@
 ### 1. Multi-Source Ticket Aggregation
 
 **GLPI Integration**:
+
 - Polling service (`glpi-polling.service.js`) syncs tickets from GLPI API
 - Runs via cron job or manual script: `npm run sync:glpi`
 - Maps GLPI fields to `ticket_details` schema
 - Tracks last sync timestamp in `sync_config` table
 
 **Email Integration**:
+
 - Gmail API webhook (`/api/email/webhook`)
 - Email processing pipeline (`email-pipeline.service.js`)
 - Extracts ticket info from emails
 - Creates tickets in `ticket_details`
 
 **Chat Integration**:
+
 - AI-powered chat interface (`ChatInterface.jsx`)
 - Uses OpenAI/Gemini for ticket creation
 - Generates structured ticket data via `glpi-request-generator.service.js`
 
 **SolMan Integration**:
+
 - Separate table (`solman_tickets`)
 - API endpoints: `/api/solman/tickets`
 - Normalized in dashboards to match `ticket_details` schema
@@ -177,6 +194,7 @@
 ### 2. Role-Based Dashboards
 
 #### Employee Dashboard (`EmployeeDashboard.jsx`)
+
 - Views only tickets where `_users_requester_id = user.glpi_id`
 - Features:
   - Ticket statistics (filtered by time range: 24h, 7days, 30days, all)
@@ -186,6 +204,7 @@
 - Client-side filtering (loads last 30 days, filters in browser)
 
 #### Admin Dashboard (`AdminDashboard.jsx`)
+
 - **Group-Based Filtering**: Admins see tickets where `_groups_assign_id = user.group_id`
 - **Super Admins**: See all tickets (no group filter)
 - Features:
@@ -201,12 +220,14 @@
 - **Performance Optimization**: Uses `useRef` to cache `filteredTickets` and prevent unnecessary recalculations when chart filters change
 
 #### Super Admin Dashboard (`SuperAdminDashboard.jsx`)
+
 - Similar to Admin Dashboard but:
   - No group filtering (sees all tickets)
   - Additional system-wide analytics
   - All groups and teams visible
 
 #### Support Dashboard (`SupportDashboard.jsx`)
+
 - For team heads (`admin` role with `team_id`)
 - Team-specific ticket management
 - Workload distribution
@@ -214,6 +235,7 @@
 ### 3. AI-Powered Ticket Routing
 
 **LLM Router Service** (`llm-router.service.js`):
+
 - Analyzes ticket content using AI
 - Determines:
   - Category
@@ -222,6 +244,7 @@
   - Auto-resolution possibility
 
 **Self-Service Service** (`self-service.service.js`):
+
 - Attempts to auto-resolve common issues
 - Provides knowledge base responses
 - Escalates to human agents if needed
@@ -229,6 +252,7 @@
 ### 4. SLA Tracking Engine
 
 **SLA Engine Service** (`sla-engine.service.js`):
+
 - Calculates business hours (configurable: default 9 AM - 5 PM, Mon-Fri)
 - Tracks deadlines based on priority/category rules
 - Generates alerts for violations
@@ -236,6 +260,7 @@
 - Cron job: `/api/sla/cron` (runs periodically)
 
 **SLA Calculation Flow**:
+
 1. Ticket created → SLA definition matched
 2. Deadline calculated based on business hours
 3. Tracking record created in `sla_tracking`
@@ -245,6 +270,7 @@
 ### 5. Ticket Assignment & Workload Management
 
 **Ticket Assignment Service** (`ticket-assignment.service.js`):
+
 - Automatic assignment based on:
   - Group workload
   - User availability
@@ -252,6 +278,7 @@
 - Manual assignment via API: `/api/tickets/claim`
 
 **Workload Calculator** (`workload-calculator.service.js`):
+
 - Calculates current workload per user/group
 - Considers:
   - Active tickets
@@ -261,17 +288,20 @@
 ## Component Structure
 
 ### Layout Components
+
 - `Header.jsx`: Global navigation header
 - `RouteGuard.jsx`: Authentication & authorization wrapper
 - Layout files: `admin/layout.js`, `employee/layout.js`, `super_admin/layout.js`
 
 ### Dashboard Components
+
 - `EmployeeDashboard.jsx`: Employee view
 - `AdminDashboard.jsx`: Admin view (group-filtered)
 - `SuperAdminDashboard.jsx`: Super admin view (all tickets)
 - `SupportDashboard.jsx`: Team head view
 
 ### Shared Components
+
 - `TicketStats.jsx`: Statistics cards
 - `SearchOptions.jsx`: Ticket search/filter UI
 - `TicketOverlay.jsx`: Ticket detail modal
@@ -279,6 +309,7 @@
 - `NotificationBell.jsx`: SLA alerts notification
 
 ### Chat Interface
+
 - `ChatInterface.jsx`: AI chat for ticket creation
 - Integrates with OpenAI/Gemini
 - Generates structured ticket data
@@ -287,39 +318,49 @@
 ## API Endpoints
 
 ### Authentication
+
 - `POST /api/auth/login`: Login endpoint (legacy, not actively used)
 
 ### Tickets
+
 - `GET /api/tickets/claim`: Claim a ticket for assignment
 - `POST /api/tickets/update-status`: Update ticket status
 
 ### SolMan
+
 - `GET /api/solman/tickets`: List SolMan tickets (with filters)
 - `POST /api/solman/tickets`: Create SolMan ticket
 - `GET /api/solman/tickets/[id]`: Get specific ticket
 - `PUT /api/solman/tickets/[id]`: Update ticket
 
 ### Email
+
 - `POST /api/email/webhook`: Gmail webhook handler
 - `POST /api/email/process`: Process email into ticket
 
 ### GLPI
+
 - `POST /api/glpi/sync`: Trigger GLPI sync
 
 ### SLA
+
 - `POST /api/sla/process`: Process SLA for a ticket
 - `POST /api/sla/cron`: Cron job endpoint for SLA checks
 
 ### Chat
+
 - `POST /api/chatreq`: Chat request handler (AI integration)
 
 ### Export
+
 - `POST /api/export/pdf`: Generate PDF export of tickets
 
 ## Services & Background Jobs
 
 ### Sync Services
+
 - **GLPI Polling Service** (`glpi-polling.service.js`):
+
   - Polls GLPI API for new/updated tickets
   - Batch processing with configurable size
   - Tracks sync state in `sync_config` table
@@ -331,7 +372,9 @@
   - Updates existing tickets or creates new ones
 
 ### Pipeline Services
+
 - **Email Pipeline** (`email-pipeline.service.js`):
+
   - Processes incoming emails
   - Extracts ticket information
   - Creates tickets in database
@@ -341,12 +384,15 @@
   - Coordinates between different sources
 
 ### AI Services
+
 - **GLPI Request Generator** (`glpi-request-generator.service.js`):
+
   - Uses AI to generate structured ticket data from user messages
   - Validates and completes ticket fields
   - Handles category, priority, urgency, impact determination
 
 - **LLM Router** (`llm-router.service.js`):
+
   - Routes tickets to appropriate groups/users
   - Uses AI to analyze ticket content
 
@@ -355,6 +401,7 @@
   - Provides knowledge base responses
 
 ### SLA Services
+
 - **SLA Engine** (`sla-engine.service.js`):
   - Calculates business hours
   - Tracks deadlines
@@ -362,7 +409,9 @@
   - Updates tracking records
 
 ### Utility Services
+
 - **Supabase Service** (`supabase.service.js`):
+
   - Database abstraction layer
   - Field mapping utilities
   - Ticket record building
@@ -379,6 +428,7 @@ The system handles tickets from multiple sources with different schemas:
 2. **Secondary Schema**: `solman_tickets` (from SolMan)
 
 **Normalization Function** (in `AdminDashboard.jsx` and `SuperAdminDashboard.jsx`):
+
 - Maps `solman_tickets` fields to `ticket_details` format
 - Priority mapping: SolMan → GLPI priority scale
 - Status mapping: SolMan → GLPI status labels
@@ -388,6 +438,7 @@ The system handles tickets from multiple sources with different schemas:
 ## State Management & Performance
 
 ### React Hooks Strategy
+
 - **useState**: Component-level state (filters, UI state)
 - **useEffect**: Data fetching, side effects
 - **useMemo**: Expensive calculations (stats, filtered lists, chart data)
@@ -395,6 +446,7 @@ The system handles tickets from multiple sources with different schemas:
 - **useCallback**: Stable function references
 
 ### Performance Optimizations
+
 - **Client-Side Filtering**: Load broader dataset (30 days), filter in browser
 - **Memoization**: Cache filtered results to prevent recalculation on unrelated state changes
 - **Reference Stability**: Use refs to maintain array/object references when content unchanged
@@ -403,6 +455,7 @@ The system handles tickets from multiple sources with different schemas:
 ## Environment Variables
 
 Required environment variables:
+
 ```
 NEXT_PUBLIC_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -415,6 +468,8 @@ GOOGLE_GEMINI_API_KEY (optional)
 GMAIL_CLIENT_ID
 GMAIL_CLIENT_SECRET
 GMAIL_REFRESH_TOKEN
+DWSERVICE_ENABLED (optional, default: false)
+DWSERVICE_SERVER_URL (optional, default: https://www.dwservice.net)
 ```
 
 ## Deployment
@@ -429,12 +484,14 @@ GMAIL_REFRESH_TOKEN
 ## Security Considerations
 
 ⚠️ **Current Security Issues**:
+
 1. **Password Storage**: Passwords stored as plain text hashes (not bcrypt/argon2)
 2. **Client-Side Auth**: Authentication relies solely on localStorage (no server-side validation)
 3. **No Session Management**: No token refresh or expiration
 4. **API Security**: Some endpoints may lack proper authorization checks
 
 **Recommendations**:
+
 - Implement proper password hashing (bcrypt/argon2)
 - Add JWT-based authentication with refresh tokens
 - Implement server-side session validation
@@ -443,28 +500,33 @@ GMAIL_REFRESH_TOKEN
 ## Key Files Reference
 
 ### Core Application Files
+
 - `src/app/login/page.js`: Login page
 - `src/lib/auth.js`: Authentication utilities
 - `src/lib/supabaseClient.js`: Supabase client initialization
 
 ### Dashboard Components
+
 - `src/components/EmployeeDashboard.jsx`: Employee dashboard
 - `src/components/AdminDashboard.jsx`: Admin dashboard
 - `src/components/SuperAdminDashboard.jsx`: Super admin dashboard
 - `src/components/SupportDashboard.jsx`: Support team dashboard
 
 ### Services
+
 - `src/services/glpi-polling.service.js`: GLPI sync service
 - `src/services/sla-engine.service.js`: SLA tracking engine
 - `src/services/ticket-assignment.service.js`: Ticket assignment logic
 - `src/services/llm-router.service.js`: AI routing service
 
 ### API Routes
+
 - `src/app/api/`: All API endpoints
 - `src/app/api/sla/cron/route.js`: SLA cron job
 - `src/app/api/email/webhook/route.js`: Email webhook
 
 ### Scripts
+
 - `src/scripts/sync-glpi-tickets.js`: Manual GLPI sync script
 - `src/scripts/test-glpi-polling.js`: Test GLPI polling
 
@@ -485,4 +547,3 @@ GMAIL_REFRESH_TOKEN
 - Improved security (JWT, OAuth2)
 - Multi-tenant support
 - Advanced SLA rules engine
-

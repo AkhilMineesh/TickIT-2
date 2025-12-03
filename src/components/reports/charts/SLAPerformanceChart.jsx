@@ -199,8 +199,8 @@ export function SLAPerformanceChart({ tickets = [], slaTracking = [] }) {
         </p>
       </div>
 
-      {/* SLA Compliance Gauge */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Combined SLA Compliance - Compact */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
@@ -210,87 +210,29 @@ export function SLAPerformanceChart({ tickets = [], slaTracking = [] }) {
             <CardDescription>Percentage of SLA targets met</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col items-center justify-center space-y-4 py-8">
-              <ChartContainer
-                config={{
-                  compliance: {
-                    label: "SLA Compliance",
-                    color:
+            <div className="space-y-6">
+              {/* Overall Compliance Percentage */}
+              <div className="flex items-center justify-center py-4">
+                <div className="text-center">
+                  <div
+                    className={`text-5xl font-bold mb-2 ${
                       overallSLACompliance >= 90
-                        ? "hsl(var(--chart-1))"
+                        ? "text-green-600 dark:text-green-400"
                         : overallSLACompliance >= 70
-                        ? "hsl(var(--chart-3))"
-                        : "hsl(var(--destructive))",
-                  },
-                }}
-                className="mx-auto aspect-square max-h-[250px]"
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  <RadialBarChart
-                    data={[
-                      {
-                        name: "compliance",
-                        value: overallSLACompliance,
-                        fill:
-                          overallSLACompliance >= 90
-                            ? "hsl(var(--chart-1))"
-                            : overallSLACompliance >= 70
-                            ? "hsl(var(--chart-3))"
-                            : "hsl(var(--destructive))",
-                      },
-                    ]}
-                    startAngle={90}
-                    endAngle={-270}
-                    innerRadius={80}
-                    outerRadius={110}
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-red-600 dark:text-red-400"
+                    }`}
                   >
-                    <PolarGrid
-                      gridType="circle"
-                      radialLines={false}
-                      stroke="none"
-                      className="first:fill-muted last:fill-background"
-                      polarRadius={[86, 74]}
-                    />
-                    <RadialBar dataKey="value" background cornerRadius={10} />
-                    <PolarRadiusAxis
-                      tick={false}
-                      tickLine={false}
-                      axisLine={false}
-                    >
-                      <Label
-                        content={({ viewBox }) => {
-                          if (viewBox && "cx" in viewBox && "cy" in viewBox) {
-                            return (
-                              <text
-                                x={viewBox.cx}
-                                y={viewBox.cy}
-                                textAnchor="middle"
-                                dominantBaseline="middle"
-                              >
-                                <tspan
-                                  x={viewBox.cx}
-                                  y={viewBox.cy}
-                                  className="fill-foreground text-4xl font-bold"
-                                >
-                                  {overallSLACompliance.toFixed(1)}%
-                                </tspan>
-                                <tspan
-                                  x={viewBox.cx}
-                                  y={(viewBox.cy || 0) + 24}
-                                  className="fill-muted-foreground"
-                                >
-                                  Compliance Rate
-                                </tspan>
-                              </text>
-                            );
-                          }
-                        }}
-                      />
-                    </PolarRadiusAxis>
-                  </RadialBarChart>
-                </ResponsiveContainer>
-              </ChartContainer>
-              <div className="flex gap-4 text-sm">
+                    {overallSLACompliance.toFixed(1)}%
+                  </div>
+                  <div className="text-sm text-muted-foreground">
+                    Compliance Rate
+                  </div>
+                </div>
+              </div>
+
+              {/* Met vs Breached */}
+              <div className="flex items-center justify-center gap-6 text-sm">
                 <div className="flex items-center gap-2">
                   <div className="w-3 h-3 rounded-full bg-green-500" />
                   <span>
@@ -306,100 +248,147 @@ export function SLAPerformanceChart({ tickets = [], slaTracking = [] }) {
                   </span>
                 </div>
               </div>
+
+              {/* Response & Resolution Breakdown */}
+              <div className="space-y-4 pt-4 border-t">
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium">Response SLA</span>
+                    <span className="text-sm text-muted-foreground">
+                      {slaMetrics.responseMetPercent}% met
+                    </span>
+                  </div>
+                  <Progress
+                    value={parseFloat(slaMetrics.responseMetPercent)}
+                    className="h-2"
+                  />
+                  <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
+                    <span>Met: {slaMetrics.responseMet}</span>
+                    <span>Breached: {slaMetrics.responseBreached}</span>
+                  </div>
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium">Resolution SLA</span>
+                    <span className="text-sm text-muted-foreground">
+                      {slaMetrics.resolutionMetPercent}% met
+                    </span>
+                  </div>
+                  <Progress
+                    value={parseFloat(slaMetrics.resolutionMetPercent)}
+                    className="h-2"
+                  />
+                  <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
+                    <span>Met: {slaMetrics.resolutionMet}</span>
+                    <span>Breached: {slaMetrics.resolutionBreached}</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Response vs Resolution SLA */}
+        {/* Bar Chart: Average Time Comparison */}
         <Card>
           <CardHeader>
-            <CardTitle>Response & Resolution SLA Status</CardTitle>
-            <CardDescription>Breakdown of SLA compliance</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-6">
+            <div className="flex items-center justify-between">
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium">Response SLA</span>
-                  <span className="text-sm text-muted-foreground">
-                    {slaMetrics.responseMetPercent}% met
-                  </span>
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-5 h-5 text-primary" />
+                  <CardTitle>
+                    Average Resolution Time: SLA Met vs Breached
+                  </CardTitle>
                 </div>
-                <Progress
-                  value={parseFloat(slaMetrics.responseMetPercent)}
-                  className="h-2"
-                />
-                <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
-                  <span>Met: {slaMetrics.responseMet}</span>
-                  <span>Breached: {slaMetrics.responseBreached}</span>
+                <CardDescription>
+                  Comparison of average resolution times
+                </CardDescription>
+              </div>
+              <div className="flex flex-col items-end gap-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2 min-w-fit">
+                  <div className="h-3 w-3 shrink-0 rounded-sm bg-primary/20 border border-primary/40"></div>
+                  <span className="whitespace-nowrap">SLA Status</span>
+                </div>
+                <div className="flex items-center gap-2 min-w-fit">
+                  <div className="h-3 w-3 shrink-0 rounded-sm bg-primary/20 border border-primary/40"></div>
+                  <span className="whitespace-nowrap">Average Hours</span>
                 </div>
               </div>
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium">Resolution SLA</span>
-                  <span className="text-sm text-muted-foreground">
-                    {slaMetrics.resolutionMetPercent}% met
-                  </span>
+            </div>
+          </CardHeader>
+          <CardContent className="overflow-hidden flex items-center justify-center">
+            <ChartContainer
+              config={{
+                value: { label: "Hours", color: "var(--color-chart-1)" },
+              }}
+              className="h-[400px] w-full"
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={timeComparison}
+                  margin={{ top: 20, right: 40, left: 40, bottom: 20 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis
+                    dataKey="status"
+                    stroke="var(--muted-foreground)"
+                    tick={{ fill: "var(--muted-foreground)" }}
+                  />
+                  <YAxis
+                    stroke="var(--muted-foreground)"
+                    tick={{ fill: "var(--muted-foreground)" }}
+                  />
+                  <ChartTooltip
+                    cursor={false}
+                    content={<ChartTooltipContent indicator="dot" />}
+                  />
+                  <Bar
+                    dataKey="avgHours"
+                    fill="var(--color-chart-1)"
+                    radius={[8, 8, 0, 0]}
+                    barSize={40}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+
+        {/* SLA Metrics Summary */}
+        <Card>
+          <CardHeader>
+            <CardTitle>SLA Metrics Summary</CardTitle>
+            <CardDescription>Key performance indicators</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4 h-[300px] flex flex-col justify-center">
+              <div className="p-4 bg-primary/10 rounded-lg">
+                <div className="text-sm text-muted-foreground mb-1">
+                  Total Tickets with SLA
                 </div>
-                <Progress
-                  value={parseFloat(slaMetrics.resolutionMetPercent)}
-                  className="h-2"
-                />
-                <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
-                  <span>Met: {slaMetrics.resolutionMet}</span>
-                  <span>Breached: {slaMetrics.resolutionBreached}</span>
+                <div className="text-3xl font-bold">
+                  {slaMetrics.totalWithSLA}
+                </div>
+              </div>
+              <div className="p-4 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-900">
+                <div className="text-sm text-muted-foreground mb-1">
+                  Total SLA Met
+                </div>
+                <div className="text-3xl font-bold text-green-600 dark:text-green-400">
+                  {slaMetrics.responseMet + slaMetrics.resolutionMet}
+                </div>
+              </div>
+              <div className="p-4 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-900">
+                <div className="text-sm text-muted-foreground mb-1">
+                  Total SLA Breached
+                </div>
+                <div className="text-3xl font-bold text-red-600 dark:text-red-400">
+                  {slaMetrics.responseBreached + slaMetrics.resolutionBreached}
                 </div>
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
-
-      {/* Bar Chart: Average Time Comparison */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-primary" />
-            <CardTitle>Average Resolution Time: SLA Met vs Breached</CardTitle>
-          </div>
-          <CardDescription>
-            Comparison of average resolution times
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ChartContainer
-            config={{
-              value: { label: "Hours", color: "var(--color-chart-1)" },
-            }}
-            className="h-[300px]"
-          >
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={timeComparison}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis
-                  dataKey="status"
-                  stroke="var(--muted-foreground)"
-                  tick={{ fill: "var(--muted-foreground)" }}
-                />
-                <YAxis
-                  stroke="var(--muted-foreground)"
-                  tick={{ fill: "var(--muted-foreground)" }}
-                  label={{ value: "Hours", angle: -90, position: "insideLeft" }}
-                />
-                <ChartTooltip
-                  cursor={false}
-                  content={<ChartTooltipContent indicator="dot" />}
-                />
-                <Bar
-                  dataKey="avgHours"
-                  fill="var(--color-chart-1)"
-                  radius={[8, 8, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartContainer>
-        </CardContent>
-      </Card>
     </div>
   );
 }

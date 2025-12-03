@@ -101,9 +101,9 @@ export function TicketLifecycleFunnel({ tickets = [] }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Funnel Chart */}
-        <Card className="lg:col-span-2">
+        <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
               <Filter className="w-5 h-5 text-primary" />
@@ -115,8 +115,8 @@ export function TicketLifecycleFunnel({ tickets = [] }) {
           </CardHeader>
           <CardContent>
             {/* Funnel Visualization - Simple Horizontal Bars */}
-            <div className="w-full max-w-4xl mx-auto py-8">
-              <div className="flex flex-col items-center gap-4">
+            <div className="w-full mx-auto py-4">
+              <div className="flex flex-col items-center gap-3">
                 {lifecycleData.map((stage, index) => {
                   const maxValue = Math.max(
                     ...lifecycleData.map((s) => s.value),
@@ -135,19 +135,19 @@ export function TicketLifecycleFunnel({ tickets = [] }) {
                         className="relative mx-auto transition-all duration-300 hover:opacity-90 hover:shadow-xl rounded-lg overflow-hidden"
                         style={{
                           width: `${Math.max(widthPercent, 8)}%`,
-                          minWidth: "200px",
+                          minWidth: "150px",
                           maxWidth: "100%",
                           backgroundColor: stage.fill,
-                          height: "70px",
+                          height: "50px",
                           marginLeft: `${leftMargin}%`,
                           marginRight: `${leftMargin}%`,
                         }}
                       >
-                        <div className="absolute inset-0 flex items-center justify-between px-6">
-                          <span className="text-white font-semibold text-base drop-shadow-md">
+                        <div className="absolute inset-0 flex items-center justify-between px-4">
+                          <span className="text-white font-semibold text-sm drop-shadow-md">
                             {stage.name}
                           </span>
-                          <span className="text-white font-bold text-xl drop-shadow-md">
+                          <span className="text-white font-bold text-lg drop-shadow-md">
                             {stage.value}
                           </span>
                         </div>
@@ -156,10 +156,10 @@ export function TicketLifecycleFunnel({ tickets = [] }) {
                       {/* Connector line to next stage */}
                       {index < lifecycleData.length - 1 && (
                         <div
-                          className="absolute left-1/2 -bottom-4 transform -translate-x-1/2"
+                          className="absolute left-1/2 -bottom-3 transform -translate-x-1/2"
                           style={{
                             width: "2px",
-                            height: "16px",
+                            height: "12px",
                             backgroundColor: stage.fill,
                             opacity: 0.5,
                           }}
@@ -182,7 +182,7 @@ export function TicketLifecycleFunnel({ tickets = [] }) {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="space-y-3 h-[300px] overflow-y-auto">
               {lifecycleData.map((stage, index) => {
                 const prevStage = index > 0 ? lifecycleData[index - 1] : null;
                 const dropoff =
@@ -194,7 +194,10 @@ export function TicketLifecycleFunnel({ tickets = [] }) {
                     : 0;
 
                 return (
-                  <div key={stage.name} className="space-y-2">
+                  <div
+                    key={stage.name}
+                    className="space-y-2 p-3 border rounded-lg"
+                  >
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium">{stage.name}</span>
                       <span className="text-sm text-muted-foreground">
@@ -223,6 +226,58 @@ export function TicketLifecycleFunnel({ tickets = [] }) {
                   </div>
                 </div>
               )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Lifecycle Summary */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Lifecycle Summary</CardTitle>
+            <CardDescription>Overview of ticket stages</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3 h-[300px] overflow-y-auto">
+              {lifecycleData.map((stage) => (
+                <div
+                  key={stage.name}
+                  className="flex items-center justify-between p-3 border rounded-lg"
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="w-4 h-4 rounded-full"
+                      style={{ backgroundColor: stage.fill }}
+                    />
+                    <span className="font-medium">{stage.name}</span>
+                  </div>
+                  <span className="text-lg font-bold">{stage.value}</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Total Tickets */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Total Tickets</CardTitle>
+            <CardDescription>
+              Overall ticket count across all stages
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[300px] flex items-center justify-center">
+              <div className="text-center">
+                <div className="text-5xl font-bold mb-2">
+                  {lifecycleData.reduce((sum, stage) => sum + stage.value, 0)}
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Total Tickets in System
+                </p>
+                <p className="text-xs text-muted-foreground mt-2">
+                  Across {lifecycleData.length} stages
+                </p>
+              </div>
             </div>
           </CardContent>
         </Card>
