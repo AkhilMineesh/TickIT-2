@@ -1,0 +1,196 @@
+-- Seed initial translations for English and Hindi
+-- This migration populates the translations table with common UI text
+
+-- Landing Page Translations
+INSERT INTO translations (key, language, translation, context) VALUES
+-- Header & Navigation
+('header.government', 'en', 'Government of India', 'landing'),
+('header.government', 'hi', 'भारत सरकार', 'landing'),
+('header.powergrid', 'en', 'Power Grid Corporation of India Limited', 'landing'),
+('header.powergrid', 'hi', 'पावर ग्रिड कॉर्पोरेशन ऑफ इंडिया लिमिटेड', 'landing'),
+('nav.company', 'en', 'Company', 'landing'),
+('nav.company', 'hi', 'कंपनी', 'landing'),
+('nav.services', 'en', 'Services', 'landing'),
+('nav.services', 'hi', 'सेवाएं', 'landing'),
+('nav.testimonials', 'en', 'Testimonials', 'landing'),
+('nav.testimonials', 'hi', 'प्रशंसापत्र', 'landing'),
+('nav.faq', 'en', 'FAQ', 'landing'),
+('nav.faq', 'hi', 'सामान्य प्रश्न', 'landing'),
+('nav.login', 'en', 'Login', 'landing'),
+('nav.login', 'hi', 'लॉगिन', 'landing'),
+
+-- Common UI Elements
+('common.loading', 'en', 'Loading...', 'common'),
+('common.loading', 'hi', 'लोड हो रहा है...', 'common'),
+('common.error', 'en', 'Error', 'common'),
+('common.error', 'hi', 'त्रुटि', 'common'),
+('common.success', 'en', 'Success', 'common'),
+('common.success', 'hi', 'सफल', 'common'),
+('common.save', 'en', 'Save', 'common'),
+('common.save', 'hi', 'सहेजें', 'common'),
+('common.cancel', 'en', 'Cancel', 'common'),
+('common.cancel', 'hi', 'रद्द करें', 'common'),
+('common.delete', 'en', 'Delete', 'common'),
+('common.delete', 'hi', 'हटाएं', 'common'),
+('common.edit', 'en', 'Edit', 'common'),
+('common.edit', 'hi', 'संपादित करें', 'common'),
+('common.submit', 'en', 'Submit', 'common'),
+('common.submit', 'hi', 'जमा करें', 'common'),
+('common.back', 'en', 'Back', 'common'),
+('common.back', 'hi', 'वापस', 'common'),
+('common.next', 'en', 'Next', 'common'),
+('common.next', 'hi', 'अगला', 'common'),
+('common.previous', 'en', 'Previous', 'common'),
+('common.previous', 'hi', 'पिछला', 'common'),
+('common.search', 'en', 'Search', 'common'),
+('common.search', 'hi', 'खोजें', 'common'),
+('common.filter', 'en', 'Filter', 'common'),
+('common.filter', 'hi', 'फ़िल्टर', 'common'),
+('common.reset', 'en', 'Reset', 'common'),
+('common.reset', 'hi', 'रीसेट', 'common'),
+
+-- Dashboard
+('dashboard.title', 'en', 'Dashboard', 'dashboard'),
+('dashboard.title', 'hi', 'डैशबोर्ड', 'dashboard'),
+('dashboard.welcome', 'en', 'Welcome', 'dashboard'),
+('dashboard.welcome', 'hi', 'स्वागत है', 'dashboard'),
+('dashboard.overview', 'en', 'Overview', 'dashboard'),
+('dashboard.overview', 'hi', 'अवलोकन', 'dashboard'),
+('dashboard.stats', 'en', 'Statistics', 'dashboard'),
+('dashboard.stats', 'hi', 'आंकड़े', 'dashboard'),
+
+-- Tickets
+('tickets.title', 'en', 'Tickets', 'tickets'),
+('tickets.title', 'hi', 'टिकट', 'tickets'),
+('tickets.create', 'en', 'Create Ticket', 'tickets'),
+('tickets.create', 'hi', 'टिकट बनाएं', 'tickets'),
+('tickets.status', 'en', 'Status', 'tickets'),
+('tickets.status', 'hi', 'स्थिति', 'tickets'),
+('tickets.priority', 'en', 'Priority', 'tickets'),
+('tickets.priority', 'hi', 'प्राथमिकता', 'tickets'),
+('tickets.category', 'en', 'Category', 'tickets'),
+('tickets.category', 'hi', 'श्रेणी', 'tickets'),
+('tickets.assigned_to', 'en', 'Assigned To', 'tickets'),
+('tickets.assigned_to', 'hi', 'असाइन किया गया', 'tickets'),
+('tickets.created_at', 'en', 'Created At', 'tickets'),
+('tickets.created_at', 'hi', 'बनाया गया', 'tickets'),
+('tickets.updated_at', 'en', 'Updated At', 'tickets'),
+('tickets.updated_at', 'hi', 'अपडेट किया गया', 'tickets'),
+('tickets.description', 'en', 'Description', 'tickets'),
+('tickets.description', 'hi', 'विवरण', 'tickets'),
+('tickets.comments', 'en', 'Comments', 'tickets'),
+('tickets.comments', 'hi', 'टिप्पणियां', 'tickets'),
+
+-- Ticket Status
+('ticket.status.new', 'en', 'New', 'tickets'),
+('ticket.status.new', 'hi', 'नया', 'tickets'),
+('ticket.status.pending', 'en', 'Pending', 'tickets'),
+('ticket.status.pending', 'hi', 'लंबित', 'tickets'),
+('ticket.status.in_progress', 'en', 'In Progress', 'tickets'),
+('ticket.status.in_progress', 'hi', 'प्रगति में', 'tickets'),
+('ticket.status.resolved', 'en', 'Resolved', 'tickets'),
+('ticket.status.resolved', 'hi', 'हल हो गया', 'tickets'),
+('ticket.status.closed', 'en', 'Closed', 'tickets'),
+('ticket.status.closed', 'hi', 'बंद', 'tickets'),
+
+-- Priority
+('priority.very_high', 'en', 'Very High', 'tickets'),
+('priority.very_high', 'hi', 'बहुत उच्च', 'tickets'),
+('priority.high', 'en', 'High', 'tickets'),
+('priority.high', 'hi', 'उच्च', 'tickets'),
+('priority.medium', 'en', 'Medium', 'tickets'),
+('priority.medium', 'hi', 'मध्यम', 'tickets'),
+('priority.low', 'en', 'Low', 'tickets'),
+('priority.low', 'hi', 'कम', 'tickets'),
+('priority.very_low', 'en', 'Very Low', 'tickets'),
+('priority.very_low', 'hi', 'बहुत कम', 'tickets'),
+
+-- Authentication
+('auth.login', 'en', 'Login', 'auth'),
+('auth.login', 'hi', 'लॉगिन', 'auth'),
+('auth.logout', 'en', 'Logout', 'auth'),
+('auth.logout', 'hi', 'लॉगआउट', 'auth'),
+('auth.email', 'en', 'Email', 'auth'),
+('auth.email', 'hi', 'ईमेल', 'auth'),
+('auth.password', 'en', 'Password', 'auth'),
+('auth.password', 'hi', 'पासवर्ड', 'auth'),
+('auth.forgot_password', 'en', 'Forgot Password?', 'auth'),
+('auth.forgot_password', 'hi', 'पासवर्ड भूल गए?', 'auth'),
+('auth.login_button', 'en', 'Sign In', 'auth'),
+('auth.login_button', 'hi', 'साइन इन करें', 'auth'),
+
+-- Profile
+('profile.title', 'en', 'Profile', 'profile'),
+('profile.title', 'hi', 'प्रोफ़ाइल', 'profile'),
+('profile.name', 'en', 'Name', 'profile'),
+('profile.name', 'hi', 'नाम', 'profile'),
+('profile.email', 'en', 'Email', 'profile'),
+('profile.email', 'hi', 'ईमेल', 'profile'),
+('profile.phone', 'en', 'Phone', 'profile'),
+('profile.phone', 'hi', 'फ़ोन', 'profile'),
+('profile.role', 'en', 'Role', 'profile'),
+('profile.role', 'hi', 'भूमिका', 'profile'),
+('profile.update', 'en', 'Update Profile', 'profile'),
+('profile.update', 'hi', 'प्रोफ़ाइल अपडेट करें', 'profile'),
+
+-- Knowledge Base
+('kb.title', 'en', 'Knowledge Base', 'kb'),
+('kb.title', 'hi', 'ज्ञान आधार', 'kb'),
+('kb.search_placeholder', 'en', 'Search articles...', 'kb'),
+('kb.search_placeholder', 'hi', 'लेख खोजें...', 'kb'),
+('kb.read_article', 'en', 'Read Article', 'kb'),
+('kb.read_article', 'hi', 'लेख पढ़ें', 'kb'),
+('kb.no_articles', 'en', 'No articles found', 'kb'),
+('kb.no_articles', 'hi', 'कोई लेख नहीं मिला', 'kb'),
+
+-- Support
+('support.dashboard', 'en', 'Support Dashboard', 'support'),
+('support.dashboard', 'hi', 'सहायता डैशबोर्ड', 'support'),
+('support.my_tickets', 'en', 'My Tickets', 'support'),
+('support.my_tickets', 'hi', 'मेरे टिकट', 'support'),
+('support.team', 'en', 'Team', 'support'),
+('support.team', 'hi', 'टीम', 'support'),
+('support.analytics', 'en', 'Analytics', 'support'),
+('support.analytics', 'hi', 'विश्लेषण', 'support'),
+('support.reports', 'en', 'Reports', 'support'),
+('support.reports', 'hi', 'रिपोर्ट्स', 'support'),
+
+-- Employee
+('employee.dashboard', 'en', 'Employee Dashboard', 'employee'),
+('employee.dashboard', 'hi', 'कर्मचारी डैशबोर्ड', 'employee'),
+('employee.all_tickets', 'en', 'All Tickets', 'employee'),
+('employee.all_tickets', 'hi', 'सभी टिकट', 'employee'),
+('employee.chat_support', 'en', 'Chat Support', 'employee'),
+('employee.chat_support', 'hi', 'चैट सहायता', 'employee'),
+
+-- Admin
+('admin.dashboard', 'en', 'Admin Dashboard', 'admin'),
+('admin.dashboard', 'hi', 'व्यवस्थापक डैशबोर्ड', 'admin'),
+('admin.settings', 'en', 'Settings', 'admin'),
+('admin.settings', 'hi', 'सेटिंग्स', 'admin'),
+
+-- Chat
+('chat.send_message', 'en', 'Send Message', 'chat'),
+('chat.send_message', 'hi', 'संदेश भेजें', 'chat'),
+('chat.type_message', 'en', 'Type a message...', 'chat'),
+('chat.type_message', 'hi', 'एक संदेश टाइप करें...', 'chat'),
+('chat.new_chat', 'en', 'New Chat', 'chat'),
+('chat.new_chat', 'hi', 'नया चैट', 'chat'),
+
+-- Reports
+('reports.title', 'en', 'Reports', 'reports'),
+('reports.title', 'hi', 'रिपोर्ट्स', 'reports'),
+('reports.generate', 'en', 'Generate Report', 'reports'),
+('reports.generate', 'hi', 'रिपोर्ट जनरेट करें', 'reports'),
+('reports.export', 'en', 'Export', 'reports'),
+('reports.export', 'hi', 'निर्यात', 'reports'),
+
+-- Analytics
+('analytics.title', 'en', 'Analytics', 'analytics'),
+('analytics.title', 'hi', 'विश्लेषण', 'analytics'),
+('analytics.insights', 'en', 'Insights', 'analytics'),
+('analytics.insights', 'hi', 'अंतर्दृष्टि', 'analytics')
+ON CONFLICT (key, language) DO UPDATE 
+SET translation = EXCLUDED.translation,
+    updated_at = NOW();
+

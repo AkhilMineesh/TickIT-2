@@ -1,6 +1,7 @@
 import { Outfit } from "next/font/google";
 import "./globals.css";
 import { emailService } from "@/services/email-pipeline.service";
+import { LanguageProviderWrapper } from "@/components/LanguageProviderWrapper";
 
 const outfit = Outfit({
   subsets: ["latin"],
@@ -25,7 +26,9 @@ export default function RootLayout({ children }) {
       <body
         className={`${outfit.className} bg-white text-black w-full overflow-x-hidden antialiased pt-4 pb-4 md:pt-0`}
       >
-        <main>{children}</main>
+        <LanguageProviderWrapper>
+          <main>{children}</main>
+        </LanguageProviderWrapper>
       </body>
     </html>
   );
