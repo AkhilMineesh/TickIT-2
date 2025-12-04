@@ -441,7 +441,7 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
 
   return (
     <div className="">
-      {/* Success Message */}
+      
       <AnimatePresence>
         {reassignSuccessMessage && (
           <motion.div
