@@ -2398,7 +2398,7 @@ export default function AdminDashboard({
         }
 
         return (
-          <div className="space-y-6 max-w-[1600px] mx-auto">
+          <div className="space-y-6 max-w-[1600px] mx-auto p-4">
             {/* Header */}
             <motion.div
               initial={{ opacity: 0, y: -20 }}

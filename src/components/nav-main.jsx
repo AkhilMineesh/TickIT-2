@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { IconChevronRight } from "@tabler/icons-react";
 import {
@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
-export function NavMain({ items }) {
+function NavMainContent({ items }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -119,5 +119,21 @@ export function NavMain({ items }) {
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>
+  );
+}
+
+export function NavMain({ items }) {
+  return (
+    <Suspense fallback={
+      <SidebarGroup>
+        <SidebarGroupContent className="flex flex-col gap-2">
+          <SidebarMenu>
+            {/* Loading state */}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+    }>
+      <NavMainContent items={items} />
+    </Suspense>
   );
 }

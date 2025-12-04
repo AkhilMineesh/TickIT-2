@@ -35,11 +35,16 @@ import {
 import { TrendingUp, BarChart3, PieChart as PieChartIcon } from "lucide-react";
 
 const COLORS = [
-  "var(--color-chart-1)",
-  "var(--color-chart-2)",
-  "var(--color-chart-3)",
-  "var(--color-chart-4)",
-  "var(--color-chart-5)",
+  "#3b82f6", // Blue
+  "#10b981", // Green
+  "#f59e0b", // Amber
+  "#ef4444", // Red
+  "#8b5cf6", // Purple
+  "#ec4899", // Pink
+  "#06b6d4", // Cyan
+  "#f97316", // Orange
+  "#84cc16", // Lime
+  "#6366f1", // Indigo
 ];
 
 export function TicketVolumeAnalytics({ tickets = [] }) {
@@ -122,6 +127,18 @@ export function TicketVolumeAnalytics({ tickets = [] }) {
     },
   };
 
+  // Create chart config for pie chart with domain names
+  const pieChartConfig = useMemo(() => {
+    const config = {};
+    ticketsByDomain.forEach((entry, index) => {
+      config[entry.name] = {
+        label: entry.name,
+        color: COLORS[index % COLORS.length],
+      };
+    });
+    return config;
+  }, [ticketsByDomain]);
+
   return (
     <div className="space-y-6">
       <div>
@@ -131,151 +148,252 @@ export function TicketVolumeAnalytics({ tickets = [] }) {
         </p>
       </div>
 
-      {/* Line Chart: Tickets Over Time */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-primary" />
-            <CardTitle>Tickets Per Day</CardTitle>
-          </div>
-          <CardDescription>
-            Daily ticket creation trend over the last 30 days
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ChartContainer config={lineChartConfig} className="h-[300px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={ticketsOverTime}>
-                <defs>
-                  <linearGradient id="fillTickets" x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="5%"
-                      stopColor="var(--color-chart-1)"
-                      stopOpacity={0.8}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor="var(--color-chart-1)"
-                      stopOpacity={0.1}
-                    />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} />
-                <XAxis
-                  dataKey="date"
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={8}
-                  minTickGap={32}
-                />
-                <YAxis tickLine={false} axisLine={false} tickMargin={8} />
-                <ChartTooltip
-                  cursor={false}
-                  content={<ChartTooltipContent indicator="dot" />}
-                />
-                <Area
-                  type="natural"
-                  dataKey="count"
-                  stroke="var(--color-chart-1)"
-                  fill="url(#fillTickets)"
-                  strokeWidth={2}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </ChartContainer>
-        </CardContent>
-      </Card>
-
-      {/* Bar Chart: Tickets by Source */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-primary" />
-            <CardTitle>Tickets by Source</CardTitle>
-          </div>
-          <CardDescription>
-            Distribution of tickets across different platforms
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ChartContainer config={barChartConfig} className="h-[300px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={ticketsBySource}
-                margin={{
-                  left: 12,
-                  right: 12,
-                }}
-              >
-                <CartesianGrid vertical={false} />
-                <XAxis
-                  dataKey="name"
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={8}
-                />
-                <YAxis tickLine={false} axisLine={false} tickMargin={8} />
-                <ChartTooltip
-                  cursor={false}
-                  content={
-                    <ChartTooltipContent indicator="dot" nameKey="source" />
-                  }
-                />
-                <Bar
-                  dataKey="value"
-                  fill="var(--color-chart-2)"
-                  radius={[8, 8, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartContainer>
-        </CardContent>
-      </Card>
-
-      {/* Pie Chart: Tickets by Domain */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <PieChartIcon className="w-5 h-5 text-primary" />
-            <CardTitle>Tickets by Domain</CardTitle>
-          </div>
-          <CardDescription>
-            Distribution of tickets across different categories/domains
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ChartContainer config={barChartConfig} className="h-[350px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={ticketsByDomain}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  label={({ name, percent }) =>
-                    `${name} (${(percent * 100).toFixed(0)}%)`
-                  }
-                  outerRadius={100}
-                  fill="#8884d8"
-                  dataKey="value"
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Line Chart: Tickets Over Time */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-primary" />
+              <CardTitle>Tickets Per Day</CardTitle>
+            </div>
+            <CardDescription>
+              Daily ticket creation trend over the last 30 days
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-scroll">
+            <ChartContainer config={lineChartConfig} className="h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={ticketsOverTime}
+                  margin={{ top: 20, right: 20, left: 20, bottom: 20 }}
                 >
-                  {ticketsByDomain.map((entry, index) => (
-                    <Cell
-                      key={`cell-${index}`}
-                      fill={COLORS[index % COLORS.length]}
-                    />
-                  ))}
-                </Pie>
-                <ChartTooltip
-                  cursor={false}
-                  content={<ChartTooltipContent hideLabel />}
-                />
-                <ChartLegend content={<ChartLegendContent />} />
-              </PieChart>
-            </ResponsiveContainer>
-          </ChartContainer>
-        </CardContent>
-      </Card>
+                  <defs>
+                    <linearGradient
+                      id="fillTickets"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop
+                        offset="5%"
+                        stopColor="var(--color-chart-1)"
+                        stopOpacity={0.8}
+                      />
+                      <stop
+                        offset="95%"
+                        stopColor="var(--color-chart-1)"
+                        stopOpacity={0.1}
+                      />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid vertical={false} />
+                  <XAxis
+                    dataKey="date"
+                    tickLine={false}
+                    axisLine={false}
+                    tickMargin={8}
+                    minTickGap={32}
+                  />
+                  <YAxis tickLine={false} axisLine={false} tickMargin={8} />
+                  <ChartTooltip
+                    cursor={false}
+                    content={<ChartTooltipContent indicator="dot" />}
+                  />
+                  <Area
+                    type="natural"
+                    dataKey="count"
+                    stroke="var(--color-chart-1)"
+                    fill="url(#fillTickets)"
+                    strokeWidth={2}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+
+        {/* Bar Chart: Tickets by Source */}
+        <Card>
+          <CardHeader className="relative">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5 text-primary" />
+                  <CardTitle>Tickets by Source</CardTitle>
+                </div>
+                <CardDescription>
+                  Distribution of tickets across different platforms
+                </CardDescription>
+              </div>
+              <div className="flex flex-col items-end gap-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2 min-w-fit">
+                  <div className="h-3 w-3 shrink-0 rounded-sm bg-primary/20 border border-primary/40"></div>
+                  <span className="whitespace-nowrap">Ticket Source</span>
+                </div>
+                <div className="flex items-center gap-2 min-w-fit">
+                  <div className="h-3 w-3 shrink-0 rounded-sm bg-primary/20 border border-primary/40"></div>
+                  <span className="whitespace-nowrap">Number of Tickets</span>
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="overflow-hidden flex items-center justify-center">
+            <ChartContainer
+              config={barChartConfig}
+              className="h-[400px] w-full"
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={ticketsBySource}
+                  margin={{
+                    top: 20,
+                    right: 40,
+                    left: 40,
+                    bottom: 20,
+                  }}
+                >
+                  <CartesianGrid vertical={false} />
+                  <XAxis
+                    dataKey="name"
+                    tickLine={false}
+                    axisLine={false}
+                    tickMargin={8}
+                    tick={{ fontSize: 11 }}
+                  />
+                  <YAxis tickLine={false} axisLine={false} tickMargin={8} />
+                  <ChartTooltip
+                    cursor={false}
+                    content={
+                      <ChartTooltipContent indicator="dot" nameKey="source" />
+                    }
+                  />
+                  <Bar
+                    dataKey="value"
+                    fill="var(--color-chart-2)"
+                    radius={[8, 8, 0, 0]}
+                    barSize={40}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+
+        {/* Pie Chart: Tickets by Domain */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <PieChartIcon className="w-5 h-5 text-primary" />
+              <CardTitle>Tickets by Domain</CardTitle>
+            </div>
+            <CardDescription>
+              Distribution of tickets across different categories/domains
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="overflow-hidden">
+            <ChartContainer config={pieChartConfig} className="h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart margin={{ top: 10, right: 10, bottom: 10, left: 10 }}>
+                  <Pie
+                    data={ticketsByDomain}
+                    cx="50%"
+                    cy="45%"
+                    labelLine={false}
+                    label={false}
+                    outerRadius={70}
+                    fill="#8884d8"
+                    dataKey="value"
+                    nameKey="name"
+                  >
+                    {ticketsByDomain.map((entry, index) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={COLORS[index % COLORS.length]}
+                      />
+                    ))}
+                  </Pie>
+                  <ChartTooltip
+                    cursor={false}
+                    content={<ChartTooltipContent hideLabel />}
+                  />
+                  <ChartLegend
+                    verticalAlign="bottom"
+                    height={120}
+                    content={({ payload }) => {
+                      if (!payload || !payload.length) return null;
+                      const filteredPayload = payload.filter(
+                        (item) => item.type !== "none"
+                      );
+                      return (
+                        <div className="grid grid-cols-3 gap-x-3 gap-y-2 pt-3 px-2">
+                          {filteredPayload.map((item, index) => {
+                            const entry = ticketsByDomain[index];
+                            return (
+                              <div
+                                key={item.value || index}
+                                className="flex items-center gap-1.5 text-xs"
+                              >
+                                <div
+                                  className="h-2 w-2 shrink-0 rounded-[2px]"
+                                  style={{
+                                    backgroundColor: item.color,
+                                  }}
+                                />
+                                <span className="truncate text-[11px]">
+                                  {entry?.name ||
+                                    item.value ||
+                                    `Item ${index + 1}`}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+
+        {/* Summary Card */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-primary" />
+              <CardTitle>Volume Summary</CardTitle>
+            </div>
+            <CardDescription>Key metrics for ticket volume</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4 h-[300px] flex flex-col justify-center">
+              <div className="p-4 bg-primary/10 rounded-lg">
+                <div className="text-sm text-muted-foreground mb-1">
+                  Total Tickets
+                </div>
+                <div className="text-3xl font-bold">{tickets.length}</div>
+              </div>
+              <div className="p-4 bg-primary/10 rounded-lg">
+                <div className="text-sm text-muted-foreground mb-1">
+                  Average Per Day
+                </div>
+                <div className="text-3xl font-bold">
+                  {ticketsOverTime.length > 0
+                    ? Math.round(
+                        ticketsOverTime.reduce(
+                          (sum, day) => sum + day.count,
+                          0
+                        ) / ticketsOverTime.length
+                      )
+                    : 0}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

@@ -71,12 +71,126 @@ export function LoginForm({ className, ...props }) {
       console.log("Supabase response:", { userRow, fetchError });
 
       if (fetchError) {
-        setAuthError("Unable to verify credentials right now.");
+        console.error("Supabase fetch error:", fetchError);
+        setAuthError(
+          fetchError.message ||
+            "Unable to verify credentials right now. Please try again."
+        );
         setIsSubmitting(false);
         return;
       }
-      if (!userRow || userRow.password_hash !== formData.password) {
+
+      if (!userRow) {
+        console.log("No user found for email:", normalizedEmail);
         setAuthError("Invalid email or password.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      console.log("User found:", {
+        userId: userRow.user_id,
+        email: userRow.email,
+        role: userRow.role,
+        hasPasswordHash: !!userRow.password_hash,
+        passwordHashLength: userRow.password_hash?.length || 0,
+      });
+
+      // Check if user has a password set
+      if (!userRow.password_hash || userRow.password_hash.trim() === "") {
+        console.error("User found but no password_hash set:", {
+          email: normalizedEmail,
+          userId: userRow.user_id,
+          passwordHash: userRow.password_hash,
+        });
+        setAuthError(
+          "Account configuration error. Please contact support or reset your password."
+        );
+        setIsSubmitting(false);
+        return;
+      }
+
+      // Hash the password for comparison (using SHA-256 to match password reset)
+      // Use Web Crypto API for client-side hashing
+      const encoder = new TextEncoder();
+      const data = encoder.encode(formData.password);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      const hashedPassword = hashArray
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      // Check if stored password_hash is already a SHA-256 hash (64 hex characters)
+      // or if it's plain text (for backward compatibility)
+      // Trim whitespace from stored hash to handle any encoding issues
+      const storedHash = String(userRow.password_hash || "").trim();
+
+      // More lenient check for hash - allow uppercase hex characters
+      const isStoredHash =
+        storedHash.length === 64 && /^[a-fA-F0-9]+$/.test(storedHash);
+
+      let passwordMatches = false;
+
+      if (isStoredHash) {
+        // Stored value is already a hash, compare hashes (case-insensitive)
+        const storedHashLower = storedHash.toLowerCase();
+        const hashedPasswordLower = hashedPassword.toLowerCase();
+        passwordMatches = storedHashLower === hashedPasswordLower;
+        
+        // Debug logging
+        console.log("Hash comparison:", {
+          storedHashLength: storedHash.length,
+          storedHashFirst20: storedHashLower.substring(0, 20),
+          computedHashFirst20: hashedPasswordLower.substring(0, 20),
+          fullMatch: passwordMatches,
+        });
+      } else {
+        // Stored value is plain text, compare plain text directly
+        // Try multiple comparison methods to handle various edge cases
+        const inputPassword = formData.password || "";
+        const storedPassword = storedHash;
+
+        passwordMatches =
+          storedPassword === inputPassword ||
+          storedPassword.toLowerCase() === inputPassword.toLowerCase() ||
+          storedPassword.trim() === inputPassword.trim() ||
+          storedPassword === inputPassword.trim() ||
+          storedPassword.trim() === inputPassword;
+      }
+
+      if (!passwordMatches) {
+        // Log detailed debug info - use console.log wrapped in try-catch to avoid Next.js errors
+        try {
+          console.log("=== PASSWORD MISMATCH DEBUG ===");
+          console.log("Email:", normalizedEmail);
+          console.log("User ID:", userRow?.user_id);
+          console.log("Stored hash length:", storedHash?.length || 0);
+          console.log("Stored hash type:", isStoredHash ? "hash" : "plain");
+          console.log(
+            "Stored hash (first 40):",
+            storedHash?.substring(0, 40) || "empty"
+          );
+          console.log("Stored hash (full):", storedHash || "empty");
+          console.log(
+            "Input password length:",
+            formData?.password?.length || 0
+          );
+          console.log(
+            "Hashed input (first 40):",
+            hashedPassword?.substring(0, 40) || "empty"
+          );
+          console.log("Hashed input (full):", hashedPassword || "empty");
+          console.log(
+            "Comparison method:",
+            isStoredHash ? "hash-to-hash" : "plain-to-plain"
+          );
+          console.log("================================");
+        } catch (logError) {
+          // Silently fail if logging causes issues in Next.js/Turbopack
+        }
+
+        setAuthError(
+          "Invalid email or password. Please check your credentials or use the password reset feature."
+        );
         setIsSubmitting(false);
         return;
       }
@@ -156,7 +270,7 @@ export function LoginForm({ className, ...props }) {
                 <div className="flex items-center">
                   <FieldLabel htmlFor="password">Password</FieldLabel>
                   <a
-                    href="#"
+                    href="/reset-password"
                     className="ml-auto inline-block text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                   >
                     Forgot your password?

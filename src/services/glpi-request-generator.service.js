@@ -160,7 +160,7 @@ async function generateCreateRequestWithAI(
 
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-4", // Use GPT-4 for better understanding
+      model: "gpt-4o-mini", // Using cost-effective model (switched from gpt-4 to avoid quota issues)
       temperature: 0.1,
       messages: [{ role: "user", content: prompt }],
       max_tokens: 1000,
@@ -255,8 +255,11 @@ function validateAndCompleteTicket(
   }
 
   // Determine team assignment
-  const teamId = parsed._groups_id_assign || parsed._groups_assign_id || detectGroupFromCategory(parsed.itilcategories_id);
-  
+  const teamId =
+    parsed._groups_id_assign ||
+    parsed._groups_assign_id ||
+    detectGroupFromCategory(parsed.itilcategories_id);
+
   // If ticket has a team assignment, it will be auto-assigned immediately
   // So set status to "Processing (assigned)" (2) instead of "New" (1)
   const initialStatus = teamId ? 2 : 1; // 2 = Processing (assigned), 1 = New
@@ -290,9 +293,13 @@ function validateAndCompleteTicket(
       parsed.priority ||
       calculatePriority(parsed.urgency || 3, parsed.impact || 3),
     // Override status if team is assigned (tickets are auto-assigned immediately)
-    status: (parsed._groups_id_assign || parsed._groups_assign_id || teamId) ? (parsed.status || 2) : (parsed.status || 1),
+    status:
+      parsed._groups_id_assign || parsed._groups_assign_id || teamId
+        ? parsed.status || 2
+        : parsed.status || 1,
     // Ensure team assignment is set
-    _groups_id_assign: parsed._groups_id_assign || parsed._groups_assign_id || teamId,
+    _groups_id_assign:
+      parsed._groups_id_assign || parsed._groups_assign_id || teamId,
   };
 
   // Ensure request source is set if provided (override AI if needed)
