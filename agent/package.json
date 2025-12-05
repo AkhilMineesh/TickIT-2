@@ -1,0 +1,21 @@
+{
+  "name": "tickit-agent",
+  "version": "1.0.0",
+  "description": "TickIT Mini-Agent for remote task execution",
+  "main": "tickit-agent.js",
+  "scripts": {
+    "start": "node tickit-agent.js",
+    "dev": "node tickit-agent.js --device-id DEVICE-NAME --server-url http://localhost:3000"
+  },
+  "keywords": [
+    "tickit",
+    "agent",
+    "remote",
+    "automation"
+  ],
+  "author": "",
+  "license": "ISC",
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}

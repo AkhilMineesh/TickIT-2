@@ -13,6 +13,8 @@ import { EncryptedText } from "@/components/ui/encrypted-text";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
 import ticketlogo from "../../public/image.png"
 import { Bitcount_Prop_Single } from "next/font/google"
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useTranslation } from "@/contexts/LanguageContext";
 // import { LineShadowText } from "@/components/ui/line-shadow-text"
 
 const bitcount = Bitcount_Prop_Single({
@@ -424,6 +426,7 @@ function TicketFlow() {
 export default function LandingPage() {
   const [activeTab, setActiveTab] = useState("features");
   const [loading, setLoading] = useState(true);
+  const { t } = useTranslation();
 
   useEffect(() => {
     // hide splash after mount if not already hidden by Splash timeout
@@ -530,13 +533,8 @@ export default function LandingPage() {
               High Contrast
             </button>
           </div>
-          <div className="flex gap-4">
-            <button className="hover:text-black" suppressHydrationWarning>
-              English
-            </button>
-            <button className="hover:text-black" suppressHydrationWarning>
-              हिंदी
-            </button>
+          <div className="flex gap-4 items-center">
+            <LanguageToggle variant="default" />
           </div>
         </div>
 
@@ -551,9 +549,9 @@ export default function LandingPage() {
                 e.currentTarget.style.display = "none";
               }}
             />
-            Government of India | भारत सरकार
+            {t("header.government", "Government of India | भारत सरकार")}
           </span>
-          <span>Power Grid Corporation of India Limited</span>
+          <span>{t("header.powergrid", "Power Grid Corporation of India Limited")}</span>
         </div>
 
         {/* Main Header */}
@@ -595,10 +593,10 @@ export default function LandingPage() {
           <nav className="hidden md:flex gap-6 text-[17px] font-medium">
             {/* Navbar Items */}
             {[
-              { name: "Company", link: "#about" },
-              { name: "Services", link: "#tickit-capabilities" },
-              { name: "Testimonials", link: "#testimonials" },
-              { name: "FAQ", link: "#faq" },
+              { key: "nav.company", link: "#about" },
+              { key: "nav.services", link: "#tickit-capabilities" },
+              { key: "nav.testimonials", link: "#testimonials" },
+              { key: "nav.faq", link: "#faq" },
             ].map((item, i) => (
               <button
                 key={i}
@@ -614,7 +612,7 @@ export default function LandingPage() {
                 onClick={() => (window.location.href = item.link)}
                 suppressHydrationWarning
               >
-                {item.name}
+                {t(item.key)}
               </button>
             ))}
 
@@ -632,7 +630,7 @@ export default function LandingPage() {
               "
               suppressHydrationWarning
             >
-              Login
+              {t("nav.login", "Login")}
             </button>
           </nav>
         </div>

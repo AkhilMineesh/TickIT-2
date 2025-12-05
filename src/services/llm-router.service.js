@@ -1,4 +1,4 @@
-import { openai } from '@/lib/openai'
+import { openai } from "@/lib/openai";
 
 export async function determineGLPIAction(userMessage) {
   try {
@@ -22,26 +22,29 @@ export async function determineGLPIAction(userMessage) {
       User message: "${userMessage}"
 
       Respond with ONLY one word: "create", "update", "list", or "general".
-    `
+    `;
 
     const response = await openai.chat.completions.create({
-      model: 'gpt-3.5-turbo',
+      model: "gpt-4o-mini", // Using cost-effective model (cheaper than gpt-3.5-turbo)
       temperature: 0.1,
-      messages: [{ role: 'user', content: prompt }],
+      messages: [{ role: "user", content: prompt }],
       max_tokens: 10,
-    })
+    });
 
-    const action = response.choices[0].message.content.trim().toLowerCase()
-    
+    const action = response.choices[0].message.content.trim().toLowerCase();
+
     // Validate the response
-    if (!['create', 'update', 'list', 'general'].includes(action)) {
-      console.warn('LLM returned invalid action, defaulting to "general":', action)
-      return 'general'
+    if (!["create", "update", "list", "general"].includes(action)) {
+      console.warn(
+        'LLM returned invalid action, defaulting to "general":',
+        action
+      );
+      return "general";
     }
-    
-    return action
+
+    return action;
   } catch (error) {
-    console.error('OpenAI API error:', error)
-    return 'general' // Default to general if API fails
+    console.error("OpenAI API error:", error);
+    return "general"; // Default to general if API fails
   }
 }

@@ -9,6 +9,7 @@ import ChatFAQs from "./ChatFAQs";
 import { getUser } from "@/lib/auth";
 import VerificationModal from "@/components/verification/VerificationModal";
 import { useVerification } from "@/components/verification/useVerification";
+import CommandConfirmationModal from "@/components/CommandConfirmationModal";
 import {
   getUserChatSessions,
   createChatSession,
@@ -635,6 +636,10 @@ export default function ChatInterface() {
   const [user, setUser] = useState(null);
   const [showVerificationModal, setShowVerificationModal] = useState(false);
   const [verificationData, setVerificationData] = useState(null);
+  const [showCommandConfirmation, setShowCommandConfirmation] = useState(false);
+  const [commandConfirmationData, setCommandConfirmationData] = useState(null);
+  const [isExecutingCommand, setIsExecutingCommand] = useState(false);
+  const [lastUserMessage, setLastUserMessage] = useState(null); // Store last user message for command analysis
 
   // Persist verification state to localStorage
   useEffect(() => {
@@ -1041,10 +1046,16 @@ export default function ChatInterface() {
 
   const handleSend = async (messageToSend = null) => {
     // Use provided message or input state
-    const message = messageToSend !== null ? messageToSend : input.trim();
+    // Ensure message is always a string
+    const message =
+      messageToSend !== null
+        ? String(messageToSend || "")
+        : String(input || "").trim();
+
     if (!message || isLoading) return;
 
-    const trimmed = message.trim();
+    // Ensure message is a string before calling trim
+    const trimmed = String(message).trim();
     if (!trimmed) return;
 
     // Clear input if we're using the state
@@ -1081,6 +1092,11 @@ export default function ChatInterface() {
       content: trimmed,
     };
     setMessages((m) => [...m, userMessage]);
+
+    // IMPORTANT: Store user message BEFORE making API call
+    // This ensures it's available when processing the response
+    setLastUserMessage(trimmed);
+    console.log("💾 Stored lastUserMessage:", trimmed);
     if (messageToSend === null) {
       setInput("");
     }
@@ -1222,6 +1238,92 @@ We'll keep you updated on the progress of your ticket.`;
           console.log(
             "⏳ Waiting for user to enter verification code before executing password reset"
           );
+        }
+        // Check if this is a command confirmation request
+        else if (
+          data.pipeline?.action === "command_confirmation_required" &&
+          data.pipeline?.command
+        ) {
+          console.log("🔧 Command confirmation required");
+          formatted =
+            data.pipeline.message ||
+            `I can help you with that by running: **${data.pipeline.commandDescription}**\n\nWould you like me to execute this command?`;
+
+          // Store command data for confirmation modal
+          // Use userQuery from pipeline response (most reliable - comes from backend)
+          // Fallback to messages array, lastUserMessage, or trimmed if not in response
+          const userQueryFromPipeline = data.pipeline.userQuery || "";
+          const lastUserMsg =
+            messages.length > 0 &&
+            messages[messages.length - 1]?.role === "user"
+              ? messages[messages.length - 1].content
+              : lastUserMessage || trimmed || "";
+
+          // Prefer userQuery from pipeline (most reliable), fallback to other sources
+          const finalUserQuery = userQueryFromPipeline || lastUserMsg || "";
+
+          console.log("🔧 Storing command confirmation data...");
+          console.log("📝 userQuery from pipeline:", userQueryFromPipeline);
+          console.log("📝 lastUserMsg from messages:", lastUserMsg);
+          console.log("📝 Final userQuery:", finalUserQuery);
+
+          const confirmationDataToStore = {
+            command: data.pipeline.command,
+            commandDescription:
+              data.pipeline.commandDescription || data.pipeline.command,
+            confidence: data.pipeline.confidence,
+            userQuery: finalUserQuery, // Store user's original query for output analysis
+          };
+
+          console.log(
+            "📦 Storing confirmationData:",
+            JSON.stringify(confirmationDataToStore, null, 2)
+          );
+          console.log(
+            "📦 userQuery being stored:",
+            confirmationDataToStore.userQuery
+          );
+          console.log(
+            "📦 userQuery length:",
+            confirmationDataToStore.userQuery?.length || 0
+          );
+          console.log(
+            "📦 userQuery truthy:",
+            !!confirmationDataToStore.userQuery
+          );
+
+          // CRITICAL: Store userQuery in sessionStorage as backup
+          // This ensures it's available even if React state updates are delayed
+          if (confirmationDataToStore.userQuery) {
+            try {
+              sessionStorage.setItem(
+                `command_userQuery_${confirmationDataToStore.command}`,
+                confirmationDataToStore.userQuery
+              );
+              console.log(
+                "💾 Stored userQuery in sessionStorage:",
+                confirmationDataToStore.userQuery
+              );
+            } catch (error) {
+              console.warn(
+                "⚠️ Failed to store userQuery in sessionStorage:",
+                error
+              );
+            }
+          }
+
+          setCommandConfirmationData(confirmationDataToStore);
+
+          // Show confirmation modal
+          setShowCommandConfirmation(true);
+        }
+        // Check if this is a command execution response (after confirmation)
+        else if (
+          data.pipeline?.action === "command_execution" &&
+          data.pipeline?.message
+        ) {
+          console.log("🔧 Command execution response detected");
+          formatted = data.pipeline.message;
         }
         // Check if this is a general query response (from self-service)
         else if (
@@ -1861,7 +1963,7 @@ Error: ${err.message || "Unknown error"}`;
                 onKeyDown={handleKeyDown}
                 placeholder="Type a message and press Enter to send"
                 rows={1}
-                className="flex-1 min-h-[50px] max-h-[150px] resize-none px-4 py-3 bg-transparent border-0 focus:outline-none focus:ring-0 text-base leading-relaxed text-foreground placeholder:text-muted-foreground bg-red-400"
+                className="flex-1 min-h-[50px] max-h-[150px] resize-none px-4 py-3 bg-transparent border-0 focus:outline-none focus:ring-0 text-base leading-relaxed text-foreground placeholder:text-muted-foreground"
               />
 
               <div className="flex items-center gap-2 flex-shrink-0">
@@ -1918,6 +2020,308 @@ Error: ${err.message || "Unknown error"}`;
           </div>
         </div>
       </div>
+
+      {/* Command Confirmation Modal */}
+      {showCommandConfirmation && commandConfirmationData && (
+        <CommandConfirmationModal
+          isOpen={showCommandConfirmation}
+          onClose={() => {
+            setShowCommandConfirmation(false);
+            setCommandConfirmationData(null);
+          }}
+          onConfirm={async () => {
+            setIsExecutingCommand(true);
+            try {
+              console.log("🔧 Starting command execution...");
+
+              // Add timeout to prevent hanging (90 seconds total)
+              const timeoutPromise = new Promise((_, reject) => {
+                setTimeout(() => {
+                  reject(
+                    new Error("Command execution timed out after 90 seconds")
+                  );
+                }, 90000);
+              });
+
+              // Execute the confirmed command with timeout
+              // Get userQuery from multiple sources to ensure we have it
+              console.log("🔧 Preparing to execute command...");
+              console.log(
+                "📦 commandConfirmationData object:",
+                commandConfirmationData
+              );
+              console.log(
+                "📦 commandConfirmationData.userQuery:",
+                commandConfirmationData?.userQuery
+              );
+              console.log("📦 lastUserMessage state:", lastUserMessage);
+
+              // Try multiple sources for userQuery - ensure we always have a value
+              let userQueryToSend = null;
+              const commandKey = commandConfirmationData?.command || "";
+
+              // PRIORITY 1: Check sessionStorage (most reliable - persisted)
+              try {
+                const storedQuery = sessionStorage.getItem(
+                  `command_userQuery_${commandKey}`
+                );
+                if (storedQuery && storedQuery.trim()) {
+                  userQueryToSend = storedQuery.trim();
+                  console.log(
+                    "✅ Using userQuery from sessionStorage:",
+                    userQueryToSend
+                  );
+                  // Clean up after retrieving
+                  sessionStorage.removeItem(`command_userQuery_${commandKey}`);
+                }
+              } catch (error) {
+                console.warn("⚠️ Failed to read from sessionStorage:", error);
+              }
+
+              // PRIORITY 2: Check commandConfirmationData
+              if (!userQueryToSend && commandConfirmationData?.userQuery) {
+                const query = String(commandConfirmationData.userQuery).trim();
+                if (query) {
+                  userQueryToSend = query;
+                  console.log(
+                    "✅ Using userQuery from commandConfirmationData:",
+                    userQueryToSend
+                  );
+                }
+              }
+
+              // PRIORITY 3: Fallback to lastUserMessage
+              if (!userQueryToSend && lastUserMessage) {
+                const query = String(lastUserMessage).trim();
+                if (query) {
+                  userQueryToSend = query;
+                  console.log(
+                    "✅ Using userQuery from lastUserMessage:",
+                    userQueryToSend
+                  );
+                }
+              }
+
+              // PRIORITY 4: Fallback to messages array
+              if (!userQueryToSend && messages.length > 0) {
+                const lastMsg = messages[messages.length - 1];
+                if (lastMsg?.role === "user" && lastMsg?.content) {
+                  const query = String(lastMsg.content).trim();
+                  if (query) {
+                    userQueryToSend = query;
+                    console.log(
+                      "✅ Using userQuery from messages array:",
+                      userQueryToSend
+                    );
+                  }
+                }
+              }
+
+              if (!userQueryToSend) {
+                console.warn("⚠️ No userQuery found in any source!");
+                console.warn(
+                  "⚠️ commandConfirmationData:",
+                  commandConfirmationData
+                );
+                console.warn("⚠️ lastUserMessage:", lastUserMessage);
+                console.warn("⚠️ messages length:", messages.length);
+                console.warn("⚠️ sessionStorage check failed or empty");
+              } else {
+                console.log("✅ Final userQuery to send:", userQueryToSend);
+              }
+
+              // Ensure it's never undefined - always null or string
+              userQueryToSend = userQueryToSend || null;
+
+              console.log("📦 Final userQueryToSend:", userQueryToSend);
+              console.log("📦 userQueryToSend type:", typeof userQueryToSend);
+              console.log(
+                "📦 userQueryToSend value:",
+                JSON.stringify(userQueryToSend)
+              );
+
+              // Build request payload - ALWAYS include userQuery field
+              // CRITICAL: Only include userQuery if it's not null/empty
+              const requestPayload = {
+                command: commandConfirmationData.command,
+                commandDescription:
+                  commandConfirmationData.commandDescription ||
+                  commandConfirmationData.command,
+              };
+
+              // Only add userQuery if we have a valid value
+              if (userQueryToSend && userQueryToSend.trim()) {
+                requestPayload.userQuery = String(userQueryToSend).trim();
+              } else {
+                // Even if null, include it for debugging
+                requestPayload.userQuery = null;
+                console.error(
+                  "❌ ERROR: userQueryToSend is null/empty - this should not happen!"
+                );
+                console.error(
+                  "❌ All sources checked and none provided userQuery"
+                );
+              }
+
+              console.log(
+                "📤 Request payload before stringify:",
+                requestPayload
+              );
+              console.log("📤 userQuery in payload:", requestPayload.userQuery);
+              console.log(
+                "📤 userQuery type:",
+                typeof requestPayload.userQuery
+              );
+              console.log("📤 userQuery truthy:", !!requestPayload.userQuery);
+
+              // Build final payload - use requestPayload directly
+              const finalPayload = requestPayload;
+
+              // Verify the payload before sending
+              console.log("📤 FINAL payload object:", finalPayload);
+              console.log("📤 FINAL payload keys:", Object.keys(finalPayload));
+              console.log(
+                "📤 userQuery in finalPayload:",
+                finalPayload.userQuery
+              );
+              console.log("📤 userQuery type:", typeof finalPayload.userQuery);
+              console.log(
+                "📤 userQuery exists check:",
+                "userQuery" in finalPayload
+              );
+
+              // Stringify the payload
+              const stringifiedPayload = JSON.stringify(finalPayload);
+              console.log("📤 Stringified payload:", stringifiedPayload);
+
+              // Verify the stringified version
+              const parsedCheck = JSON.parse(stringifiedPayload);
+              console.log(
+                "📤 Parsed check - userQuery:",
+                parsedCheck.userQuery
+              );
+              console.log(
+                "📤 Parsed check - all keys:",
+                Object.keys(parsedCheck)
+              );
+
+              // CRITICAL: Verify userQuery is in the payload before sending
+              let payloadToSend = stringifiedPayload;
+              if (!("userQuery" in parsedCheck) || !parsedCheck.userQuery) {
+                console.error(
+                  "❌ ERROR: userQuery is missing or null in payload!"
+                );
+                console.error(
+                  "❌ Adding userQuery from userQueryToSend:",
+                  userQueryToSend
+                );
+                parsedCheck.userQuery = userQueryToSend || null;
+                payloadToSend = JSON.stringify(parsedCheck);
+                console.log("✅ Corrected payload:", payloadToSend);
+              } else {
+                console.log(
+                  "✅ userQuery is present in payload:",
+                  parsedCheck.userQuery
+                );
+              }
+
+              // Final verification log
+              console.log("🚀 FINAL REQUEST - About to send:");
+              console.log("🚀 Body:", payloadToSend);
+              const finalCheck = JSON.parse(payloadToSend);
+              console.log("🚀 Final check - userQuery:", finalCheck.userQuery);
+              console.log("🚀 Final check - keys:", Object.keys(finalCheck));
+
+              // Use the verified payload
+              const fetchPromise = fetch("/api/command/execute", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: payloadToSend,
+              });
+
+              const res = await Promise.race([fetchPromise, timeoutPromise]);
+
+              if (!res.ok) {
+                const errorData = await res.json();
+                throw new Error(
+                  errorData?.error ||
+                    errorData?.details ||
+                    "Command execution failed"
+                );
+              }
+
+              const data = await res.json();
+              console.log("✅ Command execution completed:", data);
+
+              // Close modal first
+              setShowCommandConfirmation(false);
+              setIsExecutingCommand(false);
+              setCommandConfirmationData(null);
+
+              // Add execution result as assistant message
+              const executionMessage = {
+                id: `temp_${Date.now()}`,
+                role: "assistant",
+                content: data.message || "Command executed successfully.",
+              };
+
+              setMessages((m) => [...m, executionMessage]);
+
+              // Save to chat history
+              if (currentChatId) {
+                try {
+                  await addChatMessage(
+                    currentChatId,
+                    "assistant",
+                    executionMessage.content,
+                    { command_execution: true }
+                  );
+                } catch (error) {
+                  console.error(
+                    "Error saving command execution message:",
+                    error
+                  );
+                }
+              }
+            } catch (error) {
+              console.error("Error executing command:", error);
+
+              // Always reset loading state and close modal
+              setIsExecutingCommand(false);
+              setShowCommandConfirmation(false);
+              setCommandConfirmationData(null);
+
+              // Show error message
+              const errorMessage = {
+                id: `temp_${Date.now()}`,
+                role: "assistant",
+                content: `## ⚠️ Command Execution Failed\n\n**Error:** ${
+                  error.message || "Unknown error"
+                }\n\nPlease try again or contact IT helpdesk at **helpdesk@powergrid.com** or call **x5555**.`,
+              };
+
+              setMessages((m) => [...m, errorMessage]);
+
+              // Save error to chat history
+              if (currentChatId) {
+                try {
+                  await addChatMessage(
+                    currentChatId,
+                    "assistant",
+                    errorMessage.content,
+                    { error: true }
+                  );
+                } catch (err) {
+                  console.error("Error saving error message:", err);
+                }
+              }
+            }
+          }}
+          command={commandConfirmationData.command}
+          commandDescription={commandConfirmationData.commandDescription}
+          isLoading={isExecutingCommand}
+        />
+      )}
 
       {/* Password Reset Verification Modal */}
       {showVerificationModal && verificationData && (
