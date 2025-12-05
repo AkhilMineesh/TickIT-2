@@ -55,7 +55,6 @@ export async function GET(request) {
       );
     }
 
-    const { searchParams } = new URL(request.url);
     const ticketId = searchParams.get("ticketId");
     const ticketSource = searchParams.get("ticketSource") || "glpi";
 
