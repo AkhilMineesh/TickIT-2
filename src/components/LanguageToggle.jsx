@@ -66,7 +66,7 @@ export function LanguageToggle({ variant = "default" }) {
 
   // Default variant: simple button group
   return (
-    <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
+    <div className="flex items-center text-white gap-1 p-1">
       {languages.map((lang) => (
         <button
           key={lang.code}
@@ -74,8 +74,8 @@ export function LanguageToggle({ variant = "default" }) {
           disabled={isLoading}
           className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
             language === lang.code
-              ? "bg-white text-gray-900 shadow-sm"
-              : "text-gray-600 hover:text-gray-900"
+              ? "bg-white text-gray-900"
+              : "text-white"
           }`}
         >
           {lang.nativeName}

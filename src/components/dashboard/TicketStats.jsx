@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Clock, CheckCircle2 } from "lucide-react";
+import { Ticket, Clock, CheckCircle2 } from "lucide-react";
 
 export default function TicketStats({ stats, loading }) {
   const statCards = [
@@ -8,7 +8,7 @@ export default function TicketStats({ stats, loading }) {
       value: stats.total,
       iconBg: "bg-transparent",
       iconColor: "text-black",
-      icon: <Clock className="w-6 h-6" />,
+      icon: <Ticket className="w-6 h-6" />,
     },
     {
       title: "In Progress",
@@ -48,24 +48,18 @@ export default function TicketStats({ stats, loading }) {
             <div className="relative bg-white rounded-2xl shadow-sm border border-black/10 overflow-hidden hover:shadow-xl transition-all duration-300">
               <div className="p-6">
                 {/* Header */}
-                <div className="flex items-center justify-between mb-6">
-                  <div
-                    className={`${stat.iconBg} p-3 rounded-xl ${stat.iconColor} border border-black group-hover:opacity-80 transition-opacity duration-300`}
-                  >
-                    {stat.icon}
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs font-medium text-black uppercase tracking-wide">
-                      {stat.title}
-                    </p>
-                  </div>
+                <div className="flex items-center justify-start  gap-6 mb-6">
+                  {stat.icon}
+                  <p className="text-xs font-medium text-black uppercase tracking-wide">
+                    {stat.title}
+                  </p>
                 </div>
 
                 {/* Main Content */}
                 <div className="space-y-4">
                   {/* Value */}
                   <div>
-                    <h3 className="text-4xl font-bold text-black mb-1">
+                    <h3 className="text-5xl font-bold text-black mb-1">
                       {loading ? (
                         <div className="h-10 bg-black/10 rounded-lg animate-pulse w-16"></div>
                       ) : (

@@ -75,11 +75,6 @@ export function EmployeeSidebar({ ...props }) {
         icon: IconTicket,
       },
       {
-        title: "Ticket History",
-        url: "/employee/ticket-history",
-        icon: IconHistory,
-      },
-      {
         title: "Chat Support",
         url: "/chat",
         icon: IconMessageCircle,

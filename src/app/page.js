@@ -517,26 +517,6 @@ export default function LandingPage() {
 
       {/* ---------------- HEADER ---------------- */}
       <header className="border-b border-gray-300 shadow-sm sticky top-0 z-40 w-full">
-        {/* Top utility bar */}
-        <div className="bg-[#f1f1f1] text-[13px] text-gray-700 px-6 py-1 flex justify-between items-center w-full">
-          <div className="flex gap-4">
-            <button className="hover:text-black" suppressHydrationWarning>
-              A+
-            </button>
-            <button className="hover:text-black" suppressHydrationWarning>
-              A
-            </button>
-            <button className="hover:text-black" suppressHydrationWarning>
-              A-
-            </button>
-            <button className="hover:text-black" suppressHydrationWarning>
-              High Contrast
-            </button>
-          </div>
-          <div className="flex gap-4 items-center">
-            <LanguageToggle variant="default" />
-          </div>
-        </div>
 
         {/* Government Blue Bar */}
         <div className="bg-primary text-primary-foreground text-sm py-1 px-6 flex justify-between items-center">
@@ -551,7 +531,12 @@ export default function LandingPage() {
             />
             {t("header.government", "Government of India | भारत सरकार")}
           </span>
-          <span>{t("header.powergrid", "Power Grid Corporation of India Limited")}</span>
+          <div className = "flex flex-row items-center gap-2">
+            <span>{t("header.powergrid", "Power Grid Corporation of India Limited")} </span>
+            <span className="text-2xl">|</span>
+            <LanguageToggle variant="default" />
+          </div>
+
         </div>
 
         {/* Main Header */}
@@ -593,10 +578,10 @@ export default function LandingPage() {
           <nav className="hidden md:flex gap-6 text-[17px] font-medium">
             {/* Navbar Items */}
             {[
-              { key: "nav.company", link: "#about" },
-              { key: "nav.services", link: "#tickit-capabilities" },
-              { key: "nav.testimonials", link: "#testimonials" },
-              { key: "nav.faq", link: "#faq" },
+              { key: "Company", link: "#about" },
+              { key: "Services", link: "#tickit-capabilities" },
+              { key: "Testimonials", link: "#testimonials" },
+              { key: "FAQ", link: "#faq" },
             ].map((item, i) => (
               <button
                 key={i}
