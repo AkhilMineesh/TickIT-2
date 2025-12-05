@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import {
-  generateRemoteSupportLink,
   canInitiateRemoteSupport,
-  logRemoteSession,
+  getInstallationInstructions,
+  getDWServiceDashboardUrl,
 } from "@/services/dwservice.service";
 
 /**
  * POST /api/remote-support/generate
- * Generate a remote support link for a ticket
+ * Get DWService installation instructions and dashboard URL
+ * Note: This endpoint provides instructions for setting up remote support
+ * The actual installation code assignment happens via /api/remote-support/assign
  */
 export async function POST(request) {
   try {
@@ -22,15 +24,13 @@ export async function POST(request) {
     const body = await request.json();
     const {
       ticketId,
-      requesterEmail,
-      requesterName,
       ticketSource = "glpi",
     } = body;
 
     // Validate required fields
-    if (!ticketId || !requesterEmail) {
+    if (!ticketId) {
       return NextResponse.json(
-        { error: "Missing required fields: ticketId, requesterEmail" },
+        { error: "Missing required field: ticketId" },
         { status: 400 }
       );
     }
@@ -61,43 +61,20 @@ export async function POST(request) {
       );
     }
 
-    // Generate remote support link
-    const result = await generateRemoteSupportLink(
-      ticketId,
-      requesterEmail,
-      requesterName || "User"
-    );
-
-    if (!result.success) {
-      return NextResponse.json({ error: result.error }, { status: 500 });
-    }
-
-    // Log the session initiation
-    await logRemoteSession(
-      ticketId,
-      result.sessionId,
-      "started",
-      user.id,
-      ticketSource
-    );
+    // Get installation instructions and dashboard URL
+    const instructions = getInstallationInstructions();
+    const dashboardUrl = getDWServiceDashboardUrl();
 
     return NextResponse.json({
       success: true,
-      link: result.link,
-      sessionId: result.sessionId,
-      expiresAt: result.expiresAt,
-      instructions: {
-        message:
-          "Remote support link generated. Share this link with the requester.",
-        requesterSteps: [
-          "1. Click the link to open it in your browser",
-          '2. Click "Allow" when prompted',
-          "3. Support staff will be able to assist you",
-        ],
-      },
+      dashboardUrl,
+      instructions: instructions.forSupport,
+      requesterInstructions: instructions.forRequester,
+      message:
+        "To provide remote support, create an agent in DWService and assign the installation code to this ticket.",
     });
   } catch (error) {
-    console.error("Error generating remote support link:", error);
+    console.error("Error getting remote support information:", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

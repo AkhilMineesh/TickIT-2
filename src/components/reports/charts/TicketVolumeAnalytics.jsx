@@ -160,7 +160,7 @@ export function TicketVolumeAnalytics({ tickets = [] }) {
               Daily ticket creation trend over the last 30 days
             </CardDescription>
           </CardHeader>
-          <CardContent className="overflow-hidden">
+          <CardContent className="overflow-scroll">
             <ChartContainer config={lineChartConfig} className="h-[300px]">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart

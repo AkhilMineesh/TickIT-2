@@ -289,10 +289,10 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
     () => [
       {
         accessorKey: "id",
-        header: () => <div className="text-right w-16">#</div>,
+        header: () => <div className="text-center w-16">ID</div>,
         cell: ({ row }) => (
-          <div className="font-medium py-2 text-right w-16">
-            #{row.original.id}
+          <div className="font-medium py-2 text-center w-16">
+            {row.original.id}
           </div>
         ),
       },
@@ -440,8 +440,8 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
   });
 
   return (
-    <div className="space-y-4">
-      {/* Success Message */}
+    <div className="">
+      
       <AnimatePresence>
         {reassignSuccessMessage && (
           <motion.div
@@ -499,7 +499,7 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         <TabsContent value={activeTab} className="space-y-4">
           <div className="rounded-md border w-full overflow-hidden">
             <div className="w-full overflow-x-auto">
-              <Table className="w-full min-w-[1000px]">
+              <Table className="w-full">
                 <TableHeader>
                   {table.getHeaderGroups().map((headerGroup) => (
                     <TableRow key={headerGroup.id}>

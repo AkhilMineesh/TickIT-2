@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Monitor,
   Terminal,
+  Tag
 } from "lucide-react";
 import SlaStatusCard from "../sla/SlaStatusCard";
 import { getUser } from "@/lib/auth";
@@ -1032,19 +1033,19 @@ export default function EnhancedTicketDetail({
         "Unknown"
       }`,
       timestamp: ticketCreatedAt,
-      icon: "📝",
+      icon: <Monitor className="w-4 h-4" />,
     },
     {
       label: `Status: ${ticketStatus}`,
       detail: "Current ticket status",
       timestamp: ticketCreatedAt,
-      icon: "🔄",
+      icon: <RefreshCw className="w-4 h-4" />,
     },
     {
       label: `Category: ${ticketCategory}`,
       detail: "Ticket category assigned",
       timestamp: ticketCreatedAt,
-      icon: "🏷️",
+      icon: <Tag className="w-4 h-4" />,
     },
   ];
 
@@ -1828,7 +1829,7 @@ export default function EnhancedTicketDetail({
               {!isResolved && canInitiateRemote && (
                 <button
                   onClick={() => setShowRemoteSupportModal(true)}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-all text-sm font-medium flex items-center gap-2"
+                  className="cursor-pointer px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-all text-sm font-medium flex items-center gap-2"
                 >
                   <Monitor className="w-4 h-4" />
                   Remote Support
@@ -1851,7 +1852,7 @@ export default function EnhancedTicketDetail({
               {!isResolved && canResolve && (
                 <button
                   onClick={handleResolveClick}
-                  className="px-6 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-all text-sm font-medium flex items-center gap-2"
+                  className="cursor-pointer px-6 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-all text-sm font-medium flex items-center gap-2"
                 >
                   <CheckCircle className="w-4 h-4" />
                   Resolve Ticket
@@ -1859,7 +1860,7 @@ export default function EnhancedTicketDetail({
               )}
               <button
                 onClick={onClose}
-                className="px-6 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-lg transition-all text-sm font-medium"
+                className="cursor-pointer px-6 py-2 bg-muted hover:bg-muted/80 text-foreground rounded-lg transition-all text-sm font-medium"
               >
                 Close
               </button>

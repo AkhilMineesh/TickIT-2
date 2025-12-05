@@ -207,7 +207,13 @@
     background-position: 0% 0%;
     }
   }
-}
+  --animate-line-shadow: line-shadow 15s linear infinite
+;
+  @keyframes line-shadow {
+  0% {
+    background-position: 0 0;}
+  100% {
+    background-position: 100% -100%;}}}
 
 @keyframes fadeInUp {
   from {
@@ -461,7 +467,6 @@ html {
 .h-screen .gap-2 {
   gap: 0.35rem !important;
 }
-
 
 /* Tremor BarChart - Blue for Resolution Time by Priority */
 [data-chart="resolution-time"] .recharts-rectangle,
