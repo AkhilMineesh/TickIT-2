@@ -19,7 +19,6 @@ import {
   FieldError,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/lib/supabaseClient";
 import { storeUser } from "@/lib/auth";
 
 export function LoginForm({ className, ...props }) {
@@ -48,184 +47,53 @@ export function LoginForm({ className, ...props }) {
     setStatusMessage("");
     setAuthError("");
 
-    if (!supabase) {
-      setAuthError("Supabase client not configured.");
-      setIsSubmitting(false);
-      return;
-    }
-
     const normalizedEmail = formData.email.trim().toLowerCase();
 
     try {
-      console.log("Submitting login for:", normalizedEmail);
-      const { data: userRow, error: fetchError } = await supabase
-        .from("users")
-        .select(
-          `
-          *,
-          groups:group_id (group_id, group_label)
-        `
-        )
-        .eq("email", normalizedEmail)
-        .maybeSingle();
-      console.log("Supabase response:", { userRow, fetchError });
+      // Collect device information
+      const deviceInfo = {
+        platform: navigator.platform,
+        userAgent: navigator.userAgent,
+        language: navigator.language,
+        rememberMe: formData.rememberMe,
+      };
 
-      if (fetchError) {
-        console.error("Supabase fetch error:", fetchError);
-        setAuthError(
-          fetchError.message ||
-            "Unable to verify credentials right now. Please try again."
-        );
-        setIsSubmitting(false);
-        return;
-      }
-
-      if (!userRow) {
-        console.log("No user found for email:", normalizedEmail);
-        setAuthError("Invalid email or password.");
-        setIsSubmitting(false);
-        return;
-      }
-
-      console.log("User found:", {
-        userId: userRow.user_id,
-        email: userRow.email,
-        role: userRow.role,
-        hasPasswordHash: !!userRow.password_hash,
-        passwordHashLength: userRow.password_hash?.length || 0,
+      // Call the login API endpoint
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          email: normalizedEmail,
+          password: formData.password,
+          deviceInfo: deviceInfo,
+        }),
       });
 
-      // Check if user has a password set
-      if (!userRow.password_hash || userRow.password_hash.trim() === "") {
-        console.error("User found but no password_hash set:", {
-          email: normalizedEmail,
-          userId: userRow.user_id,
-          passwordHash: userRow.password_hash,
-        });
-        setAuthError(
-          "Account configuration error. Please contact support or reset your password."
-        );
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        setAuthError(data.error || "Invalid email or password.");
         setIsSubmitting(false);
         return;
       }
 
-      // Hash the password for comparison (using SHA-256 to match password reset)
-      // Use Web Crypto API for client-side hashing
-      const encoder = new TextEncoder();
-      const data = encoder.encode(formData.password);
-      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      const hashedPassword = hashArray
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
-
-      // Check if stored password_hash is already a SHA-256 hash (64 hex characters)
-      // or if it's plain text (for backward compatibility)
-      // Trim whitespace from stored hash to handle any encoding issues
-      const storedHash = String(userRow.password_hash || "").trim();
-
-      // More lenient check for hash - allow uppercase hex characters
-      const isStoredHash =
-        storedHash.length === 64 && /^[a-fA-F0-9]+$/.test(storedHash);
-
-      let passwordMatches = false;
-
-      if (isStoredHash) {
-        // Stored value is already a hash, compare hashes (case-insensitive)
-        const storedHashLower = storedHash.toLowerCase();
-        const hashedPasswordLower = hashedPassword.toLowerCase();
-        passwordMatches = storedHashLower === hashedPasswordLower;
-        
-        // Debug logging
-        console.log("Hash comparison:", {
-          storedHashLength: storedHash.length,
-          storedHashFirst20: storedHashLower.substring(0, 20),
-          computedHashFirst20: hashedPasswordLower.substring(0, 20),
-          fullMatch: passwordMatches,
-        });
-      } else {
-        // Stored value is plain text, compare plain text directly
-        // Try multiple comparison methods to handle various edge cases
-        const inputPassword = formData.password || "";
-        const storedPassword = storedHash;
-
-        passwordMatches =
-          storedPassword === inputPassword ||
-          storedPassword.toLowerCase() === inputPassword.toLowerCase() ||
-          storedPassword.trim() === inputPassword.trim() ||
-          storedPassword === inputPassword.trim() ||
-          storedPassword.trim() === inputPassword;
-      }
-
-      if (!passwordMatches) {
-        // Log detailed debug info - use console.log wrapped in try-catch to avoid Next.js errors
-        try {
-          console.log("=== PASSWORD MISMATCH DEBUG ===");
-          console.log("Email:", normalizedEmail);
-          console.log("User ID:", userRow?.user_id);
-          console.log("Stored hash length:", storedHash?.length || 0);
-          console.log("Stored hash type:", isStoredHash ? "hash" : "plain");
-          console.log(
-            "Stored hash (first 40):",
-            storedHash?.substring(0, 40) || "empty"
-          );
-          console.log("Stored hash (full):", storedHash || "empty");
-          console.log(
-            "Input password length:",
-            formData?.password?.length || 0
-          );
-          console.log(
-            "Hashed input (first 40):",
-            hashedPassword?.substring(0, 40) || "empty"
-          );
-          console.log("Hashed input (full):", hashedPassword || "empty");
-          console.log(
-            "Comparison method:",
-            isStoredHash ? "hash-to-hash" : "plain-to-plain"
-          );
-          console.log("================================");
-        } catch (logError) {
-          // Silently fail if logging causes issues in Next.js/Turbopack
-        }
-
-        setAuthError(
-          "Invalid email or password. Please check your credentials or use the password reset feature."
-        );
-        setIsSubmitting(false);
-        return;
-      }
-
-      // Remove password_hash before storing
-      const { password_hash, ...userDataWithoutPassword } = userRow;
-
-      // Extract group_label from the joined groups data and add it to user data
-      if (userDataWithoutPassword.groups) {
-        // Handle both single object and array responses from Supabase
-        const groupData = Array.isArray(userDataWithoutPassword.groups)
-          ? userDataWithoutPassword.groups[0]
-          : userDataWithoutPassword.groups;
-
-        if (groupData && groupData.group_label) {
-          userDataWithoutPassword.group_label = groupData.group_label;
-        }
-        // Remove the nested groups object as we've extracted what we need
-        delete userDataWithoutPassword.groups;
-      }
-
-      // Store full user data in localStorage (except password)
-      storeUser(userDataWithoutPassword);
+      // Store user data and JWT token
+      storeUser(data.user, data.token);
 
       // Determine destination based on role and team assignment
       let destination = "/employee"; // default
 
-      const userRole = (userRow.role || "").toLowerCase();
+      const userRole = (data.user.role || "").toLowerCase();
 
       if (userRole === "super admin" || userRole === "super_admin") {
         destination = "/super_admin";
       } else if (userRole === "admin") {
         // Admins go to dashboard (not admin)
         destination = "/dashboard";
-      } else if (userRole === "support employee" && userRow.team_id) {
+      } else if (userRole === "support employee" && data.user.team_id) {
         // Support employees with team_id go to support dashboard
         destination = "/support";
       } else {
@@ -237,7 +105,7 @@ export function LoginForm({ className, ...props }) {
       await new Promise((resolve) => setTimeout(resolve, 400));
       router.push(destination);
     } catch (err) {
-      console.error(err);
+      console.error("Login error:", err);
       setAuthError("Unable to authenticate right now. Please try again later.");
     } finally {
       setIsSubmitting(false);

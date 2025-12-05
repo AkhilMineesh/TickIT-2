@@ -76,23 +76,6 @@ import {
   Legend,
 } from "recharts";
 
-const COLORS = {
-  new: "#3b82f6",
-  processing: "#f59e0b",
-  pending: "#f97316",
-  solved: "#10b981",
-  closed: "#6b7280",
-};
-
-const CHART_COLORS = [
-  "#3b82f6",
-  "#f59e0b",
-  "#f97316",
-  "#10b981",
-  "#6b7280",
-  "#8b5cf6",
-];
-
 const gridStyle = {
   gridTemplateColumns: "35% 65%",
 };
@@ -110,7 +93,6 @@ export default function SupportEmployeeDashboard() {
   const [openTabs, setOpenTabs] = useState([]);
   const [activeTabId, setActiveTabId] = useState(null);
   const [mounted, setMounted] = useState(false);
-  const [trendMode, setTrendMode] = useState("activity");
   const [conversations, setConversations] = useState({}); // Store conversations by ticket ID
   const [newMessages, setNewMessages] = useState({}); // Store message input by ticket ID
   const [sendingMessage, setSendingMessage] = useState(false);
@@ -1059,132 +1041,6 @@ export default function SupportEmployeeDashboard() {
       { total: 0, new: 0, processing: 0, pending: 0, solved: 0, closed: 0 }
     );
   }, [myTickets]);
-
-  const chartData = useMemo(() => {
-    const last7Days = Array.from({ length: 7 }, (_, i) => {
-      const date = new Date();
-      date.setDate(date.getDate() - (6 - i));
-      return date.toISOString().split("T")[0];
-    });
-
-    return last7Days.map((date) => {
-      const dayTickets = myTickets.filter((t) => {
-        const ticketDate = new Date(t.created_at).toISOString().split("T")[0];
-        return ticketDate === date;
-      });
-
-      return {
-        date: new Date(date).toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-        }),
-        new: dayTickets.filter((t) => t.status_id === 1).length,
-        processing: dayTickets.filter((t) => t.status_id === 2).length,
-        pending: dayTickets.filter((t) => t.status_id === 4).length,
-        solved: dayTickets.filter((t) => t.status_id === 5).length,
-        closed: dayTickets.filter((t) => t.status_id === 6).length,
-      };
-    });
-  }, [myTickets]);
-
-  const radarData = useMemo(() => {
-    const total = myTickets.length || 1;
-    return [
-      { subject: "New Tickets", A: (stats.new / total) * 100, fullMark: 100 },
-      {
-        subject: "In Processing",
-        A: (stats.processing / total) * 100,
-        fullMark: 100,
-      },
-      { subject: "Pending", A: (stats.pending / total) * 100, fullMark: 100 },
-      { subject: "Solved", A: (stats.solved / total) * 100, fullMark: 100 },
-      { subject: "Closed", A: (stats.closed / total) * 100, fullMark: 100 },
-    ];
-  }, [stats, myTickets.length]);
-
-  const treemapData = useMemo(() => {
-    if (!myTickets || myTickets.length === 0) {
-      return [];
-    }
-
-    const categories = myTickets.reduce((acc, t) => {
-      // Try multiple possible category field names
-      const cat =
-        t.itilcategory_label ||
-        t.itilcategory ||
-        t.category ||
-        t._itilcategories_id ||
-        (t.itilcategories_id ? `Category ${t.itilcategories_id}` : null) ||
-        "Uncategorized";
-
-      const catName =
-        cat && typeof cat === "string" ? cat.trim() : "Uncategorized";
-
-      // Always add to accumulator, even if Uncategorized
-      if (catName) {
-        acc[catName] = (acc[catName] || 0) + 1;
-      }
-      return acc;
-    }, {});
-
-    const result = Object.entries(categories)
-      .filter(([name, value]) => name && name.trim() && value > 0) // Ensure name is not empty and value > 0
-      .map(([name, value], index) => ({
-        name: name.trim(),
-        value,
-        color: CHART_COLORS[index % CHART_COLORS.length],
-        fill: CHART_COLORS[index % CHART_COLORS.length], // Also add fill for Treemap
-      }))
-      .sort((a, b) => b.value - a.value); // Sort by value descending
-
-    return result;
-  }, [myTickets]);
-
-  const composedData = useMemo(() => {
-    // Calculate totals for each day
-    const dataWithTotals = chartData.map((day) => ({
-      ...day,
-      total: day.new + day.processing + day.pending + day.solved + day.closed,
-    }));
-
-    // Calculate 7-day rolling average for better trend visualization
-    return dataWithTotals.map((day, index) => {
-      // Calculate average of all days up to current day
-      const previousDays = dataWithTotals.slice(0, index + 1);
-      const rollingAvg =
-        previousDays.length > 0
-          ? Math.round(
-              previousDays.reduce((sum, d) => sum + d.total, 0) /
-                previousDays.length
-            )
-          : day.total;
-
-      return {
-        ...day,
-        weeklyAverage: rollingAvg,
-      };
-    });
-  }, [chartData]);
-
-  const statusChartData = useMemo(() => {
-    return [
-      { subject: "New Tickets", value: stats.new, color: COLORS.new },
-      {
-        subject: "In Processing",
-        value: stats.processing,
-        color: COLORS.processing,
-      },
-      { subject: "Pending", value: stats.pending, color: COLORS.pending },
-      { subject: "Solved", value: stats.solved, color: COLORS.solved },
-      { subject: "Closed", value: stats.closed, color: COLORS.closed },
-    ];
-  }, [stats]);
-
-  const trendOptions = [
-    { id: "activity", label: "Activity" },
-    { id: "status", label: "Status" },
-    { id: "category", label: "Categories" },
-  ];
 
   const activeTab = openTabs.find((tab) => tab.id === activeTabId) || null;
 
@@ -2371,7 +2227,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
   return (
     <>
       <div className="h-screen flex flex-col overflow-hidden">
-        <div className="bg-card text-foreground border-b border-border shrink-0">
+        <div className="bg-card text-foreground border-b border-l border-border rounded-lg shrink-0">
           <div className="flex items-center justify-between px-4 py-2 gap-4">
             <div className="flex items-center gap-3">
               <div className="text-lg font-semibold text-black uppercase tracking-wider">
@@ -2401,7 +2257,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
           style={gridStyle}
         >
           <div className="flex flex-col gap-0 h-full overflow-hidden">
-            <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden pb-2">
+            <section className="flex-1 bg-card border border-border rounded-lg shadow flex flex-col min-h-0 overflow-hidden pb-2">
               <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
                 <div>
                   <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
@@ -2520,270 +2376,33 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                     })
                   )
                 }
-              </div>
-            </section>
-
-            <section className="flex-[0.5] bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
-              <div className="px-5 py-3 border-b border-border shrink-0">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
-                      Insights
-                    </p>
-                    <h2 className="text-lg font-semibold text-foreground">
-                      Ticket Trends
-                    </h2>
-                  </div>
-                  <div className="flex gap-2">
-                    {trendOptions.map((option) => (
-                      <Button
-                        key={option.id}
-                        variant={
-                          trendMode === option.id ? "default" : "outline"
-                        }
-                        size="sm"
-                        onClick={() => setTrendMode(option.id)}
-                        className="text-xs"
-                      >
-                        {option.label}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="flex-1 p-3 min-h-0 overflow-hidden">
-                <Card className="h-full shadow-none border-0">
-                  <CardContent className="h-full p-0">
-                    <ChartContainer config={{}} className="h-full w-full">
-                      {trendMode === "activity" && (
-                        <LineChart
-                          data={composedData}
-                          margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
-                        >
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                          <YAxis tick={{ fontSize: 10 }} />
-                          <ChartTooltip
-                            content={({ active, payload }) => {
-                              if (active && payload && payload.length) {
-                                const data = payload[0].payload;
-                                return (
-                                  <div className="rounded-lg border bg-background p-2 shadow-sm">
-                                    <div className="grid gap-2">
-                                      <div className="flex flex-col">
-                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
-                                          Date
-                                        </span>
-                                        <span className="font-bold text-sm">
-                                          {data.date}
-                                        </span>
-                                      </div>
-                                      <div className="flex flex-col">
-                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
-                                          Total Tickets
-                                        </span>
-                                        <span className="font-bold text-sm text-blue-600">
-                                          {data.total}
-                                        </span>
-                                      </div>
-                                      <div className="flex flex-col">
-                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
-                                          Weekly Average
-                                        </span>
-                                        <span className="font-bold text-sm text-green-600">
-                                          {data.weeklyAverage}
-                                        </span>
-                                      </div>
-                                    </div>
-                                  </div>
-                                );
-                              }
-                              return null;
-                            }}
-                          />
-                          <Legend
-                            wrapperStyle={{ paddingTop: "10px" }}
-                            formatter={(value) => {
-                              if (value === "total") return "Daily Total";
-                              if (value === "weeklyAverage")
-                                return "Weekly Average";
-                              return value;
-                            }}
-                          />
-                          <Line
-                            dataKey="total"
-                            name="Daily Total"
-                            stroke="#3b82f6"
-                            strokeWidth={2}
-                            dot={{ r: 3 }}
-                          />
-                          <Line
-                            dataKey="weeklyAverage"
-                            name="Weekly Average"
-                            stroke="#10b981"
-                            strokeWidth={2}
-                            dot={{ r: 3 }}
-                            strokeDasharray="5 5"
-                          />
-                        </LineChart>
-                      )}
-                      {trendMode === "status" && (
-                        <BarChart
-                          data={statusChartData}
-                          margin={{ top: 5, right: 10, left: 0, bottom: 5 }}
-                        >
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="subject" tick={{ fontSize: 10 }} />
-                          <YAxis tick={{ fontSize: 10 }} />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                          <Bar dataKey="value" radius={[4, 4, 0, 0]}>
-                            {statusChartData.map((entry) => (
-                              <Cell key={entry.subject} fill={entry.color} />
-                            ))}
-                          </Bar>
-                        </BarChart>
-                      )}
-                      {trendMode === "category" && (
-                        <AreaChart
-                          data={treemapData}
-                          margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
-                        >
-                          <defs>
-                            {treemapData.map((entry, index) => (
-                              <linearGradient
-                                key={`gradient-${index}`}
-                                id={`color${index}`}
-                                x1="0"
-                                y1="0"
-                                x2="0"
-                                y2="1"
-                              >
-                                <stop
-                                  offset="5%"
-                                  stopColor={
-                                    entry.color ||
-                                    entry.fill ||
-                                    CHART_COLORS[index % CHART_COLORS.length]
-                                  }
-                                  stopOpacity={0.8}
-                                />
-                                <stop
-                                  offset="95%"
-                                  stopColor={
-                                    entry.color ||
-                                    entry.fill ||
-                                    CHART_COLORS[index % CHART_COLORS.length]
-                                  }
-                                  stopOpacity={0}
-                                />
-                              </linearGradient>
-                            ))}
-                          </defs>
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            vertical={false}
-                          />
-                          <XAxis
-                            dataKey="name"
-                            tick={{ fontSize: 9 }}
-                            angle={-45}
-                            textAnchor="end"
-                            height={100}
-                            interval={0}
-                            tickFormatter={(value) => {
-                              // Truncate long category names for X-axis
-                              if (value && value.length > 15) {
-                                return value.substring(0, 12) + "...";
-                              }
-                              return value;
-                            }}
-                          />
-                          <YAxis tick={{ fontSize: 10 }} />
-                          <ChartTooltip
-                            content={({ active, payload }) => {
-                              if (active && payload && payload.length) {
-                                const data = payload[0].payload;
-                                return (
-                                  <div className="rounded-lg border bg-background p-2 shadow-sm">
-                                    <div className="grid gap-2">
-                                      <div className="flex flex-col">
-                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
-                                          Category
-                                        </span>
-                                        <span className="font-bold text-sm">
-                                          {data.name}
-                                        </span>
-                                      </div>
-                                      <div className="flex flex-col">
-                                        <span className="text-[0.70rem] uppercase text-muted-foreground">
-                                          Tickets
-                                        </span>
-                                        <span className="font-bold text-sm">
-                                          {data.value}
-                                        </span>
-                                      </div>
-                                    </div>
-                                  </div>
-                                );
-                              }
-                              return null;
-                            }}
-                          />
-                          <Area
-                            type="monotone"
-                            dataKey="value"
-                            stroke={CHART_COLORS[0]}
-                            fill={`url(#color0)`}
-                            strokeWidth={2}
-                          />
-                        </AreaChart>
-                      )}
-                    </ChartContainer>
-                  </CardContent>
-                </Card>
-              </div>
-              <div className="px-5 pb-4">
-                {trendMode === "activity" && (
-                  <div className="text-xs text-muted-foreground flex gap-6">
-                    <span>
-                      Total this week:{" "}
-                      <strong className="text-foreground">{stats.total}</strong>
-                    </span>
-                    <span>
-                      New: <strong className="text-chart-1">{stats.new}</strong>
-                    </span>
-                    <span>
-                      Solved:{" "}
-                      <strong className="text-chart-5">{stats.solved}</strong>
-                    </span>
-                  </div>
-                )}
-                {trendMode === "category" && (
-                  <div className="text-xs text-muted-foreground grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {treemapData.slice(0, 6).map((entry) => (
-                      <div
-                        key={entry.name}
-                        className="flex items-center justify-between bg-muted px-3 py-2 rounded-xl group relative"
-                        title={entry.name}
-                      >
-                        <span
-                          className="truncate flex-1 min-w-0 pr-2"
-                          title={entry.name}
-                        >
-                          {entry.name}
-                        </span>
-                        <strong className="text-foreground shrink-0">
-                          {entry.value}
-                        </strong>
+                {filteredTickets.length > 0 && (
+                  <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ delay: 0.3, type: "spring", stiffness: 200 }}
+                      className="flex flex-col items-center gap-3"
+                    >
+                      <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
+                        <CheckCircle2 className="w-8 h-8 text-gray-400" />
                       </div>
-                    ))}
+                      <div className="space-y-1">
+                        <p className="text-lg font-medium text-muted-foreground">
+                          Woohoo! End of ticket queue!
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          Nap time!
+                        </p>
+                      </div>
+                    </motion.div>
                   </div>
                 )}
               </div>
             </section>
           </div>
 
-          <section className="bg-card border border-border rounded-2xl shadow flex flex-col min-h-0 overflow-hidden">
+          <section className="bg-card border border-border rounded-lg shadow flex flex-col min-h-0 overflow-hidden">
             <div className="flex items-center gap-2 border-b border-border px-3 py-2 overflow-x-auto shrink-0">
               {openTabs.length === 0 ? (
                 <span className="text-xs text-muted-foreground">

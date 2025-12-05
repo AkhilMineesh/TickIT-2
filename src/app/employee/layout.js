@@ -8,7 +8,7 @@ import RouteGuard from "@/components/authentication/RouteGuard";
 
 export default function EmployeeLayout({ children }) {
   return (
-    <RouteGuard allowedRoles={["employee", "support employee"]}>
+    <RouteGuard allowedRoles={["employee"]}>
       <SidebarProvider
         style={{
           "--sidebar-width": "calc(var(--spacing) * 72)",
