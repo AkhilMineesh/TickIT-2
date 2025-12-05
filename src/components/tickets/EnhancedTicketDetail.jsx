@@ -13,8 +13,7 @@ import {
   RefreshCw,
   CheckCircle2,
   Monitor,
-  Terminal,
-  Tag
+  Tag,
 } from "lucide-react";
 import SlaStatusCard from "../sla/SlaStatusCard";
 import { getUser } from "@/lib/auth";
@@ -22,7 +21,6 @@ import ResolutionFormModal from "./ResolutionFormModal";
 import CreateKBFromTicketModal from "./CreateKBFromTicketModal";
 import VerificationRequiredBanner from "./VerificationRequiredBanner";
 import RemoteSupportModal from "./RemoteSupportModal";
-import AgentTaskModal from "./AgentTaskModal";
 import { canInitiateRemoteSupport } from "@/services/dwservice.service";
 import { supabase } from "@/lib/supabaseClient";
 import { Input } from "../ui/input";
@@ -169,7 +167,6 @@ export default function EnhancedTicketDetail({
   const [showResolutionModal, setShowResolutionModal] = useState(false);
   const [showKBModal, setShowKBModal] = useState(false);
   const [showRemoteSupportModal, setShowRemoteSupportModal] = useState(false);
-  const [showAgentTaskModal, setShowAgentTaskModal] = useState(false);
   const [kbTicket, setKbTicket] = useState(null);
   const [localTicketStatus, setLocalTicketStatus] = useState(
     ticket?.status || ticket?.status_label
@@ -1835,20 +1832,6 @@ export default function EnhancedTicketDetail({
                   Remote Support
                 </button>
               )}
-              {/* Show "Run Agent Task" for support staff */}
-              {!isResolved &&
-                (userRole === "support employee" ||
-                  userRole === "support_employee" ||
-                  userRole === "admin" ||
-                  userRole === "super admin") && (
-                  <button
-                    onClick={() => setShowAgentTaskModal(true)}
-                    className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-all text-sm font-medium flex items-center gap-2"
-                  >
-                    <Terminal className="w-4 h-4" />
-                    Run Agent Task
-                  </button>
-                )}
               {!isResolved && canResolve && (
                 <button
                   onClick={handleResolveClick}
@@ -1902,16 +1885,6 @@ export default function EnhancedTicketDetail({
             isOpen={showRemoteSupportModal}
             onClose={() => setShowRemoteSupportModal(false)}
             ticket={ticket}
-            user={user}
-          />
-        )}
-
-        {/* Agent Task Modal */}
-        {showAgentTaskModal && (
-          <AgentTaskModal
-            ticketId={ticket?.id || ticket?.ticket_id}
-            ticketSource={source?.toLowerCase() === "solman" ? "sap" : "glpi"}
-            onClose={() => setShowAgentTaskModal(false)}
             user={user}
           />
         )}
