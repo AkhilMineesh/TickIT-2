@@ -227,36 +227,182 @@ export default function EmployeeDashboard() {
           .order("created_at", { ascending: false });
 
         if (fetchError) {
-          // Check if error has meaningful content (not just an empty object)
-          const errorKeys = Object.keys(fetchError || {});
-          const hasErrorContent =
-            fetchError?.message ||
-            fetchError?.code ||
-            fetchError?.details ||
-            fetchError?.hint ||
-            (errorKeys.length > 0 && errorKeys.some((key) => fetchError[key]));
-
-          if (hasErrorContent) {
-            console.error("Supabase error fetching ticket_details:", {
-              message: fetchError.message,
-              code: fetchError.code,
-              details: fetchError.details,
-              hint: fetchError.hint,
-              fullError: fetchError,
-            });
-            // Set empty data and continue instead of throwing to prevent app crash
-            setTickets([]);
-            setSearchResults([]);
-            setError(fetchError.message || "Failed to fetch tickets");
-            setLoading(false);
-            return;
-          } else {
-            // If error is empty or malformed, log warning but continue with data
-            console.warn(
-              "Supabase returned an empty error object. Continuing with fetched data."
-            );
-            // Continue processing with the data (ticketDetailsData might still be valid)
+          // Debug: Log the raw error structure first
+          console.log("Raw fetchError type:", typeof fetchError);
+          console.log("Raw fetchError:", fetchError);
+          if (typeof fetchError === "object" && fetchError !== null) {
+            console.log("fetchError keys:", Object.keys(fetchError));
+            console.log("fetchError stringified:", JSON.stringify(fetchError));
           }
+
+          // Better error message extraction
+          let errorMessage = "Unknown error";
+          let errorCode = null;
+          let errorDetails = null;
+          let errorHint = null;
+          let isNetworkError = false;
+
+          try {
+            // Extract error information
+            if (typeof fetchError === "string") {
+              errorMessage = fetchError;
+              isNetworkError =
+                errorMessage.toLowerCase().includes("network") ||
+                errorMessage.toLowerCase().includes("connection") ||
+                errorMessage.toLowerCase().includes("timeout") ||
+                errorMessage.toLowerCase().includes("fetch") ||
+                errorMessage.toLowerCase().includes("failed to fetch");
+            } else if (fetchError?.message) {
+              errorMessage = fetchError.message;
+              const errMsgLower = errorMessage.toLowerCase();
+              isNetworkError =
+                errMsgLower.includes("network") ||
+                errMsgLower.includes("connection") ||
+                errMsgLower.includes("timeout") ||
+                errMsgLower.includes("fetch") ||
+                errMsgLower.includes("failed to fetch") ||
+                errMsgLower.includes("networkerror") ||
+                errMsgLower.includes("err_network") ||
+                errMsgLower.includes("err_internet_disconnected");
+            } else if (fetchError?.error) {
+              errorMessage =
+                typeof fetchError.error === "string"
+                  ? fetchError.error
+                  : JSON.stringify(fetchError.error);
+            } else {
+              // Try to stringify the entire error object
+              try {
+                errorMessage = JSON.stringify(
+                  fetchError,
+                  Object.getOwnPropertyNames(fetchError)
+                );
+              } catch {
+                try {
+                  errorMessage = fetchError.toString();
+                } catch {
+                  errorMessage = "Error object could not be serialized";
+                }
+              }
+            }
+
+            // Extract other error properties
+            if (fetchError?.code) errorCode = fetchError.code;
+            if (fetchError?.details) errorDetails = fetchError.details;
+            if (fetchError?.hint) errorHint = fetchError.hint;
+
+            // Check error code for network issues
+            if (errorCode) {
+              const codeStr = String(errorCode).toLowerCase();
+              isNetworkError =
+                isNetworkError ||
+                codeStr.includes("network") ||
+                codeStr.includes("timeout") ||
+                codeStr.includes("connection") ||
+                codeStr === "econnrefused" ||
+                codeStr === "enetunreach" ||
+                codeStr === "etimedout";
+            }
+          } catch (extractError) {
+            console.warn("Error extracting error information:", extractError);
+          }
+
+          // Check if we're online
+          const isOnline = typeof navigator !== "undefined" && navigator.onLine;
+
+          // Check if fullError is actually empty or has no meaningful content
+          const isFullErrorEmpty =
+            !fetchError ||
+            fetchError === null ||
+            (typeof fetchError === "object" &&
+              Object.keys(fetchError).length === 0) ||
+            (typeof fetchError === "object" &&
+              Object.keys(fetchError).every((key) => {
+                const val = fetchError[key];
+                return (
+                  val === null ||
+                  val === undefined ||
+                  val === "" ||
+                  (typeof val === "object" &&
+                    Object.keys(val || {}).length === 0)
+                );
+              }));
+
+          // Build error log object - always ensure it has at least a message
+          const errorLog = {
+            message:
+              errorMessage && errorMessage !== "Unknown error"
+                ? errorMessage
+                : isFullErrorEmpty
+                ? "Empty error object received from Supabase - this may indicate a network or configuration issue"
+                : "Failed to fetch tickets from database",
+          };
+
+          // Add optional properties only if they have values
+          if (errorCode) errorLog.code = errorCode;
+          if (errorDetails) errorLog.details = errorDetails;
+          if (errorHint) errorLog.hint = errorHint;
+          if (isNetworkError || !isOnline) {
+            errorLog.networkIssue = true;
+            errorLog.onlineStatus = isOnline ? "online" : "offline";
+          }
+
+          // Only include fullError if it has meaningful content
+          if (!isFullErrorEmpty) {
+            // Try to include a serialized version for debugging
+            try {
+              const serialized = JSON.stringify(
+                fetchError,
+                Object.getOwnPropertyNames(fetchError)
+              );
+              if (serialized && serialized !== "{}" && serialized !== "null") {
+                errorLog.fullError = fetchError;
+                errorLog.fullErrorSerialized = serialized;
+              } else {
+                errorLog.note =
+                  "Error object exists but serializes to empty object";
+              }
+            } catch {
+              errorLog.fullError = fetchError;
+              errorLog.note = "Error object could not be serialized";
+            }
+          } else {
+            errorLog.note =
+              "Original error object was empty, null, or had no meaningful properties";
+            errorLog.errorType = typeof fetchError;
+            errorLog.errorKeys =
+              typeof fetchError === "object" && fetchError !== null
+                ? Object.keys(fetchError)
+                : "N/A";
+          }
+
+          // Always log with meaningful information - errorLog should never be empty now
+          console.error("Supabase error fetching ticket_details:", errorLog);
+
+          // Update errorMessage for user display
+          if (errorMessage === "Unknown error") {
+            errorMessage = errorLog.message;
+          }
+
+          // Provide user-friendly error message
+          let userErrorMessage = errorMessage;
+          if (isNetworkError || !isOnline) {
+            userErrorMessage =
+              "Network connection issue. Please check your internet connection and try again.";
+            console.error(
+              "🌐 Network Status:",
+              isOnline ? "Online" : "Offline"
+            );
+            if (!isOnline) {
+              console.error("⚠️ Browser reports offline status");
+            }
+          }
+
+          // Set empty data and continue instead of throwing to prevent app crash
+          setTickets([]);
+          setSearchResults([]);
+          setError(userErrorMessage);
+          setLoading(false);
+          return;
         }
 
         // Fetch Solman tickets raised by this user
@@ -270,7 +416,47 @@ export default function EmployeeDashboard() {
           .order("created_at", { ascending: false });
 
         if (solmanError) {
-          console.error("Error fetching solman_tickets:", solmanError);
+          // Better error message extraction for Solman tickets
+          let solmanErrorMessage = "Unknown error";
+          try {
+            if (typeof solmanError === "string") {
+              solmanErrorMessage = solmanError;
+            } else if (solmanError?.message) {
+              solmanErrorMessage = solmanError.message;
+            } else if (solmanError?.error) {
+              solmanErrorMessage =
+                typeof solmanError.error === "string"
+                  ? solmanError.error
+                  : JSON.stringify(solmanError.error);
+            } else {
+              try {
+                solmanErrorMessage = JSON.stringify(
+                  solmanError,
+                  Object.getOwnPropertyNames(solmanError)
+                );
+              } catch {
+                solmanErrorMessage =
+                  solmanError.toString() ||
+                  "Error object could not be serialized";
+              }
+            }
+          } catch (extractError) {
+            console.warn(
+              "Error extracting Solman error information:",
+              extractError
+            );
+          }
+
+          const solmanErrorLog = {
+            message: solmanErrorMessage,
+            ...(solmanError?.code && { code: solmanError.code }),
+            ...(solmanError?.details && { details: solmanError.details }),
+            ...(solmanError?.hint && { hint: solmanError.hint }),
+            fullError: solmanError,
+          };
+
+          console.error("Error fetching solman_tickets:", solmanErrorLog);
+          // Don't set error state here - allow ticket_details to be displayed even if Solman fails
         }
 
         // Filter Solman tickets by requester (email or name matching current user)

@@ -11,6 +11,10 @@ import { glpiPollingService } from "./glpi-polling.service";
 import { ticketAutoResolution } from "./ticket-auto-resolution.service";
 import { actionExecutor } from "./action-executor.service";
 import { verificationService } from "./verification.service";
+import { commandDetector } from "./command-detector.service";
+import { commandExecutor } from "./command-executor.service";
+import { problemCommandMapper } from "./problem-command-mapper.service";
+import { mcpClient } from "./mcp-client.service";
 import { createClient } from "@supabase/supabase-js";
 
 /**
@@ -178,7 +182,97 @@ export async function processUserRequest(
       }
     }
 
-    // PART 1: Check Knowledge Base (after password reset check)
+    // PART 0.6: Check for command-solvable queries (only in chat interface)
+    // This allows auto-execution of simple commands like system info, DNS flush, etc.
+    if (source === "chat") {
+      console.log(
+        "🔧 PART 0.6: Checking if query can be solved with a command..."
+      );
+
+      try {
+        // Use MCP client to detect commands (provides MCP tool interface)
+        // This integrates MCP tools with the chat interface
+        const commandDetection = await mcpClient.detectCommand(userMessage);
+
+        if (commandDetection.canExecute && commandDetection.command) {
+          console.log(
+            `✅ Explicit command detected: ${commandDetection.command} (${commandDetection.confidence} confidence)`
+          );
+          console.log(`📝 Reason: ${commandDetection.reason}`);
+
+          // Return confirmation request instead of executing immediately
+          // User must confirm before command is executed
+          const commandDesc =
+            commandDetection.description ||
+            commandDetection.commandDescription ||
+            commandDetection.command ||
+            "this command";
+
+          return {
+            success: true,
+            action: "command_confirmation_required",
+            command: commandDetection.command,
+            commandKey: commandDetection.commandKey,
+            commandDescription: commandDesc,
+            confidence: commandDetection.confidence,
+            reason: commandDetection.reason,
+            userQuery: userMessage, // Include original user query for output analysis
+            message: `I can help you with that by running: **${commandDesc}**\n\nWould you like me to execute this command? Please confirm to proceed.`,
+            ticket_created: false,
+            prevent_ticket_creation: true, // Don't create ticket for command-solvable queries
+          };
+        }
+
+        // If no explicit command, check if the problem can be solved with a command
+        // Use MCP client for problem detection (provides MCP tool interface)
+        console.log("🔍 Checking if problem can be solved with a command...");
+        const problemDetection = await mcpClient.detectProblemCommand(
+          userMessage
+        );
+
+        if (problemDetection.canSolve && problemDetection.command) {
+          console.log(
+            `✅ Problem-solvable command detected: ${problemDetection.command} (${problemDetection.confidence} confidence)`
+          );
+          console.log(`📝 Explanation: ${problemDetection.explanation}`);
+
+          // Return confirmation request with problem explanation
+          const problemDesc =
+            problemDetection.description ||
+            problemDetection.commandDescription ||
+            problemDetection.command ||
+            "this command";
+
+          return {
+            success: true,
+            action: "command_confirmation_required",
+            command: problemDetection.command,
+            commandKey: problemDetection.commandKey,
+            commandDescription: problemDesc,
+            confidence: problemDetection.confidence,
+            reason: problemDetection.reason,
+            explanation: problemDetection.explanation,
+            userQuery: userMessage, // Include original user query for output analysis
+            message: `${
+              problemDetection.explanation || "I can help resolve this issue."
+            }\n\nI can run **${problemDesc}** to help resolve this. Would you like me to execute this command?`,
+            ticket_created: false,
+            prevent_ticket_creation: true, // Don't create ticket if command can solve it
+          };
+        } else {
+          console.log(
+            `⏭️ No command detected for problem: ${
+              problemDetection.reason || "No match found"
+            }`
+          );
+        }
+      } catch (error) {
+        console.error("Error in command/problem detection:", error);
+        // Continue with normal pipeline if command detection fails
+      }
+    }
+
+    // PART 1: Check Knowledge Base (after password reset and command checks)
     // This prevents ticket creation if a relevant KB article exists
     // Skip if user explicitly requested ticket creation after viewing KB articles
     let kbResults = { articles: [], total: 0 };

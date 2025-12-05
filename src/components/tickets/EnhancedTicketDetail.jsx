@@ -13,6 +13,7 @@ import {
   RefreshCw,
   CheckCircle2,
   Monitor,
+  Terminal,
 } from "lucide-react";
 import SlaStatusCard from "../sla/SlaStatusCard";
 import { getUser } from "@/lib/auth";
@@ -20,6 +21,7 @@ import ResolutionFormModal from "./ResolutionFormModal";
 import CreateKBFromTicketModal from "./CreateKBFromTicketModal";
 import VerificationRequiredBanner from "./VerificationRequiredBanner";
 import RemoteSupportModal from "./RemoteSupportModal";
+import AgentTaskModal from "./AgentTaskModal";
 import { canInitiateRemoteSupport } from "@/services/dwservice.service";
 import { supabase } from "@/lib/supabaseClient";
 import { Input } from "../ui/input";
@@ -166,6 +168,7 @@ export default function EnhancedTicketDetail({
   const [showResolutionModal, setShowResolutionModal] = useState(false);
   const [showKBModal, setShowKBModal] = useState(false);
   const [showRemoteSupportModal, setShowRemoteSupportModal] = useState(false);
+  const [showAgentTaskModal, setShowAgentTaskModal] = useState(false);
   const [kbTicket, setKbTicket] = useState(null);
   const [localTicketStatus, setLocalTicketStatus] = useState(
     ticket?.status || ticket?.status_label
@@ -406,6 +409,8 @@ export default function EnhancedTicketDetail({
         conversationsInitializedRef.current = ticketId;
       } catch (error) {
         console.error("Error initializing conversations:", error);
+        // Don't block the UI if real-time subscription fails
+        // Conversations will still work, just without real-time updates
       }
     };
 
@@ -437,77 +442,83 @@ export default function EnhancedTicketDetail({
             filter: `ticket_id=eq.${ticketId} AND ticket_type=eq.${ticketType}`,
           },
           (payload) => {
-            console.log(
-              "📨 Raw INSERT event received in EnhancedTicketDetail:",
-              payload
-            );
+            try {
+              console.log(
+                "📨 Raw INSERT event received in EnhancedTicketDetail:",
+                payload
+              );
 
-            const newConv = payload.new;
-            if (!newConv) {
-              console.error("❌ No message data in payload");
-              return;
-            }
-
-            console.log(
-              "New conversation message received (real-time) in EnhancedTicketDetail:",
-              {
-                ticketId,
-                ticketType: newConv.ticket_type,
-                senderType: newConv.sender_type,
-                senderId: newConv.sender_id,
-                messagePreview: newConv.message?.substring(0, 50),
-              }
-            );
-
-            // Only add if it's not already in conversations (avoid duplicates)
-            setConversations((prev) => {
-              // Check for duplicates by ID first (most reliable)
-              const existsById = prev.some((c) => c.id === newConv.id);
-              if (existsById) {
-                console.log("Duplicate message detected by ID, skipping");
-                return prev;
+              const newConv = payload.new;
+              if (!newConv) {
+                console.error("❌ No message data in payload");
+                return;
               }
 
-              // Also check for duplicates by content and sender within a short time window
-              // This prevents duplicate messages that might have been inserted twice
-              const timeWindow = 5000; // 5 seconds
-              const existsByContent = prev.some((c) => {
-                const timeDiff = Math.abs(
-                  new Date(c.timestamp).getTime() -
-                    new Date(newConv.created_at).getTime()
-                );
-                return (
-                  c.message === newConv.message &&
-                  c.senderId === newConv.sender_id &&
-                  timeDiff < timeWindow
-                );
-              });
-
-              if (existsByContent) {
-                console.log("Duplicate message detected by content, skipping");
-                return prev;
-              }
-
-              console.log("Adding new message to conversations");
-              return [
-                ...prev,
+              console.log(
+                "New conversation message received (real-time) in EnhancedTicketDetail:",
                 {
-                  id: newConv.id,
-                  message: newConv.message,
-                  senderType:
-                    newConv.sender_type === "requester"
-                      ? "user"
-                      : newConv.sender_type,
-                  senderName: newConv.sender_name || "Unknown",
+                  ticketId,
+                  ticketType: newConv.ticket_type,
+                  senderType: newConv.sender_type,
                   senderId: newConv.sender_id,
-                  sender_email: newConv.sender_email, // Add sender email for better identification
-                  timestamp: newConv.created_at,
-                  messageType: newConv.message_type,
-                  isEdited: newConv.is_edited,
-                  editedAt: newConv.edited_at,
-                },
-              ];
-            });
+                  messagePreview: newConv.message?.substring(0, 50),
+                }
+              );
+
+              // Only add if it's not already in conversations (avoid duplicates)
+              setConversations((prev) => {
+                // Check for duplicates by ID first (most reliable)
+                const existsById = prev.some((c) => c.id === newConv.id);
+                if (existsById) {
+                  console.log("Duplicate message detected by ID, skipping");
+                  return prev;
+                }
+
+                // Also check for duplicates by content and sender within a short time window
+                // This prevents duplicate messages that might have been inserted twice
+                const timeWindow = 5000; // 5 seconds
+                const existsByContent = prev.some((c) => {
+                  const timeDiff = Math.abs(
+                    new Date(c.timestamp).getTime() -
+                      new Date(newConv.created_at).getTime()
+                  );
+                  return (
+                    c.message === newConv.message &&
+                    c.senderId === newConv.sender_id &&
+                    timeDiff < timeWindow
+                  );
+                });
+
+                if (existsByContent) {
+                  console.log(
+                    "Duplicate message detected by content, skipping"
+                  );
+                  return prev;
+                }
+
+                console.log("Adding new message to conversations");
+                return [
+                  ...prev,
+                  {
+                    id: newConv.id,
+                    message: newConv.message,
+                    senderType:
+                      newConv.sender_type === "requester"
+                        ? "user"
+                        : newConv.sender_type,
+                    senderName: newConv.sender_name || "Unknown",
+                    senderId: newConv.sender_id,
+                    sender_email: newConv.sender_email, // Add sender email for better identification
+                    timestamp: newConv.created_at,
+                    messageType: newConv.message_type,
+                    isEdited: newConv.is_edited,
+                    editedAt: newConv.edited_at,
+                  },
+                ];
+              });
+            } catch (error) {
+              console.error("Error processing real-time message:", error);
+            }
           }
         )
         .on(
@@ -519,41 +530,45 @@ export default function EnhancedTicketDetail({
             filter: `ticket_id=eq.${ticketId} AND ticket_type=eq.${ticketType}`,
           },
           (payload) => {
-            console.log(
-              "📝 Raw UPDATE event received in EnhancedTicketDetail:",
-              payload
-            );
+            try {
+              console.log(
+                "📝 Raw UPDATE event received in EnhancedTicketDetail:",
+                payload
+              );
 
-            const updatedConv = payload.new;
-            if (!updatedConv) {
-              console.error("❌ No message data in update payload");
-              return;
-            }
-
-            console.log(
-              "Conversation message updated (real-time) in EnhancedTicketDetail:",
-              {
-                messageId: updatedConv.id,
-                ticketId: updatedConv.ticket_id,
+              const updatedConv = payload.new;
+              if (!updatedConv) {
+                console.error("❌ No message data in update payload");
+                return;
               }
-            );
 
-            // Update the specific message in conversations
-            setConversations((prev) => {
-              const updated = prev.map((c) => {
-                if (c.id === updatedConv.id) {
-                  return {
-                    ...c,
-                    message: updatedConv.message,
-                    messageType: updatedConv.message_type,
-                    isEdited: updatedConv.is_edited,
-                    editedAt: updatedConv.edited_at,
-                  };
+              console.log(
+                "Conversation message updated (real-time) in EnhancedTicketDetail:",
+                {
+                  messageId: updatedConv.id,
+                  ticketId: updatedConv.ticket_id,
                 }
-                return c;
+              );
+
+              // Update the specific message in conversations
+              setConversations((prev) => {
+                const updated = prev.map((c) => {
+                  if (c.id === updatedConv.id) {
+                    return {
+                      ...c,
+                      message: updatedConv.message,
+                      messageType: updatedConv.message_type,
+                      isEdited: updatedConv.is_edited,
+                      editedAt: updatedConv.edited_at,
+                    };
+                  }
+                  return c;
+                });
+                return updated;
               });
-              return updated;
-            });
+            } catch (error) {
+              console.error("Error processing real-time update:", error);
+            }
           }
         )
         .subscribe((status, err) => {
@@ -1819,6 +1834,20 @@ export default function EnhancedTicketDetail({
                   Remote Support
                 </button>
               )}
+              {/* Show "Run Agent Task" for support staff */}
+              {!isResolved &&
+                (userRole === "support employee" ||
+                  userRole === "support_employee" ||
+                  userRole === "admin" ||
+                  userRole === "super admin") && (
+                  <button
+                    onClick={() => setShowAgentTaskModal(true)}
+                    className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-all text-sm font-medium flex items-center gap-2"
+                  >
+                    <Terminal className="w-4 h-4" />
+                    Run Agent Task
+                  </button>
+                )}
               {!isResolved && canResolve && (
                 <button
                   onClick={handleResolveClick}
@@ -1872,6 +1901,16 @@ export default function EnhancedTicketDetail({
             isOpen={showRemoteSupportModal}
             onClose={() => setShowRemoteSupportModal(false)}
             ticket={ticket}
+            user={user}
+          />
+        )}
+
+        {/* Agent Task Modal */}
+        {showAgentTaskModal && (
+          <AgentTaskModal
+            ticketId={ticket?.id || ticket?.ticket_id}
+            ticketSource={source?.toLowerCase() === "solman" ? "sap" : "glpi"}
+            onClose={() => setShowAgentTaskModal(false)}
             user={user}
           />
         )}

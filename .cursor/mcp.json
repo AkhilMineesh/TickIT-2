@@ -2,10 +2,12 @@
   "mcpServers": {
     "shadcn": {
       "command": "npx",
-      "args": [
-        "shadcn@latest",
-        "mcp"
-      ]
+      "args": ["shadcn@latest", "mcp"]
+    },
+    "tickit-commands": {
+      "command": "node",
+      "args": ["src/mcp/tickit-commands-server.js"],
+      "cwd": "TickIT"
     }
   }
 }

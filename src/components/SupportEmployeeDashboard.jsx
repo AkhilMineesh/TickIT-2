@@ -25,7 +25,7 @@ import {
   Globe,
   Send,
   Maximize2,
-  CircleUserRound
+  CircleUserRound,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
@@ -124,7 +124,8 @@ export default function SupportEmployeeDashboard() {
   const lastFetchTimeRef = useRef(0); // Track last fetch time to debounce
   const [showResolutionModal, setShowResolutionModal] = useState(false); // Show resolution modal
   const [showKBModal, setShowKBModal] = useState(false); // Show KB creation modal
-  const [currentTicketForResolution, setCurrentTicketForResolution] = useState(null); // Ticket being resolved
+  const [currentTicketForResolution, setCurrentTicketForResolution] =
+    useState(null); // Ticket being resolved
   const [aiGeneratedSummary, setAiGeneratedSummary] = useState(null); // AI-generated resolution summary
   const [aiResolutionSteps, setAiResolutionSteps] = useState(null); // AI-extracted resolution steps
 
@@ -151,7 +152,9 @@ export default function SupportEmployeeDashboard() {
               ticket: {
                 ...updatedTicket,
                 // Preserve resolution_notes if it exists in tab.ticket but not in updatedTicket
-                resolution_notes: tab.ticket?.resolution_notes || updatedTicket.resolution_notes,
+                resolution_notes:
+                  tab.ticket?.resolution_notes ||
+                  updatedTicket.resolution_notes,
                 resolution: tab.ticket?.resolution || updatedTicket.resolution,
               },
             };
@@ -247,70 +250,83 @@ export default function SupportEmployeeDashboard() {
           glpiIdToUsernameMap.set(String(u.glpi_id).toLowerCase(), {
             username: u.username,
             full_name: u.full_name,
-            email: u.email
+            email: u.email,
           });
         }
         if (u.user_id) {
           userIdToUsernameMap.set(String(u.user_id).toLowerCase(), {
             username: u.username,
             full_name: u.full_name,
-            email: u.email
+            email: u.email,
           });
         }
       });
 
       // Filter tickets client-side to match user_id, email, or username
       // This avoids glpi_id dependency and works with both bigint and text assignments
-      const myAssignedTickets = (allTicketDetails || []).filter((ticket) => {
-        const assignedTo = ticket._users_id_assign;
-        if (!assignedTo) return false;
+      const myAssignedTickets = (allTicketDetails || [])
+        .filter((ticket) => {
+          const assignedTo = ticket._users_id_assign;
+          if (!assignedTo) return false;
 
-        const assignedToStr = String(assignedTo).toLowerCase();
-        const currentUserId = userId ? String(userId).toLowerCase() : null;
-        const currentUserEmail = userEmail ? String(userEmail).toLowerCase() : null;
-        const currentUsername = username ? String(username).toLowerCase() : null;
-        
-        // Check if assignedTo matches user_id, email, or username directly
-        if (
-          (currentUserId && assignedToStr === currentUserId) ||
-          (currentUserEmail && assignedToStr === currentUserEmail) ||
-          (currentUsername && assignedToStr === currentUsername)
-        ) {
-          return true;
-        }
+          const assignedToStr = String(assignedTo).toLowerCase();
+          const currentUserId = userId ? String(userId).toLowerCase() : null;
+          const currentUserEmail = userEmail
+            ? String(userEmail).toLowerCase()
+            : null;
+          const currentUsername = username
+            ? String(username).toLowerCase()
+            : null;
 
-        // Also check if assignedTo (as glpi_id) maps to the current user's username
-        const assignedUserInfo = glpiIdToUsernameMap.get(assignedToStr);
-        if (assignedUserInfo && currentUsername && 
-            String(assignedUserInfo.username).toLowerCase() === currentUsername) {
-          return true;
-        }
-        
-        // Check if assignedTo matches current user's glpi_id
-        const userGlpiId = user.glpi_id ? String(user.glpi_id).toLowerCase() : null;
-        if (userGlpiId && assignedToStr === userGlpiId) {
-          return true;
-        }
-
-        return false;
-      }).map((ticket) => {
-        // Enrich ticket with requester username if available
-        // For GLPI tickets: _users_requester_id matches glpi_id in users table
-        if (ticket._users_requester_id) {
-          const requesterInfo = glpiIdToUsernameMap.get(String(ticket._users_requester_id).toLowerCase());
-          if (requesterInfo) {
-            return {
-              ...ticket,
-              users: {
-                username: requesterInfo.username,
-                full_name: requesterInfo.full_name,
-                email: requesterInfo.email,
-              }
-            };
+          // Check if assignedTo matches user_id, email, or username directly
+          if (
+            (currentUserId && assignedToStr === currentUserId) ||
+            (currentUserEmail && assignedToStr === currentUserEmail) ||
+            (currentUsername && assignedToStr === currentUsername)
+          ) {
+            return true;
           }
-        }
-        return ticket;
-      });
+
+          // Also check if assignedTo (as glpi_id) maps to the current user's username
+          const assignedUserInfo = glpiIdToUsernameMap.get(assignedToStr);
+          if (
+            assignedUserInfo &&
+            currentUsername &&
+            String(assignedUserInfo.username).toLowerCase() === currentUsername
+          ) {
+            return true;
+          }
+
+          // Check if assignedTo matches current user's glpi_id
+          const userGlpiId = user.glpi_id
+            ? String(user.glpi_id).toLowerCase()
+            : null;
+          if (userGlpiId && assignedToStr === userGlpiId) {
+            return true;
+          }
+
+          return false;
+        })
+        .map((ticket) => {
+          // Enrich ticket with requester username if available
+          // For GLPI tickets: _users_requester_id matches glpi_id in users table
+          if (ticket._users_requester_id) {
+            const requesterInfo = glpiIdToUsernameMap.get(
+              String(ticket._users_requester_id).toLowerCase()
+            );
+            if (requesterInfo) {
+              return {
+                ...ticket,
+                users: {
+                  username: requesterInfo.username,
+                  full_name: requesterInfo.full_name,
+                  email: requesterInfo.email,
+                },
+              };
+            }
+          }
+          return ticket;
+        });
 
       if (ticketsError) {
         console.error("Error fetching ticket_details:", ticketsError);
@@ -348,9 +364,11 @@ export default function SupportEmployeeDashboard() {
         // For Solman tickets: requester_name matches user_id in users table
         let requesterInfo = null;
         if (ticket.requester_name) {
-          requesterInfo = userIdToUsernameMap.get(String(ticket.requester_name).toLowerCase());
+          requesterInfo = userIdToUsernameMap.get(
+            String(ticket.requester_name).toLowerCase()
+          );
         }
-        
+
         return {
           ...ticket,
           id: ticket.id,
@@ -360,14 +378,14 @@ export default function SupportEmployeeDashboard() {
             ticket.status === "New"
               ? 1
               : ticket.status === "Processing"
-                ? 2
-                : ticket.status === "Pending"
-                  ? 4
-                  : ticket.status === "Solved"
-                    ? 5
-                    : ticket.status === "Closed"
-                      ? 6
-                      : 1,
+              ? 2
+              : ticket.status === "Pending"
+              ? 4
+              : ticket.status === "Solved"
+              ? 5
+              : ticket.status === "Closed"
+              ? 6
+              : 1,
           status_label: ticket.status || "New",
           requesttypes_id: 9,
           requesttypes_label: "Solman",
@@ -375,14 +393,14 @@ export default function SupportEmployeeDashboard() {
             ticket.priority === "Very High"
               ? 5
               : ticket.priority === "High"
-                ? 4
-                : ticket.priority === "Medium"
-                  ? 3
-                  : ticket.priority === "Low"
-                    ? 2
-                    : ticket.priority === "Very Low"
-                      ? 1
-                      : 3,
+              ? 4
+              : ticket.priority === "Medium"
+              ? 3
+              : ticket.priority === "Low"
+              ? 2
+              : ticket.priority === "Very Low"
+              ? 1
+              : 3,
           priority_label: ticket.priority || "Medium",
           itilcategory_label: ticket.category || "Uncategorized",
           _users_id_assign: ticket.assigned_to,
@@ -396,11 +414,11 @@ export default function SupportEmployeeDashboard() {
                 email: requesterInfo.email || ticket.requester_email || null,
               }
             : ticket.requester_name || ticket.requester_email
-              ? {
-                  full_name: ticket.requester_name || ticket.requester_email,
-                  email: ticket.requester_email || null,
-                }
-              : null,
+            ? {
+                full_name: ticket.requester_name || ticket.requester_email,
+                email: ticket.requester_email || null,
+              }
+            : null,
         };
       });
 
@@ -419,9 +437,12 @@ export default function SupportEmployeeDashboard() {
 
       setMyTickets(allTickets);
       console.log(
-        `SupportEmployeeDashboard: Loaded ${myAssignedTickets?.length || 0
-        } ticket_details (assigned to user) and ${normalizedSolmanTickets.length
-        } solman_tickets (assigned to user, filtered from ${allSolmanTickets?.length || 0
+        `SupportEmployeeDashboard: Loaded ${
+          myAssignedTickets?.length || 0
+        } ticket_details (assigned to user) and ${
+          normalizedSolmanTickets.length
+        } solman_tickets (assigned to user, filtered from ${
+          allSolmanTickets?.length || 0
         } total) (total: ${allTickets.length} tickets)`
       );
 
@@ -434,35 +455,37 @@ export default function SupportEmployeeDashboard() {
           for (const ticket of allTickets) {
             const ticketId = ticket.id;
             // Determine ticket type: SAP tickets have requesttypes_id === 9
-            const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
+            const ticketType = ticket.requesttypes_id === 9 ? "sap" : "glpi";
 
             const { data: messages, error } = await supabase
-              .from('ticket_conversations')
-              .select('*')
-              .eq('ticket_id', ticketId)
-              .eq('ticket_type', ticketType)
-              .order('created_at', { ascending: true });
+              .from("ticket_conversations")
+              .select("*")
+              .eq("ticket_id", ticketId)
+              .eq("ticket_type", ticketType)
+              .order("created_at", { ascending: true });
 
             if (!error && messages) {
               conversationMap[ticketId] = messages.map((msg) => ({
                 message: msg.message,
                 senderType: msg.sender_type,
-                senderName: msg.sender_name || (msg.sender_type === 'team' ? user?.full_name : 'Requester'),
+                senderName:
+                  msg.sender_name ||
+                  (msg.sender_type === "team" ? user?.full_name : "Requester"),
                 senderId: msg.sender_id,
                 timestamp: msg.created_at,
               }));
 
               // Also fetch suggested actions for this ticket
               const { data: actions, error: actionsError } = await supabase
-                .from('ticket_suggested_actions')
-                .select('*')
-                .eq('ticket_id', ticketId)
-                .eq('ticket_type', ticketType)
-                .eq('is_completed', false)
-                .order('action_order', { ascending: true });
+                .from("ticket_suggested_actions")
+                .select("*")
+                .eq("ticket_id", ticketId)
+                .eq("ticket_type", ticketType)
+                .eq("is_completed", false)
+                .order("action_order", { ascending: true });
 
               if (!actionsError && actions && actions.length > 0) {
-                actionsMap[ticketId] = actions.map(a => a.action_text);
+                actionsMap[ticketId] = actions.map((a) => a.action_text);
               }
             }
           }
@@ -472,7 +495,7 @@ export default function SupportEmployeeDashboard() {
             setSuggestedActions((prev) => ({ ...prev, ...actionsMap }));
           }
         } catch (convError) {
-          console.error('Error fetching conversations:', convError);
+          console.error("Error fetching conversations:", convError);
         }
       }
     } catch (error) {
@@ -483,7 +506,6 @@ export default function SupportEmployeeDashboard() {
       isFetchingRef.current = false;
     }
   }, [user, supabase]); // eslint-disable-line react-hooks/exhaustive-deps
-
 
   // Set up auto-refresh and real-time subscriptions
   useEffect(() => {
@@ -558,197 +580,377 @@ export default function SupportEmployeeDashboard() {
 
     // Real-time subscription for ticket_conversations
     // Listen for new messages on tickets assigned to this user
-    console.log("Setting up conversations subscription for user:", user.user_id);
+    console.log(
+      "Setting up conversations subscription for user:",
+      user.user_id
+    );
 
     let conversationsSubscription;
     try {
-      conversationsSubscription = supabase
-        .channel(`ticket-conversations-${user.user_id}-${Date.now()}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "INSERT",
-            schema: "public",
-            table: "ticket_conversations",
-            // No filter - listen to all messages, we'll filter by ticket ownership client-side
-          },
-          (payload) => {
-            console.log("📨 Raw INSERT event received:", payload);
+      if (!supabase) {
+        console.error(
+          "❌ Supabase client is not initialized. Cannot set up conversations subscription."
+        );
+        conversationsSubscription = null;
+      } else {
+        conversationsSubscription = supabase
+          .channel(`ticket-conversations-${user.user_id}-${Date.now()}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "INSERT",
+              schema: "public",
+              table: "ticket_conversations",
+              // No filter - listen to all messages, we'll filter by ticket ownership client-side
+            },
+            (payload) => {
+              console.log("📨 Raw INSERT event received:", payload);
 
-            if (!isSubscribed) {
-              console.log("⚠️ Subscription not active, ignoring message");
-              return;
-            }
-
-            const newMessage = payload.new;
-            if (!newMessage) {
-              console.error("❌ No message data in payload");
-              return;
-            }
-
-            const ticketId = newMessage.ticket_id;
-
-            console.log("New conversation message received (real-time):", {
-              ticketId,
-              ticketType: newMessage.ticket_type,
-              senderType: newMessage.sender_type,
-              senderId: newMessage.sender_id,
-              messagePreview: newMessage.message?.substring(0, 50),
-            });
-
-            // Update conversations state with new message immediately
-            // We'll update regardless of ticket ownership since the user might have the ticket open
-            setConversations((prev) => {
-              const ticketConversations = prev[ticketId] || [];
-
-              // Avoid duplicates by checking message content, sender, and timestamp
-              const messageExists = ticketConversations.some(
-                (msg) =>
-                  msg.message === newMessage.message &&
-                  msg.senderId === newMessage.sender_id &&
-                  msg.timestamp === newMessage.created_at
-              );
-
-              if (messageExists) {
-                console.log("Duplicate message detected, skipping");
-                return prev;
+              if (!isSubscribed) {
+                console.log("⚠️ Subscription not active, ignoring message");
+                return;
               }
 
-              const formattedMessage = {
-                message: newMessage.message,
+              const newMessage = payload.new;
+              if (!newMessage) {
+                console.error("❌ No message data in payload");
+                return;
+              }
+
+              const ticketId = newMessage.ticket_id;
+
+              console.log("New conversation message received (real-time):", {
+                ticketId,
+                ticketType: newMessage.ticket_type,
                 senderType: newMessage.sender_type,
-                senderName: newMessage.sender_name || (newMessage.sender_type === 'team' ? user?.full_name : 'Requester'),
                 senderId: newMessage.sender_id,
-                timestamp: newMessage.created_at,
-              };
-
-              console.log("✅ Adding new message to conversations:", formattedMessage);
-
-              return {
-                ...prev,
-                [ticketId]: [...ticketConversations, formattedMessage],
-              };
-            });
-
-            // Also check if this message contains suggested actions
-            const messageLower = (newMessage.message || '').toLowerCase();
-            const actionKeywords = [
-              "action:",
-              "suggestion:",
-              "recommendation:",
-              "step 1",
-              "1.",
-              "2.",
-              "3.",
-            ];
-            const hasActionKeywords = actionKeywords.some((keyword) =>
-              messageLower.includes(keyword)
-            );
-
-            if (hasActionKeywords && newMessage.sender_type === 'team') {
-              // Extract actions from the message
-              const actions = extractActionsFromMessage(newMessage.message);
-              if (actions.length > 0) {
-                setSuggestedActions((prev) => ({
-                  ...prev,
-                  [ticketId]: [...(prev[ticketId] || []), ...actions],
-                }));
-              }
-            }
-          }
-        )
-        .on(
-          "postgres_changes",
-          {
-            event: "UPDATE",
-            schema: "public",
-            table: "ticket_conversations",
-          },
-          (payload) => {
-            console.log("📝 Raw UPDATE event received:", payload);
-
-            if (!isSubscribed) {
-              console.log("⚠️ Subscription not active, ignoring update");
-              return;
-            }
-
-            const updatedMessage = payload.new;
-            if (!updatedMessage) {
-              console.error("❌ No message data in update payload");
-              return;
-            }
-
-            const ticketId = updatedMessage.ticket_id;
-
-            console.log("Conversation message updated (real-time):", {
-              ticketId,
-              messageId: updatedMessage.id,
-            });
-
-            // Update the specific message in conversations
-            setConversations((prev) => {
-              const ticketConversations = prev[ticketId] || [];
-              if (!ticketConversations.length) {
-                console.log(`⚠️ No conversations found for ticket ${ticketId}, skipping update`);
-                return prev;
-              }
-
-              const updatedConversations = ticketConversations.map((msg) => {
-                // Match by timestamp (created_at) since we don't store message ID
-                if (msg.timestamp === updatedMessage.created_at) {
-                  console.log("✅ Updating message in conversations");
-                  return {
-                    ...msg,
-                    message: updatedMessage.message,
-                    is_edited: updatedMessage.is_edited || false,
-                  };
-                }
-                return msg;
+                messagePreview: newMessage.message?.substring(0, 50),
               });
 
-              return {
-                ...prev,
-                [ticketId]: updatedConversations,
-              };
-            });
-          }
-        )
-        .subscribe((status, err) => {
-          const errorMessage = err?.message || err?.toString() || err || "Unknown error";
-          console.log("🔔 Conversations subscription status:", status, err ? errorMessage : "No error");
+              // Update conversations state with new message immediately
+              // We'll update regardless of ticket ownership since the user might have the ticket open
+              setConversations((prev) => {
+                const ticketConversations = prev[ticketId] || [];
 
-          if (status === "SUBSCRIBED") {
-            console.log("✅ Successfully subscribed to ticket_conversations real-time updates");
-            console.log("📋 Channel name:", `ticket-conversations-${user.user_id}-${Date.now()}`);
-            console.log("🧪 To test: Send a message from another window and check console logs");
-          } else if (status === "CHANNEL_ERROR") {
-            console.error("❌ Error subscribing to ticket_conversations:", errorMessage);
-            if (err) {
-              console.error("Error details:", err);
+                // Avoid duplicates by checking message content, sender, and timestamp
+                const messageExists = ticketConversations.some(
+                  (msg) =>
+                    msg.message === newMessage.message &&
+                    msg.senderId === newMessage.sender_id &&
+                    msg.timestamp === newMessage.created_at
+                );
+
+                if (messageExists) {
+                  console.log("Duplicate message detected, skipping");
+                  return prev;
+                }
+
+                const formattedMessage = {
+                  message: newMessage.message,
+                  senderType: newMessage.sender_type,
+                  senderName:
+                    newMessage.sender_name ||
+                    (newMessage.sender_type === "team"
+                      ? user?.full_name
+                      : "Requester"),
+                  senderId: newMessage.sender_id,
+                  timestamp: newMessage.created_at,
+                };
+
+                console.log(
+                  "✅ Adding new message to conversations:",
+                  formattedMessage
+                );
+
+                return {
+                  ...prev,
+                  [ticketId]: [...ticketConversations, formattedMessage],
+                };
+              });
+
+              // Also check if this message contains suggested actions
+              const messageLower = (newMessage.message || "").toLowerCase();
+              const actionKeywords = [
+                "action:",
+                "suggestion:",
+                "recommendation:",
+                "step 1",
+                "1.",
+                "2.",
+                "3.",
+              ];
+              const hasActionKeywords = actionKeywords.some((keyword) =>
+                messageLower.includes(keyword)
+              );
+
+              if (hasActionKeywords && newMessage.sender_type === "team") {
+                // Extract actions from the message
+                const actions = extractActionsFromMessage(newMessage.message);
+                if (actions.length > 0) {
+                  setSuggestedActions((prev) => ({
+                    ...prev,
+                    [ticketId]: [...(prev[ticketId] || []), ...actions],
+                  }));
+                }
+              }
             }
-            console.error("💡 Troubleshooting steps:");
-            console.error("   1. Run the migration: 011_enable_realtime_conversations.sql");
-            console.error("   2. Check Supabase Dashboard > Database > Replication");
-            console.error("   3. Verify ticket_conversations table is enabled for real-time");
-            console.error("   4. Check Supabase project settings > API > Realtime is enabled");
-          } else if (status === "TIMED_OUT") {
-            console.error("⏱️ Subscription timed out - check network connection");
-            console.error("   This might indicate a network issue or Supabase Realtime is unavailable");
-          } else if (status === "CLOSED") {
-            console.warn("⚠️ Subscription closed");
-            if (err) {
-              console.warn("Close reason:", errorMessage);
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "UPDATE",
+              schema: "public",
+              table: "ticket_conversations",
+            },
+            (payload) => {
+              console.log("📝 Raw UPDATE event received:", payload);
+
+              if (!isSubscribed) {
+                console.log("⚠️ Subscription not active, ignoring update");
+                return;
+              }
+
+              const updatedMessage = payload.new;
+              if (!updatedMessage) {
+                console.error("❌ No message data in update payload");
+                return;
+              }
+
+              const ticketId = updatedMessage.ticket_id;
+
+              console.log("Conversation message updated (real-time):", {
+                ticketId,
+                messageId: updatedMessage.id,
+              });
+
+              // Update the specific message in conversations
+              setConversations((prev) => {
+                const ticketConversations = prev[ticketId] || [];
+                if (!ticketConversations.length) {
+                  console.log(
+                    `⚠️ No conversations found for ticket ${ticketId}, skipping update`
+                  );
+                  return prev;
+                }
+
+                const updatedConversations = ticketConversations.map((msg) => {
+                  // Match by timestamp (created_at) since we don't store message ID
+                  if (msg.timestamp === updatedMessage.created_at) {
+                    console.log("✅ Updating message in conversations");
+                    return {
+                      ...msg,
+                      message: updatedMessage.message,
+                      is_edited: updatedMessage.is_edited || false,
+                    };
+                  }
+                  return msg;
+                });
+
+                return {
+                  ...prev,
+                  [ticketId]: updatedConversations,
+                };
+              });
             }
-          } else {
-            console.warn("⚠️ Unknown subscription status:", status);
+          )
+          .subscribe((status, err) => {
+            // Better error message extraction
+            let errorMessage = "Unknown error";
+            let isNetworkError = false;
+
             if (err) {
-              console.warn("Additional info:", errorMessage);
+              try {
+                if (typeof err === "string") {
+                  errorMessage = err;
+                  // Check for network-related error strings
+                  isNetworkError =
+                    err.toLowerCase().includes("network") ||
+                    err.toLowerCase().includes("connection") ||
+                    err.toLowerCase().includes("timeout") ||
+                    err.toLowerCase().includes("fetch") ||
+                    err.toLowerCase().includes("failed to fetch") ||
+                    err.toLowerCase().includes("networkerror");
+                } else if (err?.message) {
+                  errorMessage = err.message;
+                  const errMsgLower = err.message.toLowerCase();
+                  isNetworkError =
+                    errMsgLower.includes("network") ||
+                    errMsgLower.includes("connection") ||
+                    errMsgLower.includes("timeout") ||
+                    errMsgLower.includes("fetch") ||
+                    errMsgLower.includes("failed to fetch") ||
+                    errMsgLower.includes("networkerror") ||
+                    errMsgLower.includes("err_network") ||
+                    errMsgLower.includes("err_internet_disconnected");
+                } else if (err?.error) {
+                  errorMessage =
+                    typeof err.error === "string"
+                      ? err.error
+                      : JSON.stringify(err.error);
+                  if (typeof err.error === "string") {
+                    const errLower = err.error.toLowerCase();
+                    isNetworkError =
+                      errLower.includes("network") ||
+                      errLower.includes("connection") ||
+                      errLower.includes("timeout");
+                  }
+                } else {
+                  // Try to stringify the entire error object
+                  errorMessage = JSON.stringify(
+                    err,
+                    Object.getOwnPropertyNames(err)
+                  );
+                }
+
+                // Check error code for network issues
+                if (err.code) {
+                  const codeStr = String(err.code).toLowerCase();
+                  isNetworkError =
+                    isNetworkError ||
+                    codeStr.includes("network") ||
+                    codeStr.includes("timeout") ||
+                    codeStr.includes("connection") ||
+                    codeStr === "econnrefused" ||
+                    codeStr === "enetunreach" ||
+                    codeStr === "etimedout";
+                }
+              } catch (stringifyError) {
+                // If JSON.stringify fails, try toString
+                try {
+                  errorMessage = err.toString();
+                  const errStr = errorMessage.toLowerCase();
+                  isNetworkError =
+                    errStr.includes("network") ||
+                    errStr.includes("connection") ||
+                    errStr.includes("timeout");
+                } catch {
+                  errorMessage = "Error object could not be serialized";
+                }
+              }
             }
-          }
-        });
+
+            // Check if we're online
+            const isOnline =
+              typeof navigator !== "undefined" && navigator.onLine;
+
+            console.log(
+              "🔔 Conversations subscription status:",
+              status,
+              err ? errorMessage : "No error",
+              isOnline ? "(Online)" : "(Offline)"
+            );
+
+            if (status === "SUBSCRIBED") {
+              console.log(
+                "✅ Successfully subscribed to ticket_conversations real-time updates"
+              );
+              console.log(
+                "📋 Channel name:",
+                `ticket-conversations-${user.user_id}-${Date.now()}`
+              );
+              console.log(
+                "🧪 To test: Send a message from another window and check console logs"
+              );
+            } else if (status === "CHANNEL_ERROR") {
+              if (isNetworkError || !isOnline) {
+                console.error(
+                  "❌ Network error subscribing to ticket_conversations:",
+                  errorMessage
+                );
+                console.error(
+                  "🌐 Network Status:",
+                  isOnline ? "Online" : "Offline"
+                );
+                console.error(
+                  "💡 This appears to be a network connectivity issue:"
+                );
+                console.error("   1. Check your internet connection");
+                console.error(
+                  "   2. Verify you can access the Supabase service"
+                );
+                console.error(
+                  "   3. Check if your firewall/VPN is blocking the connection"
+                );
+                console.error(
+                  "   4. Try refreshing the page once connection is restored"
+                );
+              } else {
+                console.error(
+                  "❌ Error subscribing to ticket_conversations:",
+                  errorMessage
+                );
+                if (err) {
+                  console.error("Error object:", err);
+                  // Log additional error properties if available
+                  if (err.code) console.error("Error code:", err.code);
+                  if (err.details) console.error("Error details:", err.details);
+                  if (err.hint) console.error("Error hint:", err.hint);
+                }
+                console.error("💡 Troubleshooting steps:");
+                console.error(
+                  "   1. Run the migration: 011_enable_realtime_conversations.sql"
+                );
+                console.error(
+                  "   2. Check Supabase Dashboard > Database > Replication"
+                );
+                console.error(
+                  "   3. Verify ticket_conversations table is enabled for real-time"
+                );
+                console.error(
+                  "   4. Check Supabase project settings > API > Realtime is enabled"
+                );
+              }
+              // Don't throw - allow the app to continue without real-time updates
+            } else if (status === "TIMED_OUT") {
+              console.error(
+                "⏱️ Subscription timed out - check network connection"
+              );
+              console.error(
+                "🌐 Network Status:",
+                isOnline ? "Online" : "Offline"
+              );
+              if (!isOnline) {
+                console.error(
+                  "   ⚠️ You appear to be offline. Please check your internet connection."
+                );
+              } else {
+                console.error(
+                  "   This might indicate a network issue or Supabase Realtime is unavailable"
+                );
+              }
+            } else if (status === "CLOSED") {
+              console.warn("⚠️ Subscription closed");
+              if (err) {
+                if (isNetworkError || !isOnline) {
+                  console.warn(
+                    "Close reason: Network connectivity issue -",
+                    errorMessage
+                  );
+                } else {
+                  console.warn("Close reason:", errorMessage);
+                }
+              }
+            } else {
+              console.warn("⚠️ Unknown subscription status:", status);
+              if (err) {
+                console.warn("Additional info:", errorMessage);
+                if (isNetworkError || !isOnline) {
+                  console.warn(
+                    "   This may be related to network connectivity"
+                  );
+                }
+              }
+            }
+          });
+      }
     } catch (subscriptionError) {
-      console.error("❌ Failed to create conversations subscription:", subscriptionError);
-      console.error("This might indicate a Supabase client configuration issue");
+      console.error(
+        "❌ Failed to create conversations subscription:",
+        subscriptionError
+      );
+      console.error(
+        "This might indicate a Supabase client configuration issue"
+      );
       conversationsSubscription = null;
     }
 
@@ -915,7 +1117,8 @@ export default function SupportEmployeeDashboard() {
         (t.itilcategories_id ? `Category ${t.itilcategories_id}` : null) ||
         "Uncategorized";
 
-      const catName = (cat && typeof cat === 'string') ? cat.trim() : "Uncategorized";
+      const catName =
+        cat && typeof cat === "string" ? cat.trim() : "Uncategorized";
 
       // Always add to accumulator, even if Uncategorized
       if (catName) {
@@ -948,11 +1151,13 @@ export default function SupportEmployeeDashboard() {
     return dataWithTotals.map((day, index) => {
       // Calculate average of all days up to current day
       const previousDays = dataWithTotals.slice(0, index + 1);
-      const rollingAvg = previousDays.length > 0
-        ? Math.round(
-            previousDays.reduce((sum, d) => sum + d.total, 0) / previousDays.length
-          )
-        : day.total;
+      const rollingAvg =
+        previousDays.length > 0
+          ? Math.round(
+              previousDays.reduce((sum, d) => sum + d.total, 0) /
+                previousDays.length
+            )
+          : day.total;
 
       return {
         ...day,
@@ -984,7 +1189,6 @@ export default function SupportEmployeeDashboard() {
   const activeTab = openTabs.find((tab) => tab.id === activeTabId) || null;
 
   const handleTicketClick = useCallback((ticket) => {
-    
     setOpenTabs((prev) => {
       const alreadyOpen = prev.some((tab) => tab.id === ticket.id);
       if (alreadyOpen) {
@@ -1135,7 +1339,6 @@ export default function SupportEmployeeDashboard() {
       return null;
     }
 
-    
     const isResolved = ticket.status_id === 5 || ticket.status_id === 6;
     const ticketId = ticket.id;
     const newMessage = newMessages[ticketId] || "";
@@ -1156,8 +1359,8 @@ export default function SupportEmployeeDashboard() {
     const updated = ticket.updated_at
       ? new Date(ticket.updated_at).toLocaleString()
       : "N/A";
-      const slaDeadline = slaDeadlines[ticket.id];
-      
+    const slaDeadline = slaDeadlines[ticket.id];
+
     return (
       <div className="flex h-full flex-col overflow-hidden">
         {/* Ticket Details Section - 50% */}
@@ -1192,7 +1395,7 @@ export default function SupportEmployeeDashboard() {
             <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
               <span className="inline-flex items-center gap-1">
                 <CircleDot className="w-3 h-3" />
-                Priority: {priorityLabel} 
+                Priority: {priorityLabel}
               </span>
               <span className="inline-flex items-center gap-1">
                 <Calendar className="w-3 h-3" />
@@ -1210,8 +1413,8 @@ export default function SupportEmployeeDashboard() {
               )}
               <span className="inline-flex items-center gap-1 text-muted-foreground">
                 <CircleUserRound className="w-3 h-3" />
-                <span className="font-semibold">Requester:</span> {ticket.users?.username||
-                    "Unknown"}
+                <span className="font-semibold">Requester:</span>{" "}
+                {ticket.users?.username || "Unknown"}
               </span>
             </div>
           </div>
@@ -1331,30 +1534,39 @@ export default function SupportEmployeeDashboard() {
                         <span className="text-xs font-medium text-primary shrink-0 mt-0.5">
                           {idx + 1}.
                         </span>
-                        <span className="text-xs text-foreground flex-1">{action}</span>
+                        <span className="text-xs text-foreground flex-1">
+                          {action}
+                        </span>
                         <button
                           onClick={async () => {
                             // Remove from UI state
                             setSuggestedActions((prev) => {
                               const ticketActions = prev[ticket.id] || [];
                               const removedAction = ticketActions[idx];
-                              const updated = ticketActions.filter((_, i) => i !== idx);
+                              const updated = ticketActions.filter(
+                                (_, i) => i !== idx
+                              );
 
                               // Also remove from database if it exists
-                              const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
+                              const ticketType =
+                                ticket.requesttypes_id === 9 ? "sap" : "glpi";
                               supabase
-                                .from('ticket_suggested_actions')
+                                .from("ticket_suggested_actions")
                                 .delete()
-                                .eq('ticket_id', ticket.id)
-                                .eq('ticket_type', ticketType)
-                                .eq('action_text', removedAction)
+                                .eq("ticket_id", ticket.id)
+                                .eq("ticket_type", ticketType)
+                                .eq("action_text", removedAction)
                                 .catch((err) => {
-                                  console.error('Error removing suggested action from database:', err);
+                                  console.error(
+                                    "Error removing suggested action from database:",
+                                    err
+                                  );
                                 });
 
                               return {
                                 ...prev,
-                                [ticket.id]: updated.length > 0 ? updated : undefined,
+                                [ticket.id]:
+                                  updated.length > 0 ? updated : undefined,
                               };
                             });
                           }}
@@ -1370,24 +1582,25 @@ export default function SupportEmployeeDashboard() {
               )}
             {/* Messages Area - Add padding top if suggested actions exist */}
             <div
-              className={`flex-1 overflow-y-auto p-3 space-y-3 bg-muted/30 min-h-0 ${user &&
+              className={`flex-1 overflow-y-auto p-3 space-y-3 bg-muted/30 min-h-0 ${
+                user &&
                 suggestedActions[ticket.id] &&
                 suggestedActions[ticket.id].length > 0
-                ? "pt-20"
-                : ""
-                }`}
+                  ? "pt-20"
+                  : ""
+              }`}
               data-conversation-container
             >
               {conversations[ticket.id] &&
-                conversations[ticket.id].length > 0 ? (
+              conversations[ticket.id].length > 0 ? (
                 conversations[ticket.id].map((msg, idx) => {
                   const isTeam = msg.senderType === "team";
                   const showDateSeparator =
                     idx === 0 ||
                     new Date(msg.timestamp).toDateString() !==
-                    new Date(
-                      conversations[ticket.id][idx - 1].timestamp
-                    ).toDateString();
+                      new Date(
+                        conversations[ticket.id][idx - 1].timestamp
+                      ).toDateString();
 
                   return (
                     <div key={idx} className="w-full">
@@ -1410,8 +1623,9 @@ export default function SupportEmployeeDashboard() {
 
                       {/* Message Bubble */}
                       <div
-                        className={`flex gap-3 ${isTeam ? "justify-end" : "justify-start"
-                          }`}
+                        className={`flex gap-3 ${
+                          isTeam ? "justify-end" : "justify-start"
+                        }`}
                       >
                         {!isTeam && (
                           <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -1419,8 +1633,9 @@ export default function SupportEmployeeDashboard() {
                           </div>
                         )}
                         <div
-                          className={`flex flex-col max-w-[70%] ${isTeam ? "items-end" : "items-start"
-                            }`}
+                          className={`flex flex-col max-w-[70%] ${
+                            isTeam ? "items-end" : "items-start"
+                          }`}
                         >
                           <div className="flex items-center gap-2 mb-1 px-1">
                             <span className="text-xs font-medium text-foreground">
@@ -1437,10 +1652,11 @@ export default function SupportEmployeeDashboard() {
                             </span>
                           </div>
                           <div
-                            className={`rounded-2xl px-4 py-2.5 shadow-sm ${isTeam
-                              ? "bg-primary text-primary-foreground rounded-tr-sm"
-                              : "bg-background text-foreground border border-border rounded-tl-sm"
-                              }`}
+                            className={`rounded-2xl px-4 py-2.5 shadow-sm ${
+                              isTeam
+                                ? "bg-primary text-primary-foreground rounded-tr-sm"
+                                : "bg-background text-foreground border border-border rounded-tl-sm"
+                            }`}
                           >
                             <p className="text-sm whitespace-pre-wrap leading-relaxed">
                               {msg.message}
@@ -1561,7 +1777,7 @@ export default function SupportEmployeeDashboard() {
       setSendingMessage(true);
 
       // Determine ticket type: SAP tickets have requesttypes_id === 9
-      const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
+      const ticketType = ticket.requesttypes_id === 9 ? "sap" : "glpi";
 
       const messageContent = newMessage.trim();
       const messageData = {
@@ -1581,22 +1797,22 @@ export default function SupportEmployeeDashboard() {
       try {
         // Save message to database
         const { data: savedMessage, error: saveError } = await supabase
-          .from('ticket_conversations')
+          .from("ticket_conversations")
           .insert({
             ticket_id: ticketId,
             ticket_type: ticketType,
             sender_id: String(user.user_id),
-            sender_type: 'team',
+            sender_type: "team",
             sender_name: user.full_name || user.email,
             sender_email: user.email,
             message: messageContent,
-            message_type: 'text',
+            message_type: "text",
           })
           .select()
           .single();
 
         if (saveError) {
-          console.error('Error saving message to database:', saveError);
+          console.error("Error saving message to database:", saveError);
           // Revert optimistic update on error
           setConversations((prev) => {
             const ticketConversations = prev[ticketId] || [];
@@ -1605,7 +1821,7 @@ export default function SupportEmployeeDashboard() {
               [ticketId]: ticketConversations.slice(0, -1), // Remove last message
             };
           });
-          alert('Failed to send message. Please try again.');
+          alert("Failed to send message. Please try again.");
           setSendingMessage(false);
           return;
         }
@@ -1649,7 +1865,7 @@ export default function SupportEmployeeDashboard() {
           });
         }
       } catch (error) {
-        console.error('Error sending message:', error);
+        console.error("Error sending message:", error);
         // Revert optimistic update on error
         setConversations((prev) => {
           const ticketConversations = prev[ticketId] || [];
@@ -1658,7 +1874,7 @@ export default function SupportEmployeeDashboard() {
             [ticketId]: ticketConversations.slice(0, -1),
           };
         });
-        alert('Failed to send message. Please try again.');
+        alert("Failed to send message. Please try again.");
         setSendingMessage(false);
         return;
       }
@@ -1693,7 +1909,7 @@ export default function SupportEmployeeDashboard() {
             }));
 
             const { error: actionError } = await supabase
-              .from('ticket_suggested_actions')
+              .from("ticket_suggested_actions")
               .insert(actionInserts);
 
             if (!actionError) {
@@ -1703,7 +1919,7 @@ export default function SupportEmployeeDashboard() {
               }));
             }
           } catch (error) {
-            console.error('Error saving suggested actions:', error);
+            console.error("Error saving suggested actions:", error);
           }
         }
       }
@@ -1780,8 +1996,9 @@ export default function SupportEmployeeDashboard() {
       const ticketContext = `
 Ticket Title: ${ticket.name || ticket.title}
 Ticket Description: ${ticket.content || ticket.description}
-Requester: ${ticket.users?.full_name || ticket._users_requester_label || "Unknown"
-        }
+Requester: ${
+        ticket.users?.full_name || ticket._users_requester_label || "Unknown"
+      }
 
 Conversation History:
 ${conversationText}
@@ -1894,7 +2111,10 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
       }
 
       // Ensure resolution_steps exists and is an array
-      if (!resolutionData.resolution_steps || !Array.isArray(resolutionData.resolution_steps)) {
+      if (
+        !resolutionData.resolution_steps ||
+        !Array.isArray(resolutionData.resolution_steps)
+      ) {
         resolutionData.resolution_steps = [
           {
             step: 1,
@@ -1911,21 +2131,28 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
       if (!resolutionData.root_cause) {
         resolutionData.root_cause = "See conversation history";
       }
-      if (!resolutionData.key_findings || !Array.isArray(resolutionData.key_findings)) {
+      if (
+        !resolutionData.key_findings ||
+        !Array.isArray(resolutionData.key_findings)
+      ) {
         resolutionData.key_findings = [];
       }
 
       // Format resolution steps as text for the modal
-      const formattedSteps = resolutionData.resolution_steps && resolutionData.resolution_steps.length > 0
-        ? resolutionData.resolution_steps
-          .map((step, idx) => {
-            const stepNum = step.step || idx + 1;
-            const desc = step.description || step.action_taken || "";
-            const action = step.action_taken || "";
-            return `${stepNum}. ${desc}${action && action !== desc ? `\n   ${action}` : ""}`;
-          })
-          .join("\n\n")
-        : resolutionData.summary || conversationText;
+      const formattedSteps =
+        resolutionData.resolution_steps &&
+        resolutionData.resolution_steps.length > 0
+          ? resolutionData.resolution_steps
+              .map((step, idx) => {
+                const stepNum = step.step || idx + 1;
+                const desc = step.description || step.action_taken || "";
+                const action = step.action_taken || "";
+                return `${stepNum}. ${desc}${
+                  action && action !== desc ? `\n   ${action}` : ""
+                }`;
+              })
+              .join("\n\n")
+          : resolutionData.summary || conversationText;
 
       // Set AI-generated data
       setAiGeneratedSummary(formattedSteps);
@@ -1946,93 +2173,103 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
   };
 
   // Handle resolution modal success
-  const handleResolutionSuccess = useCallback(async (updatedTicket, createKB, resolutionNotes) => {
-    setShowResolutionModal(false);
+  const handleResolutionSuccess = useCallback(
+    async (updatedTicket, createKB, resolutionNotes) => {
+      setShowResolutionModal(false);
 
-    // Save resolution summary to database if we have AI data
-    if (currentTicketForResolution && aiResolutionSteps && user) {
-      try {
-        const ticketType = currentTicketForResolution.requesttypes_id === 9 ? 'sap' : 'glpi';
-        await supabase
-          .from('ticket_resolution_summaries')
-          .insert({
+      // Save resolution summary to database if we have AI data
+      if (currentTicketForResolution && aiResolutionSteps && user) {
+        try {
+          const ticketType =
+            currentTicketForResolution.requesttypes_id === 9 ? "sap" : "glpi";
+          await supabase.from("ticket_resolution_summaries").insert({
             ticket_id: currentTicketForResolution.id,
             ticket_type: ticketType,
-            conversation_summary: aiGeneratedSummary || resolutionNotes || '',
+            conversation_summary: aiGeneratedSummary || resolutionNotes || "",
             resolution_steps: aiResolutionSteps,
             root_cause: "See conversation history",
             key_findings: [],
             resolved_by: String(user.user_id),
             resolved_at: new Date().toISOString(),
-            ai_model: 'gpt-4',
+            ai_model: "gpt-4",
             ai_confidence_score: 0.9,
-            status: 'approved',
+            status: "approved",
           });
-      } catch (error) {
-        console.error('Error saving resolution summary:', error);
+        } catch (error) {
+          console.error("Error saving resolution summary:", error);
+        }
       }
-    }
 
-    // Update the ticket in openTabs immediately with resolved status
-    const resolvedTicketId = currentTicketForResolution?.id || updatedTicket?.id;
-    if (resolvedTicketId) {
-      setOpenTabs((prev) =>
-        prev.map((tab) => {
-          if (tab.id === resolvedTicketId) {
-            return {
-              ...tab,
-              ticket: {
-                ...tab.ticket,
-                ...updatedTicket,
-                status: "Solved",
-                status_id: 5,
-                status_label: "Solved",
-                resolution_notes: resolutionNotes || updatedTicket.resolution_notes,
-                resolution: resolutionNotes || updatedTicket.resolution,
-              },
-            };
-          }
-          return tab;
-        })
-      );
-    }
+      // Update the ticket in openTabs immediately with resolved status
+      const resolvedTicketId =
+        currentTicketForResolution?.id || updatedTicket?.id;
+      if (resolvedTicketId) {
+        setOpenTabs((prev) =>
+          prev.map((tab) => {
+            if (tab.id === resolvedTicketId) {
+              return {
+                ...tab,
+                ticket: {
+                  ...tab.ticket,
+                  ...updatedTicket,
+                  status: "Solved",
+                  status_id: 5,
+                  status_label: "Solved",
+                  resolution_notes:
+                    resolutionNotes || updatedTicket.resolution_notes,
+                  resolution: resolutionNotes || updatedTicket.resolution,
+                },
+              };
+            }
+            return tab;
+          })
+        );
+      }
 
-    // Preserve ticket and AI data before fetchTickets (in case it affects state)
-    const preservedTicket = currentTicketForResolution;
-    const preservedSummary = aiGeneratedSummary;
-    const preservedSteps = aiResolutionSteps;
-    const shouldOpenKB = createKB && preservedTicket;
+      // Preserve ticket and AI data before fetchTickets (in case it affects state)
+      const preservedTicket = currentTicketForResolution;
+      const preservedSummary = aiGeneratedSummary;
+      const preservedSteps = aiResolutionSteps;
+      const shouldOpenKB = createKB && preservedTicket;
 
-    // Refresh tickets to reflect status change
-    await fetchTickets();
+      // Refresh tickets to reflect status change
+      await fetchTickets();
 
-    // If user checked "Create Knowledge Base", open KB modal
-    // Use preserved values to ensure they're available
-    if (shouldOpenKB) {
-      // Use the updated ticket with preserved resolution data
-      const ticketForKB = {
-        ...preservedTicket,
-        ...updatedTicket,
-        status: "Solved",
-        status_id: 5,
-        status_label: "Solved",
-        resolution_notes: resolutionNotes || updatedTicket.resolution_notes,
-        resolution: resolutionNotes || updatedTicket.resolution,
-      };
-      setCurrentTicketForResolution(ticketForKB);
-      setAiGeneratedSummary(preservedSummary);
-      setAiResolutionSteps(preservedSteps);
-      // Use setTimeout to ensure resolution modal is fully closed before opening KB modal
-      setTimeout(() => {
-        setShowKBModal(true);
-      }, 100);
-    } else {
-      // Reset state only if not creating KB
-      setCurrentTicketForResolution(null);
-      setAiGeneratedSummary(null);
-      setAiResolutionSteps(null);
-    }
-  }, [currentTicketForResolution, aiGeneratedSummary, aiResolutionSteps, user, fetchTickets]);
+      // If user checked "Create Knowledge Base", open KB modal
+      // Use preserved values to ensure they're available
+      if (shouldOpenKB) {
+        // Use the updated ticket with preserved resolution data
+        const ticketForKB = {
+          ...preservedTicket,
+          ...updatedTicket,
+          status: "Solved",
+          status_id: 5,
+          status_label: "Solved",
+          resolution_notes: resolutionNotes || updatedTicket.resolution_notes,
+          resolution: resolutionNotes || updatedTicket.resolution,
+        };
+        setCurrentTicketForResolution(ticketForKB);
+        setAiGeneratedSummary(preservedSummary);
+        setAiResolutionSteps(preservedSteps);
+        // Use setTimeout to ensure resolution modal is fully closed before opening KB modal
+        setTimeout(() => {
+          setShowKBModal(true);
+        }, 100);
+      } else {
+        // Reset state only if not creating KB
+        setCurrentTicketForResolution(null);
+        setAiGeneratedSummary(null);
+        setAiResolutionSteps(null);
+      }
+    },
+    [
+      currentTicketForResolution,
+      aiGeneratedSummary,
+      aiResolutionSteps,
+      user,
+      fetchTickets,
+    ]
+  );
 
   // Handle KB creation callback from resolution modal
   const handleCreateKB = useCallback((resolvedTicket, resolutionNotes) => {
@@ -2179,106 +2416,110 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                 </span>
               </div>
               <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3 min-h-0">
-                {/* {loading ? (
+                {
+                  /* {loading ? (
                   <div className="flex h-full items-center justify-center">
                     <div className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent" />
                   </div>
                 ) :  */
-                filteredTickets.length === 0 ? (
-                  <div className="flex h-full flex-col items-center justify-center text-center text-sm text-muted-foreground space-y-2">
-                    <Ticket className="w-10 h-10 text-muted-foreground" />
-                    <p>
-                      {myTickets.length === 0
-                        ? "No tickets assigned yet."
-                        : "No tickets match the current filters."}
-                    </p>
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={() => {
-                        setFilterStatus("all");
-                        setFilterSource("all");
-                        setFilterDateRange("all");
-                        setSearchTerm("");
-                      }}
-                    >
-                      Clear Filters
-                    </Button>
-                  </div>
-                ) : (
-                  filteredTickets.map((ticket, index) => {
-                    const StatusIcon = getStatusIcon(ticket.status_id);
-                    const SourceIcon = getSourceIcon(ticket.requesttypes_id);
-                    const priorityId = ticket.priority_id || 3;
-
-                    return (
-                      <motion.div
-                        key={ticket.id}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: index * 0.02 }}
-                        className="border border-border rounded-2xl p-4 space-y-2 bg-card hover:shadow-lg cursor-pointer"
-                        onClick={() => handleTicketClick(ticket)}
+                  filteredTickets.length === 0 ? (
+                    <div className="flex h-full flex-col items-center justify-center text-center text-sm text-muted-foreground space-y-2">
+                      <Ticket className="w-10 h-10 text-muted-foreground" />
+                      <p>
+                        {myTickets.length === 0
+                          ? "No tickets assigned yet."
+                          : "No tickets match the current filters."}
+                      </p>
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={() => {
+                          setFilterStatus("all");
+                          setFilterSource("all");
+                          setFilterDateRange("all");
+                          setSearchTerm("");
+                        }}
                       >
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-semibold text-foreground">
-                              #{ticket.id}
-                            </h3>
-                            <p className="text-sm text-muted-foreground line-clamp-1">
-                              {ticket.name || "Untitled Ticket"}
-                            </p>
-                          </div>
-                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            {ticket.requesttypes_label || "Source"}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                          <Badge
-                            variant="outline"
-                            className={getStatusColor(ticket.status_id)}
-                          >
-                            <StatusIcon className="w-3 h-3" />
-                            {ticket.status_label || "Unknown"}
-                          </Badge>
-                          <Badge
-                            variant="outline"
-                            className={getPriorityColor(priorityId)}
-                          >
-                            <AlertTriangle className="w-3 h-3" />
-                            {getPriorityLabel(priorityId)}
-                          </Badge>
-                          <span className="flex items-center gap-1">
-                            <SourceIcon className="w-3 h-3" />
-                            {getSourceLabel(ticket.requesttypes_id)}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
-                            {new Date(ticket.created_at).toLocaleDateString(
-                              "en-US",
-                              {
-                                month: "short",
-                                day: "numeric",
-                                year: "numeric",
-                              }
-                            )}
-                          </span>
-                          {ticket.users && (
-                            <span className="flex items-center gap-1">
-                              <User className="w-3 h-3" />
-                              {ticket.users.full_name ||
-                                ticket.users.email ||
-                                "Unknown"}
+                        Clear Filters
+                      </Button>
+                    </div>
+                  ) : (
+                    filteredTickets.map((ticket, index) => {
+                      const StatusIcon = getStatusIcon(ticket.status_id);
+                      const SourceIcon = getSourceIcon(ticket.requesttypes_id);
+                      const priorityId = ticket.priority_id || 3;
+
+                      return (
+                        <motion.div
+                          key={ticket.id}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: index * 0.02 }}
+                          className="border border-border rounded-2xl p-4 space-y-2 bg-card hover:shadow-lg cursor-pointer"
+                          onClick={() => handleTicketClick(ticket)}
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2">
+                              <h3 className="text-sm font-semibold text-foreground">
+                                #{ticket.id}
+                              </h3>
+                              <p className="text-sm text-muted-foreground line-clamp-1">
+                                {ticket.name || "Untitled Ticket"}
+                              </p>
+                            </div>
+                            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                              {ticket.requesttypes_label || "Source"}
                             </span>
-                          )}
-                        </div>
-                        <p className="text-sm text-muted-foreground line-clamp-2">
-                          {ticket.issue_description || ticket.content || "No description available"}
-                        </p>
-                      </motion.div>
-                    );
-                  })
-                )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            <Badge
+                              variant="outline"
+                              className={getStatusColor(ticket.status_id)}
+                            >
+                              <StatusIcon className="w-3 h-3" />
+                              {ticket.status_label || "Unknown"}
+                            </Badge>
+                            <Badge
+                              variant="outline"
+                              className={getPriorityColor(priorityId)}
+                            >
+                              <AlertTriangle className="w-3 h-3" />
+                              {getPriorityLabel(priorityId)}
+                            </Badge>
+                            <span className="flex items-center gap-1">
+                              <SourceIcon className="w-3 h-3" />
+                              {getSourceLabel(ticket.requesttypes_id)}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Calendar className="w-3 h-3" />
+                              {new Date(ticket.created_at).toLocaleDateString(
+                                "en-US",
+                                {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                }
+                              )}
+                            </span>
+                            {ticket.users && (
+                              <span className="flex items-center gap-1">
+                                <User className="w-3 h-3" />
+                                {ticket.users.full_name ||
+                                  ticket.users.email ||
+                                  "Unknown"}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground line-clamp-2">
+                            {ticket.issue_description ||
+                              ticket.content ||
+                              "No description available"}
+                          </p>
+                        </motion.div>
+                      );
+                    })
+                  )
+                }
               </div>
             </section>
 
@@ -2322,7 +2563,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                           <CartesianGrid strokeDasharray="3 3" />
                           <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                           <YAxis tick={{ fontSize: 10 }} />
-                          <ChartTooltip 
+                          <ChartTooltip
                             content={({ active, payload }) => {
                               if (active && payload && payload.length) {
                                 const data = payload[0].payload;
@@ -2360,11 +2601,12 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                               return null;
                             }}
                           />
-                          <Legend 
-                            wrapperStyle={{ paddingTop: '10px' }}
+                          <Legend
+                            wrapperStyle={{ paddingTop: "10px" }}
                             formatter={(value) => {
-                              if (value === 'total') return 'Daily Total';
-                              if (value === 'weeklyAverage') return 'Weekly Average';
+                              if (value === "total") return "Daily Total";
+                              if (value === "weeklyAverage")
+                                return "Weekly Average";
                               return value;
                             }}
                           />
@@ -2418,18 +2660,29 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                               >
                                 <stop
                                   offset="5%"
-                                  stopColor={entry.color || entry.fill || CHART_COLORS[index % CHART_COLORS.length]}
+                                  stopColor={
+                                    entry.color ||
+                                    entry.fill ||
+                                    CHART_COLORS[index % CHART_COLORS.length]
+                                  }
                                   stopOpacity={0.8}
                                 />
                                 <stop
                                   offset="95%"
-                                  stopColor={entry.color || entry.fill || CHART_COLORS[index % CHART_COLORS.length]}
+                                  stopColor={
+                                    entry.color ||
+                                    entry.fill ||
+                                    CHART_COLORS[index % CHART_COLORS.length]
+                                  }
                                   stopOpacity={0}
                                 />
                               </linearGradient>
                             ))}
                           </defs>
-                          <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            vertical={false}
+                          />
                           <XAxis
                             dataKey="name"
                             tick={{ fontSize: 9 }}
@@ -2446,7 +2699,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                             }}
                           />
                           <YAxis tick={{ fontSize: 10 }} />
-                          <ChartTooltip 
+                          <ChartTooltip
                             content={({ active, payload }) => {
                               if (active && payload && payload.length) {
                                 const data = payload[0].payload;
@@ -2494,13 +2747,10 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                   <div className="text-xs text-muted-foreground flex gap-6">
                     <span>
                       Total this week:{" "}
-                      <strong className="text-foreground">
-                        {stats.total}
-                      </strong>
+                      <strong className="text-foreground">{stats.total}</strong>
                     </span>
                     <span>
-                      New:{" "}
-                      <strong className="text-chart-1">{stats.new}</strong>
+                      New: <strong className="text-chart-1">{stats.new}</strong>
                     </span>
                     <span>
                       Solved:{" "}
@@ -2516,7 +2766,10 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                         className="flex items-center justify-between bg-muted px-3 py-2 rounded-xl group relative"
                         title={entry.name}
                       >
-                        <span className="truncate flex-1 min-w-0 pr-2" title={entry.name}>
+                        <span
+                          className="truncate flex-1 min-w-0 pr-2"
+                          title={entry.name}
+                        >
                           {entry.name}
                         </span>
                         <strong className="text-foreground shrink-0">
@@ -2542,10 +2795,11 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                   return (
                     <div
                       key={tab.id}
-                      className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${isActive
-                        ? "bg-secondary text-secondary-foreground"
-                        : "bg-muted text-muted-foreground hover:bg-muted/80"
-                        }`}
+                      className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                        isActive
+                          ? "bg-secondary text-secondary-foreground"
+                          : "bg-muted text-muted-foreground hover:bg-muted/80"
+                      }`}
                     >
                       <button
                         onClick={() => setActiveTabId(tab.id)}
@@ -2656,23 +2910,34 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                                   setSuggestedActions((prev) => {
                                     const ticketActions = prev[ticket.id] || [];
                                     const removedAction = ticketActions[idx];
-                                    const updated = ticketActions.filter((_, i) => i !== idx);
+                                    const updated = ticketActions.filter(
+                                      (_, i) => i !== idx
+                                    );
 
                                     // Also remove from database if it exists
-                                    const ticketType = ticket.requesttypes_id === 9 ? 'sap' : 'glpi';
+                                    const ticketType =
+                                      ticket.requesttypes_id === 9
+                                        ? "sap"
+                                        : "glpi";
                                     supabase
-                                      .from('ticket_suggested_actions')
+                                      .from("ticket_suggested_actions")
                                       .delete()
-                                      .eq('ticket_id', ticket.id)
-                                      .eq('ticket_type', ticketType)
-                                      .eq('action_text', removedAction)
+                                      .eq("ticket_id", ticket.id)
+                                      .eq("ticket_type", ticketType)
+                                      .eq("action_text", removedAction)
                                       .catch((err) => {
-                                        console.error('Error removing suggested action from database:', err);
+                                        console.error(
+                                          "Error removing suggested action from database:",
+                                          err
+                                        );
                                       });
 
                                     return {
                                       ...prev,
-                                      [ticket.id]: updated.length > 0 ? updated : undefined,
+                                      [ticket.id]:
+                                        updated.length > 0
+                                          ? updated
+                                          : undefined,
                                     };
                                   });
                                 }}
@@ -2693,16 +2958,16 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                     data-conversation-container
                   >
                     {conversations[ticket.id] &&
-                      conversations[ticket.id].length > 0 ? (
+                    conversations[ticket.id].length > 0 ? (
                       <div className="space-y-4 max-w-4xl mx-auto">
                         {conversations[ticket.id].map((msg, idx) => {
                           const isTeam = msg.senderType === "team";
                           const showDateSeparator =
                             idx === 0 ||
                             new Date(msg.timestamp).toDateString() !==
-                            new Date(
-                              conversations[ticket.id][idx - 1].timestamp
-                            ).toDateString();
+                              new Date(
+                                conversations[ticket.id][idx - 1].timestamp
+                              ).toDateString();
 
                           return (
                             <div key={idx} className="w-full">
@@ -2725,8 +2990,9 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
 
                               {/* Message Bubble */}
                               <div
-                                className={`flex gap-4 ${isTeam ? "justify-end" : "justify-start"
-                                  }`}
+                                className={`flex gap-4 ${
+                                  isTeam ? "justify-end" : "justify-start"
+                                }`}
                               >
                                 {!isTeam && (
                                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -2734,8 +3000,9 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                                   </div>
                                 )}
                                 <div
-                                  className={`flex flex-col max-w-[70%] ${isTeam ? "items-end" : "items-start"
-                                    }`}
+                                  className={`flex flex-col max-w-[70%] ${
+                                    isTeam ? "items-end" : "items-start"
+                                  }`}
                                 >
                                   <div className="flex items-center gap-2 mb-2 px-1">
                                     <span className="text-sm font-medium text-foreground">
@@ -2754,10 +3021,11 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                                     </span>
                                   </div>
                                   <div
-                                    className={`rounded-2xl px-5 py-3 shadow-sm ${isTeam
-                                      ? "bg-primary text-primary-foreground rounded-tr-sm"
-                                      : "bg-background text-foreground border border-border rounded-tl-sm"
-                                      }`}
+                                    className={`rounded-2xl px-5 py-3 shadow-sm ${
+                                      isTeam
+                                        ? "bg-primary text-primary-foreground rounded-tr-sm"
+                                        : "bg-background text-foreground border border-border rounded-tl-sm"
+                                    }`}
                                   >
                                     <p className="text-base whitespace-pre-wrap leading-relaxed">
                                       {msg.message}
@@ -2801,9 +3069,9 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                         value={newMessages[ticket.id] || ""}
                         onChange={(e) => {
                           const { value, selectionStart } = e.target;
-                          setNewMessages(prev => ({
+                          setNewMessages((prev) => ({
                             ...prev,
-                            [ticket.id]: value
+                            [ticket.id]: value,
                           }));
                           // Restore cursor position after state update
                           setTimeout(() => {
@@ -2832,7 +3100,9 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
                       />
                       <Button
                         onClick={() => handleSendMessage(ticket)}
-                        disabled={!newMessages[ticket.id]?.trim() || sendingMessage}
+                        disabled={
+                          !newMessages[ticket.id]?.trim() || sendingMessage
+                        }
                         size="default"
                         className="shrink-0"
                       >
