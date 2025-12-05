@@ -13,6 +13,8 @@ import { EncryptedText } from "@/components/ui/encrypted-text";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
 import ticketlogo from "../../public/image.png"
 import { Bitcount_Prop_Single } from "next/font/google"
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useTranslation } from "@/contexts/LanguageContext";
 // import { LineShadowText } from "@/components/ui/line-shadow-text"
 
 const bitcount = Bitcount_Prop_Single({
