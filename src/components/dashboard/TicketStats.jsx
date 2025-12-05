@@ -4,15 +4,15 @@ import { Clock, CheckCircle2 } from "lucide-react";
 export default function TicketStats({ stats, loading }) {
   const statCards = [
     {
-      title: "In Progress",
-      value: stats.inProgress,
+      title: "Total",
+      value: stats.total,
       iconBg: "bg-transparent",
       iconColor: "text-black",
       icon: <Clock className="w-6 h-6" />,
     },
     {
-      title: "Pending",
-      value: stats.pending,
+      title: "In Progress",
+      value: stats.inProgress,
       iconBg: "bg-transparent",
       iconColor: "text-black",
       icon: <Clock className="w-6 h-6" />,
@@ -76,14 +76,14 @@ export default function TicketStats({ stats, loading }) {
                   </div>
 
                   {/* Percentage and Progress */}
-                  <div className="space-y-2">
+                  {/* <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-semibold text-black/80">
                         {loading ? "..." : `${Math.round(percentage)}%`} of
                         total
                       </span>
                     </div>
-                    {/* Progress Bar */}
+                    
                     <div className="w-full bg-black/10 rounded-full h-2.5 overflow-hidden">
                       <motion.div
                         initial={{ width: 0 }}
@@ -94,7 +94,7 @@ export default function TicketStats({ stats, loading }) {
                         className="h-full bg-black rounded-full"
                       />
                     </div>
-                  </div>
+                  </div> */}
                 </div>
               </div>
             </div>

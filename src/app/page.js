@@ -622,14 +622,14 @@ export default function LandingPage() {
             <button
               onClick={() => (window.location.href = "/login")}
               className="
-      px-6 py-2 
-      rounded-lg
-      transition-all duration-200 ease-out
-      hover:bg-[#E4EFEF]
-      hover:text-[#0A3FB1]
-      hover:-translate-y-[2px]
-      hover:shadow-sm
-    "
+                px-6 py-2 
+                rounded-lg
+                transition-all duration-200 ease-out
+                hover:bg-[#E4EFEF]
+                hover:text-[#0A3FB1]
+                hover:-translate-y-[2px]
+                hover:shadow-sm
+              "
               suppressHydrationWarning
             >
               Login
@@ -1466,7 +1466,7 @@ export default function LandingPage() {
               transition={{ duration: 0.6 }}
               className="flex gap-6 p-6 bg-card/70 backdrop-blur-xl border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <div className="flex items-center justify-center w-16 h-16 bg-blue-600 text-white rounded-full shadow-md">
+              <div className="flex items-center justify-center bg-blue-600 bg-clip-text text-blue-400">
                 <Lock className="w-8 h-8" />
               </div>
               <div>
@@ -1488,7 +1488,7 @@ export default function LandingPage() {
               transition={{ duration: 0.6 }}
               className="flex gap-6 p-6 bg-card/70 backdrop-blur-xl border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <div className="flex items-center justify-center w-16 h-16 bg-purple-600 text-white rounded-full shadow-md">
+              <div className="flex items-center justify-center bg-purple-600 bg-clip-text text-purple-400">
                 <ShieldCheck className="w-8 h-8" />
               </div>
               <div>
@@ -1510,7 +1510,7 @@ export default function LandingPage() {
               transition={{ duration: 0.6 }}
               className="flex gap-6 p-6 bg-card/70 backdrop-blur-xl border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <div className="flex items-center justify-center w-16 h-16 bg-emerald-600 text-white rounded-full shadow-md">
+              <div className="flex items-center justify-center bg-emerald-600 bg-clip-text text-emerald-400">
                 <CheckCircle className="w-8 h-8" />
               </div>
               <div>
@@ -1531,7 +1531,7 @@ export default function LandingPage() {
               transition={{ duration: 0.6 }}
               className="flex gap-6 p-6 bg-card/70 backdrop-blur-xl border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <div className="flex items-center justify-center w-16 h-16 bg-pink-600 text-white rounded-full shadow-md">
+              <div className="flex items-center justify-center bg-pink-600 bg-clip-text text-pink-400">
                 <FileText className="w-8 h-8" />
               </div>
               <div>
@@ -1603,7 +1603,7 @@ export default function LandingPage() {
       </section >
 
       {/* ---------------- CTA ---------------- */}
-      < section className="py-20 bg-[#0B3B8C]" >
+      {/* < section className="py-20 bg-[#0B3B8C]" >
         <div className="max-w-4xl mx-auto px-6 text-center">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -1641,11 +1641,11 @@ export default function LandingPage() {
             </div>
           </motion.div>
         </div>
-      </section >
+      </section > */}
       {/* ---------------- FAQ / QUICK GUIDE ---------------- */}
       < section
         id="faq"
-        className="py-24 bg-muted/30 select-none relative overflow-hidden"
+        className="py-24 select-none relative overflow-hidden"
       >
         <div className="absolute top-0 left-0 w-64 h-64 bg-blue-200 rounded-full blur-3xl opacity-20 -z-10"></div>
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-200 rounded-full blur-3xl opacity-20 -z-10"></div>
@@ -1731,7 +1731,7 @@ export default function LandingPage() {
                 <div className="text-3xl font-black">{stat.value}</div>
                 <div className="text-sm mt-2 font-medium">{stat.label}</div>
                 {/* Floating Icon */}
-                <div className="absolute -top-3 -right-3 w-12 h-12 bg-white/30 rounded-full flex items-center justify-center">
+                <div className="absolute -top-3 -right-3 w-12 h-12 bg-black  rounded-full flex items-center justify-center">
                   <Zap className="w-6 h-6" />
                 </div>
               </motion.div>
