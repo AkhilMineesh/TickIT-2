@@ -198,6 +198,7 @@ class GLPIPollingService {
       );
     }
 
+
     const normalized = {
       id: ticket.id,
       name: cleanName,
@@ -230,6 +231,11 @@ class GLPIPollingService {
 
       // Type
       type_id: ticket.type || ticket.type_id,
+
+      // New schema fields - map content to issue_description
+      issue_description: cleanContent || null,
+      troubleshooting_attempted: ticket.troubleshooting_attempted || null,
+      system_details: ticket.system_details || null,
 
       // Timestamps (GLPI uses Unix timestamps or ISO strings)
       // Convert to ISO string if needed
@@ -776,13 +782,11 @@ class GLPIPollingService {
               normalized._groups_assign_label =
                 assignment.team_name || `Team ${assignment.team_id}`;
               console.log(
-                `✅ Auto-assigned ticket ${normalized.id} to Team ${
-                  assignment.team_id
+                `✅ Auto-assigned ticket ${normalized.id} to Team ${assignment.team_id
                 } (${assignment.team_name || "Unknown"})`
               );
               console.log(
-                `   Confidence: ${
-                  assignment.confidence || "N/A"
+                `   Confidence: ${assignment.confidence || "N/A"
                 }% | Reasoning: ${assignment.reasoning || "N/A"}`
               );
             } else {

@@ -85,6 +85,32 @@ async function generateCreateRequestWithAI(
       * Any troubleshooting steps already attempted
       * System/application details if relevant
       Format with proper paragraphs and bullet points for clarity"
+    
+    ### NEW STRUCTURED FIELDS (REQUIRED):
+    - issue_description: "Detailed description of the problem/issue. Focus on:
+      * What is not working or what is needed
+      * Specific error messages or symptoms
+      * When the issue started occurring
+      * Steps to reproduce the problem
+      * Impact on user's work
+      Be clear, specific, and comprehensive (200-500 words recommended)"
+    
+    - troubleshooting_attempted: "Document any troubleshooting steps the user has already tried. Include:
+      * Actions taken before raising the ticket
+      * Workarounds attempted
+      * Previous solutions that didn't work
+      * Diagnostic steps performed
+      If user hasn't mentioned any troubleshooting, write 'None mentioned' or infer basic steps they likely tried based on the issue type"
+    
+    - system_details: "Capture relevant system/environment information. Include:
+      * Operating system (if mentioned or can be inferred)
+      * Application/software versions
+      * Browser details (for web-based issues)
+      * Network environment (VPN, office, remote)
+      * Hardware details (for hardware issues)
+      * Any other technical context mentioned
+      If no system details mentioned, write 'Not specified' or infer based on issue type"
+    
     - status: Number (1=new, 2=processing (assigned), 3=processing (planned), 4=pending, 5=solved, 6=closed)
     - requesttypes_id: Number (request source ID: 2=Email, 7=Chat, 8=GLPI Website) 
     - urgency: Number (1=very low, 2=low, 3=medium, 4=high, 5=very high)
@@ -146,6 +172,9 @@ async function generateCreateRequestWithAI(
     {
       "name": "VPN Authentication Failure - Sales Team Remote Access Blocked",
       "content": "ISSUE DESCRIPTION:\nUser reports inability to connect to VPN for remote work access.\n\nSYMPTOMS:\n- Connection attempts fail with error code 619\n- Authentication appears to succeed but connection drops immediately\n- Issue started this morning (date if available)\n\nIMPACT:\n- Unable to access internal systems remotely\n- Blocking critical sales operations\n- Affecting entire sales team based on user report\n\nTROUBLESHOOTING ATTEMPTED:\n- Verified credentials are correct\n- Restarted Cisco AnyConnect client\n- Checked network connectivity\n\nSYSTEM DETAILS:\n- Client: Cisco AnyConnect\n- Server: vpn.powergrid.com\n- OS: (if mentioned)\n\nREQUESTED ACTION:\nImmediate resolution required to restore remote access capabilities.",
+      "issue_description": "User is unable to connect to the corporate VPN using Cisco AnyConnect client. The connection attempts fail with error code 619. Authentication appears successful initially, but the connection drops immediately after. This issue started this morning and is preventing remote access to internal systems. The problem is affecting the entire sales team, blocking critical sales operations and preventing access to CRM, email, and other business-critical applications. The user reports that this is urgent as they have client meetings scheduled and cannot access necessary resources.",
+      "troubleshooting_attempted": "The user has already attempted the following troubleshooting steps:\n1. Verified that login credentials are correct and password hasn't expired\n2. Restarted the Cisco AnyConnect VPN client multiple times\n3. Checked local network connectivity - internet connection is working fine\n4. Attempted connection from different network locations\n5. Cleared VPN client cache and preferences\n\nDespite these efforts, the issue persists with the same error code 619.",
+      "system_details": "VPN Client: Cisco AnyConnect (version not specified)\nVPN Server: vpn.powergrid.com\nOperating System: Not specified (likely Windows based on corporate environment)\nNetwork Environment: Remote/Home network\nInternet Connection: Active and stable\nError Code: 619 (VPN connection failed)\nAffected Users: Entire sales team\nTime of Issue: Started this morning",
       "status": 1,
       "requesttypes_id": 7,
       "urgency": 5,

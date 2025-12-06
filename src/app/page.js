@@ -423,6 +423,73 @@ function TicketFlow() {
   );
 }
 
+function TestimonialInfiniteCards({ testimonials }) {
+  const containerRef = useRef(null);
+  const scrollerRef = useRef(null);
+  const [start, setStart] = useState(false);
+
+  useEffect(() => {
+    if (containerRef.current && scrollerRef.current) {
+      const scrollerContent = Array.from(scrollerRef.current.children);
+      scrollerContent.forEach((item) => {
+        const duplicatedItem = item.cloneNode(true);
+        if (scrollerRef.current) {
+          scrollerRef.current.appendChild(duplicatedItem);
+        }
+      });
+      containerRef.current.style.setProperty("--animation-direction", "reverse");
+      setStart(true);
+    }
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      className="scroller relative z-20 w-full overflow-hidden px-8"
+      style={{
+        maskImage: "linear-gradient(to right, transparent 0%, white 8%, white 92%, transparent 100%)",
+        WebkitMaskImage: "linear-gradient(to right, transparent 0%, white 8%, white 92%, transparent 100%)"
+      }}
+    >
+      <ul
+        ref={scrollerRef}
+        className={`flex w-max min-w-full shrink-0 flex-nowrap gap-6 py-4 ${start ? "animate-scroll" : ""
+          } hover:[animation-play-state:paused]`}
+      >
+        {testimonials.map((testimonial, idx) => (
+          <li
+            key={`${testimonial.name}-${idx}`}
+            className="relative w-[350px] max-w-full shrink-0 bg-card/80 backdrop-blur-xl rounded-2xl border border-border p-6 shadow-sm hover:shadow-md transition-all duration-300"
+          >
+            <div className="flex items-center gap-4 mb-4">
+              <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-semibold">
+                {testimonial.name
+                  .split(" ")
+                  .map((n) => n[0])
+                  .join("")}
+              </div>
+              <div>
+                <div className="font-semibold text-gray-900">
+                  {testimonial.name}
+                </div>
+                <div className="text-sm text-gray-600">
+                  {testimonial.role}
+                </div>
+                <div className="text-xs text-blue-600 font-medium">
+                  {testimonial.company}
+                </div>
+              </div>
+            </div>
+            <p className="text-gray-700 leading-relaxed italic">
+              "{testimonial.content}"
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function LandingPage() {
   const [activeTab, setActiveTab] = useState("features");
   const [loading, setLoading] = useState(true);
@@ -507,6 +574,69 @@ export default function LandingPage() {
       content:
         "The automation and prediction system helped us cut operational costs by nearly 30%.",
     },
+    {
+      name: "Vikram Singh",
+      role: "IT Manager",
+      company: "PowerTech India",
+      content:
+        "TickIT's unified ticketing system eliminated the chaos of managing multiple platforms. Our team's productivity has doubled.",
+    },
+    {
+      name: "Kavita Deshmukh",
+      role: "Support Team Lead",
+      company: "GridConnect Services",
+      content:
+        "The AI-powered routing ensures tickets reach the right expert instantly. Resolution times have improved by 60%.",
+    },
+    {
+      name: "Arjun Reddy",
+      role: "Chief Technology Officer",
+      company: "VoltStream Technologies",
+      content:
+        "Implementing TickIT was seamless. The knowledge base integration and self-service options have significantly reduced our support load.",
+    },
+    {
+      name: "Meera Krishnan",
+      role: "Operations Manager",
+      company: "PowerGrid Innovations",
+      content:
+        "The real-time analytics dashboard gives us complete visibility into ticket trends and team performance. A game-changer for our operations.",
+    },
+    {
+      name: "Rajesh Kumar",
+      role: "Senior System Administrator",
+      company: "EnergyNet Solutions",
+      content:
+        "Security and compliance features are top-notch. The audit trails and role-based access give us peace of mind.",
+    },
+    {
+      name: "Sneha Patel",
+      role: "Customer Success Director",
+      company: "GridTech Enterprises",
+      content:
+        "Our employees love the chatbot integration. Common issues are resolved in seconds without human intervention.",
+    },
+    {
+      name: "Aditya Sharma",
+      role: "Infrastructure Lead",
+      company: "PowerFlow Systems",
+      content:
+        "The multi-channel support and mobile app make it easy for our field teams to raise and track tickets on the go.",
+    },
+    {
+      name: "Deepika Rao",
+      role: "Quality Assurance Manager",
+      company: "VoltEdge Corporation",
+      content:
+        "SLA tracking and automated escalations ensure nothing falls through the cracks. Our compliance metrics have never been better.",
+    },
+    {
+      name: "Karthik Iyer",
+      role: "Digital Transformation Head",
+      company: "SmartGrid Alliance",
+      content:
+        "TickIT's integration capabilities with our existing systems were impressive. The transition was smooth and our ROI was immediate.",
+    },
   ];
 
   const [selectedState, setSelectedState] = useState(null);
@@ -531,7 +661,7 @@ export default function LandingPage() {
             />
             {t("header.government", "Government of India | भारत सरकार")}
           </span>
-          <div className = "flex flex-row items-center gap-2">
+          <div className="flex flex-row items-center gap-2">
             <span>{t("header.powergrid", "Power Grid Corporation of India Limited")} </span>
             <span className="text-2xl">|</span>
             <LanguageToggle variant="default" />
@@ -1280,9 +1410,9 @@ export default function LandingPage() {
               className="flex flex-col items-center"
             >
               <div className="text-5xl md:text-6xl font-black text-blue-600 mb-2">
-                <EncryptedText text = "65%"/>
+                <EncryptedText text="65%" />
               </div>
-              
+
               <div className="text-base md:text-lg text-gray-700 font-medium text-center">
                 Reduction in Average Resolution Time
               </div>
@@ -1296,7 +1426,7 @@ export default function LandingPage() {
               className="flex flex-col items-center"
             >
               <div className="text-5xl md:text-6xl font-black text-purple-600 mb-2">
-                <EncryptedText text = "92%"/>
+                <EncryptedText text="92%" />
               </div>
               <div className="text-base md:text-lg text-gray-700 font-medium text-center">
                 First-Contact Resolution Rate
@@ -1311,7 +1441,7 @@ export default function LandingPage() {
               className="flex flex-col items-center"
             >
               <div className="text-5xl md:text-6xl font-black text-pink-600 mb-2">
-                <EncryptedText text = "80%"/>
+                <EncryptedText text="80%" />
               </div>
               <div className="text-base md:text-lg text-gray-700 font-medium text-center">
                 Employee Satisfaction Score
@@ -1326,7 +1456,7 @@ export default function LandingPage() {
               className="flex flex-col items-center"
             >
               <div className="text-5xl md:text-6xl font-black text-indigo-600 mb-2">
-                <EncryptedText text = "40%"/>
+                <EncryptedText text="40%" />
               </div>
               <div className="text-base md:text-lg text-gray-700 font-medium text-center">
                 Reduction in IT Team Workload
@@ -1532,7 +1662,7 @@ export default function LandingPage() {
       </section >
 
       {/* ---------------- TESTIMONIALS ---------------- */}
-      < section className="py-20" id="testimonials" >
+      {/* < section className="py-20" id="testimonials" >
         <div className="max-w-7xl mx-auto px-6">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -1583,7 +1713,7 @@ export default function LandingPage() {
             ))}
           </div>
         </div>
-      </section >
+      </section > */}
 
       {/* ---------------- CTA ---------------- */}
       {/* < section className="py-20 bg-[#0B3B8C]" >
@@ -1723,6 +1853,30 @@ export default function LandingPage() {
         </div>
       </section >
 
+      {/* ---------------- TESTIMONIALS ---------------- */}
+      <section className="py-20" id="testimonials">
+        <div className="max-w-7xl mx-auto px-6">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="text-center mb-16"
+          >
+            <h2 className="text-4xl font-extrabold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-4">
+              Trusted by Industry Leaders
+            </h2>
+            <p className="text-gray-600 text-lg font-light">
+              See what our customers have to say about their experience.
+            </p>
+          </motion.div>
+        </div>
+
+        {/* Infinite Moving Cards - Extended to show cards on sides */}
+        <div className="relative -mx-6">
+          <TestimonialInfiniteCards testimonials={testimonials} />
+        </div>
+      </section>
+
       <footer className="w-full">
         {/* ================= TOP GOV LOGOS ================ */}
         <div className="bg-white border-b border-gray-200 py-6 px-6 md:px-16">
@@ -1737,11 +1891,11 @@ export default function LandingPage() {
               alt="Power Grid"
               className="h-14 object-contain"
             />
-            <img
+            {/* <img
               src="/emblem.png"
               alt="Government Emblem"
               className="h-14 object-contain"
-            />
+            /> */}
             <img
               src="/Powergrid-logo.png"
               alt="PowerGrid Logo"

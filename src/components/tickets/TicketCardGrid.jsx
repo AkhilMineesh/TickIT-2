@@ -7,7 +7,7 @@ import TicketCard from "./TicketCard";
 
 export default function TicketCardGrid({ tickets, loading, onTicketClick, emptyMessage = "No tickets found" }) {
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const itemsPerPage = 12;
   const totalPages = Math.ceil(tickets.length / itemsPerPage);
 
   // Reset to page 1 when tickets change

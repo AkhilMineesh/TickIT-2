@@ -164,28 +164,11 @@ export default function EmployeeCharts({ tickets, stats, user }) {
       return resolved >= startOfMonth;
     }).length;
 
-    // Calculate SLA Compliance Rate
-    // SLA is met if ticket is resolved within expected timeframe
-    // For demo: tickets resolved within 48 hours are SLA compliant
-    const slaCompliantTickets = solvedTickets.filter((t) => {
-      const created = new Date(t.created_at);
-      const resolved = t.resolved_at
-        ? new Date(t.resolved_at)
-        : new Date(created.getTime() + 2 * 24 * 60 * 60 * 1000);
-      const hours = (resolved.getTime() - created.getTime()) / (1000 * 60 * 60);
-      return hours <= 48; // 48 hours SLA
-    }).length;
-    const slaComplianceRate =
-      solvedTickets.length > 0
-        ? Math.round((slaCompliantTickets / solvedTickets.length) * 100)
-        : 0;
-
     return {
       resolutionRate: Math.round(resolutionRate),
       avgResolutionTime: Math.round(avgResolutionTime),
       thisMonthResolved,
       totalActive: totalTickets - solvedTickets.length,
-      slaComplianceRate,
     };
   }, [myTickets]);
 
@@ -368,7 +351,7 @@ export default function EmployeeCharts({ tickets, stats, user }) {
       }));
   }, [myTickets]);
 
-  // 6. Tickets by Category with colors
+  // 6. Tickets by Category
   const ticketsByCategory = useMemo(() => {
     const categoryCounts = {};
 
@@ -391,22 +374,14 @@ export default function EmployeeCharts({ tickets, stats, user }) {
       categoryCounts[categoryName] = (categoryCounts[categoryName] || 0) + 1;
     });
 
-    // Convert to array, sort by count
+    // Convert to array, sort by count, and take all categories (not just top 7)
     const sortedCategories = Object.entries(categoryCounts).sort(
       ([, a], [, b]) => b - a
-    );
+    ); // Sort by count descending
 
-    // Color palette for varying bar colors
-    const colorPalette = [
-      "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6",
-      "#ec4899", "#14b8a6", "#f97316", "#06b6d4", "#84cc16",
-      "#6366f1", "#f43f5e", "#22c55e", "#eab308", "#a855f7"
-    ];
-
-    return sortedCategories.map(([name, value], index) => ({
+    return sortedCategories.map(([name, value]) => ({
       Category: name.length > 25 ? name.substring(0, 25) + "..." : name,
       Tickets: value,
-      fill: colorPalette[index % colorPalette.length],
     }));
   }, [myTickets]);
 
@@ -482,12 +457,12 @@ export default function EmployeeCharts({ tickets, stats, user }) {
           <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
             <Card className="border-0 bg-transparent shadow-none">
               <Flex justifyContent="start" className="space-x-4">
-                <div className="p-2 bg-green-100 rounded-lg">
-                  <Target className="w-5 h-5 text-green-600" />
+                <div className="p-2 bg-orange-100 rounded-lg">
+                  <Activity className="w-5 h-5 text-orange-600" />
                 </div>
                 <div>
-                  <Text>SLA Compliance</Text>
-                  <Metric>{performanceMetrics.slaComplianceRate}%</Metric>
+                  <Text>Active Tickets</Text>
+                  <Metric>{performanceMetrics.totalActive}</Metric>
                 </div>
               </Flex>
             </Card>
@@ -581,27 +556,15 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                           }}
                         />
                         <ChartTooltip
-                          content={({ active, payload }) => {
-                            if (active && payload && payload.length) {
-                              return (
-                                <div className="rounded-xl border-2 border-blue-200 bg-white p-3 shadow-lg">
-                                  <p className="text-xs font-medium text-gray-500 mb-1">
-                                    {payload[0].payload.week}
-                                  </p>
-                                  <div className="flex items-center gap-2">
-                                    <div className="w-3 h-3 rounded-full bg-blue-500"></div>
-                                    <p className="text-sm font-bold text-gray-900">
-                                      <span className="text-blue-600">{payload[0].value}%</span>
-                                    </p>
-                                  </div>
-                                  <p className="text-xs text-gray-600 mt-1">
-                                    Resolution Rate
-                                  </p>
-                                </div>
-                              );
-                            }
-                            return null;
-                          }}
+                          content={
+                            <ChartTooltipContent
+                              labelFormatter={(value) => value}
+                              formatter={(value) => [
+                                `${value}%`,
+                                "Resolution Rate",
+                              ]}
+                            />
+                          }
                         />
                         <Line
                           type="monotone"
@@ -695,27 +658,12 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                       ]}
                       className="h-64 w-full"
                       showLabel={true}
-                      valueFormatter={(value) => `${value}`}
-                      customTooltip={({ payload }) => {
-                        if (!payload || payload.length === 0) return null;
-                        const data = payload[0];
-                        return (
-                          <div className="rounded-xl border-2 border-gray-200 bg-white p-3 shadow-lg">
-                            <p className="text-sm font-bold text-gray-900 mb-1">
-                              {data.name}
-                            </p>
-                            <p className="text-2xl font-bold text-gray-900">
-                              {data.value}
-                            </p>
-                            <p className="text-xs text-gray-500 mt-1">tickets</p>
-                          </div>
-                        );
-                      }}
+                      valueFormatter={(value) => `${value} tickets`}
                     />
                   </div>
                   {/* Custom Labels */}
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ top: 0, height: '256px' }}>
-                    {/* <div className="text-center">
+                    <div className="text-center">
                       <div className="text-2xl font-bold text-gray-900">
                         {priorityDistribution.reduce(
                           (sum, item) => sum + item.value,
@@ -723,7 +671,7 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                         )}
                       </div>
                       <div className="text-sm text-gray-600">Total Tickets</div>
-                    </div> */}
+                    </div>
                   </div>
                   {/* Legend with values */}
                   <div className="mt-4 space-y-1.5">
@@ -827,18 +775,12 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                           content={({ active, payload }) => {
                             if (active && payload && payload.length) {
                               return (
-                                <div className="rounded-xl border-2 border-blue-200 bg-white p-3 shadow-lg">
-                                  <p className="text-sm font-bold text-gray-900 mb-1">
+                                <div className="rounded-lg border bg-white p-2 shadow-md">
+                                  <p className="font-semibold text-gray-900">
                                     {payload[0].payload.subject}
                                   </p>
-                                  <div className="flex items-center gap-2">
-                                    <div className="w-3 h-3 rounded-full bg-blue-500"></div>
-                                    <p className="text-lg font-bold text-blue-600">
-                                      {payload[0].value}h
-                                    </p>
-                                  </div>
-                                  <p className="text-xs text-gray-500 mt-1">
-                                    Average resolution time
+                                  <p className="text-sm text-blue-600">
+                                    {payload[0].value} hours
                                   </p>
                                 </div>
                               );
@@ -882,38 +824,13 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                     data={ticketsByCategory}
                     index="Category"
                     categories={["Tickets"]}
-                    colors={ticketsByCategory.map(item => item.fill)}
+                    colors={["#f97316"]}
                     className="h-96 w-full"
                     yAxisWidth={140}
                     layout="vertical"
                     showLegend={false}
                     showXAxis={true}
                     showYAxis={true}
-                    showAnimation={false}
-                    customTooltip={({ payload }) => {
-                      if (!payload || payload.length === 0) return null;
-                      const data = payload[0];
-                      const categoryData = ticketsByCategory.find(c => c.Category === data.Category);
-                      return (
-                        <div className="rounded-xl border-2 border-gray-200 bg-white p-3 shadow-lg">
-                          <p className="text-xs font-medium text-gray-500 mb-1">
-                            Category
-                          </p>
-                          <p className="text-sm font-bold text-gray-900 mb-2">
-                            {data.Category}
-                          </p>
-                          <div className="flex items-center gap-2">
-                            <div
-                              className="w-3 h-3 rounded-full"
-                              style={{ backgroundColor: categoryData?.fill || '#f97316' }}
-                            ></div>
-                            <p className="text-lg font-bold text-gray-900">
-                              {data.Tickets} <span className="text-sm font-normal text-gray-600">tickets</span>
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    }}
                   />
                 </div>
               ) : (
@@ -1000,29 +917,9 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                       }}
                     />
                     <ChartTooltip
-                      content={({ active, payload, label }) => {
-                        if (active && payload && payload.length) {
-                          return (
-                            <div className="rounded-xl border-2 border-gray-200 bg-white p-3 shadow-lg">
-                              <p className="text-xs font-medium text-gray-500 mb-2">
-                                {label}
-                              </p>
-                              {payload.map((entry, index) => (
-                                <div key={index} className="flex items-center gap-2 mb-1">
-                                  <div
-                                    className="w-3 h-3 rounded-full"
-                                    style={{ backgroundColor: entry.color }}
-                                  ></div>
-                                  <p className="text-sm font-semibold text-gray-900">
-                                    {entry.name}: <span style={{ color: entry.color }} className="font-bold">{entry.value}</span>
-                                  </p>
-                                </div>
-                              ))}
-                            </div>
-                          );
-                        }
-                        return null;
-                      }}
+                      content={
+                        <ChartTooltipContent labelFormatter={(value) => value} />
+                      }
                     />
                     <Legend wrapperStyle={{ paddingTop: "20px" }} iconType="line" />
                     <Line

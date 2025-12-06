@@ -83,9 +83,8 @@ export default function TicketCard({ ticket, index, onClick }) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: index * 0.05 }}
-      whileHover={{ y: -4, scale: 1.02 }}
       onClick={onClick}
-      className="bg-white border border-gray-200 rounded-xl p-5 cursor-pointer transition-all duration-200 shadow-sm hover:shadow-lg hover:border-blue-300 group"
+      className="bg-white border border-gray-200 rounded-xl p-5 cursor-pointer transition-all duration-200 shadow-sm hover:shadow-lg group"
     >
       {/* Status Badge */}
       <div className="flex items-center justify-between mb-4">
@@ -112,7 +111,7 @@ export default function TicketCard({ ticket, index, onClick }) {
       </div>
 
       {/* Title */}
-      <h3 className="text-base font-bold text-gray-900 mb-3 line-clamp-2 group-hover:text-blue-600 transition-colors">
+      <h3 className="text-base font-bold text-gray-900 mb-3 line-clamp-2 transition-colors">
         {ticket.name || ticket.title || "Untitled Ticket"}
       </h3>
 
