@@ -22,10 +22,11 @@ function NavMainContent({ items }) {
   const [openItems, setOpenItems] = useState({});
 
   useEffect(() => {
-    // Open items that have active submenu items
+    // Open items that have active submenu items or should always be open
     const open = {};
     items.forEach((item) => {
       if (item.items) {
+        // Always open if alwaysOpen is true, or if it has active submenu items
         const hasActive = item.items.some((subItem) => {
           const [subPath, subQuery] = subItem.url.split("?");
           const statusParam = subQuery?.split("=")[1];
@@ -34,7 +35,7 @@ function NavMainContent({ items }) {
             (statusParam ? searchParams.get("status") === statusParam : true)
           );
         });
-        if (hasActive || pathname === item.url) {
+        if (item.alwaysOpen || hasActive || pathname === item.url) {
           open[item.title] = true;
         }
       }
@@ -69,18 +70,18 @@ function NavMainContent({ items }) {
                 <SidebarMenuButton
                   tooltip={item.title}
                   onClick={() => {
-                    if (hasSubmenu) {
+                    if (hasSubmenu && !item.alwaysOpen) {
                       toggleItem(item.title);
                     } else if (item.url && item.url !== "#") {
                       router.push(item.url);
                     }
                   }}
                   isActive={isActive}
-                  className={cn(hasSubmenu && "cursor-pointer")}
+                  className={cn(hasSubmenu && !item.alwaysOpen && "cursor-pointer")}
                 >
                   {item.icon && <item.icon />}
                   <span>{item.title}</span>
-                  {hasSubmenu && (
+                  {hasSubmenu && !item.alwaysOpen && (
                     <IconChevronRight
                       className={cn(
                         "ml-auto transition-transform",
@@ -89,7 +90,7 @@ function NavMainContent({ items }) {
                     />
                   )}
                 </SidebarMenuButton>
-                {hasSubmenu && isOpen && (
+                {hasSubmenu && (isOpen || item.alwaysOpen) && (
                   <SidebarMenuSub>
                     {item.items.map((subItem) => {
                       const [subPath, subQuery] = subItem.url.split("?");
@@ -105,6 +106,7 @@ function NavMainContent({ items }) {
                         <SidebarMenuSubItem key={subItem.title}>
                           <SidebarMenuSubButton asChild isActive={subIsActive}>
                             <a href={subItem.url}>
+                              {subItem.icon && <subItem.icon className="size-4 shrink-0" />}
                               <span>{subItem.title}</span>
                             </a>
                           </SidebarMenuSubButton>

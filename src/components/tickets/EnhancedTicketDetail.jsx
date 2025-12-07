@@ -1436,14 +1436,14 @@ export default function EnhancedTicketDetail({
                     </div>
                   </div>
 
-                  <div className="flex flex-row gap-6 items-start justify-between">
+                  <div className="flex flex-row gap-6 items-stretch justify-between">
                     {/* Ticket Information */}
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-foreground text-base mb-3 flex items-center gap-2">
+                    <div className="flex-1 flex flex-col min-h-0">
+                      <h3 className="font-semibold text-foreground text-base mb-3 flex items-center gap-2 flex-shrink-0">
                         <span className="w-1 h-5 bg-primary rounded"></span>
                         Ticket Information
                       </h3>
-                      <div className="bg-card border rounded-lg p-4 space-y-4 h-full">
+                      <div className="bg-card border rounded-lg p-4 space-y-4 flex-1 min-h-0">
                         {/* Assignment Section */}
                         <div>
                           <h4 className="font-semibold text-foreground text-sm mb-2">
@@ -1601,224 +1601,219 @@ export default function EnhancedTicketDetail({
                         )}
                       </div>
                     </div>
-                    <div className="flex-1">
+                    <div className="flex-1 flex flex-col min-h-0">
                       {/* SLA Status Card - Only show for GLPI tickets, not Solman */}
-                      <h3 className="font-semibold text-foreground text-base mb-3 flex items-center gap-2">
+                      <h3 className="font-semibold text-foreground text-base mb-3 flex items-center gap-2 flex-shrink-0">
                         <span className="w-1 h-5 bg-primary rounded"></span>
                         SLA Status
                       </h3>
                       {source !== "Solman" && source !== "solman" && (
-                        <SlaStatusCard ticketId={id} />
+                        <div className="flex-1 min-h-0">
+                          <SlaStatusCard ticketId={id} />
+                        </div>
                       )}
                     </div>
                   </div>
                 </div>
+              </div>
+            </div>
 
-                {/* Conversation Section */}
-                <div className="mt-6">
-                  <h3 className="font-semibold text-foreground text-base mb-3 flex items-center gap-2">
-                    <span className="w-1 h-5 bg-primary rounded"></span>
-                    Conversation
-                  </h3>
-                  <div className="bg-card border border-border rounded-lg shadow-sm flex flex-col overflow-hidden min-h-[500px] max-h-[600px]">
-                    {/* Messages Area */}
-                    <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-muted/30 min-h-0">
-                      {conversations && conversations.length > 0 ? (
-                        <div className="space-y-4">
-                          {conversations.map((msg, idx) => {
-                            // Check if message is from current user (for alignment)
-                            // Messages from current user align right, all others align left
-                            // Compare by user_id (string) or email
-                            const currentUser = user || getUser();
-                            const currentUserIdStr = currentUser?.user_id
-                              ? String(currentUser.user_id)
-                              : null;
-                            const currentUserEmail =
-                              currentUser?.email?.toLowerCase() || null;
+            {/* Conversation Section - Full Width Below Grid */}
+            <div className="w-full px-6 pb-6">
+              <h3 className="font-semibold text-foreground text-base mb-3 flex items-center gap-2">
+                <span className="w-1 h-5 bg-primary rounded"></span>
+                Conversation
+              </h3>
+              <div className="bg-card border border-border rounded-lg shadow-sm flex flex-col overflow-hidden min-h-[500px] max-h-[600px]">
+                {/* Messages Area */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-muted/30 min-h-0">
+                  {conversations && conversations.length > 0 ? (
+                    <div className="space-y-4">
+                      {conversations.map((msg, idx) => {
+                        // Check if message is from current user (for alignment)
+                        // Messages from current user align right, all others align left
+                        // Compare by user_id (string) or email
+                        const currentUser = user || getUser();
+                        const currentUserIdStr = currentUser?.user_id
+                          ? String(currentUser.user_id)
+                          : null;
+                        const currentUserEmail =
+                          currentUser?.email?.toLowerCase() || null;
 
-                            const msgSenderIdStr = msg.senderId
-                              ? String(msg.senderId)
-                              : null;
-                            const msgSenderEmail =
-                              msg.sender_email?.toLowerCase() || null;
+                        const msgSenderIdStr = msg.senderId
+                          ? String(msg.senderId)
+                          : null;
+                        const msgSenderEmail =
+                          msg.sender_email?.toLowerCase() || null;
 
-                            const isFromCurrentUser =
-                              (currentUserIdStr &&
-                                msgSenderIdStr &&
-                                currentUserIdStr === msgSenderIdStr) ||
-                              (currentUserEmail &&
-                                msgSenderEmail &&
-                                currentUserEmail === msgSenderEmail);
+                        const isFromCurrentUser =
+                          (currentUserIdStr &&
+                            msgSenderIdStr &&
+                            currentUserIdStr === msgSenderIdStr) ||
+                          (currentUserEmail &&
+                            msgSenderEmail &&
+                            currentUserEmail === msgSenderEmail);
 
-                            // Only messages from current user should align right
-                            // Support team messages align left for ticket raiser, ticket raiser messages align left for support team
-                            const isCurrentUserMessage = isFromCurrentUser;
-                            const isTeam = msg.senderType === "team"; // Keep for styling purposes
-                            const showDateSeparator =
-                              idx === 0 ||
-                              new Date(msg.timestamp).toDateString() !==
-                              new Date(
-                                conversations[idx - 1].timestamp
-                              ).toDateString();
+                        // Only messages from current user should align right
+                        // Support team messages align left for ticket raiser, ticket raiser messages align left for support team
+                        const isCurrentUserMessage = isFromCurrentUser;
+                        const isTeam = msg.senderType === "team"; // Keep for styling purposes
+                        const showDateSeparator =
+                          idx === 0 ||
+                          new Date(msg.timestamp).toDateString() !==
+                          new Date(
+                            conversations[idx - 1].timestamp
+                          ).toDateString();
 
-                            return (
-                              <div
-                                key={msg.id || `msg-${idx}`}
-                                className="w-full"
-                              >
-                                {/* Date Separator */}
-                                {showDateSeparator && (
-                                  <div className="flex items-center justify-center my-4">
-                                    <div className="text-xs text-muted-foreground bg-card px-3 py-1 rounded-full border border-border shadow-sm">
-                                      {new Date(
-                                        msg.timestamp
-                                      ).toLocaleDateString("en-US", {
-                                        weekday: "long",
-                                        year: "numeric",
-                                        month: "long",
-                                        day: "numeric",
-                                      })}
-                                    </div>
-                                  </div>
-                                )}
-
-                                {/* Message Bubble */}
-                                <div
-                                  className={`flex gap-3 ${isCurrentUserMessage
-                                    ? "justify-end"
-                                    : "justify-start"
-                                    }`}
-                                >
-                                  {!isCurrentUserMessage && (
-                                    <div className="w-8 h-8 rounded-full bg-muted border border-border flex items-center justify-center shrink-0">
-                                      <User className="w-4 h-4 text-muted-foreground" />
-                                    </div>
-                                  )}
-                                  <div
-                                    className={`flex flex-col max-w-[70%] ${isCurrentUserMessage
-                                      ? "items-end"
-                                      : "items-start"
-                                      }`}
-                                  >
-                                    <div
-                                      className={`flex items-center gap-2 mb-1 px-1 ${isCurrentUserMessage
-                                        ? "flex-row-reverse"
-                                        : ""
-                                        }`}
-                                    >
-                                      <span className="text-xs font-medium text-foreground">
-                                        {msg.senderName ||
-                                          (isTeam
-                                            ? "Support Team"
-                                            : "Requester")}
-                                      </span>
-                                      <span className="text-xs text-muted-foreground">
-                                        {new Date(
-                                          msg.timestamp
-                                        ).toLocaleTimeString([], {
-                                          hour: "2-digit",
-                                          minute: "2-digit",
-                                        })}
-                                      </span>
-                                    </div>
-                                    <div
-                                      className={`rounded-2xl px-4 py-2.5 shadow-sm ${isCurrentUserMessage
-                                        ? "bg-primary text-primary-foreground rounded-tr-sm"
-                                        : "bg-card text-foreground border border-border rounded-tl-sm"
-                                        }`}
-                                    >
-                                      <p className="text-sm whitespace-pre-wrap leading-relaxed">
-                                        {msg.message}
-                                      </p>
-                                    </div>
-                                  </div>
-                                  {isCurrentUserMessage && (
-                                    <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
-                                      <User className="w-4 h-4 text-primary" />
-                                    </div>
-                                  )}
+                        return (
+                          <div
+                            key={msg.id || `msg-${idx}`}
+                            className="w-full"
+                          >
+                            {/* Date Separator */}
+                            {showDateSeparator && (
+                              <div className="flex items-center justify-center my-4">
+                                <div className="text-xs text-muted-foreground bg-card px-3 py-1 rounded-full border border-border shadow-sm">
+                                  {new Date(
+                                    msg.timestamp
+                                  ).toLocaleDateString("en-US", {
+                                    weekday: "long",
+                                    year: "numeric",
+                                    month: "long",
+                                    day: "numeric",
+                                  })}
                                 </div>
                               </div>
-                            );
-                          })}
-                          <div ref={messagesEndRef} />
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-center h-full min-h-[300px]">
-                          <div className="text-center">
-                            <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-2">
-                              <MessageSquare className="w-6 h-6 text-muted-foreground" />
-                            </div>
-                            <p className="text-xs font-medium text-foreground mb-0.5">
-                              No messages yet
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              Start a conversation
-                            </p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Message Input Bar */}
-                    <div className="border-t border-border bg-card p-3 shrink-0">
-                      {isResolved ? (
-                        <div className="flex items-center justify-center p-3 bg-muted/50 rounded-lg border border-border">
-                          <CheckCircle2 className="w-4 h-4 text-primary mr-2" />
-                          <p className="text-sm text-muted-foreground">
-                            Ticket already resolved
-                          </p>
-                        </div>
-                      ) : isAdmin ? (
-                        <div className="flex items-center justify-center p-3 bg-muted/50 rounded-lg border border-border">
-                          <MessageSquare className="w-4 h-4 text-muted-foreground mr-2" />
-                          <p className="text-sm text-muted-foreground">
-                            Admins cannot send messages in ticket conversations
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="flex gap-2 items-center">
-                          <Input
-                            ref={inputRef}
-                            type="text"
-                            placeholder="Type a message..."
-                            value={newMessage}
-                            onChange={(e) => setNewMessage(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (
-                                e.key === "Enter" &&
-                                !e.shiftKey &&
-                                newMessage.trim()
-                              ) {
-                                e.preventDefault();
-                                handleSendMessage();
-                              }
-                            }}
-                            className="flex-1 bg-background border-border"
-                            disabled={sendingMessage || isResolved || isAdmin}
-                            autoComplete="off"
-                          />
-                          <Button
-                            onClick={handleSendMessage}
-                            disabled={
-                              !newMessage.trim() || sendingMessage || isResolved || isAdmin
-                            }
-                            size="default"
-                            className="shrink-0"
-                          >
-                            {sendingMessage ? (
-                              <RefreshCw className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <>
-                                <Send className="w-4 h-4 mr-2" />
-                                Send
-                              </>
                             )}
-                          </Button>
-                        </div>
-                      )}
+
+                            {/* Message Bubble */}
+                            <div
+                              className={`flex gap-3 ${isCurrentUserMessage
+                                ? "justify-end"
+                                : "justify-start"
+                                }`}
+                            >
+                              {!isCurrentUserMessage && (
+                                <div className="w-8 h-8 rounded-full bg-muted border border-border flex items-center justify-center shrink-0">
+                                  <User className="w-4 h-4 text-muted-foreground" />
+                                </div>
+                              )}
+                              <div
+                                className={`flex flex-col max-w-[70%] ${isCurrentUserMessage
+                                  ? "items-end"
+                                  : "items-start"
+                                  }`}
+                              >
+                                <div
+                                  className={`flex items-center gap-2 mb-1 px-1 ${isCurrentUserMessage
+                                    ? "flex-row-reverse"
+                                    : ""
+                                    }`}
+                                >
+                                  <span className="text-xs font-medium text-foreground">
+                                    {msg.senderName ||
+                                      (isTeam
+                                        ? "Support Team"
+                                        : "Requester")}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {new Date(
+                                      msg.timestamp
+                                    ).toLocaleTimeString([], {
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    })}
+                                  </span>
+                                </div>
+                                <div
+                                  className={`rounded-2xl px-4 py-2.5 shadow-sm ${isCurrentUserMessage
+                                    ? "bg-primary text-primary-foreground rounded-tr-sm"
+                                    : "bg-card text-foreground border border-border rounded-tl-sm"
+                                    }`}
+                                >
+                                  <p className="text-sm whitespace-pre-wrap leading-relaxed">
+                                    {msg.message}
+                                  </p>
+                                </div>
+                              </div>
+                              {isCurrentUserMessage && (
+                                <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                                  <User className="w-4 h-4 text-primary" />
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      <div ref={messagesEndRef} />
                     </div>
-                  </div>
+                  ) : (
+                    <div className="flex items-center justify-center h-full min-h-[300px]">
+                      <div className="text-center">
+                        <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto mb-2">
+                          <MessageSquare className="w-6 h-6 text-muted-foreground" />
+                        </div>
+                        <p className="text-xs font-medium text-foreground mb-0.5">
+                          No messages yet
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Start a conversation
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Message Input Bar */}
+                <div className="border-t border-border bg-card p-3 shrink-0">
+                  {isResolved ? (
+                    <div className="flex items-center justify-center p-3 bg-muted/50 rounded-lg border border-border">
+                      <CheckCircle2 className="w-4 h-4 text-primary mr-2" />
+                      <p className="text-sm text-muted-foreground">
+                        Ticket already resolved
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2 items-center">
+                      <Input
+                        ref={inputRef}
+                        type="text"
+                        placeholder="Type a message..."
+                        value={newMessage}
+                        onChange={(e) => setNewMessage(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (
+                            e.key === "Enter" &&
+                            !e.shiftKey &&
+                            newMessage.trim()
+                          ) {
+                            e.preventDefault();
+                            handleSendMessage();
+                          }
+                        }}
+                        className="flex-1 bg-background border-border"
+                        disabled={sendingMessage || isResolved}
+                        autoComplete="off"
+                      />
+                      <Button
+                        onClick={handleSendMessage}
+                        disabled={
+                          !newMessage.trim() || sendingMessage || isResolved
+                        }
+                        size="default"
+                        className="shrink-0"
+                      >
+                        {sendingMessage ? (
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <>
+                            <Send className="w-4 h-4 mr-2" />
+                            Send
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1894,6 +1889,7 @@ export default function EnhancedTicketDetail({
             ticketSource={source}
             ticketData={kbTicket}
             resolutionSteps={kbTicket.resolution_notes || kbTicket.resolution}
+            conversations={conversations}
           />
         )}
 
@@ -2472,6 +2468,7 @@ export default function EnhancedTicketDetail({
           ticketSource={source}
           ticketData={kbTicket}
           resolutionSteps={kbTicket.resolution_notes || kbTicket.resolution}
+          conversations={conversations}
         />
       )}
 

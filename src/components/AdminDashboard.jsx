@@ -2858,7 +2858,7 @@ export default function AdminDashboard({
       onClick={() => {
         if (tab === "knowledge") {
           // Navigate to the Knowledge Base page
-          router.push("/admin/knowledge-base");
+          router.push("/dashboard/knowledge-base");
           return;
         }
         setActiveTab(tab);
@@ -3056,11 +3056,11 @@ export default function AdminDashboard({
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={() => {
-                      router.push("/admin/knowledge-base");
+                      router.push("/dashboard/knowledge-base");
                       setSidebarOpen(false);
                     }}
                     className={`w-full text-left flex items-center px-3 sm:px-4 py-2 sm:py-3 text-xs sm:text-sm font-medium rounded-lg sm:rounded-xl transition-all duration-300 cursor-pointer ${
-                      pathname === "/admin/knowledge-base"
+                      pathname === "/dashboard/knowledge-base"
                         ? "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-500/25"
                         : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
                     }`}
