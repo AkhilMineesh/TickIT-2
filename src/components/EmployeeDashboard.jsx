@@ -9,6 +9,8 @@ import EmployeeCharts from "../components/dashboard/EmployeeCharts";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
 import { BookCopy } from "lucide-react";
+import RemoteSupportNotification from "./RemoteSupportNotification";
+import NotificationBell from "./NotificationBell";
 
 /**
  * NOTE:
@@ -60,8 +62,8 @@ const urgencyBadgeClass = (urgency) =>
   urgency >= 4
     ? "bg-destructive/10 text-destructive"
     : urgency >= 3
-      ? "bg-accent text-accent-foreground"
-      : "bg-primary/10 text-primary";
+    ? "bg-accent text-accent-foreground"
+    : "bg-primary/10 text-primary";
 
 /* -----------------------------
    Main Component
@@ -228,7 +230,11 @@ export default function EmployeeDashboard() {
           .eq("_users_requester_id", userGlpiId)
           .order("created_at", { ascending: false });
 
-        console.log(`✅ Fetched ${ticketDetailsData?.length || 0} tickets for current employee (glpi_id: ${userGlpiId})`);
+        console.log(
+          `✅ Fetched ${
+            ticketDetailsData?.length || 0
+          } tickets for current employee (glpi_id: ${userGlpiId})`
+        );
 
         if (fetchError) {
           // Debug: Log the raw error structure first
@@ -337,8 +343,8 @@ export default function EmployeeDashboard() {
               errorMessage && errorMessage !== "Unknown error"
                 ? errorMessage
                 : isFullErrorEmpty
-                  ? "Empty error object received from Supabase - this may indicate a network or configuration issue"
-                  : "Failed to fetch tickets from database",
+                ? "Empty error object received from Supabase - this may indicate a network or configuration issue"
+                : "Failed to fetch tickets from database",
           };
 
           // Add optional properties only if they have values
@@ -487,14 +493,14 @@ export default function EmployeeDashboard() {
             ticket.status === "New"
               ? 1
               : ticket.status === "Processing"
-                ? 2
-                : ticket.status === "Pending"
-                  ? 4
-                  : ticket.status === "Solved"
-                    ? 5
-                    : ticket.status === "Closed"
-                      ? 6
-                      : 1,
+              ? 2
+              : ticket.status === "Pending"
+              ? 4
+              : ticket.status === "Solved"
+              ? 5
+              : ticket.status === "Closed"
+              ? 6
+              : 1,
           status_label: ticket.status || "New",
           requesttypes_id: 8, // GLPI
           requesttypes_label: "Solman",
@@ -502,14 +508,14 @@ export default function EmployeeDashboard() {
             ticket.priority === "Very High" || ticket.priority === "Critical"
               ? 5
               : ticket.priority === "High"
-                ? 4
-                : ticket.priority === "Medium"
-                  ? 3
-                  : ticket.priority === "Low"
-                    ? 2
-                    : ticket.priority === "Very Low"
-                      ? 1
-                      : 3,
+              ? 4
+              : ticket.priority === "Medium"
+              ? 3
+              : ticket.priority === "Low"
+              ? 2
+              : ticket.priority === "Very Low"
+              ? 1
+              : 3,
           priority_label: ticket.priority || "Medium",
           itilcategory_label:
             ticket.category || ticket.incident_type || "Uncategorized",
@@ -520,9 +526,9 @@ export default function EmployeeDashboard() {
           users:
             ticket.requester_name || ticket.requester_email
               ? {
-                full_name: ticket.requester_name || ticket.requester_email,
-                email: ticket.requester_email || null,
-              }
+                  full_name: ticket.requester_name || ticket.requester_email,
+                  email: ticket.requester_email || null,
+                }
               : null,
           _source: "solman",
           _is_solman: true,
@@ -563,7 +569,8 @@ export default function EmployeeDashboard() {
               `  Ticket #${t.id}: ${t.name} (${t._source || "ticket_details"})`
             );
             console.log(
-              `    Requester ID: ${t._users_requester_id || t._users_requester_label || "N/A"
+              `    Requester ID: ${
+                t._users_requester_id || t._users_requester_label || "N/A"
               }`
             );
             console.log(
@@ -723,6 +730,9 @@ export default function EmployeeDashboard() {
 
   return (
     <div className="flex flex-1 flex-col gap-6 p-6 lg:p-8 w-full overflow-hidden bg-gradient-to-br from-gray-50 to-white min-h-screen">
+      {/* Remote Support Notification */}
+      {user?.user_id && <RemoteSupportNotification userId={user.user_id} />}
+
       {/* Header Section */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -733,16 +743,19 @@ export default function EmployeeDashboard() {
             View and manage your support tickets
           </p>
         </div>
-        <select
-          value={statsTimeRange}
-          onChange={(e) => setStatsTimeRange(e.target.value)}
-          className="cursor-pointer text-gray-700 text-sm bg-white border border-gray-200 rounded-xl px-4 py-2.5 shadow-sm hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-        >
-          <option value="all">All Time</option>
-          <option value="24h">Last 24 hours</option>
-          <option value="7days">Last 7 days</option>
-          <option value="30days">Last 30 days</option>
-        </select>
+        <div className="flex items-center gap-3">
+          {user?.user_id && <NotificationBell userId={user.user_id} />}
+          <select
+            value={statsTimeRange}
+            onChange={(e) => setStatsTimeRange(e.target.value)}
+            className="cursor-pointer text-gray-700 text-sm bg-white border border-gray-200 rounded-xl px-4 py-2.5 shadow-sm hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+          >
+            <option value="all">All Time</option>
+            <option value="24h">Last 24 hours</option>
+            <option value="7days">Last 7 days</option>
+            <option value="30days">Last 30 days</option>
+          </select>
+        </div>
       </div>
 
       {/* Error Message */}

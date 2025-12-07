@@ -1,4 +1,5 @@
 // Authentication utility functions for JWT token and user management
+// Note: Functions that use browser APIs (window, localStorage, fetch) should only be used in client components
 
 const USER_STORAGE_KEY = "tickit_user";
 const TOKEN_STORAGE_KEY = "tickit_token";
@@ -22,7 +23,7 @@ export function storeUser(userData, token = null) {
   const { password_hash, ...userInfo } = userData;
 
   localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userInfo));
-  
+
   // Store JWT token if provided
   if (token) {
     localStorage.setItem(TOKEN_STORAGE_KEY, token);
@@ -102,7 +103,7 @@ export async function verifySession(forceRefresh = false) {
     const response = await fetch("/api/auth/verify", {
       method: "GET",
       headers: {
-        "Authorization": `Bearer ${token}`,
+        Authorization: `Bearer ${token}`,
       },
       credentials: "include",
       signal: controller.signal,
@@ -198,7 +199,7 @@ export async function verifySession(forceRefresh = false) {
     }
     return null;
   }
-}
+};
 
 export function getUserRole() {
   const user = getUser();
