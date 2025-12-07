@@ -101,6 +101,16 @@ export function AppSidebar({ ...props }) {
           url: "/dashboard/operational-analytics",
           icon: IconReport,
         },
+        {
+          name: "CSAT Dashboard",
+          url: "/dashboard/csat",
+          icon: IconReport,
+        },
+        {
+          name: "Predictive Analytics",
+          url: "/dashboard/predictive",
+          icon: IconChartBar,
+        },
       ],
     }),
     [mounted, user]

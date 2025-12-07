@@ -424,6 +424,46 @@ export async function processUserRequest(
       );
       console.log("Generated request body:", requestBody);
 
+      // PART 2.5: Sentiment Analysis & Priority Adjustment (for SAP tickets)
+      if (action === "create" && requestBody.priority) {
+        try {
+          const { analyzeSentiment, adjustPriorityBySentiment } = await import(
+            "./sentiment-analysis.service.js"
+          );
+          const sentiment = await analyzeSentiment(userMessage);
+          const originalPriority = requestBody.priority;
+          const adjustedPriority = adjustPriorityBySentiment(
+            sentiment,
+            originalPriority
+          );
+
+          if (adjustedPriority !== originalPriority) {
+            console.log(
+              `📊 Sentiment analysis: ${
+                sentiment.label
+              } (score: ${sentiment.score.toFixed(
+                2
+              )}) - Priority adjusted from ${originalPriority} to ${adjustedPriority}`
+            );
+            requestBody.priority = adjustedPriority;
+          } else {
+            console.log(
+              `📊 Sentiment analysis: ${
+                sentiment.label
+              } (score: ${sentiment.score.toFixed(
+                2
+              )}) - Priority unchanged: ${originalPriority}`
+            );
+          }
+        } catch (sentimentError) {
+          console.warn(
+            "Sentiment analysis failed (non-critical):",
+            sentimentError
+          );
+          // Continue without adjustment
+        }
+      }
+
       // Create ticket in solman_tickets table
       try {
         const { createClient } = await import("@supabase/supabase-js");
@@ -729,6 +769,46 @@ export async function processUserRequest(
         userEmail
       );
       console.log("Generated request body:", requestBody);
+
+      // PART 2.5: Sentiment Analysis & Priority Adjustment (for create actions)
+      if (action === "create" && requestBody.priority) {
+        try {
+          const { analyzeSentiment, adjustPriorityBySentiment } = await import(
+            "./sentiment-analysis.service.js"
+          );
+          const sentiment = await analyzeSentiment(userMessage);
+          const originalPriority = requestBody.priority;
+          const adjustedPriority = adjustPriorityBySentiment(
+            sentiment,
+            originalPriority
+          );
+
+          if (adjustedPriority !== originalPriority) {
+            console.log(
+              `📊 Sentiment analysis: ${
+                sentiment.label
+              } (score: ${sentiment.score.toFixed(
+                2
+              )}) - Priority adjusted from ${originalPriority} to ${adjustedPriority}`
+            );
+            requestBody.priority = adjustedPriority;
+          } else {
+            console.log(
+              `📊 Sentiment analysis: ${
+                sentiment.label
+              } (score: ${sentiment.score.toFixed(
+                2
+              )}) - Priority unchanged: ${originalPriority}`
+            );
+          }
+        } catch (sentimentError) {
+          console.warn(
+            "Sentiment analysis failed (non-critical):",
+            sentimentError
+          );
+          // Continue without adjustment
+        }
+      }
 
       // Check rate limit before creating ticket (only for create action)
       if (action === "create") {

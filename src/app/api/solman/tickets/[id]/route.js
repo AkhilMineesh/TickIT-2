@@ -1,13 +1,16 @@
-import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { fast2smsService } from "@/services/fast2sms.service";
+import { csatService } from "@/services/csat.service";
 
 // Server-side Supabase client
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
-const SOLMAN_TABLE = 'solman_tickets';
+const SOLMAN_TABLE = "solman_tickets";
 
 // GET /api/solman/tickets/[id] - Fetch ticket details by ID
 export async function GET(request, { params }) {
@@ -16,39 +19,39 @@ export async function GET(request, { params }) {
 
     if (!id) {
       return NextResponse.json(
-        { error: 'Ticket ID is required' },
+        { error: "Ticket ID is required" },
         { status: 400 }
       );
     }
 
     const { data, error } = await supabase
       .from(SOLMAN_TABLE)
-      .select('*')
-      .eq('id', id)
+      .select("*")
+      .eq("id", id)
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') {
+      if (error.code === "PGRST116") {
         return NextResponse.json(
-          { error: 'Ticket not found' },
+          { error: "Ticket not found" },
           { status: 404 }
         );
       }
-      console.error('Error fetching Solman ticket:', error);
+      console.error("Error fetching Solman ticket:", error);
       return NextResponse.json(
-        { error: 'Failed to fetch ticket', details: error.message },
+        { error: "Failed to fetch ticket", details: error.message },
         { status: 500 }
       );
     }
 
     return NextResponse.json({
       success: true,
-      ticket: data
+      ticket: data,
     });
   } catch (error) {
-    console.error('Solman ticket GET error:', error);
+    console.error("Solman ticket GET error:", error);
     return NextResponse.json(
-      { error: 'Internal server error', details: error.message },
+      { error: "Internal server error", details: error.message },
       { status: 500 }
     );
   }
@@ -62,7 +65,7 @@ export async function PUT(request, { params }) {
 
     if (!id) {
       return NextResponse.json(
-        { error: 'Ticket ID is required' },
+        { error: "Ticket ID is required" },
         { status: 400 }
       );
     }
@@ -71,37 +74,36 @@ export async function PUT(request, { params }) {
     // Always update the updated_at timestamp dynamically
     const currentTimestamp = new Date().toISOString();
     const updateData = {
-      updated_at: currentTimestamp
+      updated_at: currentTimestamp,
     };
 
     // Allowed fields to update
     const allowedFields = [
-      'title',
-      'description',
-      'status',
-      'priority',
-      'incident_type',
-      'assigned_to',
-      'category',
-      'system_id',
-      'component',
-      'resolution',
-      'resolution_notes',
-      'comments'
+      "title",
+      "description",
+      "status",
+      "priority",
+      "incident_type",
+      "assigned_to",
+      "category",
+      "system_id",
+      "component",
+      "resolution",
+      "resolution_notes",
+      "comments",
     ];
 
-    allowedFields.forEach(field => {
+    allowedFields.forEach((field) => {
       if (body[field] !== undefined) {
-        updateData[field] = typeof body[field] === 'string' 
-          ? body[field].trim() 
-          : body[field];
+        updateData[field] =
+          typeof body[field] === "string" ? body[field].trim() : body[field];
       }
     });
 
     // If no valid fields to update
     if (Object.keys(updateData).length === 1) {
       return NextResponse.json(
-        { error: 'No valid fields to update' },
+        { error: "No valid fields to update" },
         { status: 400 }
       );
     }
@@ -109,20 +111,20 @@ export async function PUT(request, { params }) {
     const { data, error } = await supabase
       .from(SOLMAN_TABLE)
       .update(updateData)
-      .eq('id', id)
+      .eq("id", id)
       .select()
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') {
+      if (error.code === "PGRST116") {
         return NextResponse.json(
-          { error: 'Ticket not found' },
+          { error: "Ticket not found" },
           { status: 404 }
         );
       }
-      console.error('Error updating Solman ticket:', error);
+      console.error("Error updating Solman ticket:", error);
       return NextResponse.json(
-        { error: 'Failed to update ticket', details: error.message },
+        { error: "Failed to update ticket", details: error.message },
         { status: 500 }
       );
     }
@@ -159,7 +161,7 @@ export async function PUT(request, { params }) {
             .select("phone_number, full_name")
             .ilike("full_name", `%${data.requester_name}%`)
             .single();
-          
+
           if (userByName?.phone_number) {
             requesterPhone = userByName.phone_number;
             requesterName = userByName.full_name || data.requester_name;
@@ -169,7 +171,7 @@ export async function PUT(request, { params }) {
         if (requesterPhone) {
           // Send SMS to requester
           const smsMessage = `Your ticket "${ticketTitle}" (Ticket #${id}) has been resolved. Thank you for using our support service.`;
-          
+
           const smsResult = await fast2smsService.sendSMS(
             requesterPhone,
             smsMessage,
@@ -178,7 +180,9 @@ export async function PUT(request, { params }) {
 
           if (smsResult.success) {
             console.log(
-              `📱 Resolution SMS sent to requester ${requesterName || requesterEmail || "Unknown"} (${requesterPhone}) for ticket ${id}`
+              `📱 Resolution SMS sent to requester ${
+                requesterName || requesterEmail || "Unknown"
+              } (${requesterPhone}) for ticket ${id}`
             );
           } else {
             console.error(
@@ -190,11 +194,33 @@ export async function PUT(request, { params }) {
             `⚠️ Skipping resolution SMS - requester has no phone number for ticket ${id}`
           );
         }
-      } catch (smsError) {
-        // Don't fail the ticket resolution if SMS fails
+
+        // Send CSAT survey
+        if (requesterEmail) {
+          try {
+            await csatService.sendSurvey(
+              parseInt(id),
+              "sap",
+              requesterEmail,
+              requesterName || data.requester_name || requesterEmail,
+              ticketTitle
+            );
+            console.log(
+              `📊 CSAT survey sent to ${requesterEmail} for SAP ticket ${id}`
+            );
+          } catch (csatError) {
+            // Don't fail ticket resolution if CSAT fails
+            console.error(
+              `❌ Error sending CSAT survey (non-critical):`,
+              csatError.message
+            );
+          }
+        }
+      } catch (notificationError) {
+        // Don't fail the ticket resolution if notifications fail
         console.error(
-          `❌ Error sending resolution SMS (non-critical):`,
-          smsError.message
+          `❌ Error sending resolution notifications (non-critical):`,
+          notificationError.message
         );
       }
     }
@@ -202,14 +228,13 @@ export async function PUT(request, { params }) {
     return NextResponse.json({
       success: true,
       ticket: data,
-      message: 'Ticket updated successfully'
+      message: "Ticket updated successfully",
     });
   } catch (error) {
-    console.error('Solman ticket PUT error:', error);
+    console.error("Solman ticket PUT error:", error);
     return NextResponse.json(
-      { error: 'Internal server error', details: error.message },
+      { error: "Internal server error", details: error.message },
       { status: 500 }
     );
   }
 }
-

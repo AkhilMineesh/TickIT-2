@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import VoiceInputButtonAdvanced from "@/components/VoiceInputButtonAdvanced";
 import ReactMarkdown from "react-markdown";
 import { Menu, X } from "lucide-react";
 import ChatHistorySidebar from "./ChatHistorySidebar";
@@ -1967,6 +1968,64 @@ Error: ${err.message || "Unknown error"}`;
               />
 
               <div className="flex items-center gap-2 flex-shrink-0">
+                {/* Voice Input Button */}
+                <VoiceInputButtonAdvanced
+                  onTranscript={async (text) => {
+                    if (text && text.trim()) {
+                      const trimmedText = text.trim();
+                      console.log(
+                        "🎤 Voice: ====== TRANSCRIPT RECEIVED ======"
+                      );
+                      console.log("🎤 Voice: Text:", trimmedText);
+                      console.log("🎤 Voice: Text length:", trimmedText.length);
+
+                      // Set input first for visual feedback
+                      setInput(trimmedText);
+                      console.log("🎤 Voice: Input state updated");
+
+                      // Wait a moment for state to update, then send
+                      // Use a function that checks current state, not closure
+                      const attemptSend = async () => {
+                        // Check current isLoading state by using a state getter pattern
+                        // Since we can't access current state in closure, we'll just try to send
+                        // handleSend will check isLoading internally
+                        console.log(
+                          "🎤 Voice: About to call handleSend with:",
+                          trimmedText
+                        );
+                        try {
+                          // Call handleSend directly with the message
+                          // handleSend checks isLoading internally, so if it's true, it will return early
+                          // But we'll log it so we can see what's happening
+                          const result = await handleSend(trimmedText);
+                          console.log(
+                            "✅ Voice: handleSend completed successfully"
+                          );
+                          console.log("🎤 Voice: ====== MESSAGE SENT ======");
+                        } catch (error) {
+                          console.error(
+                            "❌ Voice: Error in handleSend:",
+                            error
+                          );
+                          console.error(
+                            "❌ Voice: Error details:",
+                            error.message
+                          );
+                        }
+                      };
+
+                      // Start the send attempt after a short delay
+                      setTimeout(() => attemptSend(), 200);
+                    } else {
+                      console.warn(
+                        "⚠️ Voice: Empty or invalid transcript received:",
+                        text
+                      );
+                    }
+                  }}
+                  disabled={isLoading}
+                />
+
                 <motion.button
                   onClick={() => setInput("")}
                   whileHover={{ scale: 1.05 }}

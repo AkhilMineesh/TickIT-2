@@ -820,6 +820,9 @@ export default function EnhancedTicketDetail({
     assigned_to,
   } = ticket;
 
+  // Use correct field for title (try multiple possible fields)
+  const ticketTitle = name || title || `Ticket #${id}`;
+
   // Use correct field for description (try multiple possible fields)
   const ticketDescription =
     description ||
