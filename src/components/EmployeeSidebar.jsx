@@ -15,6 +15,7 @@ import {
   IconHistory,
   IconStar,
 } from "@tabler/icons-react";
+import { Clock, CheckCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { getUser } from "@/lib/auth";
 
@@ -58,21 +59,19 @@ export function EmployeeSidebar({ ...props }) {
         title: "All Tickets",
         url: "/employee/tickets",
         icon: IconTicket,
-      },
-      {
-        title: "In Progress",
-        url: "/employee/tickets?status=In Progress",
-        icon: IconTicket,
-      },
-      {
-        title: "Pending",
-        url: "/employee/tickets?status=Pending",
-        icon: IconTicket,
-      },
-      {
-        title: "Solved",
-        url: "/employee/tickets?status=Solved",
-        icon: IconTicket,
+        alwaysOpen: true,
+        items: [
+          {
+            title: "In Progress",
+            url: "/employee/tickets?status=In Progress",
+            icon: Clock,
+          },
+          {
+            title: "Solved",
+            url: "/employee/tickets?status=Solved",
+            icon: CheckCircle,
+          },
+        ],
       },
       {
         title: "Chat Support",
@@ -95,7 +94,7 @@ export function EmployeeSidebar({ ...props }) {
     documents: [
       {
         name: "Knowledge Base",
-        url: "/employee/knowledge-base",
+        url: "/knowledge-base",
         icon: IconBook,
       },
       {

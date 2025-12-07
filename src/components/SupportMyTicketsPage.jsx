@@ -106,6 +106,43 @@ export default function SupportMyTicketsPage() {
       const userEmail = user.email;
       const username = user.username;
 
+      // Fetch all users to create a lookup map for usernames
+      const { data: allUsers } = await supabase
+        .from("users")
+        .select("glpi_id, user_id, username, email, full_name");
+
+      // Create maps for quick lookup:
+      // 1. glpi_id -> username (for GLPI ticket requesters)
+      // 2. user_id -> username (for Solman ticket requesters)
+      const glpiIdToUsernameMap = new Map();
+      const userIdToUsernameMap = new Map();
+      (allUsers || []).forEach((u) => {
+        if (u.glpi_id) {
+          // Store with both string and numeric keys for flexible lookup
+          const glpiIdStr = String(u.glpi_id);
+          glpiIdToUsernameMap.set(glpiIdStr.toLowerCase(), {
+            username: u.username,
+            full_name: u.full_name,
+            email: u.email,
+          });
+          // Also store with numeric key if it's a number
+          if (!isNaN(u.glpi_id)) {
+            glpiIdToUsernameMap.set(String(Number(u.glpi_id)), {
+              username: u.username,
+              full_name: u.full_name,
+              email: u.email,
+            });
+          }
+        }
+        if (u.user_id) {
+          userIdToUsernameMap.set(String(u.user_id).toLowerCase(), {
+            username: u.username,
+            full_name: u.full_name,
+            email: u.email,
+          });
+        }
+      });
+
       // Fetch tickets from ticket_details table
       let allTicketDetails = [];
       try {
@@ -119,7 +156,7 @@ export default function SupportMyTicketsPage() {
         console.error("Error fetching ticket_details:", err);
       }
 
-      // Filter tickets assigned to this user
+      // Filter tickets assigned to this user and enrich with requester username
       const myAssignedTickets = (allTicketDetails || []).filter((ticket) => {
         const assignedTo = ticket._users_id_assign;
         const assignedToStr = String(assignedTo || "");
@@ -128,6 +165,41 @@ export default function SupportMyTicketsPage() {
           assignedToStr === String(userEmail) ||
           assignedToStr === String(username)
         );
+      }).map((ticket) => {
+        // Enrich ticket with requester username if available
+        // For GLPI tickets: _users_requester_id matches glpi_id in users table
+        if (ticket._users_requester_id) {
+          // Try multiple lookup strategies
+          const glpiIdStr = String(ticket._users_requester_id);
+          let requesterInfo = glpiIdToUsernameMap.get(glpiIdStr.toLowerCase());
+          
+          // If not found, try with numeric value
+          if (!requesterInfo && !isNaN(ticket._users_requester_id)) {
+            requesterInfo = glpiIdToUsernameMap.get(String(Number(ticket._users_requester_id)));
+          }
+          
+          // If not found, try direct string match
+          if (!requesterInfo) {
+            requesterInfo = glpiIdToUsernameMap.get(glpiIdStr);
+          }
+          
+          if (requesterInfo) {
+            return {
+              ...ticket,
+              users: {
+                username: requesterInfo.username,
+                full_name: requesterInfo.full_name,
+                email: requesterInfo.email,
+              },
+              _users_requester_label: requesterInfo.username || requesterInfo.full_name || requesterInfo.email || "Unknown",
+            };
+          }
+        }
+        // Don't show GLPI ID - return ticket without requester label if not found
+        return {
+          ...ticket,
+          _users_requester_label: null, // Set to null so it won't display
+        };
       });
 
       // Fetch Solman tickets
@@ -152,51 +224,77 @@ export default function SupportMyTicketsPage() {
       });
 
       // Normalize solman tickets
-      const normalizedSolmanTickets = (solmanTickets || []).map((ticket) => ({
-        ...ticket,
-        id: ticket.id,
-        name: ticket.title || ticket.name,
-        content: ticket.description || ticket.content || ticket.title,
-        status_id:
-          ticket.status === "New"
-            ? 1
-            : ticket.status === "Processing"
-              ? 2
-              : ticket.status === "Pending"
-                ? 4
-                : ticket.status === "Solved"
-                  ? 5
-                  : ticket.status === "Closed"
-                    ? 6
-                    : 1,
-        status_label: ticket.status || "New",
-        requesttypes_id: 9,
-        requesttypes_label: "Solman",
-        priority_id:
-          ticket.priority === "Very High"
-            ? 5
-            : ticket.priority === "High"
-              ? 4
-              : ticket.priority === "Medium"
-                ? 3
-                : ticket.priority === "Low"
-                  ? 2
-                  : ticket.priority === "Very Low"
-                    ? 1
-                    : 3,
-        priority_label: ticket.priority || "Medium",
-        itilcategory_label: ticket.category || "Uncategorized",
-        _users_id_assign: ticket.assigned_to,
-        _users_requester_label:
-          ticket.requester_name || ticket.requester_email || "Unknown",
-        users:
-          ticket.requester_name || ticket.requester_email
-            ? {
-              full_name: ticket.requester_name || ticket.requester_email,
-              email: ticket.requester_email || null,
+      const normalizedSolmanTickets = (solmanTickets || []).map((ticket) => {
+        // For Solman tickets: requester_name might match user_id or GLPI ID
+        let requesterInfo = null;
+        if (ticket.requester_name) {
+          // Try user_id lookup first
+          requesterInfo = userIdToUsernameMap.get(
+            String(ticket.requester_name).toLowerCase()
+          );
+          
+          // If not found, try GLPI ID lookup (requester_name might be a GLPI ID)
+          if (!requesterInfo) {
+            const requesterNameStr = String(ticket.requester_name);
+            requesterInfo = glpiIdToUsernameMap.get(requesterNameStr.toLowerCase());
+            
+            // Try numeric match if it's a number
+            if (!requesterInfo && !isNaN(ticket.requester_name)) {
+              requesterInfo = glpiIdToUsernameMap.get(String(Number(ticket.requester_name)));
             }
+          }
+        }
+
+        return {
+          ...ticket,
+          id: ticket.id,
+          name: ticket.title || ticket.name,
+          content: ticket.description || ticket.content || ticket.title,
+          status_id:
+            ticket.status === "New"
+              ? 1
+              : ticket.status === "Processing"
+                ? 2
+                : ticket.status === "Pending"
+                  ? 4
+                  : ticket.status === "Solved"
+                    ? 5
+                    : ticket.status === "Closed"
+                      ? 6
+                      : 1,
+          status_label: ticket.status || "New",
+          requesttypes_id: 9,
+          requesttypes_label: "Solman",
+          priority_id:
+            ticket.priority === "Very High"
+              ? 5
+              : ticket.priority === "High"
+                ? 4
+                : ticket.priority === "Medium"
+                  ? 3
+                  : ticket.priority === "Low"
+                    ? 2
+                    : ticket.priority === "Very Low"
+                      ? 1
+                      : 3,
+          priority_label: ticket.priority || "Medium",
+          itilcategory_label: ticket.category || "Uncategorized",
+          _users_id_assign: ticket.assigned_to,
+          _users_requester_label: requesterInfo
+            ? requesterInfo.username || requesterInfo.full_name || requesterInfo.email || null
+            : // Only use requester_email if it's not a numeric GLPI ID
+            (ticket.requester_email && !String(ticket.requester_email).match(/^\d+$/))
+            ? ticket.requester_email
             : null,
-      }));
+          users: requesterInfo
+            ? {
+                username: requesterInfo.username,
+                full_name: requesterInfo.full_name,
+                email: requesterInfo.email || ticket.requester_email || null,
+              }
+            : null,
+        };
+      });
 
       // Merge both ticket sources
       const allTickets = [
@@ -505,7 +603,14 @@ export default function SupportMyTicketsPage() {
                         <Calendar className="w-3 h-3" />
                         {created}
                       </span>
-                      {ticket._users_requester_label && (
+                      {ticket.users?.username && (
+                        <span className="inline-flex items-center gap-1">
+                          <User className="w-3 h-3" />
+                          {ticket.users.username}
+                        </span>
+                      )}
+                      {!ticket.users?.username && ticket._users_requester_label && 
+                       !String(ticket._users_requester_label).match(/^\d+$/) && (
                         <span className="inline-flex items-center gap-1">
                           <User className="w-3 h-3" />
                           {ticket._users_requester_label}

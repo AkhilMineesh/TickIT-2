@@ -69,7 +69,7 @@ const supportNavItems = [
 const supportNavResources = [
   {
     title: "Knowledge Base",
-    url: "/kb",
+    url: "/support/knowledge-base",
     icon: BookCopy,
   },
   {

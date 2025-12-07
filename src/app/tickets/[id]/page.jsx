@@ -899,6 +899,7 @@ export default function TicketDetailPage() {
           ticketSource={source}
           ticketData={kbTicket}
           resolutionSteps={kbTicket.resolution_notes || kbTicket.resolution}
+          conversations={[]}
         />
       )}
     </div>

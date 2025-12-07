@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import VoiceInputButtonAdvanced from "@/components/VoiceInputButtonAdvanced";
 import ReactMarkdown from "react-markdown";
-import { Menu, X, Image as ImageIcon, Loader2 } from "lucide-react";
+import { Menu, X, Bot, CheckCircle, XCircle, BookOpen, ExternalLink } from "lucide-react";
 import ChatHistorySidebar from "./ChatHistorySidebar";
 import ChatFAQs from "./ChatFAQs";
 import { getUser } from "@/lib/auth";
@@ -49,9 +49,33 @@ const fadeUp = {
 const MarkdownRenderer = ({ children, isUser = false }) => (
   <ReactMarkdown
     components={{
+      h1: ({ node, ...props }) => (
+        <h1
+          className={`text-2xl font-bold mb-3 mt-4 ${
+            isUser ? "text-primary-foreground" : "text-foreground"
+          }`}
+          {...props}
+        />
+      ),
+      h2: ({ node, ...props }) => (
+        <h2
+          className={`text-xl font-bold mb-2 mt-3 ${
+            isUser ? "text-primary-foreground" : "text-foreground"
+          }`}
+          {...props}
+        />
+      ),
+      h3: ({ node, ...props }) => (
+        <h3
+          className={`text-lg font-semibold mb-2 mt-3 ${
+            isUser ? "text-primary-foreground" : "text-foreground"
+          }`}
+          {...props}
+        />
+      ),
       p: ({ node, ...props }) => (
         <p
-          className={`mb-3 leading-relaxed ${
+          className={`text-sm mb-2 leading-relaxed ${
             isUser ? "text-primary-foreground" : "text-foreground"
           }`}
           {...props}
@@ -65,7 +89,9 @@ const MarkdownRenderer = ({ children, isUser = false }) => (
       ),
       li: ({ node, ...props }) => (
         <li
-          className={isUser ? "text-primary-foreground" : "text-foreground"}
+          className={`text-sm ${
+            isUser ? "text-primary-foreground" : "text-foreground"
+          }`}
           {...props}
         />
       ),
@@ -109,12 +135,12 @@ const MarkdownRenderer = ({ children, isUser = false }) => (
           {...props}
         />
       ),
-      a: ({ node, href, ...props }) => {
-        // Check if this is a KB article link (starts with /kb/)
-        const isKBLink = href?.startsWith("/kb/");
+      a: ({ node, href, children, ...props }) => {
+        // Check if this is a KB article link (starts with /knowledge-base/ or /kb/)
+        const isKBLink = href?.startsWith("/knowledge-base/") || href?.startsWith("/kb/");
         return (
           <a
-            className={`${
+            className={`text-sm cursor-pointer inline-flex items-center gap-1.5 ${
               isUser
                 ? "text-primary-foreground/80 hover:text-primary-foreground"
                 : "text-primary hover:text-primary/80"
@@ -123,16 +149,20 @@ const MarkdownRenderer = ({ children, isUser = false }) => (
             target={isKBLink ? "_blank" : undefined}
             rel={isKBLink ? "noopener noreferrer" : undefined}
             {...props}
-          />
+          >
+            {isKBLink && <BookOpen className="w-3.5 h-3.5 flex-shrink-0" />}
+            <span>{children}</span>
+            {isKBLink && <ExternalLink className="w-3 h-3 flex-shrink-0" />}
+          </a>
         );
       },
       blockquote: ({ node, ...props }) => (
         <blockquote
-          className={`border-l-4 ${
+          className={`text-sm border-l-4 ${
             isUser
               ? "border-primary/50 text-primary-foreground bg-primary/20"
               : "border-primary text-foreground bg-muted/50"
-          } pl-4 my-3 italic py-2 rounded-r-lg`}
+          } pl-4 my-2 italic py-2 rounded-r-lg`}
           {...props}
         />
       ),
@@ -146,21 +176,21 @@ const MarkdownRenderer = ({ children, isUser = false }) => (
       ),
       th: ({ node, ...props }) => (
         <th
-          className={`${
+          className={`text-sm ${
             isUser
               ? "bg-primary/30 border-primary/50 text-primary-foreground"
               : "bg-muted border-border text-foreground"
-          } px-4 py-3 text-left font-semibold border`}
+          } px-3 py-2 text-left font-semibold border`}
           {...props}
         />
       ),
       td: ({ node, ...props }) => (
         <td
-          className={`${
+          className={`text-sm ${
             isUser
               ? "border-primary/50 text-primary-foreground"
               : "border-border text-foreground"
-          } border px-4 py-3`}
+          } border px-3 py-2`}
           {...props}
         />
       ),
@@ -304,15 +334,15 @@ If the inquiry relates to IT support that requires a ticket, clearly explain whe
 // ------------------------------
 const formatKnowledgeBaseResponse = (articles, query) => {
   if (!articles || articles.length === 0) {
-    return "## 📚 Knowledge Base\n\nNo relevant articles found.";
+    return "## Knowledge Base\n\nNo relevant articles found.";
   }
 
-  let response = `## 📚 Knowledge Base Articles\n\n`;
+  let response = `# Knowledge Base Articles\n\n`;
   response += `I found **${articles.length}** article(s) that might help with: *"${query}"*\n\n`;
 
   articles.forEach((article, index) => {
     const relevancePercent = Math.round((article.relevance_score || 0) * 100);
-    const articleUrl = `/kb/${article.id}`;
+    const articleUrl = `/knowledge-base/${article.id}`;
 
     response += `### ${index + 1}. [${article.title}](${articleUrl})\n\n`;
 
@@ -325,13 +355,13 @@ const formatKnowledgeBaseResponse = (articles, query) => {
       response += ` | **Relevance:** ${relevancePercent}%`;
     }
     response += `\n\n`;
-    response += `[📖 View Full Article →](${articleUrl})\n\n`;
   });
 
   response += `---\n\n`;
   response += `**Did any of these articles help resolve your issue?**\n\n`;
-  response += `- ✅ **Yes, my issue is resolved**\n`;
-  response += `- ❌ **No, I still need help** → I'll help you create a ticket\n`;
+  response += `Use the buttons below to let me know if these articles were helpful:\n\n`;
+  response += `- **Yes, this helped** - I'll record your positive feedback to improve future recommendations.\n`;
+  response += `- **No, I still need help** - I'll automatically create a support ticket for you so our team can assist further.\n`;
 
   return response;
 };
@@ -557,7 +587,7 @@ const getAccomplishmentsBasedOnIntent = (intent) => {
   };
   return (
     accomplishments[intent] ||
-    "- ✅ Processed your request\n- 📊 Gathered relevant information\n- 💡 Prepared helpful response\n- 🎯 Ready to assist further"
+    "- Processed your request\n- Gathered relevant information\n- Prepared helpful response\n- Ready to assist further"
   );
 };
 
@@ -610,6 +640,24 @@ const generateChatTitle = (firstMessage) => {
   const title =
     content.length > 50 ? content.substring(0, 50) + "..." : content;
   return title;
+};
+
+// ------------------------------
+// User Avatar Helper
+// ------------------------------
+const getUserInitials = (user) => {
+  if (!user) return "U";
+  if (user.full_name) {
+    const names = user.full_name.trim().split(/\s+/);
+    if (names.length >= 2) {
+      return (names[0][0] + names[names.length - 1][0]).toUpperCase();
+    }
+    return names[0][0].toUpperCase();
+  }
+  if (user.email) {
+    return user.email[0].toUpperCase();
+  }
+  return "U";
 };
 
 // ------------------------------
@@ -933,9 +981,21 @@ export default function ChatInterface() {
   };
 
   const handleSelectChat = (chatId) => {
+    // Prevent selecting a chat that's being deleted
+    if (deletingChatId === chatId || isDeletingAll) {
+      return;
+    }
+    
+    // Clear any pending delete confirmation when selecting a different chat
+    if (confirmDeleteChatId && confirmDeleteChatId !== chatId) {
+      setConfirmDeleteChatId(null);
+    }
+    
     // Update ref immediately to prevent title updates for wrong session
     messagesSessionIdRef.current = chatId;
     setCurrentChatId(chatId);
+    // Clear messages immediately to prevent showing wrong content
+    setMessages([]);
     // Only close sidebar on mobile (screens smaller than lg breakpoint)
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       setSidebarOpen(false);
@@ -943,54 +1003,137 @@ export default function ChatInterface() {
   };
 
   const handleDeleteChat = async (chatId, e) => {
-    e.stopPropagation();
-    try {
-      const { error } = await deleteChatSession(chatId);
-      if (error) {
-        console.error("Error deleting chat session:", error);
+    e?.stopPropagation();
+    
+    // If this chat is already in confirmation mode, proceed with deletion
+    if (confirmDeleteChatId === chatId) {
+      // Prevent deletion if another operation is in progress
+      if (deletingChatId || isDeletingAll || isClearingHistory) {
         return;
       }
+      
+      // Clear confirmation state
+      setConfirmDeleteChatId(null);
+      
+      // Optimistic update: remove from UI immediately
+      const deletedSession = chatSessions.find((s) => s.id === chatId);
+      const wasCurrentChat = chatId === currentChatId;
+      
+      setChatSessions((prev) => prev.filter((s) => s.id !== chatId));
+      setDeletingChatId(chatId);
 
-      // Remove from title tracking set
-      sessionTitleSetRef.current.delete(chatId);
-
-      // Reload sessions and get updated list
-      const remainingSessions = await loadChatSessions();
-
-      // If we deleted the current chat, switch to the most recent one or create new
-      if (chatId === currentChatId) {
-        if (remainingSessions && remainingSessions.length > 0) {
-          // Find the next available session (first one in the list after reload)
-          const nextSessionId = remainingSessions[0].id;
-          messagesSessionIdRef.current = nextSessionId;
-          setCurrentChatId(nextSessionId);
-        } else {
-          await handleNewChat();
+      try {
+        const { error } = await deleteChatSession(chatId);
+        
+        if (error) {
+          // Revert optimistic update on error
+          setChatSessions((prev) => {
+            const updated = [...prev];
+            const insertIndex = chatSessions.findIndex((s) => s.id === chatId);
+            if (insertIndex >= 0 && deletedSession) {
+              updated.splice(insertIndex, 0, deletedSession);
+            } else if (deletedSession) {
+              updated.push(deletedSession);
+            }
+            return updated;
+          });
+          
+          console.error("Error deleting chat session:", error);
+          return;
         }
+
+        // Remove from title tracking set
+        sessionTitleSetRef.current.delete(chatId);
+
+        // Reload sessions first to get the updated list
+        const remainingSessions = await loadChatSessions();
+
+        // If we deleted the current chat, handle switching after reloading
+        if (wasCurrentChat) {
+          if (remainingSessions && remainingSessions.length > 0) {
+            // Switch to the most recent session (first one in the list)
+            const nextSessionId = remainingSessions[0].id;
+            // Clear messages first to prevent showing wrong content
+            setMessages([]);
+            messagesSessionIdRef.current = nextSessionId;
+            setCurrentChatId(nextSessionId);
+            // Messages will be loaded by the useEffect hook when currentChatId changes
+          } else {
+            // No sessions left, create a new one
+            setMessages([]);
+            setCurrentChatId(null);
+            messagesSessionIdRef.current = null;
+            await handleNewChat();
+          }
+        }
+      } catch (error) {
+        // Revert optimistic update on error
+        setChatSessions((prev) => {
+          const updated = [...prev];
+          const insertIndex = chatSessions.findIndex((s) => s.id === chatId);
+          if (insertIndex >= 0 && deletedSession) {
+            updated.splice(insertIndex, 0, deletedSession);
+          } else if (deletedSession) {
+            updated.push(deletedSession);
+          }
+          return updated;
+        });
+        console.error("Error in handleDeleteChat:", error);
+      } finally {
+        setDeletingChatId(null);
       }
-    } catch (error) {
-      console.error("Error in handleDeleteChat:", error);
+    } else {
+      // First click: Show confirmation (replace trash icon with checkmark)
+      setConfirmDeleteChatId(chatId);
+      // Auto-clear confirmation after 3 seconds if not confirmed
+      setTimeout(() => {
+        setConfirmDeleteChatId((prev) => (prev === chatId ? null : prev));
+      }, 3000);
     }
   };
 
   const handleClearAllChats = async () => {
     if (showClearConfirm) {
+      // Prevent if another operation is in progress
+      if (deletingChatId || isDeletingAll || isClearingHistory) {
+        return;
+      }
+      
       // Confirm: Clear all chats
+      setIsDeletingAll(true);
+      
+      // Optimistic update: clear UI immediately
+      const previousSessions = [...chatSessions];
+      setChatSessions([]);
+      setMessages([]);
+      setInput("");
+
       try {
         const { error } = await deleteAllChatSessions();
+        
         if (error) {
+          // Revert optimistic update on error
+          setChatSessions(previousSessions);
           console.error("Error clearing all chat sessions:", error);
+          // Could add toast notification here: "Failed to clear all chat sessions"
           return;
         }
 
         // Clear title tracking for all sessions
         sessionTitleSetRef.current.clear();
 
+        // Reload to ensure consistency
         await loadChatSessions();
         await handleNewChat();
         setShowClearConfirm(false);
+        // Could add toast notification here: "All chat sessions cleared"
       } catch (error) {
+        // Revert optimistic update on error
+        setChatSessions(previousSessions);
         console.error("Error in handleClearAllChats:", error);
+        // Could add toast notification here: "An error occurred while clearing chats"
+      } finally {
+        setIsDeletingAll(false);
       }
     } else {
       // First click: Show confirm state
@@ -1001,6 +1144,11 @@ export default function ChatInterface() {
 
   const handleClearHistory = async () => {
     if (showClearConfirm) {
+      // Prevent if another operation is in progress
+      if (deletingChatId || isDeletingAll || isClearingHistory) {
+        return;
+      }
+      
       // Confirm: Clear current chat messages from backend
       if (!currentChatId) {
         setMessages([]);
@@ -1009,25 +1157,38 @@ export default function ChatInterface() {
         return;
       }
 
+      setIsClearingHistory(true);
+      
+      // Optimistic update: clear UI immediately
+      const previousMessages = [...messages];
+      setMessages([]);
+      setInput("");
+
       try {
         const { error } = await deleteChatMessages(currentChatId);
+        
         if (error) {
+          // Revert optimistic update on error
+          setMessages(previousMessages);
           console.error("Error clearing chat messages:", error);
+          // Could add toast notification here: "Failed to clear chat history"
           return;
         }
-
-        // Clear UI state
-        setMessages([]);
-        setInput("");
-        setShowClearConfirm(false);
 
         // Remove title flag so it can be set again when user sends a new message
         sessionTitleSetRef.current.delete(currentChatId);
 
         // Reload sessions to update title in sidebar
         await loadChatSessions();
+        setShowClearConfirm(false);
+        // Could add toast notification here: "Chat history cleared"
       } catch (error) {
+        // Revert optimistic update on error
+        setMessages(previousMessages);
         console.error("Error in handleClearHistory:", error);
+        // Could add toast notification here: "An error occurred while clearing history"
+      } finally {
+        setIsClearingHistory(false);
       }
     } else {
       // First click: Show confirm state
@@ -1500,7 +1661,7 @@ export default function ChatInterface() {
             data.pipeline?.result?.assignedToName ||
             null;
 
-          formatted = `## ✅ Ticket Created Successfully
+          formatted = `## Ticket Created Successfully
 
 Your support ticket has been created:
 
@@ -1522,8 +1683,8 @@ ${
 3. You'll get your first update within 2 business hours
 
 ### Need Immediate Help?
-- 📧 Email: helpdesk@powergrid.com
-- 📞 Phone: x5555
+- Email: helpdesk@powergrid.com
+- Phone: x5555
 
 We'll keep you updated on the progress of your ticket.`;
         }
@@ -1661,7 +1822,7 @@ We'll keep you updated on the progress of your ticket.`;
               "⚠️ Received prompt text instead of response - this is an error"
             );
             formatted =
-              "## ⚠️ Service Temporarily Unavailable\n\nI apologize, but I'm having trouble processing your request right now. Please try again or contact IT helpdesk at **helpdesk@powergrid.com** or call **x5555** for immediate assistance.";
+              "## Service Temporarily Unavailable\n\nI apologize, but I'm having trouble processing your request right now. Please try again or contact IT helpdesk at **helpdesk@powergrid.com** or call **x5555** for immediate assistance.";
           } else {
             formatted = message;
           }
@@ -1679,7 +1840,7 @@ We'll keep you updated on the progress of your ticket.`;
           data?.message ||
           data?.pipeline?.result?.message ||
           "I've processed your request. How can I help you further?";
-        formatted = `## 💡 Assistant Response\n\n${fallbackResponse}`;
+        formatted = `## Assistant Response\n\n${fallbackResponse}`;
       }
 
       // Smart typing delay based on content and intent
@@ -1727,17 +1888,17 @@ We'll keep you updated on the progress of your ticket.`;
         setSavingMessage(false);
       }
     } catch (err) {
-      const errMsg = `## 🔌 System Connection Issue
+      const errMsg = `## System Connection Issue
 
-### 🚨 Temporary Service Interruption
+### Temporary Service Interruption
 I'm currently unable to reach our support systems. This is usually temporary.
 
-### 🛠️ Immediate Actions:
+### Immediate Actions:
 1. **Check your network connection**
 2. **Try refreshing in 2-3 minutes**
 3. **For urgent issues, call: 1-800-IT-SUPPORT**
 
-### 📊 Technical Details:
+### Technical Details:
 - **Error:** ${err.message}
 - **Time:** ${new Date().toLocaleTimeString()}
 - **Status:** Monitoring systems
@@ -1799,7 +1960,7 @@ I'm currently unable to reach our support systems. This is usually temporary.
         id: `temp_${Date.now()}`,
         role: "assistant",
         content:
-          "## ✅ Great!\n\nI'm glad the articles helped resolve your issue. If you need any further assistance, feel free to ask!",
+          "## Great!\n\nI'm glad the articles helped resolve your issue. If you need any further assistance, feel free to ask!",
       };
       setMessages((m) => [...m, confirmation]);
 
@@ -1907,7 +2068,7 @@ I'm currently unable to reach our support systems. This is usually temporary.
           }
         }
 
-        const formatted = `## ⛔ Rate Limit Exceeded
+        const formatted = `## Rate Limit Exceeded
 
 ${
   data.pipeline?.message || "You have reached the ticket creation limit."
@@ -1958,7 +2119,7 @@ If you need urgent assistance, please contact support directly.`;
         const ticketId = ticket.id || ticket.ticket_id || "Pending";
         const assignedToName = data.pipeline?.result?.assignedToName || null;
 
-        formatted = `## ✅ Ticket Created Successfully
+        formatted = `## Ticket Created Successfully
 
 Your support ticket has been created:
 
@@ -1987,13 +2148,13 @@ Your support ticket has been created:
 3. You'll get your first update within 2 business hours
 
 ### Need Immediate Help?
-- 📧 Email: helpdesk@powergrid.com
-- 📞 Phone: x5555
+- Email: helpdesk@powergrid.com
+- Phone: x5555
 
 We'll keep you updated on the progress of your ticket.`;
       } else if (data.pipeline?.action === "create") {
         // Alternative structure where action is at pipeline level
-        formatted = `## ✅ Ticket Created Successfully
+        formatted = `## Ticket Created Successfully
 
 Your support ticket has been created for: "${query}"
 
@@ -2003,11 +2164,11 @@ Your support ticket has been created for: "${query}"
 3. You'll get your first update within 2 business hours
 
 ### Need Immediate Help?
-- 📧 Email: helpdesk@powergrid.com
-- 📞 Phone: x5555`;
+- Email: helpdesk@powergrid.com
+- Phone: x5555`;
       } else {
         // Fallback if ticket structure is different
-        formatted = `## ✅ Ticket Request Submitted
+        formatted = `## Ticket Request Submitted
 
 Your request for help with "${query}" has been submitted. Our support team will review it and create a ticket for you.
 
@@ -2016,8 +2177,8 @@ Your request for help with "${query}" has been submitted. Our support team will 
 - A support team member will contact you within 2 business hours
 
 ### Need Immediate Help?
-- 📧 Email: helpdesk@powergrid.com
-- 📞 Phone: x5555`;
+- Email: helpdesk@powergrid.com
+- Phone: x5555`;
       }
 
       // Add assistant response
@@ -2041,12 +2202,12 @@ Your request for help with "${query}" has been submitted. Our support team will 
       }
     } catch (err) {
       console.error("Error creating ticket:", err);
-      const errorMsg = `## ⚠️ Error Creating Ticket
+      const errorMsg = `## Error Creating Ticket
 
 I encountered an issue while creating your ticket. Please try again or contact support directly:
 
-- 📧 Email: helpdesk@powergrid.com
-- 📞 Phone: x5555
+- Email: helpdesk@powergrid.com
+- Phone: x5555
 
 Error: ${err.message || "Unknown error"}`;
 
@@ -2084,19 +2245,6 @@ Error: ${err.message || "Unknown error"}`;
 
   return (
     <div className="relative w-full h-full flex flex-row overflow-hidden transition-colors duration-300 bg-background">
-      {/* Sidebar Toggle Button */}
-      <button
-        onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="fixed top-4 left-4 z-50 p-2 rounded-lg bg-card border border-border shadow-lg hover:bg-muted transition-colors lg:hidden"
-        aria-label="Toggle sidebar"
-      >
-        {sidebarOpen ? (
-          <X className="w-5 h-5 text-foreground" />
-        ) : (
-          <Menu className="w-5 h-5 text-foreground" />
-        )}
-      </button>
-
       {/* Chat History Sidebar */}
       <ChatHistorySidebar
         sidebarOpen={sidebarOpen}
@@ -2111,14 +2259,60 @@ Error: ${err.message || "Unknown error"}`;
         onClearHistory={handleClearHistory}
         onClearAllChats={handleClearAllChats}
         formatDate={formatDate}
+        deletingChatId={deletingChatId}
+        isDeletingAll={isDeletingAll}
+        isClearingHistory={isClearingHistory}
+        confirmDeleteChatId={confirmDeleteChatId}
       />
 
       {/* Chat Area with Fixed Input */}
-      <div className="flex-1 flex flex-col overflow-y-scroll h-screen min-w-0 ">
+      <div className="relative flex-1 flex flex-col overflow-hidden h-screen min-w-0">
+        {/* Sidebar Toggle Button - Positioned based on messages state */}
+        {messages.length === 0 ? (
+          <button
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="cursor-pointer absolute top-4 left-4 z-50 p-2 rounded-lg bg-card border border-border shadow-lg hover:bg-muted transition-colors lg:hidden"
+            aria-label="Toggle sidebar"
+          >
+            {sidebarOpen ? (
+              <X className="w-5 h-5 text-foreground" />
+            ) : (
+              <Menu className="w-5 h-5 text-foreground" />
+            )}
+          </button>
+        ) : null}
+        
+        {/* Chat Title - Show when chat is initiated, fixed at top */}
+        {messages.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
+            className="flex-shrink-0 border-b border-border bg-background pl-3 sm:pl-4 md:px-6 pr-4 md:pr-6 py-3 sm:py-4 flex items-center gap-2 sm:gap-3"
+          >
+            {/* Burger icon beside title on mobile */}
+            <button
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className="cursor-pointer lg:hidden p-2 rounded-lg hover:bg-muted transition-colors flex-shrink-0"
+              aria-label="Toggle sidebar"
+            >
+              {sidebarOpen ? (
+                <X className="w-5 h-5 text-foreground" />
+              ) : (
+                <Menu className="w-5 h-5 text-foreground" />
+              )}
+            </button>
+            <h2 className="text-xl font-semibold text-foreground truncate flex-1 min-w-0">
+              {chatSessions.find((s) => s.id === currentChatId)?.title ||
+                "New Chat"}
+            </h2>
+          </motion.div>
+        )}
+
         {/* Messages Container */}
         <main
-          className="flex-1 overflow-y-auto px-4 md:px-6 py-6"
-          style={{ minHeight: 0, height: 0 }}
+          className="flex-1 overflow-y-auto px-3 sm:px-4 md:px-6 py-4 sm:py-6 pb-4"
+          style={{ minHeight: 0 }}
           aria-live="polite"
         >
           <div className="w-full space-y-6">
@@ -2200,12 +2394,13 @@ Error: ${err.message || "Unknown error"}`;
                     >
                       {/* Assistant Avatar - Left Side */}
                       {!isUser && (
-                        <div className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/10 text-primary"></div>
+                        <div className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/10 text-primary">
+                          <Bot className="w-5 h-5" />
+                        </div>
                       )}
 
                       {/* Message Bubble */}
                       <motion.div
-                        whileHover={{ scale: 1.01 }}
                         className={`relative break-words px-6 py-4 rounded-3xl shadow-lg max-w-[85%] md:max-w-[70%] ${
                           isUser
                             ? "bg-primary text-primary-foreground rounded-br-xl"
@@ -2231,17 +2426,19 @@ Error: ${err.message || "Unknown error"}`;
                                       msg.kb_query
                                     )
                                   }
-                                  className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg text-sm font-medium transition-colors"
+                                  className="cursor-pointer px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
                                 >
-                                  ✅ Yes, this helped
+                                  <CheckCircle className="w-4 h-4" />
+                                  Yes, this helped
                                 </button>
                                 <button
                                   onClick={() =>
                                     handleKBNotHelpful(msg.kb_query)
                                   }
-                                  className="px-4 py-2 bg-destructive hover:bg-destructive/90 text-destructive-foreground rounded-lg text-sm font-medium transition-colors"
+                                  className="cursor-pointer px-4 py-2 bg-muted hover:bg-muted/80 text-foreground border border-border rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
                                 >
-                                  ❌ No, I still need help
+                                  <XCircle className="w-4 h-4" />
+                                  No, I still need help
                                 </button>
                               </div>
                             </div>
@@ -2278,7 +2475,19 @@ Error: ${err.message || "Unknown error"}`;
 
                       {/* User Avatar - Right Side */}
                       {isUser && (
-                        <div className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/20 text-primary"></div>
+                        <div className="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/20 text-primary font-semibold text-sm overflow-hidden">
+                          {user?.profile_pic ? (
+                            <img
+                              src={user.profile_pic}
+                              alt={user?.full_name || "User"}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="text-primary">
+                              {getUserInitials(user)}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </motion.div>
                   );
@@ -2293,7 +2502,9 @@ Error: ${err.message || "Unknown error"}`;
                   transition={{ duration: 0.3 }}
                   className="flex items-start gap-3 justify-start"
                 >
-                  <div className="hidden sm:flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/10 text-primary"></div>
+                  <div className="hidden sm:flex items-center justify-center w-10 h-10 rounded-2xl border border-border shadow-sm bg-primary/10 text-primary">
+                    <Bot className="w-5 h-5" />
+                  </div>
 
                   <motion.div
                     initial={{ scale: 0.9 }}
@@ -2319,10 +2530,10 @@ Error: ${err.message || "Unknown error"}`;
 
         {/* Fixed Input Bar */}
         <div className="flex-shrink-0 backdrop-blur-xl border-t border-border z-40 shadow-lg bg-background/95">
-          <div className="max-w-4xl mx-auto px-4 md:px-6 py-4">
+          <div className="max-w-4xl mx-auto px-3 sm:px-4 md:px-6 py-3 sm:py-4">
             <motion.div
               layout
-              className="flex items-end gap-3 backdrop-blur-sm border border-border rounded-2xl p-3 shadow-lg bg-card/80"
+              className="flex items-end gap-2 sm:gap-3 backdrop-blur-sm border border-border rounded-2xl p-2 sm:p-3 shadow-lg bg-card/80"
             >
               <div className="flex-1 flex flex-col min-w-0">
                 {uploadedImagePreview && (
@@ -2461,7 +2672,7 @@ Error: ${err.message || "Unknown error"}`;
                   onClick={() => setInput("")}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  className="hidden sm:inline-flex px-4 py-2 text-sm font-medium rounded-xl transition-colors text-muted-foreground hover:text-foreground hover:bg-muted"
+                  className="cursor-pointer hidden sm:inline-flex px-3 sm:px-4 py-1.5 sm:py-2 text-sm font-medium rounded-xl transition-colors text-muted-foreground hover:text-foreground hover:bg-muted"
                 >
                   Clear
                 </motion.button>
@@ -2474,7 +2685,7 @@ Error: ${err.message || "Unknown error"}`;
                   }}
                   whileTap={{ scale: 0.95 }}
                   disabled={!input.trim() || isLoading}
-                  className="bg-primary text-primary-foreground p-3 rounded-xl shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 relative overflow-hidden"
+                  className="cursor-pointer bg-primary text-primary-foreground p-2.5 sm:p-3 rounded-xl shadow-lg disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 relative overflow-hidden min-w-[44px] min-h-[44px] flex items-center justify-center"
                   aria-label="Send message"
                 >
                   <div className="relative z-10">
@@ -2486,13 +2697,13 @@ Error: ${err.message || "Unknown error"}`;
                           repeat: Infinity,
                           ease: "linear",
                         }}
-                        className="w-5 h-5 border-2 border-white border-t-transparent rounded-full"
+                        className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-white border-t-transparent rounded-full"
                       />
                     ) : (
                       <motion.span
                         initial={{ scale: 0.8 }}
                         animate={{ scale: 1 }}
-                        className="text-lg font-semibold"
+                        className="text-base sm:text-lg font-semibold"
                       >
                         ↗
                       </motion.span>
@@ -2785,7 +2996,7 @@ Error: ${err.message || "Unknown error"}`;
               const errorMessage = {
                 id: `temp_${Date.now()}`,
                 role: "assistant",
-                content: `## ⚠️ Command Execution Failed\n\n**Error:** ${
+                content: `## Command Execution Failed\n\n**Error:** ${
                   error.message || "Unknown error"
                 }\n\nPlease try again or contact IT helpdesk at **helpdesk@powergrid.com** or call **x5555**.`,
               };
@@ -2869,7 +3080,7 @@ Error: ${err.message || "Unknown error"}`;
                 const successMessage = {
                   id: `temp_${Date.now()}`,
                   role: "assistant",
-                  content: `## ✅ Password Reset Successful!\n\n${
+                  content: `## Password Reset Successful!\n\n${
                     result.message ||
                     "Your password has been reset successfully! Check your email for the new password."
                   }`,
