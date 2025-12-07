@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import VoiceInputButtonAdvanced from "@/components/VoiceInputButtonAdvanced";
 import ReactMarkdown from "react-markdown";
-import { Menu, X, Bot, CheckCircle, XCircle, BookOpen, ExternalLink } from "lucide-react";
+import { Menu, X, Bot, CheckCircle, XCircle, BookOpen, ExternalLink, ImageIcon, Loader2 } from "lucide-react";
 import ChatHistorySidebar from "./ChatHistorySidebar";
 import ChatFAQs from "./ChatFAQs";
 import { getUser } from "@/lib/auth";
@@ -136,8 +136,13 @@ const MarkdownRenderer = ({ children, isUser = false }) => (
         />
       ),
       a: ({ node, href, children, ...props }) => {
-        // Check if this is a KB article link (starts with /knowledge-base/ or /kb/)
-        const isKBLink = href?.startsWith("/knowledge-base/") || href?.startsWith("/kb/");
+        // Check if this is a KB article link (starts with /knowledge-base/, /kb/, /employee/knowledge-base/, /support/knowledge-base/, /admin/knowledge-base/, or /dashboard/knowledge-base/)
+        const isKBLink = href?.startsWith("/knowledge-base/") || 
+                        href?.startsWith("/kb/") ||
+                        href?.startsWith("/employee/knowledge-base/") ||
+                        href?.startsWith("/support/knowledge-base/") ||
+                        href?.startsWith("/admin/knowledge-base/") ||
+                        href?.startsWith("/dashboard/knowledge-base/");
         return (
           <a
             className={`text-sm cursor-pointer inline-flex items-center gap-1.5 ${
@@ -330,9 +335,30 @@ If the inquiry relates to IT support that requires a ticket, clearly explain whe
 };
 
 // ------------------------------
+// KNOWLEDGE BASE ROUTE HELPER
+// ------------------------------
+const getKnowledgeBaseRoute = (userRole, articleId) => {
+  const role = userRole?.toLowerCase() || '';
+  
+  // Map user roles to their knowledge base routes
+  if (role === 'employee' || role === 'support employee') {
+    return `/employee/knowledge-base/${articleId}`;
+  } else if (role === 'support' || role === 'support staff' || role === 'team_head') {
+    return `/support/knowledge-base/${articleId}`;
+  } else if (role === 'admin' || role === 'super_admin' || role === 'admin_network' || role === 'admin_software' || role === 'admin_hardware') {
+    return `/admin/knowledge-base/${articleId}`;
+  } else if (role === 'super admin') {
+    return `/dashboard/knowledge-base/${articleId}`;
+  }
+  
+  // Default fallback route
+  return `/knowledge-base/${articleId}`;
+};
+
+// ------------------------------
 // KNOWLEDGE BASE RESPONSE FORMATTER
 // ------------------------------
-const formatKnowledgeBaseResponse = (articles, query) => {
+const formatKnowledgeBaseResponse = (articles, query, userRole = null) => {
   if (!articles || articles.length === 0) {
     return "## Knowledge Base\n\nNo relevant articles found.";
   }
@@ -342,7 +368,7 @@ const formatKnowledgeBaseResponse = (articles, query) => {
 
   articles.forEach((article, index) => {
     const relevancePercent = Math.round((article.relevance_score || 0) * 100);
-    const articleUrl = `/knowledge-base/${article.id}`;
+    const articleUrl = getKnowledgeBaseRoute(userRole, article.id);
 
     response += `### ${index + 1}. [${article.title}](${articleUrl})\n\n`;
 
@@ -691,6 +717,10 @@ export default function ChatInterface() {
   const [lastUserMessage, setLastUserMessage] = useState(null); // Store last user message for command analysis
   const [isProcessingOCR, setIsProcessingOCR] = useState(false);
   const [uploadedImagePreview, setUploadedImagePreview] = useState(null);
+  const [deletingChatId, setDeletingChatId] = useState(null);
+  const [isDeletingAll, setIsDeletingAll] = useState(false);
+  const [isClearingHistory, setIsClearingHistory] = useState(false);
+  const [confirmDeleteChatId, setConfirmDeleteChatId] = useState(null);
   const fileInputRef = useRef(null);
 
   // Persist verification state to localStorage
@@ -1638,7 +1668,8 @@ export default function ChatInterface() {
           kbArticles = data.pipeline.kb_articles;
           formatted = formatKnowledgeBaseResponse(
             data.pipeline.kb_articles,
-            data.pipeline.kb_query || trimmed
+            data.pipeline.kb_query || trimmed,
+            user?.role || null
           );
           console.log("📝 Formatted KB response length:", formatted.length);
         }

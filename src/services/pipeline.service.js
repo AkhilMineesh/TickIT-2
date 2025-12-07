@@ -640,11 +640,11 @@ export async function processUserRequest(
               // The _users_id_assign column references users.user_id, not glpi_id
               const userId = member.userId;
 
-              if (!userId) {
+              if (!userId || userId === -1 || userId === '-1') {
                 console.error(
-                  `⚠️ No userId found for member: ${
+                  `⚠️ Invalid userId for member: ${
                     member.full_name || "Unknown"
-                  }`
+                  } (userId: ${userId}). Skipping assignment.`
                 );
                 console.error("Member object:", member);
                 console.error("Available fields:", Object.keys(member));

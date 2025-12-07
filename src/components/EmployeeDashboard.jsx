@@ -493,7 +493,7 @@ export default function EmployeeDashboard() {
           status_id:
             ticket.status === "New"
               ? 1
-              : ticket.status === "Processing"
+              : ticket.status === "Processing" || ticket.status === "Processing (assigned)"
               ? 2
               : ticket.status === "Pending"
               ? 4

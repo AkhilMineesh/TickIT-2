@@ -159,10 +159,116 @@ function buildTicketRecord(payload = {}) {
 }
 
 // ----- Tickets -----
+/**
+ * Validate and fix _users_requester_id to ensure it references a valid glpi_id
+ * IMPORTANT: _users_requester_id references users.glpi_id (bigint), NOT users.user_id (varchar)
+ * @param {Object} record - Ticket record to validate
+ * @returns {Promise<Object>} - Record with validated _users_requester_id (must be a valid glpi_id)
+ */
+async function validateRequesterId(record) {
+  // If no requester ID provided, we need to find a default glpi_id
+  // This should ideally be handled at the request generation stage
+  if (!record._users_requester_id) {
+    // Find a default user with a valid glpi_id
+    const { data: defaultUser } = await supabase
+      .from("users")
+      .select("glpi_id")
+      .not("glpi_id", "is", null)
+      .order("glpi_id")
+      .limit(1)
+      .maybeSingle();
+
+    if (defaultUser && defaultUser.glpi_id) {
+      record._users_requester_id = defaultUser.glpi_id;
+      console.warn(`⚠️ No requester ID provided, using default glpi_id ${defaultUser.glpi_id} for ticket ${record.id || 'new'}`);
+    } else {
+      throw new Error("No valid glpi_id found in users table. Cannot create ticket without requester.");
+    }
+    return record;
+  }
+
+  const requesterId = record._users_requester_id;
+
+  // First, check if this is already a valid glpi_id
+  const { data: userByGlpiId, error: glpiError } = await supabase
+    .from("users")
+    .select("glpi_id")
+    .eq("glpi_id", requesterId)
+    .maybeSingle();
+
+  if (!glpiError && userByGlpiId && userByGlpiId.glpi_id) {
+    // Already a valid glpi_id, return as-is
+    return record;
+  }
+
+  // If requesterId is not a valid glpi_id, try to find the user and get their glpi_id
+  let glpiId = null;
+
+  // Try to find by email (if requesterId is an email string)
+  if (typeof requesterId === 'string' && requesterId.includes('@')) {
+    const { data: userByEmail } = await supabase
+      .from("users")
+      .select("glpi_id, email")
+      .eq("email", requesterId)
+      .maybeSingle();
+
+    if (userByEmail && userByEmail.glpi_id) {
+      glpiId = userByEmail.glpi_id;
+      console.log(`✅ Mapped email ${requesterId} to glpi_id ${glpiId}`);
+    }
+  }
+
+  // If not found by email, try to find by user_id (if requesterId is a user_id string)
+  if (!glpiId && typeof requesterId === 'string') {
+    const { data: userByUserId } = await supabase
+      .from("users")
+      .select("glpi_id, user_id")
+      .eq("user_id", requesterId)
+      .maybeSingle();
+
+    if (userByUserId && userByUserId.glpi_id) {
+      glpiId = userByUserId.glpi_id;
+      console.log(`✅ Mapped user_id ${requesterId} to glpi_id ${glpiId}`);
+    }
+  }
+
+  // If still no glpi_id found, use a default valid glpi_id
+  if (!glpiId) {
+    // Find a default user with a valid glpi_id
+    const { data: defaultUser } = await supabase
+      .from("users")
+      .select("glpi_id")
+      .not("glpi_id", "is", null)
+      .order("glpi_id")
+      .limit(1)
+      .maybeSingle();
+
+    if (defaultUser && defaultUser.glpi_id) {
+      glpiId = defaultUser.glpi_id;
+      console.warn(
+        `⚠️ Requester ID ${requesterId} not found, using default glpi_id ${glpiId} for ticket ${record.id || 'new'}`
+      );
+    } else {
+      throw new Error(
+        "No valid glpi_id found in users table. Cannot create ticket."
+      );
+    }
+  }
+
+  // Set _users_requester_id to the valid glpi_id
+  record._users_requester_id = glpiId;
+  return record;
+}
+
 async function insertTicket(record) {
+  // Validate requester_id before inserting (only if present)
+  const validatedRecord = record._users_requester_id 
+    ? await validateRequesterId(record)
+    : record;
+  
   const { data, error } = await supabase
     .from(TICKET_TABLE)
-    .insert(record)
+    .insert(validatedRecord)
     .select()
     .single();
   if (error) throw error;
@@ -170,9 +276,14 @@ async function insertTicket(record) {
 }
 
 async function updateTicket(ticketId, patch) {
+  // Validate requester_id before updating (only if being updated)
+  const validatedPatch = patch._users_requester_id !== undefined
+    ? await validateRequesterId(patch)
+    : patch;
+  
   const { data, error } = await supabase
     .from(TICKET_TABLE)
-    .update(patch)
+    .update(validatedPatch)
     .eq("id", ticketId)
     .select()
     .single();

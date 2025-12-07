@@ -805,19 +805,82 @@ class GLPIPollingService {
         }
       }
 
-      // Ensure _users_requester_id is set (database requires NOT NULL)
-      // Use GLPI user ID directly since _users_requester_id is bigint (integer)
-      // If no requester ID, use default user ID (1) to satisfy NOT NULL constraint
-      if (
-        !normalized._users_requester_id ||
-        normalized._users_requester_id === 0
-      ) {
-        console.warn(
-          `⚠️ No requester ID found for ticket ${normalized.id}, using default user ID: 1`
-        );
-        normalized._users_requester_id = 1; // Default user ID
+      // Map GLPI requester ID to Supabase user_id (foreign key constraint requires valid user_id)
+      const glpiRequesterId = normalized._users_requester_id;
+      let supabaseRequesterId = null;
+
+      if (glpiRequesterId && glpiRequesterId !== 0) {
+        // Map GLPI user ID to Supabase user_id
+        supabaseRequesterId = await this.mapGLPIUserIdToSupabaseUserId(glpiRequesterId);
+        
+        if (!supabaseRequesterId) {
+          console.warn(
+            `⚠️ GLPI requester ID ${glpiRequesterId} not found in Supabase users table for ticket ${normalized.id}`
+          );
+          // Try to find a valid default user (user_id = 1 or first available user)
+          const { data: defaultUser } = await getSupabaseClient()
+            .from("users")
+            .select("user_id")
+            .eq("user_id", 1)
+            .maybeSingle();
+          
+          if (defaultUser) {
+            supabaseRequesterId = 1;
+            console.warn(
+              `⚠️ Using default user ID 1 for ticket ${normalized.id} (GLPI requester ${glpiRequesterId} not found)`
+            );
+          } else {
+            // Find any valid user_id as fallback
+            const { data: anyUser } = await getSupabaseClient()
+              .from("users")
+              .select("user_id")
+              .limit(1)
+              .maybeSingle();
+            
+            if (anyUser) {
+              supabaseRequesterId = anyUser.user_id;
+              console.warn(
+                `⚠️ Using fallback user ID ${supabaseRequesterId} for ticket ${normalized.id} (GLPI requester ${glpiRequesterId} not found)`
+              );
+            } else {
+              console.error(
+                `❌ No users found in database! Cannot set _users_requester_id for ticket ${normalized.id}`
+              );
+            }
+          }
+        }
+      } else {
+        // No requester ID from GLPI - use default user
+        const { data: defaultUser } = await getSupabaseClient()
+          .from("users")
+          .select("user_id")
+          .eq("user_id", 1)
+          .maybeSingle();
+        
+        if (defaultUser) {
+          supabaseRequesterId = 1;
+          console.warn(
+            `⚠️ No requester ID found for ticket ${normalized.id}, using default user ID: 1`
+          );
+        } else {
+          // Find any valid user_id as fallback
+          const { data: anyUser } = await getSupabaseClient()
+            .from("users")
+            .select("user_id")
+            .limit(1)
+            .maybeSingle();
+          
+          if (anyUser) {
+            supabaseRequesterId = anyUser.user_id;
+            console.warn(
+              `⚠️ No requester ID found for ticket ${normalized.id}, using fallback user ID: ${supabaseRequesterId}`
+            );
+          }
+        }
       }
-      // Keep GLPI user ID as-is since _users_requester_id column expects bigint (integer)
+
+      // Update normalized data with mapped Supabase user_id
+      normalized._users_requester_id = supabaseRequesterId;
 
       // Ensure all required fields have values (especially labels)
       // Import the mapping function from supabase service
@@ -862,12 +925,10 @@ class GLPIPollingService {
           normalized._users_requester_label ||
           normalized._users_requester_id ||
           "",
-        // Ensure _users_requester_id is set (database requires NOT NULL)
-        // Use GLPI user ID directly (bigint) or default to 1
+        // _users_requester_id is already mapped to Supabase user_id above
+        // Ensure it's set (database requires NOT NULL)
         _users_requester_id:
-          normalized._users_requester_id && normalized._users_requester_id !== 0
-            ? normalized._users_requester_id
-            : 1,
+          normalized._users_requester_id || 1,
         // Use default group ID (1) if not set (database requires NOT NULL for _groups_assign_id)
         // Convert 0 or null to default group ID 1
         _groups_assign_id:

@@ -846,7 +846,7 @@ export default function SupportAnalyticsPage() {
                     <ChartContainer config={chartConfig} className="h-[450px] w-full">
                       <BarChart 
                         data={timeSeriesData}
-                        margin={{ top: 60, right: 20, bottom: 50, left: 10 }}
+                        margin={{ top: 20, right: 20, bottom: 50, left: 60 }}
                       >
                         <defs>
                           <linearGradient id="fillCreated" x1="0" y1="0" x2="0" y2="1">
@@ -899,11 +899,12 @@ export default function SupportAnalyticsPage() {
                             style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
                           />
                         </XAxis>
-                        <YAxis tickLine={false} axisLine={false} width={40}>
+                        <YAxis tickLine={false} axisLine={false} width={50}>
                           <Label
                             value="Number of Tickets"
                             angle={-90}
                             position="insideLeft"
+                            offset={-5}
                             style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
                           />
                         </YAxis>
@@ -928,7 +929,7 @@ export default function SupportAnalyticsPage() {
                           }
                         />
                         <Legend 
-                          wrapperStyle={{ paddingTop: "10px", paddingBottom: "10px" }}
+                          wrapperStyle={{ paddingTop: "10px", paddingBottom: "10px", paddingLeft: "60px" }}
                           iconSize={12}
                           verticalAlign="top"
                           align="center"

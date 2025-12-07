@@ -228,9 +228,21 @@ export async function POST(request) {
         );
 
         if (leastBusyMember) {
-          // Use user_id or glpi_id for assignment
-          const assigneeUserId =
-            leastBusyMember.glpi_id || leastBusyMember.user_id;
+          // Always use user_id for assignment (not glpi_id)
+          // The assigned_to field references users.user_id via foreign key
+          // Validate and convert to string, set to null if invalid
+          let assigneeUserId = leastBusyMember.user_id;
+          
+          // Validate: if user_id is missing, -1, or invalid, set to null
+          if (!assigneeUserId || assigneeUserId === -1 || assigneeUserId === '-1') {
+            console.warn(
+              `⚠️ Invalid user_id for member ${leastBusyMember.full_name}: ${assigneeUserId}. Setting assigned_to to null.`
+            );
+            assigneeUserId = null;
+          } else {
+            // Convert to string since assigned_to is a text field
+            assigneeUserId = String(assigneeUserId);
+          }
 
           // Prepare update data
           const updateData = {

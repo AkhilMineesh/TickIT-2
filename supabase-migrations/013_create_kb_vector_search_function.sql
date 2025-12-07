@@ -29,7 +29,7 @@ BEGIN
     kb.category,
     kb.tags,
     1 - (kb.embedding <=> query_embedding) as similarity
-  FROM knowledge_base_articles kb
+  FROM knowledge_articles kb
   WHERE 
     kb.status = 'published'
     AND kb.embedding IS NOT NULL
