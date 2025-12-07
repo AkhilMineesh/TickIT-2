@@ -24,7 +24,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${outfit.className} bg-white text-black w-full overflow-x-hidden antialiased pt-4 pb-4 md:pt-0`}
+        className={`${outfit.className} bg-white text-black w-full overflow-x-hidden antialiased pt-4 md:pt-0`}
       >
         <LanguageProviderWrapper>
           <main>{children}</main>

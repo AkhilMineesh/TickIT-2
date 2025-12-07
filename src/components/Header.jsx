@@ -112,13 +112,35 @@ export default function Header() {
               {open && (
                 <div className="absolute right-0 mb-2 w-25 bg-white border border-gray-200 rounded-xl shadow-lg align-center bg-white-600 rounded-md bg-clip-padding backdrop-filter backdrop-blur-lg bg-opacity-100 border border-gray-100">
                   <button
-                    onClick={() => {
-                      clearUser();
-                      if (typeof window !== "undefined") {
-                        localStorage.clear();
+                    onClick={async () => {
+                      try {
+                        const token = typeof window !== "undefined" ? localStorage.getItem("tickit_token") : null;
+                        
+                        // Call logout API to invalidate session
+                        if (token) {
+                          try {
+                            await fetch("/api/auth/logout", {
+                              method: "POST",
+                              headers: {
+                                "Authorization": `Bearer ${token}`,
+                              },
+                              credentials: "include",
+                            });
+                          } catch (error) {
+                            console.error("Logout API error", error);
+                            // Continue with logout even if API call fails
+                          }
+                        }
+                      } catch (error) {
+                        console.error("Logout error", error);
+                      } finally {
+                        clearUser();
+                        if (typeof window !== "undefined") {
+                          localStorage.clear();
+                        }
+                        setOpen(false);
+                        router.push("/login");
                       }
-                      setOpen(false);
-                      router.push("/login");
                     }}
                     className="w-full px-2 py-2 text-red-700 rounded-xl hover:scale-105 active:scale-95 cursor-pointer transition-all duration-200"
                   >
