@@ -723,10 +723,6 @@ export default function ChatInterface() {
   const [isDeletingAll, setIsDeletingAll] = useState(false);
   const [isClearingHistory, setIsClearingHistory] = useState(false);
   const [confirmDeleteChatId, setConfirmDeleteChatId] = useState(null);
-  const [deletingChatId, setDeletingChatId] = useState(null);
-  const [isDeletingAll, setIsDeletingAll] = useState(false);
-  const [isClearingHistory, setIsClearingHistory] = useState(false);
-  const [confirmDeleteChatId, setConfirmDeleteChatId] = useState(null);
   const fileInputRef = useRef(null);
 
   // Persist verification state to localStorage
