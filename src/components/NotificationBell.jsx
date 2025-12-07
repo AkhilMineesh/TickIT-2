@@ -4,6 +4,11 @@ import { useState, useEffect, useRef } from "react";
 import { Bell } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { motion, AnimatePresence } from "framer-motion";
+import {
+  buildAlertQuery,
+  isColumnError,
+  isEmptyError,
+} from "@/utils/alertHelpers";
 
 /**
  * NotificationBell component
@@ -28,68 +33,56 @@ export default function NotificationBell({ userId = null }) {
         return;
       }
 
-      // Only fetch unread breach alerts (exclude response alerts - they're disabled)
+      // Fetch unread alerts: both SLA breach alerts and installation code alerts
       let alertsData = [];
 
-      // Build query based on user type
-      let query = supabase
-        .from("sla_alerts")
-        .select("*")
-        .eq("alert_type", "breached")
-        .neq("alert_category", "response") // Exclude response alerts (disabled)
-        .eq("is_read", false);
+      // Build queries using helper function
+      // For breach alerts, exclude response category (disabled)
+      const breachQuery = buildAlertQuery(
+        supabase,
+        "breached",
+        null,
+        userId,
+        "response" // Exclude response alerts
+      );
 
-      // Filter by assigned user:
-      // - If userId is provided: show alerts for that specific user
-      // - If userId is null: show admin alerts (assigned_user_id IS NULL)
-      if (userId !== null) {
-        query = query.eq("assigned_user_id", userId);
-      } else {
-        query = query.is("assigned_user_id", null);
-      }
+      const installationCodeQuery = buildAlertQuery(
+        supabase,
+        "installation_code",
+        "remote_support",
+        userId
+      );
 
-      query = query.order("sent_at", { ascending: false }).limit(50);
+      // Fetch both types of alerts
+      const [breachResult, installationCodeResult] = await Promise.all([
+        breachQuery,
+        installationCodeQuery,
+      ]);
 
-      const { data: dataWithRead, error: errorWithRead } = await query;
+      const { data: breachData, error: errorWithRead } = breachResult;
+      const { data: installationCodeData, error: installationCodeError } =
+        installationCodeResult;
 
+      // Handle errors and combine results
       if (errorWithRead) {
-        // Extract error information
-        const errorMessage = errorWithRead?.message || "";
-        const errorCode = errorWithRead?.code || "";
-        const errorKeys = Object.keys(errorWithRead || {});
+        const columnErr = isColumnError(errorWithRead);
+        const emptyErr = isEmptyError(errorWithRead);
 
-        // Check if error object is truly empty (no keys or only empty values)
-        const isEmptyError =
-          errorKeys.length === 0 ||
-          (errorKeys.length === 1 &&
-            errorKeys[0] === "message" &&
-            !errorMessage) ||
-          (errorKeys.length === 1 && errorKeys[0] === "code" && !errorCode) ||
-          (!errorMessage && !errorCode && errorKeys.length <= 1);
-
-        // Check if error is about missing column
-        const isColumnError =
-          typeof errorMessage === "string" &&
-          (errorMessage.includes("column") || errorCode === "42703");
-
-        // If error is about missing column OR if error object is empty/unclear, try fallback
-        if (isColumnError || isEmptyError) {
-          // Only log warning if it's a column error, not for empty errors
-          if (isColumnError) {
+        // If error is about missing column or empty, try fallback query
+        if (columnErr || emptyErr) {
+          if (columnErr) {
             console.warn(
               "is_read column not found, fetching all breach alerts"
             );
           }
-          // Silently handle empty errors - they're likely due to missing column
 
           // Build fallback query without is_read filter
           let fallbackQuery = supabase
             .from("sla_alerts")
             .select("*")
             .eq("alert_type", "breached")
-            .neq("alert_category", "response"); // Exclude response alerts (disabled)
+            .neq("alert_category", "response");
 
-          // Apply user filter if needed
           if (userId !== null) {
             fallbackQuery = fallbackQuery.eq("assigned_user_id", userId);
           } else {
@@ -100,51 +93,29 @@ export default function NotificationBell({ userId = null }) {
             .order("sent_at", { ascending: false })
             .limit(50);
 
-          if (allError) {
-            // Only log if it's a meaningful error (has message or code)
-            if (allError.message || allError.code) {
-              console.error("Error fetching all alerts:", allError);
-            }
-            throw allError;
+          if (allError && (allError.message || allError.code)) {
+            console.error("Error fetching all alerts:", allError);
           }
           alertsData = allData || [];
         } else {
-          // Only log and throw if it's a real error with meaningful information
-          // Double-check that we have actual error content before logging
-          if (errorMessage || errorCode) {
-            console.error(
-              "Error fetching alerts with is_read filter:",
-              errorWithRead
-            );
-            throw errorWithRead;
-          } else {
-            // If somehow we got here but error is still empty, silently fallback
-            // Build fallback query without is_read filter
-            let fallbackQuery = supabase
-              .from("sla_alerts")
-              .select("*")
-              .eq("alert_type", "breached")
-              .neq("alert_category", "response");
-
-            if (userId !== null) {
-              fallbackQuery = fallbackQuery.eq("assigned_user_id", userId);
-            } else {
-              fallbackQuery = fallbackQuery.is("assigned_user_id", null);
-            }
-
-            const { data: allData, error: allError } = await fallbackQuery
-              .order("sent_at", { ascending: false })
-              .limit(50);
-
-            if (allError && (allError.message || allError.code)) {
-              console.error("Error fetching all alerts:", allError);
-              throw allError;
-            }
-            alertsData = allData || [];
+          // Log meaningful errors
+          if (errorWithRead.message || errorWithRead.code) {
+            console.error("Error fetching alerts:", errorWithRead);
           }
+          alertsData = [];
         }
       } else {
-        alertsData = dataWithRead || [];
+        alertsData = breachData || [];
+      }
+
+      // Add installation code alerts (handle errors gracefully)
+      if (installationCodeError) {
+        console.warn(
+          "Error fetching installation code alerts:",
+          installationCodeError
+        );
+      } else if (installationCodeData && installationCodeData.length > 0) {
+        alertsData = [...alertsData, ...installationCodeData];
       }
 
       // Get ticket details and SLA tracking (for breach deadlines)
@@ -321,7 +292,7 @@ export default function NotificationBell({ userId = null }) {
   useEffect(() => {
     fetchAlerts();
 
-    // Subscribe to new alerts
+    // Subscribe to new alerts (both breach and installation code alerts)
     const subscription = supabase
       .channel("sla_alerts_changes")
       .on(
@@ -330,7 +301,10 @@ export default function NotificationBell({ userId = null }) {
           event: "INSERT",
           schema: "public",
           table: "sla_alerts",
-          filter: "alert_type=eq.breached",
+          filter:
+            userId !== null
+              ? `assigned_user_id=eq.${userId}`
+              : "assigned_user_id=is.null",
         },
         () => {
           fetchAlerts();
@@ -342,6 +316,10 @@ export default function NotificationBell({ userId = null }) {
           event: "UPDATE",
           schema: "public",
           table: "sla_alerts",
+          filter:
+            userId !== null
+              ? `assigned_user_id=eq.${userId}`
+              : "assigned_user_id=is.null",
         },
         () => {
           fetchAlerts();
@@ -472,7 +450,7 @@ export default function NotificationBell({ userId = null }) {
             {/* Header */}
             <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
               <h3 className="font-semibold text-gray-900">
-                SLA Breach Alerts
+                Notifications
                 {alertCount > 0 && (
                   <span className="ml-2 text-sm text-gray-500">
                     ({alertCount})
@@ -498,7 +476,7 @@ export default function NotificationBell({ userId = null }) {
               ) : alerts.length === 0 ? (
                 <div className="p-8 text-center text-gray-500">
                   <Bell className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                  <p className="text-sm">No breach alerts</p>
+                  <p className="text-sm">No notifications</p>
                   <p className="text-xs text-gray-400 mt-1">
                     You're all caught up!
                   </p>
@@ -507,6 +485,10 @@ export default function NotificationBell({ userId = null }) {
                 <div className="divide-y divide-gray-100">
                   {alerts.map((alert) => {
                     const ticket = alert.ticket || {};
+                    const isInstallationCode =
+                      alert.alert_type === "installation_code";
+                    const metadata = alert.metadata || {};
+
                     return (
                       <motion.div
                         key={alert.id}
@@ -517,20 +499,39 @@ export default function NotificationBell({ userId = null }) {
                       >
                         <div className="flex items-start gap-3">
                           <div className="flex-shrink-0 mt-1">
-                            <div className="w-2 h-2 bg-red-500 rounded-full"></div>
+                            <div
+                              className={`w-2 h-2 rounded-full ${
+                                isInstallationCode
+                                  ? "bg-blue-500"
+                                  : "bg-red-500"
+                              }`}
+                            ></div>
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between mb-1">
                               <div className="flex items-center gap-2">
-                                <span className="text-xs font-semibold text-red-600 uppercase tracking-wide">
-                                  {alert.alert_category === "response"
-                                    ? "Response"
-                                    : "Resolution"}{" "}
-                                  Breach
-                                </span>
-                                <span className="text-sm font-medium text-gray-900">
-                                  Ticket #{ticket.id || alert.ticket_id}
-                                </span>
+                                {isInstallationCode ? (
+                                  <>
+                                    <span className="text-xs font-semibold text-blue-600 uppercase tracking-wide">
+                                      Installation Code
+                                    </span>
+                                    <span className="text-sm font-medium text-gray-900">
+                                      Ticket #{ticket.id || alert.ticket_id}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span className="text-xs font-semibold text-red-600 uppercase tracking-wide">
+                                      {alert.alert_category === "response"
+                                        ? "Response"
+                                        : "Resolution"}{" "}
+                                      Breach
+                                    </span>
+                                    <span className="text-sm font-medium text-gray-900">
+                                      Ticket #{ticket.id || alert.ticket_id}
+                                    </span>
+                                  </>
+                                )}
                               </div>
                               <span
                                 className="text-xs text-gray-400"
@@ -539,6 +540,9 @@ export default function NotificationBell({ userId = null }) {
                                 )}
                               >
                                 {(() => {
+                                  if (isInstallationCode) {
+                                    return formatTime(alert.sent_at, false);
+                                  }
                                   // Get breach time from metadata
                                   const breachTime =
                                     alert.metadata?.breached_at;
@@ -550,6 +554,20 @@ export default function NotificationBell({ userId = null }) {
                                 })()}
                               </span>
                             </div>
+                            {isInstallationCode &&
+                              metadata.installation_code && (
+                                <div className="mt-2 p-2 bg-blue-50 rounded border border-blue-200">
+                                  <p className="text-xs text-gray-600 mb-1">
+                                    Installation Code:
+                                  </p>
+                                  <code className="text-sm font-mono text-blue-700 font-semibold">
+                                    {metadata.installation_code}
+                                  </code>
+                                </div>
+                              )}
+                            <p className="text-xs text-gray-600 mt-1 line-clamp-2">
+                              {alert.message}
+                            </p>
                           </div>
                         </div>
                       </motion.div>

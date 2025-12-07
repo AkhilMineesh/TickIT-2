@@ -81,12 +81,12 @@ export function AppSidebar({ ...props }) {
       navSecondary: [
         {
           title: "Settings",
-          url: "/admin",
+          url: "/dashboard/settings",
           icon: IconSettings,
         },
         {
           title: "Get Help",
-          url: "#",
+          url: "/dashboard/help",
           icon: IconHelp,
         },
         {
@@ -100,16 +100,6 @@ export function AppSidebar({ ...props }) {
           name: "IT Operational Analytics",
           url: "/dashboard/operational-analytics",
           icon: IconReport,
-        },
-        {
-          name: "CSAT Dashboard",
-          url: "/dashboard/csat",
-          icon: IconReport,
-        },
-        {
-          name: "Predictive Analytics",
-          url: "/dashboard/predictive",
-          icon: IconChartBar,
         },
       ],
     }),

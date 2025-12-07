@@ -2,7 +2,14 @@
 
 import { useEffect, useState, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { getUser, getToken, isAuthenticated, requireRole, verifySession, clearUser } from "@/lib/auth";
+import {
+  getUser,
+  getToken,
+  isAuthenticated,
+  requireRole,
+  verifySession,
+  clearUser,
+} from "@/lib/auth";
 
 export default function RouteGuard({ children, allowedRoles = [] }) {
   const router = useRouter();
@@ -23,7 +30,7 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
           if (user) {
             const userRole = user?.role?.toLowerCase() || "";
             let destination = "/employee";
-            
+
             if (userRole === "super admin" || userRole === "super_admin") {
               destination = "/super_admin";
             } else if (userRole === "admin") {
@@ -35,7 +42,7 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
             } else if (userRole === "support employee" || userRole === "support_employee") {
               destination = "/support";
             }
-            
+
             router.push(destination);
           } else {
             clearUser();
@@ -118,7 +125,7 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
         if (!requireRole(allowedRoles)) {
           const userRole = userForRoleCheck?.role?.toLowerCase() || "";
           let destination = "/employee";
-          
+
           if (userRole === "super admin" || userRole === "super_admin") {
             destination = "/super_admin";
           } else if (userRole === "admin") {
@@ -130,7 +137,7 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
           } else if (userRole === "support employee" || userRole === "support_employee") {
             destination = "/support";
           }
-          
+
           router.push(destination);
           return;
         }

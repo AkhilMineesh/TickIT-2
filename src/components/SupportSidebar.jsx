@@ -82,12 +82,12 @@ const supportNavResources = [
 const supportNavFooter = [
   {
     title: "Settings",
-    url: "#",
+    url: "/dashboard/settings",
     icon: Settings,
   },
   {
     title: "Help",
-    url: "#",
+    url: "/dashboard/help",
     icon: HelpCircle,
   },
 ];
@@ -115,7 +115,11 @@ export function SupportSidebar({ ...props }) {
             <SidebarMenuButton asChild size="lg">
               <Link href="/support">
                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <img className="rounded-lg" src="/tickit_logo.jpeg" alt="TickIT" />
+                  <img
+                    className="rounded-lg"
+                    src="/tickit_logo.jpeg"
+                    alt="TickIT"
+                  />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">TickIT</span>

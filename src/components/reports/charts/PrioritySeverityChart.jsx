@@ -75,8 +75,8 @@ export function PrioritySeverityChart({ tickets = [] }) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Pie Chart: Priority Distribution */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-5 h-5 text-primary" />
               <CardTitle>Priority Distribution</CardTitle>
@@ -85,7 +85,7 @@ export function PrioritySeverityChart({ tickets = [] }) {
               Breakdown of tickets by priority level
             </CardDescription>
           </CardHeader>
-          <CardContent className="overflow-hidden">
+          <CardContent className="p-4">
             <ChartContainer
               config={{
                 value: { label: "Tickets", color: "var(--color-chart-1)" },
@@ -98,8 +98,10 @@ export function PrioritySeverityChart({ tickets = [] }) {
                     data={priorityDistribution}
                     cx="50%"
                     cy="45%"
-                    labelLine={false}
-                    label={false}
+                    labelLine={true}
+                    label={({ name, percent }) =>
+                      `${name}: ${(percent * 100).toFixed(0)}%`
+                    }
                     outerRadius={90}
                     fill="#8884d8"
                     dataKey="value"
@@ -137,8 +139,8 @@ export function PrioritySeverityChart({ tickets = [] }) {
         </Card>
 
         {/* Bar Chart: Priority Breakdown */}
-        <Card>
-          <CardHeader className="relative">
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0 relative">
             <div className="flex items-center justify-between">
               <div>
                 <div className="flex items-center gap-2">
@@ -161,12 +163,12 @@ export function PrioritySeverityChart({ tickets = [] }) {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="overflow-hidden flex items-center justify-center">
+          <CardContent className="p-4">
             <ChartContainer
               config={{
                 value: { label: "Tickets", color: "var(--color-chart-2)" },
               }}
-              className="h-[400px] w-full"
+              className="h-[350px] w-full"
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -216,8 +218,8 @@ export function PrioritySeverityChart({ tickets = [] }) {
         </Card>
 
         {/* Critical Tickets Count */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-5 h-5 text-primary" />
               <CardTitle>Critical Tickets</CardTitle>
@@ -226,9 +228,9 @@ export function PrioritySeverityChart({ tickets = [] }) {
               High priority tickets requiring attention
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="h-[300px] flex items-center justify-center">
-              <div className="p-8 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-900 w-full">
+          <CardContent className="p-4">
+            <div className="h-[280px] flex items-center justify-center">
+              <div className="p-6 bg-red-50 dark:bg-red-950/20 rounded-lg border border-red-200 dark:border-red-900 w-full">
                 <div className="text-sm text-muted-foreground mb-2 text-center">
                   Critical Tickets
                 </div>
@@ -244,26 +246,26 @@ export function PrioritySeverityChart({ tickets = [] }) {
         </Card>
 
         {/* Priority Summary */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <CardTitle>Priority Summary</CardTitle>
             <CardDescription>Overview of priority distribution</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-4 h-[300px] flex flex-col justify-center">
+          <CardContent className="p-4">
+            <div className="space-y-2">
               {priorityDistribution.map((priority) => (
                 <div
                   key={priority.name}
-                  className="flex items-center justify-between p-3 border rounded-lg"
+                  className="flex items-center justify-between p-2.5 border rounded-lg hover:bg-muted/50 transition-colors"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5">
                     <div
-                      className="w-4 h-4 rounded-full"
+                      className="w-3 h-3 rounded-full shrink-0"
                       style={{ backgroundColor: priority.color }}
                     />
-                    <span className="font-medium">{priority.name}</span>
+                    <span className="font-medium text-sm">{priority.name}</span>
                   </div>
-                  <span className="text-lg font-bold">{priority.value}</span>
+                  <span className="text-base font-bold">{priority.value}</span>
                 </div>
               ))}
             </div>

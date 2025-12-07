@@ -136,8 +136,8 @@ export function ResolutionQualityChart({ tickets = [] }) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Line Chart: Average Resolution Time Trend */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <div className="flex items-center gap-2">
               <TrendingDown className="w-5 h-5 text-primary" />
               <CardTitle>Average Resolution Time Trend</CardTitle>
@@ -147,7 +147,7 @@ export function ResolutionQualityChart({ tickets = [] }) {
               {resolutionStats.count} resolved tickets)
             </CardDescription>
           </CardHeader>
-          <CardContent className="overflow-hidden">
+          <CardContent className="p-4">
             <ChartContainer config={chartConfig} className="h-[300px]">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart
@@ -206,8 +206,8 @@ export function ResolutionQualityChart({ tickets = [] }) {
         </Card>
 
         {/* Fastest Resolution */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <div className="flex items-center gap-2">
               <Zap className="w-5 h-5 text-primary" />
               <CardTitle>Fastest Resolution</CardTitle>
@@ -215,7 +215,7 @@ export function ResolutionQualityChart({ tickets = [] }) {
             <CardDescription>Best case resolution time</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[300px] flex items-center justify-center">
+            <div className="h-[280px] flex items-center justify-center">
               <div className="text-center">
                 <div className="text-5xl font-bold text-green-600 dark:text-green-400 mb-2">
                   {resolutionStats.fastest}h
@@ -229,8 +229,8 @@ export function ResolutionQualityChart({ tickets = [] }) {
         </Card>
 
         {/* Average Resolution */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <div className="flex items-center gap-2">
               <Clock className="w-5 h-5 text-primary" />
               <CardTitle>Average Resolution</CardTitle>
@@ -238,7 +238,7 @@ export function ResolutionQualityChart({ tickets = [] }) {
             <CardDescription>Mean resolution time</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[300px] flex items-center justify-center">
+            <div className="h-[280px] flex items-center justify-center">
               <div className="text-center">
                 <div className="text-5xl font-bold text-blue-600 dark:text-blue-400 mb-2">
                   {resolutionStats.average}h
@@ -255,8 +255,8 @@ export function ResolutionQualityChart({ tickets = [] }) {
         </Card>
 
         {/* Slowest Resolution */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <div className="flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-primary" />
               <CardTitle>Slowest Resolution</CardTitle>
@@ -264,7 +264,7 @@ export function ResolutionQualityChart({ tickets = [] }) {
             <CardDescription>Longest resolution time</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[300px] flex items-center justify-center">
+            <div className="h-[280px] flex items-center justify-center">
               <div className="text-center">
                 <div className="text-5xl font-bold text-amber-600 dark:text-amber-400 mb-2">
                   {resolutionStats.slowest}h
