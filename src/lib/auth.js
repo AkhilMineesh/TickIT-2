@@ -1,8 +1,9 @@
-// Authentication utility functions for localStorage management
+// Authentication utility functions for JWT token and user management
 
 const USER_STORAGE_KEY = "tickit_user";
+const TOKEN_STORAGE_KEY = "tickit_token";
 
-export function storeUser(userData) {
+export function storeUser(userData, token = null) {
   if (typeof window === "undefined") return;
 
   // Store all user data (password_hash should already be excluded before calling this)
@@ -10,6 +11,11 @@ export function storeUser(userData) {
   const { password_hash, ...userInfo } = userData;
 
   localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userInfo));
+  
+  // Store JWT token if provided
+  if (token) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  }
 }
 
 export function getUser() {
@@ -24,9 +30,65 @@ export function getUser() {
   }
 }
 
+export function getToken() {
+  if (typeof window === "undefined") return null;
+
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch (error) {
+    console.error("Error reading token from localStorage:", error);
+    return null;
+  }
+}
+
 export function clearUser() {
   if (typeof window === "undefined") return;
   localStorage.removeItem(USER_STORAGE_KEY);
+  localStorage.removeItem(TOKEN_STORAGE_KEY);
+}
+
+/**
+ * Verify token with server and return user data if valid
+ * @returns {Promise<Object|null>} User data if token is valid, null otherwise
+ */
+export async function verifySession() {
+  if (typeof window === "undefined") return null;
+
+  const token = getToken();
+  if (!token) {
+    return null;
+  }
+
+  try {
+    const response = await fetch("/api/auth/verify", {
+      method: "GET",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+      },
+      credentials: "include",
+    });
+
+    if (!response.ok) {
+      // Token is invalid, clear storage
+      clearUser();
+      return null;
+    }
+
+    const data = await response.json();
+    if (data.success && data.user) {
+      // Update stored user data if needed
+      const currentUser = getUser();
+      if (!currentUser || currentUser.user_id !== data.user.user_id) {
+        storeUser(data.user, token);
+      }
+      return data.user;
+    }
+
+    return null;
+  } catch (error) {
+    console.error("Error verifying session:", error);
+    return null;
+  }
 }
 
 export function getUserRole() {
@@ -35,7 +97,20 @@ export function getUserRole() {
 }
 
 export function isAuthenticated() {
-  return getUser() !== null;
+  // Check if we have both user data and token
+  const user = getUser();
+  const token = getToken();
+  return user !== null && token !== null;
+}
+
+/**
+ * Check if user is authenticated and has a valid session
+ * This performs a server-side verification
+ * @returns {Promise<boolean>}
+ */
+export async function isAuthenticatedWithSession() {
+  const user = await verifySession();
+  return user !== null;
 }
 
 // Normalize role for comparison (handles "super admin" vs "super_admin")

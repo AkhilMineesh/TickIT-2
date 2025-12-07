@@ -36,7 +36,23 @@ export function NavUser({ user }) {
 
   const handleLogout = async () => {
     try {
-      await supabase?.auth?.signOut();
+      const token = currentUser?.token || (typeof window !== "undefined" ? localStorage.getItem("tickit_token") : null);
+      
+      // Call logout API to invalidate session
+      if (token) {
+        try {
+          await fetch("/api/auth/logout", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${token}`,
+            },
+            credentials: "include",
+          });
+        } catch (error) {
+          console.error("Logout API error", error);
+          // Continue with logout even if API call fails
+        }
+      }
     } catch (error) {
       console.error("Logout error", error);
     } finally {
