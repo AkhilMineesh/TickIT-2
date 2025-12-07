@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { slaEngine } from "@/services/sla-engine.service";
 import { fast2smsService } from "@/services/fast2sms.service";
+import { csatService } from "@/services/csat.service";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -109,7 +110,7 @@ export async function POST(request) {
       // Don't fail the update if SLA update fails
     }
 
-    // Send SMS notification to ticket requester when ticket is resolved (status_id = 5)
+    // Send SMS notification and CSAT survey when ticket is resolved (status_id = 5)
     if (status_id === 5) {
       try {
         // Get ticket requester information
@@ -133,7 +134,7 @@ export async function POST(request) {
           if (requester.phone_number) {
             // Send SMS to requester
             const smsMessage = `Your ticket "${ticketTitle}" (Ticket #${ticket_id}) has been resolved. Thank you for using our support service.`;
-            
+
             const smsResult = await fast2smsService.sendSMS(
               requester.phone_number,
               smsMessage,
@@ -142,7 +143,9 @@ export async function POST(request) {
 
             if (smsResult.success) {
               console.log(
-                `📱 Resolution SMS sent to requester ${requester.full_name || requester.email} (${requester.phone_number}) for ticket ${ticket_id}`
+                `📱 Resolution SMS sent to requester ${
+                  requester.full_name || requester.email
+                } (${requester.phone_number}) for ticket ${ticket_id}`
               );
             } else {
               console.error(
@@ -154,12 +157,34 @@ export async function POST(request) {
               `⚠️ Skipping resolution SMS - requester has no phone number for ticket ${ticket_id}`
             );
           }
+
+          // Send CSAT survey
+          if (requester.email) {
+            try {
+              await csatService.sendSurvey(
+                ticket_id,
+                "glpi",
+                requester.email,
+                requester.full_name || requester.email,
+                ticketTitle
+              );
+              console.log(
+                `📊 CSAT survey sent to ${requester.email} for ticket ${ticket_id}`
+              );
+            } catch (csatError) {
+              // Don't fail ticket resolution if CSAT fails
+              console.error(
+                `❌ Error sending CSAT survey (non-critical):`,
+                csatError.message
+              );
+            }
+          }
         }
-      } catch (smsError) {
-        // Don't fail the ticket resolution if SMS fails
+      } catch (notificationError) {
+        // Don't fail the ticket resolution if notifications fail
         console.error(
-          `❌ Error sending resolution SMS (non-critical):`,
-          smsError.message
+          `❌ Error sending resolution notifications (non-critical):`,
+          notificationError.message
         );
       }
     }
