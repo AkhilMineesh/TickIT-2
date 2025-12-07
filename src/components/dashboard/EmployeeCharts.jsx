@@ -68,7 +68,7 @@ export default function EmployeeCharts({ tickets, stats, user }) {
     for (let i = 0; i < 200; i++) {
       const randomDate = new Date(
         sixMonthsAgo.getTime() +
-          Math.random() * (now.getTime() - sixMonthsAgo.getTime())
+        Math.random() * (now.getTime() - sixMonthsAgo.getTime())
       );
       const status = statuses[Math.floor(Math.random() * statuses.length)];
       const category =
@@ -480,54 +480,416 @@ export default function EmployeeCharts({ tickets, stats, user }) {
         >
           <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
             <Card className="border-0 bg-transparent shadow-none">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <Title>Resolution Rate Trend</Title>
-                <Text>Weekly resolution performance</Text>
-              </div>
-              <div className="flex gap-2">
-                {["7d", "30d", "90d"].map((range) => (
-                  <button
-                    key={range}
-                    onClick={() => setTimeRange(range)}
-                    className={`px-3 py-1 text-sm rounded-lg transition-colors ${
-                      timeRange === range
+              <div className="flex items-center justify-between mb-6">
+                <div>
+                  <Title>Resolution Rate Trend</Title>
+                  <Text>Weekly resolution performance</Text>
+                </div>
+                <div className="flex gap-2">
+                  {["7d", "30d", "90d"].map((range) => (
+                    <button
+                      key={range}
+                      onClick={() => setTimeRange(range)}
+                      className={`px-3 py-1 text-sm rounded-lg transition-colors ${timeRange === range
                         ? "bg-blue-600 text-white"
                         : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-                    }`}
+                        }`}
+                    >
+                      {range}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {resolutionRateTrend.length > 0 ? (
+                <div>
+                  <ChartContainer
+                    config={{
+                      "Resolution Rate": {
+                        label: "Resolution Rate",
+                        color: "hsl(217, 91%, 60%)",
+                      },
+                    }}
+                    className="h-80 w-full"
                   >
-                    {range}
-                  </button>
-                ))}
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart
+                        data={resolutionRateTrend}
+                        margin={{ top: 30, right: 10, left: 20, bottom: 50 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis
+                          dataKey="week"
+                          tickLine={{ stroke: "#000000" }}
+                          axisLine={true}
+                          tickMargin={8}
+                          tick={{ fill: "#6b7280", fontSize: 12 }}
+                          stroke="#000000"
+                          label={{
+                            value: "Week",
+                            position: "insideBottom",
+                            offset: -10,
+                            style: {
+                              textAnchor: "middle",
+                              fill: "#374151",
+                              fontSize: 14,
+                              fontWeight: 500,
+                            },
+                          }}
+                        />
+                        <YAxis
+                          tickLine={{ stroke: "#000000" }}
+                          axisLine={true}
+                          tick={{ fill: "#6b7280", fontSize: 12 }}
+                          width={60}
+                          tickFormatter={(value) => `${value}%`}
+                          stroke="#000000"
+                          label={{
+                            value: "Resolution Rate (%)",
+                            angle: -90,
+                            position: "insideLeft",
+                            style: {
+                              textAnchor: "middle",
+                              fill: "#374151",
+                              fontSize: 14,
+                              fontWeight: 500,
+                            },
+                          }}
+                        />
+                        <ChartTooltip
+                          content={
+                            <ChartTooltipContent
+                              labelFormatter={(value) => value}
+                              formatter={(value) => [
+                                `${value}%`,
+                                "Resolution Rate",
+                              ]}
+                            />
+                          }
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="Resolution Rate"
+                          stroke="hsl(217, 91%, 60%)"
+                          strokeWidth={3}
+                          dot={{
+                            fill: "hsl(217, 91%, 60%)",
+                            r: 5,
+                            strokeWidth: 2,
+                            stroke: "#fff",
+                          }}
+                          activeDot={{ r: 7 }}
+                        >
+                          <LabelList
+                            dataKey="Resolution Rate"
+                            position="top"
+                            formatter={(value) => `${value}%`}
+                            style={{
+                              fill: "#374151",
+                              fontSize: 11,
+                              fontWeight: 500,
+                            }}
+                            offset={10}
+                          />
+                        </Line>
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </ChartContainer>
+                  <div className="mt-4 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      {resolutionTrendPercentage >= 0 ? (
+                        <TrendingUp className="w-4 h-4 text-green-600" />
+                      ) : (
+                        <TrendingDown className="w-4 h-4 text-red-600" />
+                      )}
+                      <Text className="font-semibold">
+                        Trending {resolutionTrendPercentage >= 0 ? "up" : "down"}{" "}
+                        by {Math.abs(resolutionTrendPercentage)}% this period
+                      </Text>
+                    </div>
+                    <Text className="text-sm text-gray-600">
+                      Showing resolution rate for the last{" "}
+                      {timeRange === "7d"
+                        ? "week"
+                        : timeRange === "30d"
+                          ? "4 weeks"
+                          : "12 weeks"}
+                    </Text>
+                  </div>
+                </div>
+              ) : (
+                <div className="h-80 flex items-center justify-center text-gray-500">
+                  No data available
+                </div>
+              )}
+            </Card>
+          </div>
+        </motion.div>
+
+        {/* Priority Distribution */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.1 }}
+        >
+          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+            <Card className="border-0 bg-transparent shadow-none">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="p-2 bg-indigo-100 rounded-lg">
+                  <AlertCircle className="w-5 h-5 text-indigo-600" />
+                </div>
+                <div>
+                  <Title>Priority Distribution</Title>
+                  <Text>Tickets by priority level</Text>
+                </div>
+              </div>
+              {priorityDistribution.length > 0 ? (
+                <div data-chart="priority-distribution" className="relative w-full">
+                  <div className="w-full">
+                    <DonutChart
+                      data={priorityDistribution}
+                      category="value"
+                      index="name"
+                      colors={[
+                        "#22c55e",
+                        "#84cc16",
+                        "#eab308",
+                        "#f97316",
+                        "#ef4444",
+                      ]}
+                      className="h-64 w-full"
+                      showLabel={true}
+                      valueFormatter={(value) => `${value} tickets`}
+                    />
+                  </div>
+                  {/* Custom Labels */}
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ top: 0, height: '256px' }}>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-gray-900">
+                        {priorityDistribution.reduce(
+                          (sum, item) => sum + item.value,
+                          0
+                        )}
+                      </div>
+                      <div className="text-sm text-gray-600">Total Tickets</div>
+                    </div>
+                  </div>
+                  {/* Legend with values */}
+                  <div className="mt-4 space-y-1.5">
+                    {priorityDistribution.map((item, index) => {
+                      const total = priorityDistribution.reduce(
+                        (sum, i) => sum + i.value,
+                        0
+                      );
+                      const percentage =
+                        total > 0 ? ((item.value / total) * 100).toFixed(1) : 0;
+                      const colors = [
+                        "#22c55e",
+                        "#84cc16",
+                        "#eab308",
+                        "#f97316",
+                        "#ef4444",
+                      ];
+                      return (
+                        <div
+                          key={item.name}
+                          className="flex items-center justify-between text-sm"
+                        >
+                          <div className="flex items-center gap-2">
+                            <div
+                              className="w-3 h-3 rounded-full"
+                              style={{
+                                backgroundColor: colors[index % colors.length],
+                              }}
+                            />
+                            <span className="text-gray-700">{item.name}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-gray-900">
+                              {item.value}
+                            </span>
+                            <span className="text-gray-500">({percentage}%)</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="h-80 flex items-center justify-center text-gray-500">
+                  No data available
+                </div>
+              )}
+            </Card>
+          </div>
+        </motion.div>
+
+        {/* Average Resolution Time by Priority */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.2 }}
+        >
+          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+            <Card className="border-0 bg-transparent shadow-none">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="p-2 bg-rose-100 rounded-lg">
+                  <TrendingDown className="w-5 h-5 text-rose-600" />
+                </div>
+                <div>
+                  <Title>Resolution Time by Priority</Title>
+                  <Text>Average hours to resolve</Text>
+                </div>
+              </div>
+              {resolutionTimeByPriority.length > 0 ? (
+                <div data-chart="resolution-time" className="h-96">
+                  <ChartContainer
+                    config={{
+                      resolutionTime: {
+                        label: "Avg Hours",
+                        color: "hsl(217, 91%, 60%)",
+                      },
+                    }}
+                    className="h-full w-full"
+                  >
+                    <ResponsiveContainer width="100%" height="100%">
+                      <RadarChart data={resolutionTimeByPriority}>
+                        <PolarGrid stroke="#e5e7eb" />
+                        <PolarAngleAxis
+                          dataKey="subject"
+                          tick={{ fill: "#374151", fontSize: 12 }}
+                        />
+                        <PolarRadiusAxis
+                          angle={90}
+                          domain={[0, "dataMax"]}
+                          tick={{ fill: "#6b7280", fontSize: 10 }}
+                        />
+                        <Radar
+                          name="Avg Hours"
+                          dataKey="value"
+                          stroke="#3b82f6"
+                          fill="#3b82f6"
+                          fillOpacity={0.6}
+                          strokeWidth={2}
+                        />
+                        <ChartTooltip
+                          content={({ active, payload }) => {
+                            if (active && payload && payload.length) {
+                              return (
+                                <div className="rounded-lg border bg-white p-2 shadow-md">
+                                  <p className="font-semibold text-gray-900">
+                                    {payload[0].payload.subject}
+                                  </p>
+                                  <p className="text-sm text-blue-600">
+                                    {payload[0].value} hours
+                                  </p>
+                                </div>
+                              );
+                            }
+                            return null;
+                          }}
+                        />
+                      </RadarChart>
+                    </ResponsiveContainer>
+                  </ChartContainer>
+                </div>
+              ) : (
+                <div className="h-96 flex items-center justify-center text-gray-500">
+                  No data available
+                </div>
+              )}
+            </Card>
+          </div>
+        </motion.div>
+
+        {/* Tickets by Category */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.3 }}
+        >
+          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+            <Card className="border-0 bg-transparent shadow-none">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="p-2 bg-amber-100 rounded-lg">
+                  <AlertCircle className="w-5 h-5 text-amber-600" />
+                </div>
+                <div>
+                  <Title>Tickets by Category</Title>
+                  <Text>Distribution of tickets by issue type</Text>
+                </div>
+              </div>
+              {ticketsByCategory.length > 0 ? (
+                <div data-chart="activity-day" className="w-full">
+                  <BarChart
+                    data={ticketsByCategory}
+                    index="Category"
+                    categories={["Tickets"]}
+                    colors={["#f97316"]}
+                    className="h-96 w-full"
+                    yAxisWidth={140}
+                    layout="vertical"
+                    showLegend={false}
+                    showXAxis={true}
+                    showYAxis={true}
+                  />
+                </div>
+              ) : (
+                <div className="h-80 flex items-center justify-center text-gray-500">
+                  No data available
+                </div>
+              )}
+            </Card>
+          </div>
+        </motion.div>
+      </div>
+
+      {/* Workload Distribution - Full Width */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, delay: 0.4 }}
+      >
+        <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
+          <Card className="border-0 bg-transparent shadow-none">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 bg-cyan-100 rounded-lg">
+                <Activity className="w-5 h-5 text-cyan-600" />
+              </div>
+              <div>
+                <Text>Assigned vs Resolved tickets over time</Text>
               </div>
             </div>
-            {resolutionRateTrend.length > 0 ? (
-              <div>
-                <ChartContainer
-                  config={{
-                    "Resolution Rate": {
-                      label: "Resolution Rate",
-                      color: "hsl(217, 91%, 60%)",
-                    },
-                  }}
-                  className="h-80 w-full"
-                >
+            {workloadDistribution.length > 0 ? (
+              <ChartContainer
+                config={{
+                  Assigned: {
+                    label: "Assigned",
+                    color: "hsl(217, 91%, 60%)",
+                  },
+                  Resolved: {
+                    label: "Resolved",
+                    color: "hsl(142, 71%, 45%)",
+                  },
+                }}
+                className="h-80 w-full"
+              >
+                <ResponsiveContainer width="100%" height="100%">
                   <LineChart
-                    data={resolutionRateTrend}
-                    margin={{ top: 30, right: 10, left: 20, bottom: 50 }}
+                    data={workloadDistribution}
+                    margin={{ top: 5, right: 10, left: 20, bottom: 50 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis
-                      dataKey="week"
+                      dataKey="date"
                       tickLine={{ stroke: "#000000" }}
                       axisLine={true}
                       tickMargin={8}
                       tick={{ fill: "#6b7280", fontSize: 12 }}
                       stroke="#000000"
                       label={{
-                        value: "Week",
+                        value: "Date",
                         position: "insideBottom",
-                        offset: 10,
+                        offset: -10,
                         style: {
                           textAnchor: "middle",
                           fill: "#374151",
@@ -541,10 +903,9 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                       axisLine={true}
                       tick={{ fill: "#6b7280", fontSize: 12 }}
                       width={60}
-                      tickFormatter={(value) => `${value}%`}
                       stroke="#000000"
                       label={{
-                        value: "Resolution Rate (%)",
+                        value: "Number of Tickets",
                         angle: -90,
                         position: "insideLeft",
                         style: {
@@ -557,389 +918,35 @@ export default function EmployeeCharts({ tickets, stats, user }) {
                     />
                     <ChartTooltip
                       content={
-                        <ChartTooltipContent
-                          labelFormatter={(value) => value}
-                          formatter={(value) => [
-                            `${value}%`,
-                            "Resolution Rate",
-                          ]}
-                        />
+                        <ChartTooltipContent labelFormatter={(value) => value} />
                       }
+                    />
+                    <Legend wrapperStyle={{ paddingTop: "20px" }} iconType="line" />
+                    <Line
+                      type="monotone"
+                      dataKey="Assigned"
+                      stroke="hsl(217, 91%, 60%)"
+                      strokeWidth={3}
+                      dot={{ fill: "hsl(217, 91%, 60%)", r: 4 }}
+                      activeDot={{ r: 6 }}
                     />
                     <Line
                       type="monotone"
-                      dataKey="Resolution Rate"
-                      stroke="hsl(217, 91%, 60%)"
+                      dataKey="Resolved"
+                      stroke="hsl(142, 71%, 45%)"
                       strokeWidth={3}
-                      dot={{
-                        fill: "hsl(217, 91%, 60%)",
-                        r: 5,
-                        strokeWidth: 2,
-                        stroke: "#fff",
-                      }}
-                      activeDot={{ r: 7 }}
-                    >
-                      <LabelList
-                        dataKey="Resolution Rate"
-                        position="top"
-                        formatter={(value) => `${value}%`}
-                        style={{
-                          fill: "#374151",
-                          fontSize: 11,
-                          fontWeight: 500,
-                        }}
-                        offset={10}
-                      />
-                    </Line>
+                      dot={{ fill: "hsl(142, 71%, 45%)", r: 4 }}
+                      activeDot={{ r: 6 }}
+                    />
                   </LineChart>
-                </ChartContainer>
-                <div className="mt-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    {resolutionTrendPercentage >= 0 ? (
-                      <TrendingUp className="w-4 h-4 text-green-600" />
-                    ) : (
-                      <TrendingDown className="w-4 h-4 text-red-600" />
-                    )}
-                    <Text className="font-semibold">
-                      Trending {resolutionTrendPercentage >= 0 ? "up" : "down"}{" "}
-                      by {Math.abs(resolutionTrendPercentage)}% this period
-                    </Text>
-                  </div>
-                  <Text className="text-sm text-gray-600">
-                    Showing resolution rate for the last{" "}
-                    {timeRange === "7d"
-                      ? "week"
-                      : timeRange === "30d"
-                      ? "4 weeks"
-                      : "12 weeks"}
-                  </Text>
-                </div>
-              </div>
+                </ResponsiveContainer>
+              </ChartContainer>
             ) : (
               <div className="h-80 flex items-center justify-center text-gray-500">
                 No data available
               </div>
             )}
           </Card>
-          </div>
-        </motion.div>
-
-        {/* Priority Distribution */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-        >
-          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
-            <Card className="border-0 bg-transparent shadow-none">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 bg-indigo-100 rounded-lg">
-                <AlertCircle className="w-5 h-5 text-indigo-600" />
-              </div>
-              <div>
-                <Title>Priority Distribution</Title>
-                <Text>Tickets by priority level</Text>
-              </div>
-            </div>
-            {priorityDistribution.length > 0 ? (
-              <div data-chart="priority-distribution" className="relative">
-                <DonutChart
-                  data={priorityDistribution}
-                  category="value"
-                  index="name"
-                  colors={[
-                    "#22c55e",
-                    "#84cc16",
-                    "#eab308",
-                    "#f97316",
-                    "#ef4444",
-                  ]}
-                  className="h-64"
-                  showLabel={true}
-                  valueFormatter={(value) => `${value} tickets`}
-                />
-                {/* Custom Labels */}
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-gray-900">
-                      {priorityDistribution.reduce(
-                        (sum, item) => sum + item.value,
-                        0
-                      )}
-                    </div>
-                    <div className="text-sm text-gray-600">Total Tickets</div>
-                  </div>
-                </div>
-                {/* Legend with values */}
-                <div className="-mt-2 space-y-1.5">
-                  {priorityDistribution.map((item, index) => {
-                    const total = priorityDistribution.reduce(
-                      (sum, i) => sum + i.value,
-                      0
-                    );
-                    const percentage =
-                      total > 0 ? ((item.value / total) * 100).toFixed(1) : 0;
-                    const colors = [
-                      "#22c55e",
-                      "#84cc16",
-                      "#eab308",
-                      "#f97316",
-                      "#ef4444",
-                    ];
-                    return (
-                      <div
-                        key={item.name}
-                        className="flex items-center justify-between text-sm"
-                      >
-                        <div className="flex items-center gap-2">
-                          <div
-                            className="w-3 h-3 rounded-full"
-                            style={{
-                              backgroundColor: colors[index % colors.length],
-                            }}
-                          />
-                          <span className="text-gray-700">{item.name}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-gray-900">
-                            {item.value}
-                          </span>
-                          <span className="text-gray-500">({percentage}%)</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              <div className="h-80 flex items-center justify-center text-gray-500">
-                No data available
-              </div>
-            )}
-          </Card>
-          </div>
-        </motion.div>
-
-        {/* Average Resolution Time by Priority */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-        >
-          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
-            <Card className="border-0 bg-transparent shadow-none">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 bg-rose-100 rounded-lg">
-                <TrendingDown className="w-5 h-5 text-rose-600" />
-              </div>
-              <div>
-                <Title>Resolution Time by Priority</Title>
-                <Text>Average hours to resolve</Text>
-              </div>
-            </div>
-            {resolutionTimeByPriority.length > 0 ? (
-              <div data-chart="resolution-time" className="h-96">
-                <ChartContainer
-                  config={{
-                    resolutionTime: {
-                      label: "Avg Hours",
-                      color: "hsl(217, 91%, 60%)",
-                    },
-                  }}
-                  className="h-full w-full"
-                >
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RadarChart data={resolutionTimeByPriority}>
-                      <PolarGrid stroke="#e5e7eb" />
-                      <PolarAngleAxis
-                        dataKey="subject"
-                        tick={{ fill: "#374151", fontSize: 12 }}
-                      />
-                      <PolarRadiusAxis
-                        angle={90}
-                        domain={[0, "dataMax"]}
-                        tick={{ fill: "#6b7280", fontSize: 10 }}
-                      />
-                      <Radar
-                        name="Avg Hours"
-                        dataKey="value"
-                        stroke="#3b82f6"
-                        fill="#3b82f6"
-                        fillOpacity={0.6}
-                        strokeWidth={2}
-                      />
-                      <ChartTooltip
-                        content={({ active, payload }) => {
-                          if (active && payload && payload.length) {
-                            return (
-                              <div className="rounded-lg border bg-white p-2 shadow-md">
-                                <p className="font-semibold text-gray-900">
-                                  {payload[0].payload.subject}
-                                </p>
-                                <p className="text-sm text-blue-600">
-                                  {payload[0].value} hours
-                                </p>
-                              </div>
-                            );
-                          }
-                          return null;
-                        }}
-                      />
-                    </RadarChart>
-                  </ResponsiveContainer>
-                </ChartContainer>
-              </div>
-            ) : (
-              <div className="h-96 flex items-center justify-center text-gray-500">
-                No data available
-              </div>
-            )}
-          </Card>
-          </div>
-        </motion.div>
-
-        {/* Tickets by Category */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-        >
-          <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
-            <Card className="border-0 bg-transparent shadow-none">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 bg-amber-100 rounded-lg">
-                <AlertCircle className="w-5 h-5 text-amber-600" />
-              </div>
-              <div>
-                <Title>Tickets by Category</Title>
-                <Text>Distribution of tickets by issue type</Text>
-              </div>
-            </div>
-            {ticketsByCategory.length > 0 ? (
-              <div data-chart="activity-day">
-                <BarChart
-                  data={ticketsByCategory}
-                  index="Category"
-                  categories={["Tickets"]}
-                  colors={["#f97316"]}
-                  className="h-96"
-                  yAxisWidth={140}
-                  layout="vertical"
-                  showLegend={false}
-                />
-              </div>
-            ) : (
-              <div className="h-80 flex items-center justify-center text-gray-500">
-                No data available
-              </div>
-            )}
-          </Card>
-          </div>
-        </motion.div>
-      </div>
-
-      {/* Workload Distribution - Full Width */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.4 }}
-      >
-        <div className="rounded-3xl border border-border/50 backdrop-blur-sm bg-card/50 shadow-lg [backdrop-filter:blur(8px)] overflow-hidden">
-          <Card className="border-0 bg-transparent shadow-none">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 bg-cyan-100 rounded-lg">
-              <Activity className="w-5 h-5 text-cyan-600" />
-            </div>
-            <div>
-              <Text>Assigned vs Resolved tickets over time</Text>
-            </div>
-          </div>
-          {workloadDistribution.length > 0 ? (
-            <ChartContainer
-              config={{
-                Assigned: {
-                  label: "Assigned",
-                  color: "hsl(217, 91%, 60%)",
-                },
-                Resolved: {
-                  label: "Resolved",
-                  color: "hsl(142, 71%, 45%)",
-                },
-              }}
-              className="h-80 w-full"
-            >
-              <LineChart
-                data={workloadDistribution}
-                margin={{ top: 5, right: 10, left: 20, bottom: 50 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="date"
-                  tickLine={{ stroke: "#000000" }}
-                  axisLine={true}
-                  tickMargin={8}
-                  tick={{ fill: "#6b7280", fontSize: 12 }}
-                  stroke="#000000"
-                  label={{
-                    value: "Date",
-                    position: "bottom",
-                    offset: 5,
-                    style: {
-                      textAnchor: "middle",
-                      fill: "#374151",
-                      fontSize: 14,
-                      fontWeight: 500,
-                    },
-                  }}
-                />
-                <YAxis
-                  tickLine={{ stroke: "#000000" }}
-                  axisLine={true}
-                  tick={{ fill: "#6b7280", fontSize: 12 }}
-                  width={60}
-                  stroke="#000000"
-                  label={{
-                    value: "Number of Tickets",
-                    angle: -90,
-                    position: "left",
-                    style: {
-                      textAnchor: "middle",
-                      fill: "#374151",
-                      fontSize: 14,
-                      fontWeight: 500,
-                    },
-                  }}
-                />
-                <ChartTooltip
-                  content={
-                    <ChartTooltipContent labelFormatter={(value) => value} />
-                  }
-                />
-                <Legend wrapperStyle={{ paddingTop: "20px" }} iconType="line" />
-                <Line
-                  type="monotone"
-                  dataKey="Assigned"
-                  stroke="hsl(217, 91%, 60%)"
-                  strokeWidth={3}
-                  dot={{ fill: "hsl(217, 91%, 60%)", r: 4 }}
-                  activeDot={{ r: 6 }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="Resolved"
-                  stroke="hsl(142, 71%, 45%)"
-                  strokeWidth={3}
-                  dot={{ fill: "hsl(142, 71%, 45%)", r: 4 }}
-                  activeDot={{ r: 6 }}
-                />
-              </LineChart>
-            </ChartContainer>
-          ) : (
-            <div className="h-80 flex items-center justify-center text-gray-500">
-              No data available
-            </div>
-          )}
-        </Card>
         </div>
       </motion.div>
     </div>

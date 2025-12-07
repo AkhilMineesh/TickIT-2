@@ -141,6 +141,12 @@ function buildTicketRecord(payload = {}) {
     _groups_assign_label:
       payload._groups_assign_label ?? labels._groups_id_assign_label,
     type_label: payload.type_label ?? labels.type_label,
+    // New schema fields
+    issue_description: payload.issue_description ?? payload.content ?? null,
+    troubleshooting_attempted: payload.troubleshooting_attempted ?? null,
+    system_details: payload.system_details ?? null,
+    // Assignment field
+    _users_id_assign: payload._users_id_assign ?? null,
   };
 
   return cleanObject(record);

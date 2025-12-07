@@ -423,6 +423,73 @@ function TicketFlow() {
   );
 }
 
+function TestimonialInfiniteCards({ testimonials }) {
+  const containerRef = useRef(null);
+  const scrollerRef = useRef(null);
+  const [start, setStart] = useState(false);
+
+  useEffect(() => {
+    if (containerRef.current && scrollerRef.current) {
+      const scrollerContent = Array.from(scrollerRef.current.children);
+      scrollerContent.forEach((item) => {
+        const duplicatedItem = item.cloneNode(true);
+        if (scrollerRef.current) {
+          scrollerRef.current.appendChild(duplicatedItem);
+        }
+      });
+      containerRef.current.style.setProperty("--animation-direction", "reverse");
+      setStart(true);
+    }
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      className="scroller relative z-20 w-full overflow-hidden px-8"
+      style={{
+        maskImage: "linear-gradient(to right, transparent 0%, white 8%, white 92%, transparent 100%)",
+        WebkitMaskImage: "linear-gradient(to right, transparent 0%, white 8%, white 92%, transparent 100%)"
+      }}
+    >
+      <ul
+        ref={scrollerRef}
+        className={`flex w-max min-w-full shrink-0 flex-nowrap gap-6 py-4 ${start ? "animate-scroll" : ""
+          } hover:[animation-play-state:paused]`}
+      >
+        {testimonials.map((testimonial, idx) => (
+          <li
+            key={`${testimonial.name}-${idx}`}
+            className="relative w-[350px] max-w-full shrink-0 bg-card/80 backdrop-blur-xl rounded-2xl border border-border p-6 shadow-sm hover:shadow-md transition-all duration-300"
+          >
+            <div className="flex items-center gap-4 mb-4">
+              <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-semibold">
+                {testimonial.name
+                  .split(" ")
+                  .map((n) => n[0])
+                  .join("")}
+              </div>
+              <div>
+                <div className="font-semibold text-gray-900">
+                  {testimonial.name}
+                </div>
+                <div className="text-sm text-gray-600">
+                  {testimonial.role}
+                </div>
+                <div className="text-xs text-blue-600 font-medium">
+                  {testimonial.company}
+                </div>
+              </div>
+            </div>
+            <p className="text-gray-700 leading-relaxed italic">
+              "{testimonial.content}"
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function LandingPage() {
   const [activeTab, setActiveTab] = useState("features");
   const [loading, setLoading] = useState(true);
@@ -507,6 +574,69 @@ export default function LandingPage() {
       content:
         "The automation and prediction system helped us cut operational costs by nearly 30%.",
     },
+    {
+      name: "Vikram Singh",
+      role: "IT Manager",
+      company: "PowerTech India",
+      content:
+        "TickIT's unified ticketing system eliminated the chaos of managing multiple platforms. Our team's productivity has doubled.",
+    },
+    {
+      name: "Kavita Deshmukh",
+      role: "Support Team Lead",
+      company: "GridConnect Services",
+      content:
+        "The AI-powered routing ensures tickets reach the right expert instantly. Resolution times have improved by 60%.",
+    },
+    {
+      name: "Arjun Reddy",
+      role: "Chief Technology Officer",
+      company: "VoltStream Technologies",
+      content:
+        "Implementing TickIT was seamless. The knowledge base integration and self-service options have significantly reduced our support load.",
+    },
+    {
+      name: "Meera Krishnan",
+      role: "Operations Manager",
+      company: "PowerGrid Innovations",
+      content:
+        "The real-time analytics dashboard gives us complete visibility into ticket trends and team performance. A game-changer for our operations.",
+    },
+    {
+      name: "Rajesh Kumar",
+      role: "Senior System Administrator",
+      company: "EnergyNet Solutions",
+      content:
+        "Security and compliance features are top-notch. The audit trails and role-based access give us peace of mind.",
+    },
+    {
+      name: "Sneha Patel",
+      role: "Customer Success Director",
+      company: "GridTech Enterprises",
+      content:
+        "Our employees love the chatbot integration. Common issues are resolved in seconds without human intervention.",
+    },
+    {
+      name: "Aditya Sharma",
+      role: "Infrastructure Lead",
+      company: "PowerFlow Systems",
+      content:
+        "The multi-channel support and mobile app make it easy for our field teams to raise and track tickets on the go.",
+    },
+    {
+      name: "Deepika Rao",
+      role: "Quality Assurance Manager",
+      company: "VoltEdge Corporation",
+      content:
+        "SLA tracking and automated escalations ensure nothing falls through the cracks. Our compliance metrics have never been better.",
+    },
+    {
+      name: "Karthik Iyer",
+      role: "Digital Transformation Head",
+      company: "SmartGrid Alliance",
+      content:
+        "TickIT's integration capabilities with our existing systems were impressive. The transition was smooth and our ROI was immediate.",
+    },
   ];
 
   const [selectedState, setSelectedState] = useState(null);
@@ -517,26 +647,6 @@ export default function LandingPage() {
 
       {/* ---------------- HEADER ---------------- */}
       <header className="border-b border-gray-300 shadow-sm sticky top-0 z-40 w-full">
-        {/* Top utility bar */}
-        <div className="bg-[#f1f1f1] text-[13px] text-gray-700 px-6 py-1 flex justify-between items-center w-full">
-          <div className="flex gap-4">
-            <button className="hover:text-black" suppressHydrationWarning>
-              A+
-            </button>
-            <button className="hover:text-black" suppressHydrationWarning>
-              A
-            </button>
-            <button className="hover:text-black" suppressHydrationWarning>
-              A-
-            </button>
-            <button className="hover:text-black" suppressHydrationWarning>
-              High Contrast
-            </button>
-          </div>
-          <div className="flex gap-4 items-center">
-            <LanguageToggle variant="default" />
-          </div>
-        </div>
 
         {/* Government Blue Bar */}
         <div className="bg-primary text-primary-foreground text-sm py-1 px-6 flex justify-between items-center">
@@ -551,7 +661,12 @@ export default function LandingPage() {
             />
             {t("header.government", "Government of India | भारत सरकार")}
           </span>
-          <span>{t("header.powergrid", "Power Grid Corporation of India Limited")}</span>
+          <div className="flex flex-row items-center gap-2">
+            <span>{t("header.powergrid", "Power Grid Corporation of India Limited")} </span>
+            <span className="text-2xl">|</span>
+            <LanguageToggle variant="default" />
+          </div>
+
         </div>
 
         {/* Main Header */}
@@ -593,10 +708,10 @@ export default function LandingPage() {
           <nav className="hidden md:flex gap-6 text-[17px] font-medium">
             {/* Navbar Items */}
             {[
-              { key: "nav.company", link: "#about" },
-              { key: "nav.services", link: "#tickit-capabilities" },
-              { key: "nav.testimonials", link: "#testimonials" },
-              { key: "nav.faq", link: "#faq" },
+              { key: "Company", link: "#about" },
+              { key: "Services", link: "#tickit-capabilities" },
+              { key: "Testimonials", link: "#testimonials" },
+              { key: "FAQ", link: "#faq" },
             ].map((item, i) => (
               <button
                 key={i}
@@ -620,14 +735,14 @@ export default function LandingPage() {
             <button
               onClick={() => (window.location.href = "/login")}
               className="
-      px-6 py-2 
-      rounded-lg
-      transition-all duration-200 ease-out
-      hover:bg-[#E4EFEF]
-      hover:text-[#0A3FB1]
-      hover:-translate-y-[2px]
-      hover:shadow-sm
-    "
+                px-6 py-2 
+                rounded-lg
+                transition-all duration-200 ease-out
+                hover:bg-[#E4EFEF]
+                hover:text-[#0A3FB1]
+                hover:-translate-y-[2px]
+                hover:shadow-sm
+              "
               suppressHydrationWarning
             >
               {t("nav.login", "Login")}
@@ -1295,9 +1410,9 @@ export default function LandingPage() {
               className="flex flex-col items-center"
             >
               <div className="text-5xl md:text-6xl font-black text-blue-600 mb-2">
-                <EncryptedText text = "65%"/>
+                <EncryptedText text="65%" />
               </div>
-              
+
               <div className="text-base md:text-lg text-gray-700 font-medium text-center">
                 Reduction in Average Resolution Time
               </div>
@@ -1311,7 +1426,7 @@ export default function LandingPage() {
               className="flex flex-col items-center"
             >
               <div className="text-5xl md:text-6xl font-black text-purple-600 mb-2">
-                <EncryptedText text = "92%"/>
+                <EncryptedText text="92%" />
               </div>
               <div className="text-base md:text-lg text-gray-700 font-medium text-center">
                 First-Contact Resolution Rate
@@ -1326,7 +1441,7 @@ export default function LandingPage() {
               className="flex flex-col items-center"
             >
               <div className="text-5xl md:text-6xl font-black text-pink-600 mb-2">
-                <EncryptedText text = "80%"/>
+                <EncryptedText text="80%" />
               </div>
               <div className="text-base md:text-lg text-gray-700 font-medium text-center">
                 Employee Satisfaction Score
@@ -1341,7 +1456,7 @@ export default function LandingPage() {
               className="flex flex-col items-center"
             >
               <div className="text-5xl md:text-6xl font-black text-indigo-600 mb-2">
-                <EncryptedText text = "40%"/>
+                <EncryptedText text="40%" />
               </div>
               <div className="text-base md:text-lg text-gray-700 font-medium text-center">
                 Reduction in IT Team Workload
@@ -1464,7 +1579,7 @@ export default function LandingPage() {
               transition={{ duration: 0.6 }}
               className="flex gap-6 p-6 bg-card/70 backdrop-blur-xl border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <div className="flex items-center justify-center w-16 h-16 bg-blue-600 text-white rounded-full shadow-md">
+              <div className="flex items-center justify-center bg-blue-600 bg-clip-text text-blue-400">
                 <Lock className="w-8 h-8" />
               </div>
               <div>
@@ -1486,7 +1601,7 @@ export default function LandingPage() {
               transition={{ duration: 0.6 }}
               className="flex gap-6 p-6 bg-card/70 backdrop-blur-xl border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <div className="flex items-center justify-center w-16 h-16 bg-purple-600 text-white rounded-full shadow-md">
+              <div className="flex items-center justify-center bg-purple-600 bg-clip-text text-purple-400">
                 <ShieldCheck className="w-8 h-8" />
               </div>
               <div>
@@ -1508,7 +1623,7 @@ export default function LandingPage() {
               transition={{ duration: 0.6 }}
               className="flex gap-6 p-6 bg-card/70 backdrop-blur-xl border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <div className="flex items-center justify-center w-16 h-16 bg-emerald-600 text-white rounded-full shadow-md">
+              <div className="flex items-center justify-center bg-emerald-600 bg-clip-text text-emerald-400">
                 <CheckCircle className="w-8 h-8" />
               </div>
               <div>
@@ -1529,7 +1644,7 @@ export default function LandingPage() {
               transition={{ duration: 0.6 }}
               className="flex gap-6 p-6 bg-card/70 backdrop-blur-xl border border-border rounded-2xl shadow-sm hover:shadow-md transition-all duration-300"
             >
-              <div className="flex items-center justify-center w-16 h-16 bg-pink-600 text-white rounded-full shadow-md">
+              <div className="flex items-center justify-center bg-pink-600 bg-clip-text text-pink-400">
                 <FileText className="w-8 h-8" />
               </div>
               <div>
@@ -1547,7 +1662,7 @@ export default function LandingPage() {
       </section >
 
       {/* ---------------- TESTIMONIALS ---------------- */}
-      < section className="py-20" id="testimonials" >
+      {/* < section className="py-20" id="testimonials" >
         <div className="max-w-7xl mx-auto px-6">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -1598,10 +1713,10 @@ export default function LandingPage() {
             ))}
           </div>
         </div>
-      </section >
+      </section > */}
 
       {/* ---------------- CTA ---------------- */}
-      < section className="py-20 bg-[#0B3B8C]" >
+      {/* < section className="py-20 bg-[#0B3B8C]" >
         <div className="max-w-4xl mx-auto px-6 text-center">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -1639,11 +1754,11 @@ export default function LandingPage() {
             </div>
           </motion.div>
         </div>
-      </section >
+      </section > */}
       {/* ---------------- FAQ / QUICK GUIDE ---------------- */}
       < section
         id="faq"
-        className="py-24 bg-muted/30 select-none relative overflow-hidden"
+        className="py-24 select-none relative overflow-hidden"
       >
         <div className="absolute top-0 left-0 w-64 h-64 bg-blue-200 rounded-full blur-3xl opacity-20 -z-10"></div>
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-200 rounded-full blur-3xl opacity-20 -z-10"></div>
@@ -1729,7 +1844,7 @@ export default function LandingPage() {
                 <div className="text-3xl font-black">{stat.value}</div>
                 <div className="text-sm mt-2 font-medium">{stat.label}</div>
                 {/* Floating Icon */}
-                <div className="absolute -top-3 -right-3 w-12 h-12 bg-white/30 rounded-full flex items-center justify-center">
+                <div className="absolute -top-3 -right-3 w-12 h-12 bg-black  rounded-full flex items-center justify-center">
                   <Zap className="w-6 h-6" />
                 </div>
               </motion.div>
@@ -1737,6 +1852,30 @@ export default function LandingPage() {
           </div>
         </div>
       </section >
+
+      {/* ---------------- TESTIMONIALS ---------------- */}
+      <section className="py-20" id="testimonials">
+        <div className="max-w-7xl mx-auto px-6">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="text-center mb-16"
+          >
+            <h2 className="text-4xl font-extrabold bg-gradient-to-br from-gray-900 to-gray-700 bg-clip-text text-transparent mb-4">
+              Trusted by Industry Leaders
+            </h2>
+            <p className="text-gray-600 text-lg font-light">
+              See what our customers have to say about their experience.
+            </p>
+          </motion.div>
+        </div>
+
+        {/* Infinite Moving Cards - Extended to show cards on sides */}
+        <div className="relative -mx-6">
+          <TestimonialInfiniteCards testimonials={testimonials} />
+        </div>
+      </section>
 
       <footer className="w-full">
         {/* ================= TOP GOV LOGOS ================ */}
@@ -1752,11 +1891,11 @@ export default function LandingPage() {
               alt="Power Grid"
               className="h-14 object-contain"
             />
-            <img
+            {/* <img
               src="/emblem.png"
               alt="Government Emblem"
               className="h-14 object-contain"
-            />
+            /> */}
             <img
               src="/Powergrid-logo.png"
               alt="PowerGrid Logo"

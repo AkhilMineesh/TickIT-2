@@ -130,11 +130,11 @@ const canUserResolveTicket = (user, ticket) => {
       (assignedUserId &&
         user.email &&
         String(assignedUserId).toLowerCase() ===
-          String(user.email).toLowerCase()) ||
+        String(user.email).toLowerCase()) ||
       (assignedUserId &&
         user.username &&
         String(assignedUserId).toLowerCase() ===
-          String(user.username).toLowerCase());
+        String(user.username).toLowerCase());
 
     console.log("canUserResolveTicket - Assignment check:", {
       isSolman: ticket._is_solman || ticket._source === "solman",
@@ -274,9 +274,8 @@ export default function EnhancedTicketDetail({
             seenIds.add(conv.id);
 
             // Also deduplicate by message content and sender within a short time window
-            const messageKey = `${conv.message?.substring(0, 100)}_${
-              conv.sender_id
-            }_${conv.sender_type}`;
+            const messageKey = `${conv.message?.substring(0, 100)}_${conv.sender_id
+              }_${conv.sender_type}`;
             if (seenMessages.has(messageKey)) {
               return false;
             }
@@ -478,7 +477,7 @@ export default function EnhancedTicketDetail({
                 const existsByContent = prev.some((c) => {
                   const timeDiff = Math.abs(
                     new Date(c.timestamp).getTime() -
-                      new Date(newConv.created_at).getTime()
+                    new Date(newConv.created_at).getTime()
                   );
                   return (
                     c.message === newConv.message &&
@@ -726,19 +725,19 @@ export default function EnhancedTicketDetail({
         prev.map((m) =>
           m.id === optimisticMessage.id
             ? {
-                id: savedMessage.id,
-                message: savedMessage.message,
-                senderType:
-                  savedMessage.sender_type === "requester"
-                    ? "user"
-                    : savedMessage.sender_type,
-                senderName: savedMessage.sender_name || "Unknown",
-                senderId: savedMessage.sender_id,
-                timestamp: savedMessage.created_at,
-                messageType: savedMessage.message_type,
-                isEdited: savedMessage.is_edited,
-                editedAt: savedMessage.edited_at,
-              }
+              id: savedMessage.id,
+              message: savedMessage.message,
+              senderType:
+                savedMessage.sender_type === "requester"
+                  ? "user"
+                  : savedMessage.sender_type,
+              senderName: savedMessage.sender_name || "Unknown",
+              senderId: savedMessage.sender_id,
+              timestamp: savedMessage.created_at,
+              messageType: savedMessage.message_type,
+              isEdited: savedMessage.is_edited,
+              editedAt: savedMessage.edited_at,
+            }
             : m
         )
       );
@@ -841,14 +840,14 @@ export default function EnhancedTicketDetail({
     (status_id === 1
       ? "New"
       : status_id === 2
-      ? "Processing (assigned)"
-      : status_id === 3
-      ? "Pending"
-      : status_id === 4
-      ? "Solved"
-      : status_id === 5
-      ? "Closed"
-      : "Unknown");
+        ? "Processing (assigned)"
+        : status_id === 3
+          ? "Pending"
+          : status_id === 4
+            ? "Solved"
+            : status_id === 5
+              ? "Closed"
+              : "Unknown");
   const ticketCategory = category || itilcategory_label || "Uncategorized";
   const ticketPriority = priority || priority_label || "Medium";
   const ticketUrgency = urgency_label || "Medium";
@@ -890,10 +889,10 @@ export default function EnhancedTicketDetail({
       (requesterId && String(requesterId) === String(user.user_id)) ||
       (requesterEmail &&
         String(requesterEmail).toLowerCase() ===
-          String(user.email).toLowerCase()) ||
+        String(user.email).toLowerCase()) ||
       (requesterUsername &&
         String(requesterUsername).toLowerCase() ===
-          String(user.username).toLowerCase())
+        String(user.username).toLowerCase())
     );
   }, [user, ticket]);
 
@@ -1027,11 +1026,10 @@ export default function EnhancedTicketDetail({
   const timeline = [
     {
       label: "Ticket created",
-      detail: `Submitted by ${
-        ticketRequester?.split("@")[0]?.replace(/\./g, " ") ||
+      detail: `Submitted by ${ticketRequester?.split("@")[0]?.replace(/\./g, " ") ||
         ticketRequester ||
         "Unknown"
-      }`,
+        }`,
       timestamp: ticketCreatedAt,
       icon: <Monitor className="w-4 h-4" />,
     },
@@ -1175,24 +1173,24 @@ export default function EnhancedTicketDetail({
                   </div>
 
                   {/* Activity Timeline */}
-                  <div className="bg-card border rounded-lg p-4">
+                  {/* <div className="bg-card border rounded-lg p-4">
                     <h3 className="font-semibold text-foreground text-sm mb-4 pb-2 border-b">
                       Activity Timeline
                     </h3>
                     <div className="space-y-3">
                       {timeline.map((event, idx) => (
                         <div key={idx} className="relative flex gap-3">
-                          {/* Timeline line */}
+
                           {idx !== timeline.length - 1 && (
                             <div className="absolute left-4 top-6 bottom-0 w-0.5 bg-border" />
                           )}
 
-                          {/* Icon */}
+
                           <div className="flex-shrink-0 w-8 h-8 rounded-full bg-muted border flex items-center justify-center text-xs">
                             {event.icon}
                           </div>
 
-                          {/* Content */}
+
                           <div className="flex-1 min-w-0 pb-3">
                             <h4 className="font-semibold text-foreground text-xs mb-0.5">
                               {event.label}
@@ -1207,12 +1205,7 @@ export default function EnhancedTicketDetail({
                         </div>
                       ))}
                     </div>
-                  </div>
-
-                  {/* SLA Status Card - Only show for GLPI tickets, not Solman */}
-                  {source !== "Solman" && source !== "solman" && (
-                    <SlaStatusCard ticketId={id} />
-                  )}
+                  </div> */}
                 </div>
               </div>
 
@@ -1282,7 +1275,7 @@ export default function EnhancedTicketDetail({
                     </h3>
                     <div className="bg-card border rounded-lg p-6">
                       {(ticket.issue_description || ticketDescription) &&
-                      (ticket.issue_description || ticketDescription) !==
+                        (ticket.issue_description || ticketDescription) !==
                         "No description provided" ? (
                         <div className="max-w-none">
                           <ReactMarkdown
@@ -1436,167 +1429,179 @@ export default function EnhancedTicketDetail({
                     </div>
                   </div>
 
-                  {/* Ticket Information */}
-                  <div>
-                    <h3 className="font-semibold text-foreground text-base mb-3 flex items-center gap-2">
-                      <span className="w-1 h-5 bg-primary rounded"></span>
-                      Ticket Information
-                    </h3>
-                    <div className="bg-card border rounded-lg p-4 space-y-4">
-                      {/* Assignment Section */}
-                      <div>
-                        <h4 className="font-semibold text-foreground text-sm mb-2">
-                          Assignment
-                        </h4>
-                        <div className="space-y-1">
-                          {(_users_id_assign || assigned_to) && (
-                            <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                              <span className="text-sm text-muted-foreground">
-                                Assigned To
-                              </span>
-                              <span className="text-sm font-medium text-foreground">
-                                {_users_id_assign ||
-                                  assigned_to ||
-                                  "Unassigned"}
-                              </span>
-                            </div>
-                          )}
-                          {(_groups_assign_label || _groups_assign_id) && (
-                            <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                              <span className="text-sm text-muted-foreground">
-                                Team/Group
-                              </span>
-                              <span className="text-sm font-medium text-foreground">
-                                {_groups_assign_label ||
-                                  `Group #${_groups_assign_id}` ||
-                                  "Unassigned"}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Request Details Section */}
-                      {(requesttypes_label ||
-                        urgency_label ||
-                        impact_label ||
-                        type_label) && (
+                  <div className="flex flex-row gap-6 items-start justify-between">
+                    {/* Ticket Information */}
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-foreground text-base mb-3 flex items-center gap-2">
+                        <span className="w-1 h-5 bg-primary rounded"></span>
+                        Ticket Information
+                      </h3>
+                      <div className="bg-card border rounded-lg p-4 space-y-4 h-full">
+                        {/* Assignment Section */}
                         <div>
                           <h4 className="font-semibold text-foreground text-sm mb-2">
-                            Request Details
+                            Assignment
                           </h4>
                           <div className="space-y-1">
-                            {requesttypes_label && (
+                            {(_users_id_assign || assigned_to) && (
                               <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
                                 <span className="text-sm text-muted-foreground">
-                                  Request Type
+                                  Assigned To
                                 </span>
                                 <span className="text-sm font-medium text-foreground">
-                                  {requesttypes_label}
+                                  {_users_id_assign ||
+                                    assigned_to ||
+                                    "Unassigned"}
                                 </span>
                               </div>
                             )}
-                            {type_label && (
+                            {(_groups_assign_label || _groups_assign_id) && (
                               <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
                                 <span className="text-sm text-muted-foreground">
-                                  Ticket Type
+                                  Team/Group
                                 </span>
                                 <span className="text-sm font-medium text-foreground">
-                                  {type_label}
-                                </span>
-                              </div>
-                            )}
-                            {urgency_label && (
-                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                                <span className="text-sm text-muted-foreground">
-                                  Urgency
-                                </span>
-                                <span className="text-sm font-medium text-foreground">
-                                  {urgency_label}
-                                </span>
-                              </div>
-                            )}
-                            {impact_label && (
-                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                                <span className="text-sm text-muted-foreground">
-                                  Impact
-                                </span>
-                                <span className="text-sm font-medium text-foreground">
-                                  {impact_label}
+                                  {_groups_assign_label ||
+                                    `Group #${_groups_assign_id}` ||
+                                    "Unassigned"}
                                 </span>
                               </div>
                             )}
                           </div>
                         </div>
-                      )}
 
-                      {/* System Information (for Solman tickets) */}
-                      {(system_id || component) && (
-                        <div>
-                          <h4 className="font-semibold text-foreground text-sm mb-2">
-                            System Information
-                          </h4>
-                          <div className="space-y-1">
-                            {system_id && (
-                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                                <span className="text-sm text-muted-foreground">
-                                  System ID
-                                </span>
-                                <span className="text-sm font-medium text-foreground">
-                                  {system_id}
-                                </span>
+                        {/* Request Details Section */}
+                        {(requesttypes_label ||
+                          urgency_label ||
+                          impact_label ||
+                          type_label) && (
+                            <div>
+                              <h4 className="font-semibold text-foreground text-sm mb-2">
+                                Request Details
+                              </h4>
+                              <div className="space-y-1">
+                                {requesttypes_label && (
+                                  <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                    <span className="text-sm text-muted-foreground">
+                                      Request Type
+                                    </span>
+                                    <span className="text-sm font-medium text-foreground">
+                                      {requesttypes_label}
+                                    </span>
+                                  </div>
+                                )}
+                                {type_label && (
+                                  <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                    <span className="text-sm text-muted-foreground">
+                                      Ticket Type
+                                    </span>
+                                    <span className="text-sm font-medium text-foreground">
+                                      {type_label}
+                                    </span>
+                                  </div>
+                                )}
+                                {urgency_label && (
+                                  <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                    <span className="text-sm text-muted-foreground">
+                                      Urgency
+                                    </span>
+                                    <span className="text-sm font-medium text-foreground">
+                                      {urgency_label}
+                                    </span>
+                                  </div>
+                                )}
+                                {impact_label && (
+                                  <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                    <span className="text-sm text-muted-foreground">
+                                      Impact
+                                    </span>
+                                    <span className="text-sm font-medium text-foreground">
+                                      {impact_label}
+                                    </span>
+                                  </div>
+                                )}
                               </div>
-                            )}
-                            {component && (
-                              <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                                <span className="text-sm text-muted-foreground">
-                                  Component
-                                </span>
-                                <span className="text-sm font-medium text-foreground">
-                                  {component}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      )}
+                            </div>
+                          )}
 
-                      {/* Resolution Information */}
-                      {(resolution || resolution_notes) && (
-                        <div>
-                          <h4 className="font-semibold text-foreground text-sm mb-2">
-                            Resolution
-                          </h4>
-                          <div className="bg-muted/50 rounded-lg p-3">
-                            <p className="text-sm text-foreground leading-5 whitespace-pre-wrap">
-                              {resolution_notes || resolution}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Comments */}
-                      {comments && (
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <h4 className="font-semibold text-foreground text-sm">
-                              Comments
+                        {/* System Information (for Solman tickets) */}
+                        {(system_id || component) && (
+                          <div>
+                            <h4 className="font-semibold text-foreground text-sm mb-2">
+                              System Information
                             </h4>
-                            <button
-                              onClick={() => setShowFullScreenComments(true)}
-                              className="flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted rounded transition-colors"
-                              title="View in full screen"
-                            >
-                              <Maximize2 className="w-3.5 h-3.5" />
-                              Full Screen
-                            </button>
+                            <div className="space-y-1">
+                              {system_id && (
+                                <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                  <span className="text-sm text-muted-foreground">
+                                    System ID
+                                  </span>
+                                  <span className="text-sm font-medium text-foreground">
+                                    {system_id}
+                                  </span>
+                                </div>
+                              )}
+                              {component && (
+                                <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                  <span className="text-sm text-muted-foreground">
+                                    Component
+                                  </span>
+                                  <span className="text-sm font-medium text-foreground">
+                                    {component}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
                           </div>
-                          <div className="bg-muted/50 rounded-lg p-3 max-h-48 overflow-y-auto">
-                            <p className="text-sm text-foreground leading-5 whitespace-pre-wrap">
-                              {comments}
-                            </p>
+                        )}
+
+                        {/* Resolution Information */}
+                        {(resolution || resolution_notes) && (
+                          <div>
+                            <h4 className="font-semibold text-foreground text-sm mb-2">
+                              Resolution
+                            </h4>
+                            <div className="bg-muted/50 rounded-lg p-3">
+                              <p className="text-sm text-foreground leading-5 whitespace-pre-wrap">
+                                {resolution_notes || resolution}
+                              </p>
+                            </div>
                           </div>
-                        </div>
+                        )}
+
+                        {/* Comments */}
+                        {comments && (
+                          <div>
+                            <div className="flex items-center justify-between mb-2">
+                              <h4 className="font-semibold text-foreground text-sm">
+                                Comments
+                              </h4>
+                              <button
+                                onClick={() => setShowFullScreenComments(true)}
+                                className="flex items-center gap-1.5 px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted rounded transition-colors"
+                                title="View in full screen"
+                              >
+                                <Maximize2 className="w-3.5 h-3.5" />
+                                Full Screen
+                              </button>
+                            </div>
+                            <div className="bg-muted/50 rounded-lg p-3 max-h-48 overflow-y-auto">
+                              <p className="text-sm text-foreground leading-5 whitespace-pre-wrap">
+                                {comments}
+                              </p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex-1">
+                      {/* SLA Status Card - Only show for GLPI tickets, not Solman */}
+                      <h3 className="font-semibold text-foreground text-base mb-3 flex items-center gap-2">
+                        <span className="w-1 h-5 bg-primary rounded"></span>
+                        SLA Status
+                      </h3>
+                      {source !== "Solman" && source !== "solman" && (
+                        <SlaStatusCard ticketId={id} />
                       )}
                     </div>
                   </div>
@@ -1645,9 +1650,9 @@ export default function EnhancedTicketDetail({
                             const showDateSeparator =
                               idx === 0 ||
                               new Date(msg.timestamp).toDateString() !==
-                                new Date(
-                                  conversations[idx - 1].timestamp
-                                ).toDateString();
+                              new Date(
+                                conversations[idx - 1].timestamp
+                              ).toDateString();
 
                             return (
                               <div
@@ -1672,11 +1677,10 @@ export default function EnhancedTicketDetail({
 
                                 {/* Message Bubble */}
                                 <div
-                                  className={`flex gap-3 ${
-                                    isCurrentUserMessage
-                                      ? "justify-end"
-                                      : "justify-start"
-                                  }`}
+                                  className={`flex gap-3 ${isCurrentUserMessage
+                                    ? "justify-end"
+                                    : "justify-start"
+                                    }`}
                                 >
                                   {!isCurrentUserMessage && (
                                     <div className="w-8 h-8 rounded-full bg-muted border border-border flex items-center justify-center shrink-0">
@@ -1684,18 +1688,16 @@ export default function EnhancedTicketDetail({
                                     </div>
                                   )}
                                   <div
-                                    className={`flex flex-col max-w-[70%] ${
-                                      isCurrentUserMessage
-                                        ? "items-end"
-                                        : "items-start"
-                                    }`}
+                                    className={`flex flex-col max-w-[70%] ${isCurrentUserMessage
+                                      ? "items-end"
+                                      : "items-start"
+                                      }`}
                                   >
                                     <div
-                                      className={`flex items-center gap-2 mb-1 px-1 ${
-                                        isCurrentUserMessage
-                                          ? "flex-row-reverse"
-                                          : ""
-                                      }`}
+                                      className={`flex items-center gap-2 mb-1 px-1 ${isCurrentUserMessage
+                                        ? "flex-row-reverse"
+                                        : ""
+                                        }`}
                                     >
                                       <span className="text-xs font-medium text-foreground">
                                         {msg.senderName ||
@@ -1713,11 +1715,10 @@ export default function EnhancedTicketDetail({
                                       </span>
                                     </div>
                                     <div
-                                      className={`rounded-2xl px-4 py-2.5 shadow-sm ${
-                                        isCurrentUserMessage
-                                          ? "bg-primary text-primary-foreground rounded-tr-sm"
-                                          : "bg-card text-foreground border border-border rounded-tl-sm"
-                                      }`}
+                                      className={`rounded-2xl px-4 py-2.5 shadow-sm ${isCurrentUserMessage
+                                        ? "bg-primary text-primary-foreground rounded-tr-sm"
+                                        : "bg-card text-foreground border border-border rounded-tl-sm"
+                                        }`}
                                     >
                                       <p className="text-sm whitespace-pre-wrap leading-relaxed">
                                         {msg.message}
@@ -2176,7 +2177,7 @@ export default function EnhancedTicketDetail({
                     style={{ backdropFilter: "blur(40px)" }}
                   >
                     {ticketDescription &&
-                    ticketDescription !== "No description provided" ? (
+                      ticketDescription !== "No description provided" ? (
                       <div className="max-w-none">
                         <ReactMarkdown
                           components={{
@@ -2280,54 +2281,54 @@ export default function EnhancedTicketDetail({
                       urgency_label ||
                       impact_label ||
                       type_label) && (
-                      <div>
-                        <h4 className="font-semibold text-gray-900 text-sm mb-2">
-                          Request Details
-                        </h4>
-                        <div className="space-y-1">
-                          {requesttypes_label && (
-                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
-                              <span className="text-sm text-gray-600">
-                                Request Type
-                              </span>
-                              <span className="text-sm font-medium text-gray-900">
-                                {requesttypes_label}
-                              </span>
-                            </div>
-                          )}
-                          {type_label && (
-                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
-                              <span className="text-sm text-gray-600">
-                                Ticket Type
-                              </span>
-                              <span className="text-sm font-medium text-gray-900">
-                                {type_label}
-                              </span>
-                            </div>
-                          )}
-                          {urgency_label && (
-                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
-                              <span className="text-sm text-gray-600">
-                                Urgency
-                              </span>
-                              <span className="text-sm font-medium text-gray-900">
-                                {urgency_label}
-                              </span>
-                            </div>
-                          )}
-                          {impact_label && (
-                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
-                              <span className="text-sm text-gray-600">
-                                Impact
-                              </span>
-                              <span className="text-sm font-medium text-gray-900">
-                                {impact_label}
-                              </span>
-                            </div>
-                          )}
+                        <div>
+                          <h4 className="font-semibold text-gray-900 text-sm mb-2">
+                            Request Details
+                          </h4>
+                          <div className="space-y-1">
+                            {requesttypes_label && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                                <span className="text-sm text-gray-600">
+                                  Request Type
+                                </span>
+                                <span className="text-sm font-medium text-gray-900">
+                                  {requesttypes_label}
+                                </span>
+                              </div>
+                            )}
+                            {type_label && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                                <span className="text-sm text-gray-600">
+                                  Ticket Type
+                                </span>
+                                <span className="text-sm font-medium text-gray-900">
+                                  {type_label}
+                                </span>
+                              </div>
+                            )}
+                            {urgency_label && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                                <span className="text-sm text-gray-600">
+                                  Urgency
+                                </span>
+                                <span className="text-sm font-medium text-gray-900">
+                                  {urgency_label}
+                                </span>
+                              </div>
+                            )}
+                            {impact_label && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                                <span className="text-sm text-gray-600">
+                                  Impact
+                                </span>
+                                <span className="text-sm font-medium text-gray-900">
+                                  {impact_label}
+                                </span>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
                     {/* System Information (for Solman tickets) */}
                     {(system_id || component) && (

@@ -73,15 +73,14 @@ const ProgressBar = ({ remaining, total, status, label }) => {
   return (
     <div className="space-y-2">
       <div className="flex justify-between items-center text-sm">
-        <span className="font-medium text-gray-700">{label}</span>
+        <span className="font-medium text-muted-foreground">{label}</span>
         <span
-          className={`font-semibold ${
-            isCritical
-              ? "text-red-600"
-              : isLow
+          className={`font-semibold ${isCritical
+            ? "text-red-600"
+            : isLow
               ? "text-orange-600"
-              : "text-gray-700"
-          }`}
+              : "text-foreground"
+            }`}
         >
           {formatTime(remaining)}
         </span>
@@ -97,17 +96,17 @@ const ProgressBar = ({ remaining, total, status, label }) => {
               status === "breached"
                 ? "#ef4444"
                 : isCritical
-                ? "#f97316"
-                : isLow
-                ? "#f59e0b"
-                : status === "met"
-                ? "#10b981"
-                : "#3b82f6",
+                  ? "#f97316"
+                  : isLow
+                    ? "#f59e0b"
+                    : status === "met"
+                      ? "#10b981"
+                      : "#3b82f6",
           }}
         />
       </div>
       {status === "pending" && (
-        <div className="text-xs text-gray-500">
+        <div className="text-xs text-muted-foreground">
           {percentage > 0
             ? `${percentage.toFixed(1)}% time remaining`
             : "Deadline passed"}
@@ -152,122 +151,149 @@ export default function SlaStatusCard({ ticketId }) {
     return () => clearInterval(interval);
   }, [ticketId]);
 
-  if (loading) {
-    return (
-      <div className="bg-white/35 backdrop-blur-3xl border border-white/60 rounded-2xl p-4 shadow-xl ring-2 ring-white/30">
-        <div className="animate-pulse space-y-4">
-          <div className="h-4 bg-gray-200 rounded w-1/3"></div>
-          <div className="h-20 bg-gray-200 rounded"></div>
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !slaData) {
-    return (
-      <div className="bg-white/35 backdrop-blur-3xl border border-white/60 rounded-2xl p-4 shadow-xl ring-2 ring-white/30">
-        <h3 className="font-semibold text-gray-900 text-sm mb-2">SLA Status</h3>
-        <p className="text-sm text-gray-500">
-          {error || "No SLA tracking available for this ticket"}
-        </p>
-      </div>
-    );
-  }
-
-  const slaDef = slaData.sla_definitions || {};
-  const responseTotal = slaDef.response_time || 60;
+  const slaDef = slaData?.sla_definitions || {};
   const resolutionTotal = slaDef.resolution_time || 480;
 
+  // Maintain consistent container size
   return (
-    <div className="bg-white/35 backdrop-blur-3xl border border-white/60 rounded-2xl p-4 shadow-xl ring-2 ring-white/30 space-y-4">
-      <div className="flex items-center justify-between pb-2 border-b border-gray-200/50">
-        <h3 className="font-semibold text-gray-900 text-sm flex items-center gap-2">
-          <span className="w-1 h-5 bg-gradient-to-b from-blue-500 to-indigo-600 rounded"></span>
-          SLA Status
-        </h3>
-        {slaDef.name && (
-          <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
-            {slaDef.name}
-          </span>
-        )}
-      </div>
-
-      {/* Response SLA - REMOVED: Since tickets are auto-assigned, response is always instant */}
-      {/* Response time = Resolution time now, so we only show resolution time */}
-
-      {/* Resolution SLA */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-gray-600">
-            Resolution Time
-          </span>
-          <span
-            className={`text-xs px-2 py-1 rounded font-semibold ${getStatusBadge(
-              slaData.resolution_status
-            )}`}
-          >
-            {slaData.resolution_status?.toUpperCase() || "PENDING"}
-          </span>
-        </div>
-        <ProgressBar
-          remaining={slaData.time_remaining_resolution || 0}
-          total={resolutionTotal}
-          status={slaData.resolution_status}
-          label="Time Remaining"
-        />
-        <div className="text-xs text-gray-500">
-          Deadline: {formatDate(slaData.resolution_deadline)}
-        </div>
-        {slaData.resolved_at && (
-          <div className="text-xs text-green-600">
-            ✓ Resolved: {formatDate(slaData.resolved_at)}
+    <div className="bg-card border rounded-lg p-4 space-y-4 h-full overflow-y-scroll">
+      {loading ? (
+        // Loading state - maintains size, only content is muted
+        <div className="space-y-4 opacity-50">
+          <div className="animate-pulse space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="h-4 bg-gray-200 rounded w-1/3"></div>
+              <div className="h-6 bg-gray-200 rounded w-20"></div>
+            </div>
+            <div className="space-y-2">
+              <div className="h-3 bg-gray-200 rounded w-full"></div>
+              <div className="h-2.5 bg-gray-200 rounded-full w-full"></div>
+            </div>
+            <div className="h-3 bg-gray-200 rounded w-2/3"></div>
+            <div className="border-t border-border pt-3">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="h-3 bg-gray-200 rounded"></div>
+                <div className="h-3 bg-gray-200 rounded"></div>
+              </div>
+            </div>
           </div>
-        )}
-      </div>
+        </div>
+      ) : error || !slaData ? (
+        // Error state
+        <div className="flex items-center justify-center overflow-y-scroll">
+          <p className="text-sm text-muted-foreground text-center">
+            {error || "No SLA tracking available for this ticket"}
+          </p>
+        </div>
+      ) : (
+        // Loaded state
+        <>
+          {/* SLA Definition Name */}
+          {/* {slaDef.name && (
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <h4 className="font-semibold text-foreground text-sm">
+                SLA Definition
+              </h4>
+              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded border border-border">
+                {slaDef.name}
+              </span>
+            </div>
+          )} */}
 
-      {/* Time Statistics */}
-      <div className="border-t border-gray-200/50 pt-3 space-y-2">
-        <div className="grid grid-cols-2 gap-2 text-xs">
+          {/* Resolution SLA */}
           <div>
-            <span className="text-gray-500">Elapsed:</span>
-            <span className="ml-1 font-semibold text-gray-700">
-              {formatTime(slaData.time_elapsed)}
-            </span>
-          </div>
-          <div>
-            <span className="text-gray-500">Business:</span>
-            <span className="ml-1 font-semibold text-gray-700">
-              {formatTime(slaData.business_time_elapsed)}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Alerts - Only show resolution alerts (response alerts are disabled) */}
-      {alerts.filter((alert) => alert.alert_category !== "response").length >
-        0 && (
-        <div className="border-t border-gray-200/50 pt-3 space-y-2">
-          <h4 className="text-xs font-semibold text-gray-700">Recent Alerts</h4>
-          <div className="space-y-1 max-h-32 overflow-y-auto">
-            {alerts
-              .filter((alert) => alert.alert_category !== "response") // Filter out response alerts
-              .slice(0, 3)
-              .map((alert) => (
-                <div
-                  key={alert.id}
-                  className={`text-xs px-2 py-1 rounded ${getAlertColor(
-                    alert.alert_type
+            <h4 className="font-semibold text-foreground text-sm mb-2">
+              Resolution Time
+            </h4>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between py-1.5">
+                <span className="text-sm text-muted-foreground">Status</span>
+                <span
+                  className={`text-xs px-2 py-1 rounded font-semibold ${getStatusBadge(
+                    slaData.resolution_status
                   )}`}
                 >
-                  {/* <div className="font-medium">{alert.alert_category}</div> */}
-                  <div className="text-xs opacity-90">{alert.message}</div>
-                  <div className="text-xs opacity-75 mt-1">
-                    {formatDate(alert.sent_at)}
-                  </div>
+                  {slaData.resolution_status?.toUpperCase() || "PENDING"}
+                </span>
+              </div>
+              <ProgressBar
+                remaining={slaData.time_remaining_resolution || 0}
+                total={resolutionTotal}
+                status={slaData.resolution_status}
+                label="Time Remaining"
+              />
+              <div className="flex justify-between items-center py-1.5 border-t border-border">
+                <span className="text-sm text-muted-foreground">Deadline</span>
+                <span className="text-sm font-medium text-foreground">
+                  {formatDate(slaData.resolution_deadline)}
+                </span>
+              </div>
+              {slaData.resolved_at && (
+                <div className="flex justify-between items-center py-1.5 border-t border-border">
+                  <span className="text-sm text-muted-foreground">
+                    Resolved At
+                  </span>
+                  <span className="text-sm font-medium text-green-600">
+                    ✓ {formatDate(slaData.resolved_at)}
+                  </span>
                 </div>
-              ))}
+              )}
+            </div>
           </div>
-        </div>
+
+          {/* Time Statistics */}
+          <div className="border-t border-border pt-3">
+            <h4 className="font-semibold text-foreground text-sm mb-2">
+              Time Statistics
+            </h4>
+            <div className="space-y-1">
+              <div className="flex justify-between items-center py-1.5">
+                <span className="text-sm text-muted-foreground">
+                  Time Elapsed
+                </span>
+                <span className="text-sm font-medium text-foreground">
+                  {formatTime(slaData.time_elapsed)}
+                </span>
+              </div>
+              <div className="flex justify-between items-center py-1.5 border-t border-border">
+                <span className="text-sm text-muted-foreground">
+                  Business Hours
+                </span>
+                <span className="text-sm font-medium text-foreground">
+                  {formatTime(slaData.business_time_elapsed)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Alerts */}
+          {alerts.filter((alert) => alert.alert_category !== "response")
+            .length > 0 && (
+              <div className="border-t border-border pt-3">
+                <h4 className="font-semibold text-foreground text-sm mb-2">
+                  Recent Alerts
+                </h4>
+                <div className="space-y-2 max-h-32 overflow-y-auto">
+                  {alerts
+                    .filter((alert) => alert.alert_category !== "response")
+                    .slice(0, 3)
+                    .map((alert) => (
+                      <div
+                        key={alert.id}
+                        className={`text-xs px-3 py-2 rounded ${getAlertColor(
+                          alert.alert_type
+                        )}`}
+                      >
+                        <div className="font-medium">{alert.message}</div>
+                        <div className="text-xs opacity-75 mt-1">
+                          {formatDate(alert.sent_at)}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+        </>
       )}
     </div>
   );

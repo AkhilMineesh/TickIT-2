@@ -4,7 +4,8 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import TicketStats from "./dashboard/TicketStats";
-import EmployeeCharts from "./dashboard/EmployeeCharts";
+import EmployeePerformanceCharts from "./EmployeePerformanceCharts";
+import EmployeeCharts from "../components/dashboard/EmployeeCharts";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
 import { BookCopy } from "lucide-react";
@@ -59,8 +60,8 @@ const urgencyBadgeClass = (urgency) =>
   urgency >= 4
     ? "bg-destructive/10 text-destructive"
     : urgency >= 3
-    ? "bg-accent text-accent-foreground"
-    : "bg-primary/10 text-primary";
+      ? "bg-accent text-accent-foreground"
+      : "bg-primary/10 text-primary";
 
 /* -----------------------------
    Main Component
@@ -131,10 +132,10 @@ export default function EmployeeDashboard() {
         ) {
           acc.open++;
         } else if (
-          normalizedStatus.includes("in-progress") ||
-          normalizedStatus.includes("process") ||
-          normalizedStatus.includes("assigned") ||
-          normalizedStatus.includes("planned")
+          // normalizedStatus.includes("in-progress") ||
+          normalizedStatus.includes("processing (assigned)")
+          // normalizedStatus.includes("assigned") ||
+          // normalizedStatus.includes("planned")
         ) {
           acc.inProgress++;
         } else if (
@@ -210,6 +211,7 @@ export default function EmployeeDashboard() {
         }
 
         // Fetch tickets from ticket_details table - only tickets requested by this user
+        console.log(`📊 Fetching tickets for user with glpi_id: ${userGlpiId}`);
         const { data: ticketDetailsData, error: fetchError } = await supabase
           .from("ticket_details")
           .select(
@@ -225,6 +227,8 @@ export default function EmployeeDashboard() {
           )
           .eq("_users_requester_id", userGlpiId)
           .order("created_at", { ascending: false });
+
+        console.log(`✅ Fetched ${ticketDetailsData?.length || 0} tickets for current employee (glpi_id: ${userGlpiId})`);
 
         if (fetchError) {
           // Debug: Log the raw error structure first
@@ -333,8 +337,8 @@ export default function EmployeeDashboard() {
               errorMessage && errorMessage !== "Unknown error"
                 ? errorMessage
                 : isFullErrorEmpty
-                ? "Empty error object received from Supabase - this may indicate a network or configuration issue"
-                : "Failed to fetch tickets from database",
+                  ? "Empty error object received from Supabase - this may indicate a network or configuration issue"
+                  : "Failed to fetch tickets from database",
           };
 
           // Add optional properties only if they have values
@@ -483,14 +487,14 @@ export default function EmployeeDashboard() {
             ticket.status === "New"
               ? 1
               : ticket.status === "Processing"
-              ? 2
-              : ticket.status === "Pending"
-              ? 4
-              : ticket.status === "Solved"
-              ? 5
-              : ticket.status === "Closed"
-              ? 6
-              : 1,
+                ? 2
+                : ticket.status === "Pending"
+                  ? 4
+                  : ticket.status === "Solved"
+                    ? 5
+                    : ticket.status === "Closed"
+                      ? 6
+                      : 1,
           status_label: ticket.status || "New",
           requesttypes_id: 8, // GLPI
           requesttypes_label: "Solman",
@@ -498,14 +502,14 @@ export default function EmployeeDashboard() {
             ticket.priority === "Very High" || ticket.priority === "Critical"
               ? 5
               : ticket.priority === "High"
-              ? 4
-              : ticket.priority === "Medium"
-              ? 3
-              : ticket.priority === "Low"
-              ? 2
-              : ticket.priority === "Very Low"
-              ? 1
-              : 3,
+                ? 4
+                : ticket.priority === "Medium"
+                  ? 3
+                  : ticket.priority === "Low"
+                    ? 2
+                    : ticket.priority === "Very Low"
+                      ? 1
+                      : 3,
           priority_label: ticket.priority || "Medium",
           itilcategory_label:
             ticket.category || ticket.incident_type || "Uncategorized",
@@ -516,9 +520,9 @@ export default function EmployeeDashboard() {
           users:
             ticket.requester_name || ticket.requester_email
               ? {
-                  full_name: ticket.requester_name || ticket.requester_email,
-                  email: ticket.requester_email || null,
-                }
+                full_name: ticket.requester_name || ticket.requester_email,
+                email: ticket.requester_email || null,
+              }
               : null,
           _source: "solman",
           _is_solman: true,
@@ -538,14 +542,16 @@ export default function EmployeeDashboard() {
         });
 
         console.log(
-          "EmployeeDashboard: Loading tickets for employee (all time)"
+          `📊 Employee Dashboard Ticket Summary for glpi_id: ${userGlpiId}`
         );
         console.log(
-          `EmployeeDashboard: Found ${
-            ticketDetailsData?.length || 0
-          } ticket_details (filtered by requester glpi_id: ${userGlpiId}) and ${
-            normalizedSolmanTickets.length
-          } solman_tickets (total: ${allTickets.length} tickets)`
+          `   ├─ ticket_details: ${ticketDetailsData?.length || 0} tickets`
+        );
+        console.log(
+          `   ├─ solman_tickets: ${normalizedSolmanTickets.length} tickets`
+        );
+        console.log(
+          `   └─ TOTAL: ${allTickets.length} tickets for current employee`
         );
         setTickets(allTickets);
 
@@ -557,8 +563,7 @@ export default function EmployeeDashboard() {
               `  Ticket #${t.id}: ${t.name} (${t._source || "ticket_details"})`
             );
             console.log(
-              `    Requester ID: ${
-                t._users_requester_id || t._users_requester_label || "N/A"
+              `    Requester ID: ${t._users_requester_id || t._users_requester_label || "N/A"
               }`
             );
             console.log(
@@ -790,7 +795,8 @@ export default function EmployeeDashboard() {
             Visual insights into your ticket data and trends
           </p>
         </div>
-        <EmployeeCharts tickets={tickets} stats={stats} />
+        {/* <EmployeePerformanceCharts tickets={tickets} user={user} /> */}
+        <EmployeeCharts tickets={tickets} user={user} />
       </motion.div>
     </div>
   );
