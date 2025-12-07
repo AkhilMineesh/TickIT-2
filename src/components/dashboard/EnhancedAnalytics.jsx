@@ -38,6 +38,7 @@ import {
   Cell,
   PieChart as RechartsPieChart,
   Pie,
+  Label,
 } from "recharts";
 import {
   Tooltip,
@@ -446,17 +447,31 @@ export default function EnhancedAnalytics({ tickets, stats, timeRange }) {
             </div>
             {metrics.trendData.length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={metrics.trendData}>
+                <LineChart data={metrics.trendData} margin={{ top: 5, right: 30, left: 20, bottom: 30 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                   <XAxis
                     dataKey="date"
                     stroke="#6b7280"
                     tick={{ fill: "#6b7280", fontSize: 12 }}
-                  />
+                  >
+                    <Label
+                      value="Date"
+                      position="insideBottom"
+                      offset={-5}
+                      style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
+                    />
+                  </XAxis>
                   <YAxis
                     stroke="#6b7280"
                     tick={{ fill: "#6b7280", fontSize: 12 }}
-                  />
+                  >
+                    <Label
+                      value="Number of Tickets"
+                      angle={-90}
+                      position="insideLeft"
+                      style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
+                    />
+                  </YAxis>
                   <RechartsTooltip
                     contentStyle={{
                       backgroundColor: "white",
@@ -614,17 +629,31 @@ export default function EnhancedAnalytics({ tickets, stats, timeRange }) {
                 <BarChart
                   data={metrics.categoryInsights}
                   layout="vertical"
-                  margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+                  margin={{ top: 5, right: 30, left: 20, bottom: 30 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                  <XAxis type="number" stroke="#6b7280" />
+                  <XAxis type="number" stroke="#6b7280">
+                    <Label
+                      value="Number of Tickets"
+                      position="insideBottom"
+                      offset={-5}
+                      style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
+                    />
+                  </XAxis>
                   <YAxis
                     dataKey="name"
                     type="category"
                     stroke="#6b7280"
                     tick={{ fill: "#6b7280", fontSize: 12 }}
                     width={120}
-                  />
+                  >
+                    <Label
+                      value="Category"
+                      angle={-90}
+                      position="insideLeft"
+                      style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
+                    />
+                  </YAxis>
                   <RechartsTooltip
                     contentStyle={{
                       backgroundColor: "white",
