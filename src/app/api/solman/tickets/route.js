@@ -203,13 +203,28 @@ export async function POST(request) {
         );
 
         if (leastBusyMember) {
-          // Use user_id or glpi_id for assignment
+          // Use userId (user_id) for assignment - assigned_to has foreign key to users.user_id
+          // Do NOT use glpi_id as it may not exist in users table
           const assigneeUserId =
-            leastBusyMember.glpi_id || leastBusyMember.user_id;
+            leastBusyMember.userId || leastBusyMember.user_id;
+
+          // Ensure assigneeUserId is a string (assigned_to is a text field)
+          const assigneeUserIdStr = String(assigneeUserId);
+
+          console.log(
+            `🔍 Assignment details for ticket ${data.id}:`,
+            {
+              userId: leastBusyMember.userId,
+              user_id: leastBusyMember.user_id,
+              glpi_id: leastBusyMember.glpi_id,
+              selected_assignee: assigneeUserIdStr,
+              full_name: leastBusyMember.full_name,
+            }
+          );
 
           // Prepare update data
           const updateData = {
-            assigned_to: assigneeUserId,
+            assigned_to: assigneeUserIdStr, // Store as string
             status: "Processing (assigned)", // Update status to indicate assignment
             updated_at: new Date().toISOString(),
           };
@@ -228,7 +243,7 @@ export async function POST(request) {
 
           if (!updateError && updatedTicket) {
             memberAssignmentResult = {
-              user_id: assigneeUserId,
+              user_id: assigneeUserIdStr,
               user_name: leastBusyMember.full_name,
               user_email: leastBusyMember.email,
               workload: leastBusyMember.workload,
@@ -236,13 +251,16 @@ export async function POST(request) {
               team_name: autoAssignmentResult.team_name,
             };
             console.log(
-              `✅ Assigned Solman ticket ${data.id} to ${leastBusyMember.full_name} (${assigneeUserId}, workload: ${leastBusyMember.workload})`
+              `✅ Assigned Solman ticket ${data.id} to ${leastBusyMember.full_name} (${assigneeUserIdStr}, workload: ${leastBusyMember.workload})`
             );
             console.log(
               `   Team: ${autoAssignmentResult.team_name} (ID: ${autoAssignmentResult.team_id})`
             );
+            console.log(
+              `🔍 Verification - Ticket ${data.id} assigned_to saved as: ${updatedTicket.assigned_to}`
+            );
             // Update data with latest ticket info
-            data.assigned_to = assigneeUserId;
+            data.assigned_to = assigneeUserIdStr;
             data.status = "Processing (assigned)";
             if (updatedTicket.group_assigned_id !== undefined) {
               data.group_assigned_id = updatedTicket.group_assigned_id;
@@ -260,7 +278,7 @@ export async function POST(request) {
                 await supabase
                   .from(SOLMAN_TABLE)
                   .update({
-                    assigned_to: assigneeUserId,
+                    assigned_to: assigneeUserIdStr, // Store as string
                     status: "Processing (assigned)",
                     updated_at: new Date().toISOString(),
                   })
@@ -270,7 +288,7 @@ export async function POST(request) {
 
               if (!updateError2 && updatedTicket2) {
                 memberAssignmentResult = {
-                  user_id: assigneeUserId,
+                  user_id: assigneeUserIdStr,
                   user_name: leastBusyMember.full_name,
                   user_email: leastBusyMember.email,
                   workload: leastBusyMember.workload,
@@ -278,9 +296,12 @@ export async function POST(request) {
                   team_name: autoAssignmentResult.team_name,
                 };
                 console.log(
-                  `✅ Assigned Solman ticket ${data.id} to ${leastBusyMember.full_name} (${assigneeUserId})`
+                  `✅ Assigned Solman ticket ${data.id} to ${leastBusyMember.full_name} (${assigneeUserIdStr})`
                 );
-                data.assigned_to = assigneeUserId;
+                console.log(
+                  `🔍 Verification - Ticket ${data.id} assigned_to saved as: ${updatedTicket2.assigned_to}`
+                );
+                data.assigned_to = assigneeUserIdStr;
                 data.status = "Processing (assigned)";
               } else {
                 console.error(

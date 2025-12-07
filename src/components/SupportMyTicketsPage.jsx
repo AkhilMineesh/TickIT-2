@@ -321,6 +321,55 @@ export default function SupportMyTicketsPage() {
   useEffect(() => {
     if (mounted && user) {
       fetchTickets();
+
+      // Set up real-time subscription for solman_tickets
+      // Listen to all changes and refresh (fetchTickets will filter by assignment)
+      if (supabase) {
+        const solmanSubscription = supabase
+          .channel(`solman-tickets-my-tickets-${user.user_id}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "solman_tickets",
+            },
+            (payload) => {
+              console.log("Solman ticket updated (real-time in My Tickets):", payload);
+              // Debounce: wait a bit before fetching
+              setTimeout(() => {
+                fetchTickets();
+              }, 1000);
+            }
+          )
+          .subscribe();
+
+        // Set up real-time subscription for ticket_details
+        const ticketDetailsSubscription = supabase
+          .channel(`ticket-details-my-tickets-${user.user_id}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "ticket_details",
+            },
+            (payload) => {
+              console.log("Ticket details updated (real-time in My Tickets):", payload);
+              // Debounce: wait a bit before fetching
+              setTimeout(() => {
+                fetchTickets();
+              }, 1000);
+            }
+          )
+          .subscribe();
+
+        // Cleanup subscriptions on unmount
+        return () => {
+          supabase.removeChannel(solmanSubscription);
+          supabase.removeChannel(ticketDetailsSubscription);
+        };
+      }
     }
   }, [mounted, user, fetchTickets]);
 

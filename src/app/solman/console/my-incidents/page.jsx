@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useEffect, Suspense, useRef } from "react";
+import { useState, useEffect, Suspense, useRef, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronLeft,
@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
+import { getUser } from "@/lib/auth";
 
 function MyIncidentsContent() {
   const router = useRouter();
@@ -23,9 +24,70 @@ function MyIncidentsContent() {
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [activeTab, setActiveTab] = useState("conversation");
   const [searchTerm, setSearchTerm] = useState("");
+  const [mounted, setMounted] = useState(false);
+  const [user, setUser] = useState(null);
+
+  // Initialize user on mount
+  useEffect(() => {
+    setMounted(true);
+    const currentUser = getUser();
+    setUser(currentUser);
+  }, []);
+
+  // Define fetchTickets before using it in useEffect
+  const fetchTickets = useCallback(async () => {
+    try {
+      setLoading(true);
+
+      // Fetch ALL tickets from solman_tickets table (no filtering by user or assigned_to)
+      // The Solman console shows all tickets in the organization, regardless of user
+      console.log("My Incidents: Making API request to /api/solman/tickets");
+      console.log("My Incidents: Fetching ALL Solman tickets (no user filtering)");
+      const response = await fetch("/api/solman/tickets");
+      
+      console.log("My Incidents: API response status:", response.status, response.statusText);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("My Incidents: API response not OK:", response.status, response.statusText);
+        console.error("My Incidents: Error response body:", errorText);
+        setTickets([]);
+        setLoading(false);
+        return;
+      }
+
+      const result = await response.json();
+      console.log("My Incidents: API response data:", result);
+      console.log("My Incidents: Response success:", result.success);
+      console.log("My Incidents: Tickets array:", result.tickets);
+
+      // Check if response has tickets array
+      if (result.tickets && Array.isArray(result.tickets)) {
+        const tickets = result.tickets;
+        console.log(`My Incidents: Successfully fetched ${tickets.length} tickets`);
+        setTickets(tickets);
+      } else if (result.success === false) {
+        console.error("My Incidents: API returned success=false:", result);
+        setTickets([]);
+      } else {
+        console.warn("My Incidents: Unexpected response format:", result);
+        setTickets([]);
+      }
+    } catch (err) {
+      console.error("Error fetching tickets:", err);
+      setTickets([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []); // No dependencies - fetch all tickets regardless of user
 
   // Set up Supabase Realtime subscription and auto-refresh
   useEffect(() => {
+    if (!mounted) return;
+    
+    // Fetch all tickets immediately (no user check needed)
+    // The Solman console shows all tickets regardless of user
+    console.log("My Incidents: Fetching all tickets...");
     fetchTickets();
 
     if (!supabase) {
@@ -100,7 +162,7 @@ function MyIncidentsContent() {
       supabase.removeChannel(channel);
       clearInterval(interval);
     };
-  }, []); // Only run once on mount - subscription handles all updates
+  }, [mounted, user, fetchTickets]); // Re-run when mounted, user, or fetchTickets changes
 
   // Check if a ticket was just created
   useEffect(() => {
@@ -109,50 +171,6 @@ function MyIncidentsContent() {
       fetchTicketDetails(createdId);
     }
   }, [searchParams]);
-
-  const fetchTickets = async () => {
-    try {
-      setLoading(true);
-      // Get logged-in user from localStorage
-      const userStr =
-        typeof window !== "undefined"
-          ? localStorage.getItem("tickit_user")
-          : null;
-      const user = userStr ? JSON.parse(userStr) : null;
-
-      if (!user || !user.user_id) {
-        console.error("User not found, cannot fetch tickets");
-        setTickets([]);
-        return;
-      }
-
-      console.log("My Incidents: Fetching tickets for user_id:", user.user_id);
-      console.log("My Incidents: User object:", user);
-
-      // Fetch ALL tickets from solman_tickets table (no filtering by assigned_to)
-      // All users can view all Solman tickets in the organization
-      const response = await fetch("/api/solman/tickets");
-      const result = await response.json();
-
-      console.log("My Incidents: API response:", result);
-      console.log("My Incidents: Fetching all Solman tickets (no assigned_to filter)");
-
-      if (response.ok) {
-        const tickets = result.tickets || [];
-        console.log(`My Incidents: Found ${tickets.length} tickets`);
-
-        setTickets(tickets);
-      } else {
-        console.error("My Incidents: API error:", result);
-        setTickets([]);
-      }
-    } catch (err) {
-      console.error("Error fetching tickets:", err);
-      setTickets([]);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const fetchTicketDetails = async (id) => {
     try {
