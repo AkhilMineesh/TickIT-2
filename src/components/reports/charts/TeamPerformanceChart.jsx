@@ -116,8 +116,8 @@ export function TeamPerformanceChart({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Leaderboard */}
-        <Card>
-          <CardHeader className="relative">
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0 relative">
             <div className="flex items-center justify-between">
               <div>
                 <div className="flex items-center gap-2">
@@ -142,8 +142,11 @@ export function TeamPerformanceChart({
               </div>
             </div>
           </CardHeader>
-          <CardContent className="overflow-hidden flex items-center justify-center">
-            <ChartContainer config={chartConfig} className="h-[450px] w-full">
+          <CardContent className="flex-1 flex flex-col min-h-0 p-4">
+            <ChartContainer
+              config={chartConfig}
+              className="flex-1 min-h-0 w-full"
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={teamPerformance}
@@ -195,8 +198,8 @@ export function TeamPerformanceChart({
         </Card>
 
         {/* SLA Breach Count */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-primary" />
               <CardTitle>SLA Breach Count</CardTitle>
@@ -205,7 +208,7 @@ export function TeamPerformanceChart({
               Track SLA violations per team member
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4">
             <div className="space-y-3 h-[300px] overflow-y-auto">
               {teamPerformance
                 .filter((member) => member.slaBreaches > 0)
@@ -245,15 +248,15 @@ export function TeamPerformanceChart({
         </Card>
 
         {/* Top Performers Summary */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <CardTitle>Top Performers Summary</CardTitle>
             <CardDescription>
               Overview of team performance metrics
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-4 h-[300px] flex flex-col justify-center">
+          <CardContent className="flex-1 flex flex-col min-h-0 p-4">
+            <div className="space-y-4 h-[280px] flex flex-col justify-center">
               <div className="p-4 bg-primary/10 rounded-lg">
                 <div className="text-sm text-muted-foreground mb-1">
                   Total Team Members
@@ -275,12 +278,12 @@ export function TeamPerformanceChart({
         </Card>
 
         {/* Performance Stats */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <CardTitle>Performance Statistics</CardTitle>
             <CardDescription>Key performance indicators</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4">
             <div className="space-y-3 h-[300px] overflow-y-auto">
               {teamPerformance.slice(0, 5).map((member, index) => (
                 <div

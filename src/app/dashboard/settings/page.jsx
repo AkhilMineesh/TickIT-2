@@ -3,9 +3,9 @@
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import PredictiveDashboard from "@/components/dashboard/PredictiveDashboard";
+import { SettingsContent } from "@/components/settings/SettingsContent";
 
-export default function PredictiveDashboardPage() {
+export default function SettingsPage() {
   return (
     <SidebarProvider
       style={{
@@ -17,9 +17,10 @@ export default function PredictiveDashboardPage() {
       <SidebarInset>
         <SiteHeader />
         <div className="flex flex-1 flex-col overflow-hidden">
-          <PredictiveDashboard />
+          <SettingsContent />
         </div>
       </SidebarInset>
     </SidebarProvider>
   );
 }
+

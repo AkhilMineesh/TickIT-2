@@ -40,20 +40,20 @@ const getStatusBadge = (status) => {
     return (
       <Badge
         variant="outline"
-        className="text-green-600 border-green-200 bg-green-50 whitespace-nowrap px-2 py-1 text-xs"
+        className="text-green-600 border-green-200 bg-green-50 px-2 py-1 text-xs max-w-full inline-flex items-center break-words"
       >
-        <IconCircleCheckFilled className="fill-green-500 size-3 mr-1 flex-shrink-0" />
-        <span className="truncate">{status}</span>
+        <IconCircleCheckFilled className="fill-green-500 size-3 mr-1 shrink-0" />
+        <span className="break-words min-w-0">{status}</span>
       </Badge>
     );
   }
   return (
     <Badge
       variant="outline"
-      className="text-muted-foreground whitespace-nowrap px-2 py-1 text-xs"
+      className="text-muted-foreground px-2 py-1 text-xs max-w-full inline-flex items-center break-words"
     >
-      <IconLoader className="size-3 mr-1 animate-spin flex-shrink-0" />
-      <span className="truncate">{status}</span>
+      <IconLoader className="size-3 mr-1 animate-spin shrink-0" />
+      <span className="break-words min-w-0">{status}</span>
     </Badge>
   );
 };
@@ -64,9 +64,9 @@ const getPriorityBadge = (priority) => {
     return (
       <Badge
         variant="outline"
-        className="text-red-600 border-red-200 bg-red-50 whitespace-nowrap px-2 py-1 text-xs"
+        className="text-red-600 border-red-200 bg-red-50 px-2 py-1 text-xs max-w-full inline-block break-words"
       >
-        <span className="truncate">{priority}</span>
+        <span className="break-words block min-w-0">{priority}</span>
       </Badge>
     );
   }
@@ -74,18 +74,18 @@ const getPriorityBadge = (priority) => {
     return (
       <Badge
         variant="outline"
-        className="text-yellow-600 border-yellow-200 bg-yellow-50 whitespace-nowrap px-2 py-1 text-xs"
+        className="text-yellow-600 border-yellow-200 bg-yellow-50 px-2 py-1 text-xs max-w-full inline-block break-words"
       >
-        <span className="truncate">{priority}</span>
+        <span className="break-words block min-w-0">{priority}</span>
       </Badge>
     );
   }
   return (
     <Badge
       variant="outline"
-      className="text-muted-foreground whitespace-nowrap px-2 py-1 text-xs"
+      className="text-muted-foreground px-2 py-1 text-xs max-w-full inline-block break-words"
     >
-      <span className="truncate">{priority}</span>
+      <span className="break-words block min-w-0">{priority}</span>
     </Badge>
   );
 };
@@ -289,9 +289,9 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
     () => [
       {
         accessorKey: "id",
-        header: () => <div className="text-center w-16">ID</div>,
+        header: () => <div className="text-center">ID</div>,
         cell: ({ row }) => (
-          <div className="font-medium py-2 text-center w-16">
+          <div className="font-medium py-2 text-center truncate">
             {row.original.id}
           </div>
         ),
@@ -300,12 +300,12 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         accessorKey: "name",
         header: "Title",
         cell: ({ row }) => (
-          <div className="py-2 min-w-[250px] max-w-[350px]">
-            <div className="font-medium truncate mb-1">
+          <div className="py-2 w-full min-w-0">
+            <div className="font-medium mb-1 block w-full break-words">
               {row.original.name || "Untitled"}
             </div>
             {row.original.content && (
-              <div className="text-xs text-muted-foreground line-clamp-2 leading-relaxed break-words">
+              <div className="text-xs text-muted-foreground line-clamp-2 leading-relaxed break-words w-full">
                 {row.original.content}
               </div>
             )}
@@ -316,12 +316,14 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         accessorKey: "itilcategory_label",
         header: "Section Type",
         cell: ({ row }) => (
-          <div className="py-2 min-w-[130px] max-w-[180px]">
+          <div className="py-2 w-full min-w-0">
             <Badge
               variant="outline"
-              className="text-muted-foreground px-2 py-1 text-xs truncate block w-full"
+              className="text-muted-foreground px-2 py-1 text-xs inline-block max-w-full break-words"
             >
-              {row.original.itilcategory_label || "Uncategorized"}
+              <span className="break-words block min-w-0">
+                {row.original.itilcategory_label || "Uncategorized"}
+              </span>
             </Badge>
           </div>
         ),
@@ -330,10 +332,8 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         accessorKey: "status_label",
         header: "Status",
         cell: ({ row }) => (
-          <div className="py-2 min-w-[140px] max-w-[180px]">
-            <div className="flex items-center">
-              {getStatusBadge(row.original.status_label)}
-            </div>
+          <div className="py-2 w-full min-w-0">
+            {getStatusBadge(row.original.status_label)}
           </div>
         ),
       },
@@ -341,10 +341,8 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         accessorKey: "priority_label",
         header: "Priority",
         cell: ({ row }) => (
-          <div className="py-2 min-w-[110px] max-w-[150px]">
-            <div className="flex items-center">
-              {getPriorityBadge(row.original.priority_label)}
-            </div>
+          <div className="py-2 w-full min-w-0">
+            {getPriorityBadge(row.original.priority_label)}
           </div>
         ),
       },
@@ -352,7 +350,7 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         accessorKey: "users",
         header: "Requester",
         cell: ({ row }) => (
-          <div className="py-2 text-sm truncate min-w-[100px] max-w-[150px]">
+          <div className="py-2 text-sm break-words w-full min-w-0">
             {row.original.users?.full_name ||
               row.original.users?.email ||
               "Unknown"}
@@ -380,13 +378,13 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
 
                 return (
                   <div
-                    className="py-2 min-w-[140px] max-w-[180px]"
+                    className="py-2 w-full min-w-0"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {isReassigned ? (
-                      <div className="px-2 py-1 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3 flex-shrink-0" />
-                        <span className="truncate">
+                      <div className="px-2 py-1 bg-green-50 text-green-700 rounded-lg text-xs font-medium flex items-center gap-1 w-full min-w-0 break-words">
+                        <CheckCircle2 className="w-3 h-3 shrink-0" />
+                        <span className="break-words min-w-0 flex-1">
                           Reassigned to{" "}
                           {reassignmentMap[ticket.id].to_user_name ||
                             "team member"}
@@ -440,8 +438,7 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
   });
 
   return (
-    <div className="">
-      
+    <div className="w-full max-w-full overflow-hidden">
       <AnimatePresence>
         {reassignSuccessMessage && (
           <motion.div
@@ -467,7 +464,11 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
         )}
       </AnimatePresence>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+      <Tabs
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="w-full max-w-full overflow-hidden"
+      >
         <div className="flex items-center justify-between">
           <TabsList>
             <TabsTrigger value="all">
@@ -496,48 +497,124 @@ export function TicketDetailsTable({ tickets = [], onTicketClick }) {
           </div>
         </div>
 
-        <TabsContent value={activeTab} className="space-y-4">
-          <div className="rounded-md border w-full overflow-hidden">
-            <div className="w-full overflow-x-auto">
-              <Table className="w-full">
+        <TabsContent
+          value={activeTab}
+          className="space-y-4 w-full max-w-full overflow-hidden"
+        >
+          <div className="rounded-md border w-full max-w-full overflow-hidden">
+            <div
+              className="w-full max-w-full overflow-hidden"
+              style={{ overflowX: "hidden" }}
+            >
+              <Table
+                className="w-full"
+                style={{
+                  tableLayout: "fixed",
+                  width: "100%",
+                  maxWidth: "100%",
+                }}
+              >
                 <TableHeader>
-                  {table.getHeaderGroups().map((headerGroup) => (
-                    <TableRow key={headerGroup.id}>
-                      {headerGroup.headers.map((header) => (
-                        <TableHead key={header.id} className="overflow-hidden">
-                          {header.isPlaceholder
-                            ? null
-                            : flexRender(
-                                header.column.columnDef.header,
-                                header.getContext()
-                              )}
-                        </TableHead>
-                      ))}
-                    </TableRow>
-                  ))}
+                  {table.getHeaderGroups().map((headerGroup) => {
+                    const colCount = headerGroup.headers.length;
+                    return (
+                      <TableRow key={headerGroup.id}>
+                        {headerGroup.headers.map((header, colIndex) => {
+                          let widthClass = "";
+                          if (colCount === 7) {
+                            // With Actions column
+                            if (colIndex === 0) widthClass = "w-[4%]";
+                            else if (colIndex === 1) widthClass = "w-[32%]";
+                            else if (colIndex === 2) widthClass = "w-[12%]";
+                            else if (colIndex === 3)
+                              widthClass =
+                                "w-[18%]"; // Status - increased for wrapping
+                            else if (colIndex === 4) widthClass = "w-[10%]";
+                            else if (colIndex === 5) widthClass = "w-[10%]";
+                            else if (colIndex === 6) widthClass = "w-[14%]";
+                          } else {
+                            // Without Actions column (6 columns)
+                            if (colIndex === 0) widthClass = "w-[4%]";
+                            else if (colIndex === 1) widthClass = "w-[36%]";
+                            else if (colIndex === 2) widthClass = "w-[12%]";
+                            else if (colIndex === 3)
+                              widthClass =
+                                "w-[20%]"; // Status - increased for wrapping
+                            else if (colIndex === 4) widthClass = "w-[10%]";
+                            else if (colIndex === 5) widthClass = "w-[18%]";
+                          }
+
+                          return (
+                            <TableHead
+                              key={header.id}
+                              className={`${widthClass} overflow-hidden break-words whitespace-normal px-2`}
+                            >
+                              {header.isPlaceholder
+                                ? null
+                                : flexRender(
+                                    header.column.columnDef.header,
+                                    header.getContext()
+                                  )}
+                            </TableHead>
+                          );
+                        })}
+                      </TableRow>
+                    );
+                  })}
                 </TableHeader>
                 <TableBody>
                   {table.getRowModel().rows?.length ? (
-                    table.getRowModel().rows.map((row) => (
-                      <TableRow
-                        key={row.id}
-                        data-state={row.getIsSelected() && "selected"}
-                        className="cursor-pointer hover:bg-muted/50"
-                        onClick={() => onTicketClick?.(row.original)}
-                      >
-                        {row.getVisibleCells().map((cell) => (
-                          <TableCell
-                            key={cell.id}
-                            className="px-3 py-2 align-top"
-                          >
-                            {flexRender(
-                              cell.column.columnDef.cell,
-                              cell.getContext()
-                            )}
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    ))
+                    table.getRowModel().rows.map((row) => {
+                      const colCount = row.getVisibleCells().length;
+                      return (
+                        <TableRow
+                          key={row.id}
+                          data-state={row.getIsSelected() && "selected"}
+                          className="cursor-pointer hover:bg-muted/50"
+                          onClick={() => onTicketClick?.(row.original)}
+                        >
+                          {row.getVisibleCells().map((cell, colIndex) => {
+                            let widthClass = "";
+                            if (colCount === 7) {
+                              // With Actions column
+                              if (colIndex === 0) widthClass = "w-[4%]";
+                              else if (colIndex === 1) widthClass = "w-[32%]";
+                              else if (colIndex === 2) widthClass = "w-[12%]";
+                              else if (colIndex === 3)
+                                widthClass =
+                                  "w-[18%]"; // Status - increased for wrapping
+                              else if (colIndex === 4) widthClass = "w-[10%]";
+                              else if (colIndex === 5) widthClass = "w-[10%]";
+                              else if (colIndex === 6) widthClass = "w-[14%]";
+                            } else {
+                              // Without Actions column (6 columns)
+                              if (colIndex === 0) widthClass = "w-[4%]";
+                              else if (colIndex === 1) widthClass = "w-[36%]";
+                              else if (colIndex === 2) widthClass = "w-[12%]";
+                              else if (colIndex === 3)
+                                widthClass =
+                                  "w-[20%]"; // Status - increased for wrapping
+                              else if (colIndex === 4) widthClass = "w-[10%]";
+                              else if (colIndex === 5) widthClass = "w-[18%]";
+                            }
+
+                            return (
+                              <TableCell
+                                key={cell.id}
+                                className={`${widthClass} px-2 py-2 align-top max-w-0 whitespace-normal`}
+                              >
+                                <div className="w-full">
+                                  {flexRender(
+                                    cell.column.columnDef.cell,
+                                    cell.getContext()
+                                  )}
+                                </div>
+                              </TableCell>
+                            );
+                          })}
+                        </TableRow>
+                      );
+                    })
                   ) : (
                     <TableRow>
                       <TableCell

@@ -80,11 +80,11 @@ export function EmployeeSidebar({ ...props }) {
       },
     ],
     navSecondary: [
-      // {
-      //   title: "Get Help",
-      //   url: "#",
-      //   icon: IconHelp,
-      // },
+      {
+        title: "Get Help",
+        url: "/dashboard/help",
+        icon: IconHelp,
+      },
       {
         title: "Search",
         url: "#",
