@@ -715,7 +715,7 @@ export default function KnowledgeBaseArticlePage() {
                       {article.related_articles.map((articleId, index) => (
                         <button
                           key={index}
-                          onClick={() => router.push(`/knowledge-base/${articleId}`)}
+                          onClick={() => window.open(`/knowledge-base/${articleId}`, '_blank')}
                           className="px-3 py-1 bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-colors cursor-pointer text-sm"
                         >
                           View Article

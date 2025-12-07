@@ -1029,46 +1029,46 @@ export default function SupportAnalyticsPage() {
                         <Line
                           type="monotone"
                           dataKey="Very High"
-                          stroke="var(--color-Very High)"
+                          stroke={COLORS.priority[5]}
                           strokeWidth={2}
-                          dot={{ r: 2 }}
-                          activeDot={{ r: 4 }}
+                          dot={{ fill: COLORS.priority[5], r: 2 }}
+                          activeDot={{ fill: COLORS.priority[5], r: 4 }}
                           name="Very High"
                         />
                         <Line
                           type="monotone"
                           dataKey="High"
-                          stroke="var(--color-High)"
+                          stroke={COLORS.priority[4]}
                           strokeWidth={2}
-                          dot={{ r: 2 }}
-                          activeDot={{ r: 4 }}
+                          dot={{ fill: COLORS.priority[4], r: 2 }}
+                          activeDot={{ fill: COLORS.priority[4], r: 4 }}
                           name="High"
                         />
                         <Line
                           type="monotone"
                           dataKey="Medium"
-                          stroke="var(--color-Medium)"
+                          stroke={COLORS.priority[3]}
                           strokeWidth={2}
-                          dot={{ r: 2 }}
-                          activeDot={{ r: 4 }}
+                          dot={{ fill: COLORS.priority[3], r: 2 }}
+                          activeDot={{ fill: COLORS.priority[3], r: 4 }}
                           name="Medium"
                         />
                         <Line
                           type="monotone"
                           dataKey="Low"
-                          stroke="var(--color-Low)"
+                          stroke={COLORS.priority[2]}
                           strokeWidth={2}
-                          dot={{ r: 2 }}
-                          activeDot={{ r: 4 }}
+                          dot={{ fill: COLORS.priority[2], r: 2 }}
+                          activeDot={{ fill: COLORS.priority[2], r: 4 }}
                           name="Low"
                         />
                         <Line
                           type="monotone"
                           dataKey="Very Low"
-                          stroke="var(--color-Very Low)"
+                          stroke={COLORS.priority[1]}
                           strokeWidth={2}
-                          dot={{ r: 2 }}
-                          activeDot={{ r: 4 }}
+                          dot={{ fill: COLORS.priority[1], r: 2 }}
+                          activeDot={{ fill: COLORS.priority[1], r: 4 }}
                           name="Very Low"
                         />
                       </LineChart>
@@ -1206,10 +1206,10 @@ export default function SupportAnalyticsPage() {
                           data={sourceChartData.sort((a, b) => b.value - a.value)}
                           layout="vertical"
                           margin={{
-                            left: 70,
+                            left: 30,
                             right: 30,
-                            top: 70,
-                            bottom: 50,
+                            top: 30,
+                            bottom: 30,
                           }}
                         >
                           <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
@@ -1218,14 +1218,14 @@ export default function SupportAnalyticsPage() {
                             dataKey="value"
                             tickLine={false}
                             axisLine={false}
-                            tick={{ fontSize: 12 }}
+                            tick={{ fontSize: 15 }}
                             padding={{ left: 10, right: 10 }}
                           >
                             <Label
                               value="Number of Tickets"
                               position="insideBottom"
-                              offset={-10}
-                              style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 13, fontWeight: 500, paddingTop: "10px" }}
+                              offset={-20}
+                              style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 20, fontWeight: 500, paddingTop: "10px" }}
                             />
                           </XAxis>
                           <YAxis
@@ -1235,7 +1235,7 @@ export default function SupportAnalyticsPage() {
                             tickMargin={10}
                             axisLine={false}
                             width={65}
-                            tick={{ fontSize: 11 }}
+                            tick={{ fontSize: 15 }}
                             interval={0}
                             padding={{ top: 10, bottom: 10 }}
                           >
@@ -1243,8 +1243,8 @@ export default function SupportAnalyticsPage() {
                               value="Source"
                               angle={-90}
                               position="insideLeft"
-                              offset={-5}
-                              style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 13, fontWeight: 500, paddingLeft: "10px" }}
+                              offset={-20}
+                              style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 20, fontWeight: 500, paddingLeft: "10px" }}
                             />
                           </YAxis>
                           <ChartTooltip
@@ -1253,12 +1253,12 @@ export default function SupportAnalyticsPage() {
                             wrapperStyle={{ padding: 0, backgroundColor: "transparent", border: "none", boxShadow: "none" }}
                             content={<ChartTooltipContent hideLabel className="px-4 py-3 gap-2" />}
                           />
-                          <Legend 
+                          {/* <Legend 
                             wrapperStyle={{ paddingTop: "15px", paddingBottom: "15px", paddingLeft: "10px", paddingRight: "10px" }}
                             iconSize={14}
                             verticalAlign="top"
                             align="center"
-                          />
+                          /> */}
                           <Bar 
                             dataKey="value" 
                             radius={[0, 5, 5, 0]}
@@ -1313,15 +1313,16 @@ export default function SupportAnalyticsPage() {
                         <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
                         <XAxis 
                           type="number" 
-                          domain={[0, 'dataMax']}
+                          domain={[0, 100]}
                           tickLine={false}
                           axisLine={false}
                           tick={{ fontSize: 11 }}
+                          ticks={[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]}
                         >
                           <Label
                             value="Count / Percentage"
                             position="insideBottom"
-                            offset={-5}
+                            offset={-15}
                             style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
                           />
                         </XAxis>
@@ -1331,13 +1332,14 @@ export default function SupportAnalyticsPage() {
                           tickLine={false}
                           axisLine={false}
                           width={70}
-                          tick={{ fontSize: 12, fontWeight: 500 }}
+                          tick={{ fontSize: 15, fontWeight: 500 }}
                         >
                           <Label
                             value="Category"
                             angle={-90}
+                            offset={-15}
                             position="insideLeft"
-                            style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
+                            style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 20, fontWeight: 500 }}
                           />
                         </YAxis>
                         <ChartTooltip

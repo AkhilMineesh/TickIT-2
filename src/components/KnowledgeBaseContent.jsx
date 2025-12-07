@@ -161,7 +161,7 @@ export default function KnowledgeBaseContent() {
   };
 
   const handleView = (article) => {
-    router.push(`/knowledge-base/${article.id}`);
+    window.open(`/knowledge-base/${article.id}`, '_blank');
   };
 
   const addTag = () => {

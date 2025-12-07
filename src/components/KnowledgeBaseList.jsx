@@ -333,7 +333,7 @@ export default function KnowledgeBaseList() {
                             size="sm"
                             className="w-full mt-auto cursor-pointer"
                             onClick={() =>
-                              router.push(`/knowledge-base/${article.id}`)
+                              window.open(`/knowledge-base/${article.id}`, '_blank')
                             }
                           >
                             <ExternalLink className="w-4 h-4 mr-2" />
