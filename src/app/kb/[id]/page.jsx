@@ -70,7 +70,7 @@ export default function KnowledgeBaseArticlePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center">
+      <div className="flex items-center justify-center h-64">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <p className="text-gray-600">Loading article...</p>
@@ -81,7 +81,7 @@ export default function KnowledgeBaseArticlePage() {
 
   if (error || !article) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center">
+      <div className="flex items-center justify-center h-64">
         <div className="text-center max-w-md mx-auto p-8">
           <div className="text-red-500 text-6xl mb-4">⚠️</div>
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
@@ -92,13 +92,13 @@ export default function KnowledgeBaseArticlePage() {
               "The article you're looking for doesn't exist or is not published."}
           </p>
           <button
-            onClick={() => router.back()}
+            onClick={() => router.push("/kb")}
             className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
             title="Go Back"
             type="button"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Go Back
+            Go Back to Knowledge Base
           </button>
         </div>
       </div>
@@ -140,22 +140,27 @@ export default function KnowledgeBaseArticlePage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-50">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
-            <BookOpen className="w-4 h-4" />
-            <span>Knowledge Base</span>
-            <span>/</span>
-            <span>{article.category || "General"}</span>
-          </div>
+    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      {/* Header with back button */}
+      <div className="mb-6">
+        <button
+          onClick={() => router.push("/kb")}
+          className="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 mb-4 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back to Knowledge Base
+        </button>
+        <div className="flex items-center gap-2 text-sm text-gray-500 mb-2">
+          <BookOpen className="w-4 h-4" />
+          <span>Knowledge Base</span>
+          <span>/</span>
+          <span>{article.category || "General"}</span>
         </div>
       </div>
 
       {/* Article Content */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <article className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
+      <div>
+        <article className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 sm:p-8">
           {/* Article Header */}
           <header className="mb-8 pb-6 border-b border-gray-200">
             <div className="flex items-start justify-between gap-4 mb-4">
@@ -165,7 +170,7 @@ export default function KnowledgeBaseArticlePage() {
               {user && (
                 <button
                   onClick={handleToggleFavorite}
-                  className={`p-2 rounded-lg transition-colors ${
+                  className={`p-2 rounded-lg transition-colors flex-shrink-0 ${
                     isFavorite
                       ? "text-yellow-500 bg-yellow-50 hover:bg-yellow-100"
                       : "text-gray-400 hover:text-yellow-500 hover:bg-gray-50"

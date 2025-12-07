@@ -8,7 +8,6 @@ import {
   TrendingUp,
   CheckCircle2,
   Clock,
-  AlertCircle,
   Ticket,
   Loader2,
   CheckCircle,
@@ -584,7 +583,7 @@ export default function SupportAnalyticsPage() {
       <div className="flex-1 overflow-y-auto p-6" style={{ minHeight: 0 }}>
         <div className="max-w-7xl mx-auto space-y-6">
           {/* Summary Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">
@@ -596,21 +595,6 @@ export default function SupportAnalyticsPage() {
                 <div className="text-2xl font-bold">{stats.total}</div>
                 <p className="text-xs text-muted-foreground">
                   All assigned tickets
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
-                  Open Tickets
-                </CardTitle>
-                <AlertCircle className="h-4 w-4 text-amber-500" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stats.openTickets}</div>
-                <p className="text-xs text-muted-foreground">
-                  {stats.newTickets} new, {stats.processing} processing, {stats.pending} pending
                 </p>
               </CardContent>
             </Card>
@@ -915,7 +899,7 @@ export default function SupportAnalyticsPage() {
               </Card>
             
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-1 gap-6">
                 {/* Interactive Pie Chart - Status */}
                 <Card>
                   <CardHeader>
@@ -1128,7 +1112,7 @@ export default function SupportAnalyticsPage() {
               )} */}
 
               {/* Area Chart - Priority Distribution Over Time */}
-              <Card>
+              {/* <Card>
                 <CardHeader>
                   <CardTitle>Priority Distribution Over Time (Last 30 Days)</CardTitle>
                 </CardHeader>
@@ -1309,7 +1293,7 @@ export default function SupportAnalyticsPage() {
                     </AreaChart>
                   </ChartContainer>
                 </CardContent>
-              </Card>
+              </Card> */}
               </div>
               {/* Tickets by Source - Horizontal Bar */}
               {sourceChartData.length > 0 && (

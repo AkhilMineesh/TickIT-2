@@ -795,12 +795,12 @@ class SLAEngineService {
             null // Admin alert only - one alert per ticket
           );
 
-          // Automatically trigger reassignment if ticket hasn't been reassigned yet
-          await this.handleAutomaticReassignment(
-            ticketId,
-            tracking,
-            assignedUserId
-          );
+          // Automatic reassignment has been disabled - only admins can reassign tickets manually
+          // await this.handleAutomaticReassignment(
+          //   ticketId,
+          //   tracking,
+          //   assignedUserId
+          // );
         }
         // Check for warning/critical thresholds only if status is pending
         else if (tracking.resolution_status === "pending") {
@@ -1262,7 +1262,8 @@ class SLAEngineService {
 
   /**
    * Handle automatic reassignment when SLA is breached
-   * Only reassigns if ticket hasn't been reassigned before
+   * DISABLED: Automatic reassignment has been removed. Only admins can manually reassign tickets.
+   * This function is kept for reference but is no longer called automatically.
    * NOTE: Solman tickets are excluded from SLA processing and automatic reassignment
    */
   async handleAutomaticReassignment(ticketId, tracking, currentAssigneeId) {

@@ -1248,30 +1248,41 @@ export default function SupportEmployeeDashboard() {
                 </Badge>
               </div>
             </div>
-            <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
-              <span className="inline-flex items-center gap-1">
-                <CircleDot className="w-3 h-3" />
-                Priority: {priorityLabel}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Calendar className="w-3 h-3" />
-                Created: {created}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <RefreshCw className="w-3 h-3" />
-                Updated: {updated}
-              </span>
-              {slaDeadline && (
-                <span className="inline-flex items-center gap-1 text-primary font-medium">
-                  <Clock className="w-3 h-3" />
-                  SLA Deadline: {formatDate(slaDeadline)}
+            <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+              <div className="flex items-center gap-3 flex-wrap flex-1">
+                <span className="inline-flex items-center gap-1">
+                  <CircleDot className="w-3 h-3" />
+                  Priority: {priorityLabel}
                 </span>
-              )}
-              <span className="inline-flex items-center gap-1 text-muted-foreground">
-                <CircleUserRound className="w-3 h-3" />
-                <span className="font-semibold">Requester:</span>{" "}
-                {ticket.users?.username || "Unknown"}
-              </span>
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="w-3 h-3" />
+                  Created: {created}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <RefreshCw className="w-3 h-3" />
+                  Updated: {updated}
+                </span>
+                {slaDeadline && (
+                  <span className="inline-flex items-center gap-1 text-primary font-medium">
+                    <Clock className="w-3 h-3" />
+                    SLA Deadline: {formatDate(slaDeadline)}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 text-muted-foreground">
+                  <CircleUserRound className="w-3 h-3" />
+                  <span className="font-semibold">Requester:</span>{" "}
+                  {ticket.users?.username || "Unknown"}
+                </span>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => window.open(`/support/my-tickets/${ticket.id}`, '_blank')}
+                className="h-6 px-3 text-xs shrink-0"
+              >
+                View Full Details
+                <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+              </Button>
             </div>
           </div>
 
@@ -2088,11 +2099,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
       const preservedSteps = aiResolutionSteps;
       const shouldOpenKB = createKB && preservedTicket;
 
-      // Refresh tickets to reflect status change
-      await fetchTickets();
-
-      // If user checked "Create Knowledge Base", open KB modal
-      // Use preserved values to ensure they're available
+      // If user checked "Create Knowledge Base", prepare KB modal data BEFORE fetchTickets
       if (shouldOpenKB) {
         // Use the updated ticket with preserved resolution data
         const ticketForKB = {
@@ -2104,13 +2111,38 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
           resolution_notes: resolutionNotes || updatedTicket.resolution_notes,
           resolution: resolutionNotes || updatedTicket.resolution,
         };
+        // Set state BEFORE fetchTickets to preserve it
         setCurrentTicketForResolution(ticketForKB);
         setAiGeneratedSummary(preservedSummary);
         setAiResolutionSteps(preservedSteps);
+      }
+
+      // Refresh tickets to reflect status change
+      await fetchTickets();
+
+      // If user checked "Create Knowledge Base", open KB modal after fetch completes
+      if (shouldOpenKB) {
+        // Ensure we have the ticket data before opening modal
+        const ticketForKB = {
+          ...preservedTicket,
+          ...updatedTicket,
+          status: "Solved",
+          status_id: 5,
+          status_label: "Solved",
+          resolution_notes: resolutionNotes || updatedTicket.resolution_notes,
+          resolution: resolutionNotes || updatedTicket.resolution,
+        };
+        
+        // Re-set state in case fetchTickets cleared it
+        setCurrentTicketForResolution(ticketForKB);
+        setAiGeneratedSummary(preservedSummary);
+        setAiResolutionSteps(preservedSteps);
+        
         // Use setTimeout to ensure resolution modal is fully closed before opening KB modal
         setTimeout(() => {
+          console.log("Opening KB modal for ticket:", ticketForKB.id);
           setShowKBModal(true);
-        }, 100);
+        }, 300);
       } else {
         // Reset state only if not creating KB
         setCurrentTicketForResolution(null);
@@ -2754,7 +2786,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
             setAiResolutionSteps(null);
           }}
           onSuccess={handleResolutionSuccess}
-          onCreateKB={handleCreateKB}
+          onCreateKB={true}
           ticketSource={currentTicketForResolution.requesttypes_label || "glpi"}
           initialResolutionNotes={aiGeneratedSummary || ""}
         />

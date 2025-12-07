@@ -867,6 +867,13 @@ export default function EnhancedTicketDetail({
   const canResolve = canUserResolveTicket(user, ticket);
   const canInitiateRemote = canInitiateRemoteSupport(ticket, user);
 
+  // Check if current user is an admin (admins cannot send messages in conversations)
+  const isAdmin = useMemo(() => {
+    if (!user) return false;
+    const role = user.role?.toLowerCase() || "";
+    return role === "admin" || role === "super admin" || role === "super_admin";
+  }, [user]);
+
   // Check if current user is the ticket requester (for employees to view installation code)
   const isRequester = useMemo(() => {
     if (!user || !ticket) return false;
@@ -1759,6 +1766,13 @@ export default function EnhancedTicketDetail({
                             Ticket already resolved
                           </p>
                         </div>
+                      ) : isAdmin ? (
+                        <div className="flex items-center justify-center p-3 bg-muted/50 rounded-lg border border-border">
+                          <MessageSquare className="w-4 h-4 text-muted-foreground mr-2" />
+                          <p className="text-sm text-muted-foreground">
+                            Admins cannot send messages in ticket conversations
+                          </p>
+                        </div>
                       ) : (
                         <div className="flex gap-2 items-center">
                           <Input
@@ -1778,13 +1792,13 @@ export default function EnhancedTicketDetail({
                               }
                             }}
                             className="flex-1 bg-background border-border"
-                            disabled={sendingMessage || isResolved}
+                            disabled={sendingMessage || isResolved || isAdmin}
                             autoComplete="off"
                           />
                           <Button
                             onClick={handleSendMessage}
                             disabled={
-                              !newMessage.trim() || sendingMessage || isResolved
+                              !newMessage.trim() || sendingMessage || isResolved || isAdmin
                             }
                             size="default"
                             className="shrink-0"
