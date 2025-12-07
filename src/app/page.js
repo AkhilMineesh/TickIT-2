@@ -5,14 +5,39 @@ import Image from "next/image";
 import { useEffect, useState, useRef } from "react";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import TextAnimate from "@/components/ui/text-animate";
-import { Lock, Ticket, ShieldCheck, CheckCircle, FileText, FileEdit, FolderOpen, RefreshCw, Flag, Zap, Bot, BarChart3, Shield, ArrowRight, CheckCircle2, Target, Rocket, Gem, MessageCircle, Inbox, Tags, GitBranch, BookOpen, Bell } from "lucide-react";
+import {
+  Lock,
+  Ticket,
+  ShieldCheck,
+  CheckCircle,
+  FileText,
+  FileEdit,
+  FolderOpen,
+  RefreshCw,
+  Flag,
+  Zap,
+  Bot,
+  BarChart3,
+  Shield,
+  ArrowRight,
+  CheckCircle2,
+  Target,
+  Rocket,
+  Gem,
+  MessageCircle,
+  Inbox,
+  Tags,
+  GitBranch,
+  BookOpen,
+  Bell,
+} from "lucide-react";
 import { LayoutTextFlip } from "@/components/ui/layout-text-flip";
 import tickitDashboard from "../../public/tickit-dashboard.png";
 import { ShineBorder } from "@/components/ui/shine-border";
 import { EncryptedText } from "@/components/ui/encrypted-text";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
-import ticketlogo from "../../public/image.png"
-import { Bitcount_Prop_Single } from "next/font/google"
+import ticketlogo from "../../public/image.png";
+import { Bitcount_Prop_Single } from "next/font/google";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useTranslation } from "@/contexts/LanguageContext";
 // import { LineShadowText } from "@/components/ui/line-shadow-text"
@@ -39,16 +64,12 @@ function Splash({ onFinish }) {
 
         <div className="flex items-center gap-3 text-4xl font-black bg-linear-to-t from-[#1e1e1f] to-[#b0b2b5] bg-clip-text">
           {/* Gradient PowerGrid */}
-          <span className="text-transparent bg-clip-text">
-            PowerGrid
-          </span>
+          <span className="text-transparent bg-clip-text">PowerGrid</span>
 
           <span className="text-gray-400 font-medium">•</span>
 
           {/* Gradient TickIT */}
-          <span className="text-transparent bg-clip-text">
-            TickIT
-          </span>
+          <span className="text-transparent bg-clip-text">TickIT</span>
         </div>
       </div>
     </div>
@@ -94,7 +115,7 @@ function HeroSection() {
 
   const handleVideoPlay = () => {
     if (videoRef.current) {
-      videoRef.current.play().catch(() => { });
+      videoRef.current.play().catch(() => {});
     }
   };
 
@@ -122,7 +143,6 @@ function HeroSection() {
       {/* Dark overlay for better text readability */}
       <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/40 to-black/60" />
 
-
       <div className="relative h-full flex items-center justify-center">
         <motion.div
           key={index}
@@ -141,7 +161,6 @@ function HeroSection() {
         </motion.div>
       </div>
 
-
       {/* Slide indicators */}
       <div className="absolute left-6 bottom-6 flex items-center gap-3 z-10">
         {slides.map((_, i) => (
@@ -152,8 +171,9 @@ function HeroSection() {
               setIndex(i);
             }}
             suppressHydrationWarning
-            className={`w-3 h-3 rounded-full transition-all duration-300 ${index === i ? "bg-white w-8" : "bg-white/40"
-              }`}
+            className={`w-3 h-3 rounded-full transition-all duration-300 ${
+              index === i ? "bg-white w-8" : "bg-white/40"
+            }`}
             aria-label={`Go to slide ${i + 1}`}
           />
         ))}
@@ -259,7 +279,10 @@ function TicketFlow() {
         How a Ticket Flows in TickIT
       </h2>
 
-      <div ref={containerRef} className="relative flex flex-col md:flex-row items-center justify-between gap-4 mt-20 w-full">
+      <div
+        ref={containerRef}
+        className="relative flex flex-col md:flex-row items-center justify-between gap-4 mt-20 w-full"
+      >
         {/* Background Track */}
         <div className="hidden md:block absolute top-10 left-0 w-full h-1 bg-border -z-20" />
 
@@ -271,7 +294,7 @@ function TicketFlow() {
             duration: DURATION,
             ease: "linear",
             repeat: Infinity,
-            repeatDelay: PAUSE_DELAY
+            repeatDelay: PAUSE_DELAY,
           }}
           className="hidden md:block absolute top-10 left-0 h-1 bg-gradient-to-r from-blue-600 to-blue-400 -z-10"
         />
@@ -284,7 +307,7 @@ function TicketFlow() {
             duration: DURATION,
             ease: "linear",
             repeat: Infinity,
-            repeatDelay: PAUSE_DELAY
+            repeatDelay: PAUSE_DELAY,
           }}
           className="hidden md:flex absolute top-6 -ml-4 z-0 items-center justify-center w-8 h-8 bg-black bg-clip-text scale-250"
         >
@@ -329,8 +352,6 @@ function TicketFlow() {
               <span className="text-lg font-bold text-foreground bg-background/80 px-3 py-1 rounded-full backdrop-blur-sm border border-border/50 shadow-sm">
                 {step.label}
               </span>
-
-
             </div>
           );
 
@@ -341,7 +362,10 @@ function TicketFlow() {
           const arrowDelay = arrowPositionIndex * segmentTime;
 
           const arrowElement = (
-            <div key={`arrow-${idx}`} className="flex items-center justify-center">
+            <div
+              key={`arrow-${idx}`}
+              className="flex items-center justify-center"
+            >
               <motion.div
                 initial={{ scale: 1 }}
                 animate={{ scale: [1, 1.45, 1] }}
@@ -377,9 +401,14 @@ function TicketFlow() {
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-3">
                   <div className="w-10 h-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
-                    {(() => { const IconComp = steps[selectedStep]?.icon; return IconComp ? <IconComp className="w-6 h-6" /> : null; })()}
+                    {(() => {
+                      const IconComp = steps[selectedStep]?.icon;
+                      return IconComp ? <IconComp className="w-6 h-6" /> : null;
+                    })()}
                   </div>
-                  <div className="text-lg md:text-xl font-bold text-foreground">{steps[selectedStep]?.label}</div>
+                  <div className="text-lg md:text-xl font-bold text-foreground">
+                    {steps[selectedStep]?.label}
+                  </div>
                 </div>
                 <p
                   className="text-base md:text-lg text-muted-foreground leading-relaxed text-justify hyphens-auto break-words text-pretty"
@@ -437,7 +466,10 @@ function TestimonialInfiniteCards({ testimonials }) {
           scrollerRef.current.appendChild(duplicatedItem);
         }
       });
-      containerRef.current.style.setProperty("--animation-direction", "reverse");
+      containerRef.current.style.setProperty(
+        "--animation-direction",
+        "reverse"
+      );
       setStart(true);
     }
   }, []);
@@ -447,14 +479,17 @@ function TestimonialInfiniteCards({ testimonials }) {
       ref={containerRef}
       className="scroller relative z-20 w-full overflow-hidden px-8"
       style={{
-        maskImage: "linear-gradient(to right, transparent 0%, white 8%, white 92%, transparent 100%)",
-        WebkitMaskImage: "linear-gradient(to right, transparent 0%, white 8%, white 92%, transparent 100%)"
+        maskImage:
+          "linear-gradient(to right, transparent 0%, white 8%, white 92%, transparent 100%)",
+        WebkitMaskImage:
+          "linear-gradient(to right, transparent 0%, white 8%, white 92%, transparent 100%)",
       }}
     >
       <ul
         ref={scrollerRef}
-        className={`flex w-max min-w-full shrink-0 flex-nowrap gap-6 py-4 ${start ? "animate-scroll" : ""
-          } hover:[animation-play-state:paused]`}
+        className={`flex w-max min-w-full shrink-0 flex-nowrap gap-6 py-4 ${
+          start ? "animate-scroll" : ""
+        } hover:[animation-play-state:paused]`}
       >
         {testimonials.map((testimonial, idx) => (
           <li
@@ -472,9 +507,7 @@ function TestimonialInfiniteCards({ testimonials }) {
                 <div className="font-semibold text-gray-900">
                   {testimonial.name}
                 </div>
-                <div className="text-sm text-gray-600">
-                  {testimonial.role}
-                </div>
+                <div className="text-sm text-gray-600">{testimonial.role}</div>
                 <div className="text-xs text-blue-600 font-medium">
                   {testimonial.company}
                 </div>
@@ -647,7 +680,6 @@ export default function LandingPage() {
 
       {/* ---------------- HEADER ---------------- */}
       <header className="border-b border-gray-300 shadow-sm sticky top-0 z-40 w-full">
-
         {/* Government Blue Bar */}
         <div className="bg-primary text-primary-foreground text-sm py-1 px-6 flex justify-between items-center">
           <span className="flex items-center gap-2">
@@ -662,11 +694,12 @@ export default function LandingPage() {
             {t("header.government", "Government of India | भारत सरकार")}
           </span>
           <div className="flex flex-row items-center gap-2">
-            <span>{t("header.powergrid", "Power Grid Corporation of India Limited")} </span>
+            <span>
+              {t("header.powergrid", "Power Grid Corporation of India Limited")}{" "}
+            </span>
             <span className="text-2xl">|</span>
             <LanguageToggle variant="default" />
           </div>
-
         </div>
 
         {/* Main Header */}
@@ -701,7 +734,6 @@ export default function LandingPage() {
                 TickIT
               </h1>
               {/* <img className = "h-20 w-50 object-cover" src = "./image.png" alt="TickIT" /> */}
-
             </div>
           </div>
 
@@ -764,7 +796,6 @@ export default function LandingPage() {
         <span className="text-blue-700">Fix it. </span>&nbsp;TickIT.
       </div> */}
 
-
       {/* ---------------- ABOUT TICKIT ---------------- */}
       <section
         id="about"
@@ -782,7 +813,10 @@ export default function LandingPage() {
             transition={{ duration: 0.6 }}
           >
             <p className="text-4xl leading-tight mb-6 font-light">
-              About <span className="text-black font-black font-stretch-90% text-4xl">TickIT</span>
+              About{" "}
+              <span className="text-black font-black font-stretch-90% text-4xl">
+                TickIT
+              </span>
             </p>
 
             <p className="text-gray-700 text-lg leading-relaxed font-normal ">
@@ -847,7 +881,10 @@ export default function LandingPage() {
 
             {/* Floating Icon */}
             <div className="absolute -top-8 -right-8 bg-blue-600 text-white w-50 h-20 rounded-3xl shadow-xl flex items-center justify-center text-4xl">
-              <img className="object-cover rounded-3xl w-full h-full" src="./image.png" />
+              <img
+                className="object-cover rounded-3xl w-full h-full"
+                src="./image.png"
+              />
             </div>
           </motion.div>
         </div>
@@ -948,7 +985,6 @@ export default function LandingPage() {
                 className="text-2xl group-hover:text-4xl font-bold text-center transition-all duration-500
                        group-hover:-translate-y-2"
               >
-
                 The Values
               </h3>
 
@@ -966,15 +1002,15 @@ export default function LandingPage() {
       </section>
 
       {/* ---------------- MODERN SERVICE DOMAINS (TICKIT) ---------------- */}
-      <section
-        id="services"
-        className="py-20 bg-muted/30 select-none"
-      >
+      <section id="services" className="py-20 bg-muted/30 select-none">
         <div className="mx-auto px-6 max-w-[90%]">
           {/* TITLE */}
           <div className="text-center">
             <h2 className="text-7xl font-bold text-[#7a7777] tracking-wide transition-all">
-              Built for <span className="text-[#000000] font-semibold">Modern IT Ecosystems</span>
+              Built for{" "}
+              <span className="text-[#000000] font-semibold">
+                Modern IT Ecosystems
+              </span>
             </h2>
             <p className="mt-2 text-gray-600 text-2xl max-w-full justify-center mx-auto font-normal">
               A unified, AI-driven platform engineered to streamline IT service
@@ -1029,10 +1065,10 @@ export default function LandingPage() {
                   idx === 0
                     ? "text-blue-900"
                     : idx === 1
-                      ? "text-purple-800"
-                      : idx === 2
-                        ? "text-emerald-700"
-                        : "text-pink-700";
+                    ? "text-purple-800"
+                    : idx === 2
+                    ? "text-emerald-700"
+                    : "text-pink-700";
 
                 return (
                   <motion.div
@@ -1046,7 +1082,9 @@ export default function LandingPage() {
                     <div className="w-full md:w-[45%] mt-16 md:mt-0 md:pr-8 text-center md:text-right">
                       {isLeft ? (
                         // Even index: Show heading on left
-                        <h3 className={`text-2xl md:text-5xl font-black mb-3 ${titleColor}`}>
+                        <h3
+                          className={`text-2xl md:text-5xl font-black mb-3 ${titleColor}`}
+                        >
                           {item.title}
                         </h3>
                       ) : (
@@ -1073,7 +1111,9 @@ export default function LandingPage() {
                         </p>
                       ) : (
                         // Odd index: Show heading on right
-                        <h3 className={`text-2xl md:text-5xl font-black mb-3 ${titleColor}`}>
+                        <h3
+                          className={`text-2xl md:text-5xl font-black mb-3 ${titleColor}`}
+                        >
                           {item.title}
                         </h3>
                       )}
@@ -1230,10 +1270,10 @@ export default function LandingPage() {
             </motion.div>
           </div>
         </div>
-      </section >
+      </section>
 
       {/* ---------------- WORKFLOW / PROCESS FLOW ---------------- */}
-      < section
+      <section
         id="workflow"
         className="py-24 bg-muted/30 relative overflow-hidden select-none"
       >
@@ -1241,10 +1281,10 @@ export default function LandingPage() {
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-200 rounded-full blur-3xl opacity-20 -z-10"></div>
 
         <TicketFlow />
-      </section >
+      </section>
 
       {/* ---------------- TICKIT CAPABILITIES ---------------- */}
-      < section id="tickit-capabilities" className="py-24 bg-card select-none" >
+      <section id="tickit-capabilities" className="py-24 bg-card select-none">
         <div className=" mx-auto px-6 gap-20 items-center">
           {/* LEFT TEXT CONTENT */}
           <div>
@@ -1253,26 +1293,34 @@ export default function LandingPage() {
                      bg-black
                      text-transparent bg-clip-text"
             >
-              Helpdesk Ticketing <span className="bg-gradient-to-t bg-clip-text from-[#000000] via-[#706f6f] to-[#e5e3e3]">Reinvented.</span>
+              Helpdesk Ticketing{" "}
+              <span className="bg-gradient-to-t bg-clip-text from-[#000000] via-[#706f6f] to-[#e5e3e3]">
+                Reinvented.
+              </span>
             </span>
 
             <div className="flex flex-row items-center justify-center text-justify gap-10 mb-10">
               <p className="mt-6 text-gray-700 text-lg text-justify leading-relaxed font-normal border-r-1 pr-10">
                 TickIT isn&apos;t just another support tool — it&apos;s an
-                <strong> intelligent workflow engine</strong> that understands your organization. By
-                simplifying <strong>ticket creation</strong>, <strong>auto-assigning tasks</strong> to the right
-                teams, and offering <strong>instant visibility</strong>, TickIT turns operational
-                chaos into a <strong>structured, predictable, and efficient process</strong>.
+                <strong> intelligent workflow engine</strong> that understands
+                your organization. By simplifying{" "}
+                <strong>ticket creation</strong>,{" "}
+                <strong>auto-assigning tasks</strong> to the right teams, and
+                offering <strong>instant visibility</strong>, TickIT turns
+                operational chaos into a{" "}
+                <strong>structured, predictable, and efficient process</strong>.
               </p>
 
               <p className="mt-4 text-gray-700 text-lg text-justify leading-relaxed font-normal">
-                From <strong>IT service requests</strong> to <strong>infrastructure issues</strong> and <strong>field
-                  escalations</strong>, TickIT <strong>accelerates resolution times</strong>, boosts
-                <strong> accountability</strong>, and ensures <strong>no ticket is ever lost, ignored, or
-                  misrouted</strong> — finally delivering support the way it should be.
+                From <strong>IT service requests</strong> to{" "}
+                <strong>infrastructure issues</strong> and{" "}
+                <strong>field escalations</strong>, TickIT{" "}
+                <strong>accelerates resolution times</strong>, boosts
+                <strong> accountability</strong>, and ensures{" "}
+                <strong>no ticket is ever lost, ignored, or misrouted</strong> —
+                finally delivering support the way it should be.
               </p>
             </div>
-
 
             {/* <button
               className="mt-8 px-8 py-4 bg-blue-700 text-white rounded-xl text-lg font-medium
@@ -1300,10 +1348,10 @@ export default function LandingPage() {
             </div>
           </div>
         </div>
-      </section >
+      </section>
 
       {/* ---------------- FEATURES ---------------- */}
-      < section className="py-20" id="features" >
+      <section className="py-20" id="features">
         <div className="max-w-7xl mx-auto px-6">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -1313,7 +1361,9 @@ export default function LandingPage() {
           >
             <span className="flex flex-col gap-y-3 text-5xl font-extrabold mb-4">
               Alright, enough talk - straight to the &nbsp;
-              <span className={`${bitcount.className} text-9xl uppercase text-black`}>
+              <span
+                className={`${bitcount.className} text-9xl uppercase text-black`}
+              >
                 core features
               </span>
             </span>
@@ -1347,7 +1397,10 @@ export default function LandingPage() {
                 >
                   {/* Large muted icon background */}
                   <div className="absolute inset-0 flex items-center justify-center opacity-[0.05] group-hover:opacity-[0.1] transition-opacity duration-500 pointer-events-none">
-                    <IconComponent className="w-64 h-64 bg-gradient-to-br from-[#000000] to-[#d1c4c4] bg-clip-text transition-all" strokeWidth={0.5} />
+                    <IconComponent
+                      className="w-64 h-64 bg-gradient-to-br from-[#000000] to-[#d1c4c4] bg-clip-text transition-all"
+                      strokeWidth={0.5}
+                    />
                   </div>
 
                   {/* Gradient overlay on hover */}
@@ -1383,9 +1436,9 @@ export default function LandingPage() {
             })}
           </div>
         </div>
-      </section >
+      </section>
       {/* ---------------- CITIZEN / EMPLOYEE IMPACT ---------------- */}
-      < section
+      <section
         id="impact"
         className="pt-[5%] bg-card select-none relative overflow-hidden"
       >
@@ -1464,7 +1517,7 @@ export default function LandingPage() {
             </motion.div>
           </div>
         </div>
-      </section >
+      </section>
 
       {/* ---------------- CONTACT SECTION ---------------- */}
       {/* < section id="contact" className="py-20 bg-card select-none" >
@@ -1549,10 +1602,7 @@ export default function LandingPage() {
       </section > */}
 
       {/* ---------------- SECURITY & COMPLIANCE ---------------- */}
-      < section
-        id="security"
-        className="pt-[5%] select-none"
-      >
+      <section id="security" className="pt-[5%] select-none">
         <div className="max-w-7xl mx-auto px-6">
           {/* TITLE */}
           <motion.div
@@ -1659,7 +1709,7 @@ export default function LandingPage() {
             </motion.div>
           </div>
         </div>
-      </section >
+      </section>
 
       {/* ---------------- TESTIMONIALS ---------------- */}
       {/* < section className="py-20" id="testimonials" >
@@ -1756,10 +1806,7 @@ export default function LandingPage() {
         </div>
       </section > */}
       {/* ---------------- FAQ / QUICK GUIDE ---------------- */}
-      < section
-        id="faq"
-        className="py-24 select-none relative overflow-hidden"
-      >
+      <section id="faq" className="py-24 select-none relative overflow-hidden">
         <div className="absolute top-0 left-0 w-64 h-64 bg-blue-200 rounded-full blur-3xl opacity-20 -z-10"></div>
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-indigo-200 rounded-full blur-3xl opacity-20 -z-10"></div>
 
@@ -1896,7 +1943,7 @@ export default function LandingPage() {
             })}
           </div>
         </div>
-      </section >
+      </section>
 
       {/* ---------------- TESTIMONIALS ---------------- */}
       <section className="py-20" id="testimonials">
@@ -2049,6 +2096,6 @@ export default function LandingPage() {
           (POWERGRID), Ministry of Power. All Rights Reserved
         </div>
       </footer>
-    </div >
+    </div>
   );
 }

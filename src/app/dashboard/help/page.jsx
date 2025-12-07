@@ -3,9 +3,9 @@
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import CSATDashboard from "@/components/dashboard/CSATDashboard";
+import { HelpContent } from "@/components/help/HelpContent";
 
-export default function CSATDashboardPage() {
+export default function HelpPage() {
   return (
     <SidebarProvider
       style={{
@@ -17,9 +17,10 @@ export default function CSATDashboardPage() {
       <SidebarInset>
         <SiteHeader />
         <div className="flex flex-1 flex-col overflow-hidden">
-          <CSATDashboard />
+          <HelpContent />
         </div>
       </SidebarInset>
     </SidebarProvider>
   );
 }
+

@@ -32,7 +32,14 @@ import {
   ChartLegend,
   ChartLegendContent,
 } from "@/components/ui/chart";
-import { TrendingUp, BarChart3, PieChart as PieChartIcon } from "lucide-react";
+import {
+  TrendingUp,
+  BarChart3,
+  PieChart as PieChartIcon,
+  Target,
+  TrendingDown,
+  Layers,
+} from "lucide-react";
 
 const COLORS = [
   "#3b82f6", // Blue
@@ -99,10 +106,15 @@ export function TicketVolumeAnalytics({ tickets = [] }) {
   // 3. Pie Chart: Tickets by domain (itilcategory_label)
   const ticketsByDomain = useMemo(() => {
     const domainCounts = {};
+    const domainTickets = {}; // Store tickets per domain for analysis
 
     tickets.forEach((ticket) => {
       const domain = ticket.itilcategory_label || "Uncategorized";
       domainCounts[domain] = (domainCounts[domain] || 0) + 1;
+      if (!domainTickets[domain]) {
+        domainTickets[domain] = [];
+      }
+      domainTickets[domain].push(ticket);
     });
 
     const data = Object.entries(domainCounts)
@@ -110,8 +122,63 @@ export function TicketVolumeAnalytics({ tickets = [] }) {
       .sort((a, b) => b.value - a.value)
       .slice(0, 10); // Top 10 domains
 
-    return data;
+    return { data, domainTickets };
   }, [tickets]);
+
+  // Domain insights
+  const domainInsights = useMemo(() => {
+    const total = tickets.length;
+    const domainData = ticketsByDomain.data;
+    const domainTickets = ticketsByDomain.domainTickets;
+
+    if (domainData.length === 0 || total === 0) {
+      return {
+        topDomain: null,
+        topDomainPercentage: 0,
+        top3Percentage: 0,
+        avgPerDomain: 0,
+        domainCount: 0,
+        top3Domains: [],
+      };
+    }
+
+    const topDomain = domainData[0];
+    const topDomainPercentage = ((topDomain.value / total) * 100).toFixed(1);
+    const top3Percentage = (
+      (domainData.slice(0, 3).reduce((sum, d) => sum + d.value, 0) / total) *
+      100
+    ).toFixed(1);
+    const avgPerDomain = (total / domainData.length).toFixed(1);
+
+    // Calculate resolution rates for top 3 domains
+    const top3Domains = domainData.slice(0, 3).map((domain) => {
+      const domainTicketList = domainTickets[domain.name] || [];
+      const resolved = domainTicketList.filter((t) => {
+        const status = (t.status_label || t.status || "").toLowerCase();
+        return status.includes("solved") || status.includes("closed");
+      }).length;
+      const percentage =
+        domainTicketList.length > 0
+          ? ((resolved / domainTicketList.length) * 100).toFixed(0)
+          : 0;
+      const domainPercentage = ((domain.value / total) * 100).toFixed(1);
+      return {
+        ...domain,
+        percentage: domainPercentage,
+        resolved,
+        resolutionRate: percentage,
+      };
+    });
+
+    return {
+      topDomain: topDomain.name,
+      topDomainPercentage,
+      top3Percentage,
+      avgPerDomain,
+      domainCount: domainData.length,
+      top3Domains,
+    };
+  }, [ticketsByDomain, tickets.length]);
 
   const lineChartConfig = {
     count: {
@@ -130,7 +197,7 @@ export function TicketVolumeAnalytics({ tickets = [] }) {
   // Create chart config for pie chart with domain names
   const pieChartConfig = useMemo(() => {
     const config = {};
-    ticketsByDomain.forEach((entry, index) => {
+    ticketsByDomain.data.forEach((entry, index) => {
       config[entry.name] = {
         label: entry.name,
         color: COLORS[index % COLORS.length],
@@ -150,8 +217,8 @@ export function TicketVolumeAnalytics({ tickets = [] }) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Line Chart: Tickets Over Time */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <div className="flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-primary" />
               <CardTitle>Tickets Per Day</CardTitle>
@@ -160,7 +227,7 @@ export function TicketVolumeAnalytics({ tickets = [] }) {
               Daily ticket creation trend over the last 30 days
             </CardDescription>
           </CardHeader>
-          <CardContent className="overflow-scroll">
+          <CardContent className="p-4">
             <ChartContainer config={lineChartConfig} className="h-[300px]">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
@@ -214,8 +281,8 @@ export function TicketVolumeAnalytics({ tickets = [] }) {
         </Card>
 
         {/* Bar Chart: Tickets by Source */}
-        <Card>
-          <CardHeader className="relative">
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0 relative">
             <div className="flex items-center justify-between">
               <div>
                 <div className="flex items-center gap-2">
@@ -238,10 +305,10 @@ export function TicketVolumeAnalytics({ tickets = [] }) {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="overflow-hidden flex items-center justify-center">
+          <CardContent className="p-4">
             <ChartContainer
               config={barChartConfig}
-              className="h-[400px] w-full"
+              className="h-[350px] w-full"
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -281,8 +348,8 @@ export function TicketVolumeAnalytics({ tickets = [] }) {
         </Card>
 
         {/* Pie Chart: Tickets by Domain */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <div className="flex items-center gap-2">
               <PieChartIcon className="w-5 h-5 text-primary" />
               <CardTitle>Tickets by Domain</CardTitle>
@@ -291,70 +358,151 @@ export function TicketVolumeAnalytics({ tickets = [] }) {
               Distribution of tickets across different categories/domains
             </CardDescription>
           </CardHeader>
-          <CardContent className="overflow-hidden">
-            <ChartContainer config={pieChartConfig} className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart margin={{ top: 10, right: 10, bottom: 10, left: 10 }}>
-                  <Pie
-                    data={ticketsByDomain}
-                    cx="50%"
-                    cy="45%"
-                    labelLine={false}
-                    label={false}
-                    outerRadius={70}
-                    fill="#8884d8"
-                    dataKey="value"
-                    nameKey="name"
+          <CardContent className="p-4">
+            <div className="space-y-3">
+              {/* Key Metrics */}
+              <div className="grid grid-cols-3 gap-2 shrink-0">
+                <div className="p-2 border rounded-lg text-center">
+                  <div className="text-xl font-bold">
+                    {ticketsByDomain.data.length}
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5">
+                    Domains
+                  </div>
+                </div>
+                <div className="p-2 border rounded-lg text-center">
+                  <div className="text-xl font-bold flex items-center justify-center gap-1">
+                    <Target className="w-3 h-3 text-primary" />
+                    {domainInsights.topDomainPercentage}%
+                  </div>
+                  <div
+                    className="text-xs text-muted-foreground mt-0.5 truncate"
+                    title={domainInsights.topDomain}
                   >
-                    {ticketsByDomain.map((entry, index) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={COLORS[index % COLORS.length]}
+                    Top Domain
+                  </div>
+                </div>
+                <div className="p-2 border rounded-lg text-center">
+                  <div className="text-xl font-bold">
+                    {domainInsights.top3Percentage}%
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-0.5">
+                    Top 3 Share
+                  </div>
+                </div>
+              </div>
+
+              {/* Pie Chart */}
+              <div>
+                <ChartContainer config={pieChartConfig} className="h-[280px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart
+                      margin={{ top: 10, right: 10, bottom: 10, left: 10 }}
+                    >
+                      <Pie
+                        data={ticketsByDomain.data}
+                        cx="50%"
+                        cy="45%"
+                        labelLine={false}
+                        label={false}
+                        outerRadius={70}
+                        fill="#8884d8"
+                        dataKey="value"
+                        nameKey="name"
+                      >
+                        {ticketsByDomain.data.map((entry, index) => (
+                          <Cell
+                            key={`cell-${index}`}
+                            fill={COLORS[index % COLORS.length]}
+                          />
+                        ))}
+                      </Pie>
+                      <ChartTooltip
+                        cursor={false}
+                        content={<ChartTooltipContent hideLabel />}
                       />
-                    ))}
-                  </Pie>
-                  <ChartTooltip
-                    cursor={false}
-                    content={<ChartTooltipContent hideLabel />}
-                  />
-                  <ChartLegend
-                    verticalAlign="bottom"
-                    height={120}
-                    content={({ payload }) => {
-                      if (!payload || !payload.length) return null;
-                      const filteredPayload = payload.filter(
-                        (item) => item.type !== "none"
-                      );
-                      return (
-                        <div className="grid grid-cols-3 gap-x-3 gap-y-2 pt-3 px-2">
-                          {filteredPayload.map((item, index) => {
-                            const entry = ticketsByDomain[index];
-                            return (
-                              <div
-                                key={item.value || index}
-                                className="flex items-center gap-1.5 text-xs"
-                              >
-                                <div
-                                  className="h-2 w-2 shrink-0 rounded-[2px]"
-                                  style={{
-                                    backgroundColor: item.color,
-                                  }}
-                                />
-                                <span className="truncate text-[11px]">
-                                  {entry?.name ||
-                                    item.value ||
-                                    `Item ${index + 1}`}
-                                </span>
-                              </div>
-                            );
-                          })}
+                      <ChartLegend
+                        verticalAlign="bottom"
+                        height={100}
+                        content={({ payload }) => {
+                          if (!payload || !payload.length) return null;
+                          const filteredPayload = payload.filter(
+                            (item) => item.type !== "none"
+                          );
+                          return (
+                            <div className="grid grid-cols-3 gap-x-2 gap-y-1.5 pt-2 px-2">
+                              {filteredPayload.map((item, index) => {
+                                const entry = ticketsByDomain.data[index];
+                                return (
+                                  <div
+                                    key={item.value || index}
+                                    className="flex items-center gap-1 text-xs"
+                                  >
+                                    <div
+                                      className="h-2 w-2 shrink-0 rounded-[2px]"
+                                      style={{
+                                        backgroundColor: item.color,
+                                      }}
+                                    />
+                                    <span className="truncate text-[10px]">
+                                      {entry?.name ||
+                                        item.value ||
+                                        `Item ${index + 1}`}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          );
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </ChartContainer>
+              </div>
+
+              {/* Top 3 Domains Breakdown */}
+              {domainInsights.top3Domains.length > 0 && (
+                <div className="space-y-2 pt-2 border-t shrink-0">
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    Top 3 Domains
+                  </p>
+                  <div className="space-y-1.5">
+                    {domainInsights.top3Domains.map((domain, idx) => (
+                      <div
+                        key={domain.name}
+                        className="flex items-center justify-between p-2 border rounded-lg bg-muted/30"
+                      >
+                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                          <div
+                            className="h-3 w-3 shrink-0 rounded-sm"
+                            style={{
+                              backgroundColor: COLORS[idx],
+                            }}
+                          />
+                          <span className="text-xs font-medium truncate">
+                            {domain.name}
+                          </span>
                         </div>
-                      );
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </ChartContainer>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-xs text-muted-foreground">
+                            {domain.percentage}%
+                          </span>
+                          <span className="text-xs font-semibold">
+                            {domain.value}
+                          </span>
+                          {domain.resolutionRate !== undefined && (
+                            <span className="text-xs text-muted-foreground">
+                              ({domain.resolutionRate}% resolved)
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </CardContent>
         </Card>
 

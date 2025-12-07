@@ -689,10 +689,9 @@ export default function ChatInterface() {
   const [commandConfirmationData, setCommandConfirmationData] = useState(null);
   const [isExecutingCommand, setIsExecutingCommand] = useState(false);
   const [lastUserMessage, setLastUserMessage] = useState(null); // Store last user message for command analysis
-  const [deletingChatId, setDeletingChatId] = useState(null); // Track which chat is being deleted
-  const [isDeletingAll, setIsDeletingAll] = useState(false); // Track if deleting all chats
-  const [isClearingHistory, setIsClearingHistory] = useState(false); // Track if clearing current chat history
-  const [confirmDeleteChatId, setConfirmDeleteChatId] = useState(null); // Track which chat is in confirmation mode
+  const [isProcessingOCR, setIsProcessingOCR] = useState(false);
+  const [uploadedImagePreview, setUploadedImagePreview] = useState(null);
+  const fileInputRef = useRef(null);
 
   // Persist verification state to localStorage
   useEffect(() => {
@@ -849,13 +848,33 @@ export default function ChatInterface() {
         }
 
         // Transform messages to match component format
-        const transformedMessages = (data || []).map((msg) => ({
-          id: msg.id || `msg_${Date.now()}_${Math.random()}`,
-          role: msg.role,
-          content: msg.content,
-          kb_articles: msg.kb_articles || null,
-          kb_query: msg.kb_query || null,
-        }));
+        const transformedMessages = (data || []).map((msg) => {
+          // Ensure content is always a string
+          let content = "";
+          if (typeof msg.content === "string") {
+            content = msg.content;
+          } else if (msg.content && typeof msg.content === "object") {
+            // If content is an object, try to extract text or stringify
+            content =
+              msg.content.text ||
+              msg.content.message ||
+              JSON.stringify(msg.content);
+            console.warn(
+              "⚠️ Message content from DB was an object, converted to string:",
+              msg.id
+            );
+          } else {
+            content = String(msg.content || "");
+          }
+
+          return {
+            id: msg.id || `msg_${Date.now()}_${Math.random()}`,
+            role: msg.role,
+            content: content,
+            kb_articles: msg.kb_articles || null,
+            kb_query: msg.kb_query || null,
+          };
+        });
 
         // Final check before setting messages
         if (messagesSessionIdRef.current === currentChatId) {
@@ -1210,23 +1229,302 @@ export default function ChatInterface() {
     }
   }
 
+  // Handle image upload and OCR processing
+  const handleImageUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith("image/")) {
+      alert("Please upload an image file");
+      return;
+    }
+
+    // Validate file size (max 10MB)
+    if (file.size > 10 * 1024 * 1024) {
+      alert("Image size must be less than 10MB");
+      return;
+    }
+
+    // Show preview
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setUploadedImagePreview(reader.result);
+    };
+    reader.readAsDataURL(file);
+
+    // Process OCR client-side using Tesseract.js
+    setIsProcessingOCR(true);
+
+    let worker = null;
+    try {
+      console.log("🔍 Starting OCR processing...");
+
+      // Dynamically import Tesseract.js to avoid SSR issues
+      const { createWorker } = await import("tesseract.js");
+
+      // Create Tesseract worker
+      worker = await createWorker("eng");
+
+      // Perform OCR
+      const result = await worker.recognize(file);
+      console.log("🔍 OCR result structure:", {
+        hasResult: !!result,
+        hasData: !!result?.data,
+        dataKeys: result?.data ? Object.keys(result.data) : [],
+        hasText: !!result?.data?.text,
+        textType: typeof result?.data?.text,
+        textLength: result?.data?.text?.length,
+      });
+
+      // Extract text safely - Tesseract returns { data: { text: "...", ... } }
+      let extractedTextRaw = null;
+
+      // Try multiple possible paths for the text
+      if (result?.data?.text) {
+        extractedTextRaw = result.data.text;
+      } else if (result?.text) {
+        extractedTextRaw = result.text;
+      } else if (typeof result === "string") {
+        extractedTextRaw = result;
+      } else {
+        console.error("OCR Error: Could not find text in result", result);
+        // Try to extract any text from the result structure
+        try {
+          const resultString = JSON.stringify(result);
+          if (
+            resultString &&
+            resultString !== "{}" &&
+            resultString !== "[object Object]"
+          ) {
+            console.warn("⚠️ Attempting to extract text from result structure");
+            extractedTextRaw = resultString;
+          }
+        } catch (e) {
+          console.error("OCR Error: Could not stringify result", e);
+        }
+      }
+
+      console.log("📝 Extracted text raw:", extractedTextRaw);
+      console.log("📝 Extracted text type:", typeof extractedTextRaw);
+
+      // Ensure it's a string and not "[object Object]"
+      let extractedText = "";
+      if (extractedTextRaw) {
+        if (typeof extractedTextRaw === "string") {
+          extractedText = extractedTextRaw.trim();
+          // Check if it's the literal "[object Object]" string
+          if (extractedText === "[object Object]") {
+            console.error(
+              "OCR Error: Received literal '[object Object]' string"
+            );
+            alert(
+              "Failed to extract text from the image. Please try a clearer image with visible text."
+            );
+            setUploadedImagePreview(null);
+            return;
+          }
+        } else if (extractedTextRaw && typeof extractedTextRaw === "object") {
+          // If it's an object, try to find text property or stringify
+          extractedText =
+            extractedTextRaw.text ||
+            extractedTextRaw.message ||
+            JSON.stringify(extractedTextRaw);
+          extractedText = extractedText.trim();
+          console.warn("⚠️ Extracted text was an object, converted to string");
+        } else {
+          extractedText = String(extractedTextRaw).trim();
+          if (extractedText === "[object Object]") {
+            console.error(
+              "OCR Error: String conversion resulted in '[object Object]'"
+            );
+            alert(
+              "Failed to extract text from the image. Please try a clearer image with visible text."
+            );
+            setUploadedImagePreview(null);
+            return;
+          }
+        }
+      }
+
+      if (
+        !extractedText ||
+        extractedText.length === 0 ||
+        extractedText === "[object Object]"
+      ) {
+        console.error("OCR Error: No valid text extracted", {
+          extractedText,
+          result,
+        });
+        alert(
+          "No text could be extracted from the image. Please try a different image with clearer text."
+        );
+        setUploadedImagePreview(null);
+        return;
+      }
+
+      console.log("✅ OCR completed. Confidence:", result?.data?.confidence);
+      console.log("📝 Final extracted text length:", extractedText.length);
+      console.log(
+        "📝 Final extracted text preview:",
+        extractedText.substring(0, 200)
+      );
+      console.log("📝 Final extracted text (full):", extractedText);
+
+      // Final validation - ensure we don't have "[object Object]"
+      if (
+        extractedText === "[object Object]" ||
+        extractedText.includes("[object Object]")
+      ) {
+        console.error(
+          "OCR Error: Detected '[object Object]' in extracted text"
+        );
+        console.error("OCR result structure:", JSON.stringify(result, null, 2));
+        alert(
+          "Failed to extract text from the image. The OCR engine returned invalid data. Please try a different image or contact support."
+        );
+        setUploadedImagePreview(null);
+        return;
+      }
+
+      if (extractedText && extractedText.length > 0) {
+        // Append extracted text to input - will flow through normal pipeline
+        // (KB search → ticket creation → command execution)
+        const currentInput = String(input || "").trim();
+        const newInput = currentInput
+          ? `${currentInput}\n\n${extractedText}`
+          : extractedText;
+
+        console.log("📝 Setting input with extracted text");
+        console.log("📝 Current input length:", currentInput.length);
+        console.log("📝 New input length:", newInput.length);
+
+        // Use functional update to ensure we have latest state
+        setInput((prevInput) => {
+          const prev = String(prevInput || "").trim();
+          const combined = prev ? `${prev}\n\n${extractedText}` : extractedText;
+          console.log(
+            "📝 setInput callback - prev:",
+            prev.length,
+            "combined:",
+            combined.length
+          );
+
+          // Also directly update textarea value as a fallback
+          if (textareaRef.current) {
+            textareaRef.current.value = combined;
+          }
+
+          return combined;
+        });
+
+        // Wait a moment for state to update, then focus and resize
+        setTimeout(() => {
+          if (textareaRef.current) {
+            // Get the expected value (from the state update we just did)
+            const expectedValue = currentInput
+              ? `${currentInput}\n\n${extractedText}`
+              : extractedText;
+
+            // Ensure textarea has the value (double-check)
+            if (textareaRef.current.value !== expectedValue) {
+              console.log("⚠️ Textarea value mismatch, updating...");
+              textareaRef.current.value = expectedValue;
+              // Manually trigger onChange to sync with React state
+              setInput(expectedValue);
+            }
+
+            textareaRef.current.focus();
+
+            // Auto-resize textarea
+            textareaRef.current.style.height = "auto";
+            textareaRef.current.style.height =
+              Math.min(textareaRef.current.scrollHeight, 150) + "px";
+
+            // Scroll to bottom of textarea to show the new text
+            textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
+
+            console.log("✅ Textarea updated with extracted text");
+          }
+        }, 200);
+
+        console.log(
+          "✅ Text extracted from image and inserted. User can review and send to process through pipeline."
+        );
+      } else {
+        alert(
+          "No text found in the image. Please try a clearer image with visible text."
+        );
+        setUploadedImagePreview(null);
+      }
+    } catch (error) {
+      console.error("OCR Error:", error);
+      console.error("OCR Error type:", typeof error);
+      console.error("OCR Error details:", error);
+
+      // Extract error message safely
+      let errorMessage = "Unknown error occurred";
+      if (error instanceof Error) {
+        errorMessage = error.message || error.toString();
+      } else if (typeof error === "string") {
+        errorMessage = error;
+      } else if (error && typeof error === "object") {
+        errorMessage = error.message || error.error || JSON.stringify(error);
+      } else {
+        errorMessage = String(error);
+      }
+
+      alert(`Failed to process image: ${errorMessage}`);
+      setUploadedImagePreview(null);
+    } finally {
+      // Terminate worker
+      if (worker) {
+        await worker.terminate();
+      }
+      setIsProcessingOCR(false);
+      // Reset file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  // Clear image preview
+  const clearImagePreview = () => {
+    setUploadedImagePreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
   const handleSend = async (messageToSend = null) => {
     // Use provided message or input state
     // Ensure message is always a string
-    const message =
-      messageToSend !== null
-        ? String(messageToSend || "")
-        : String(input || "").trim();
+    let message;
+    if (messageToSend !== null) {
+      message = String(messageToSend || "");
+    } else {
+      // Get current input value directly from textarea if available, otherwise use state
+      const currentValue = textareaRef.current?.value || input || "";
+      message = String(currentValue);
+    }
 
-    if (!message || isLoading) return;
+    const trimmed = message.trim();
 
-    // Ensure message is a string before calling trim
-    const trimmed = String(message).trim();
-    if (!trimmed) return;
+    if (!trimmed || isLoading) {
+      if (!trimmed) {
+        console.warn("⚠️ Cannot send empty message");
+      }
+      return;
+    }
 
-    // Clear input if we're using the state
+    console.log("📤 Sending message, length:", trimmed.length);
+    console.log("📤 Message preview:", trimmed.substring(0, 100));
+
+    // Clear input and image preview if we're using the state
     if (messageToSend === null) {
       setInput("");
+      setUploadedImagePreview(null);
     }
 
     // Optimize the user prompt
@@ -1252,11 +1550,23 @@ export default function ChatInterface() {
       }
     }
 
+    // Ensure content is always a string
+    const messageContent = String(trimmed || "");
+
     const userMessage = {
       id: `temp_${Date.now()}`,
       role: "user",
-      content: trimmed,
+      content: messageContent,
     };
+
+    console.log("💬 Creating user message:", {
+      id: userMessage.id,
+      role: userMessage.role,
+      contentLength: userMessage.content.length,
+      contentPreview: userMessage.content.substring(0, 50),
+      contentType: typeof userMessage.content,
+    });
+
     setMessages((m) => [...m, userMessage]);
 
     // IMPORTANT: Store user message BEFORE making API call
@@ -1272,7 +1582,9 @@ export default function ChatInterface() {
 
     // Save user message to Supabase
     try {
-      await addChatMessage(sessionId, "user", trimmed, {});
+      // Ensure content is a string before saving
+      const contentToSave = String(trimmed || "");
+      await addChatMessage(sessionId, "user", contentToSave, {});
     } catch (error) {
       console.error("Error saving user message:", error);
     }
@@ -1536,11 +1848,21 @@ We'll keep you updated on the progress of your ticket.`;
       const typingDelay = Math.min(baseDelay + formatted.length * 8, 3000);
       await new Promise((r) => setTimeout(r, typingDelay));
 
+      // Ensure content is always a string
+      const messageContent = String(formatted || "");
+
       const assistantMessage = {
         id: `temp_${Date.now()}`,
         role: "assistant",
-        content: formatted,
+        content: messageContent,
       };
+
+      console.log("💬 Creating assistant message:", {
+        id: assistantMessage.id,
+        role: assistantMessage.role,
+        contentLength: assistantMessage.content.length,
+        contentType: typeof assistantMessage.content,
+      });
 
       // Add KB articles metadata if available
       if (kbArticles && kbArticles.length > 0) {
@@ -1557,7 +1879,9 @@ We'll keep you updated on the progress of your ticket.`;
           metadata.kb_articles = kbArticles;
           metadata.kb_query = trimmed;
         }
-        await addChatMessage(sessionId, "assistant", formatted, metadata);
+        // Ensure content is a string before saving
+        const contentToSave = String(formatted || "");
+        await addChatMessage(sessionId, "assistant", contentToSave, metadata);
       } catch (error) {
         console.error("Error saving assistant message:", error);
       } finally {
@@ -1581,17 +1905,31 @@ I'm currently unable to reach our support systems. This is usually temporary.
 
 *We're working to restore full functionality. Your patience is appreciated.*`;
 
+      // Ensure content is always a string
+      const errorContent = String(errMsg || "");
+
       const errorMessage = {
         id: `temp_${Date.now()}`,
         role: "assistant",
-        content: errMsg,
+        content: errorContent,
       };
+
+      console.log("💬 Creating error message:", {
+        id: errorMessage.id,
+        role: errorMessage.role,
+        contentLength: errorMessage.content.length,
+        contentType: typeof errorMessage.content,
+      });
       setMessages((m) => [...m, errorMessage]);
 
       // Save error message to Supabase if we have a session
       if (sessionId) {
         try {
-          await addChatMessage(sessionId, "assistant", errMsg, { error: true });
+          // Ensure content is a string before saving
+          const contentToSave = String(errMsg || "");
+          await addChatMessage(sessionId, "assistant", contentToSave, {
+            error: true,
+          });
         } catch (error) {
           console.error("Error saving error message:", error);
         }
@@ -1752,7 +2090,9 @@ If you need urgent assistance, please contact support directly.`;
         // Save message to Supabase
         if (currentChatId) {
           try {
-            await addChatMessage(currentChatId, "assistant", formatted, {});
+            // Ensure content is a string before saving
+            const contentToSave = String(formatted || "");
+            await addChatMessage(currentChatId, "assistant", contentToSave, {});
           } catch (error) {
             console.error("Error saving rate limit message:", error);
           }
@@ -1853,7 +2193,9 @@ Your request for help with "${query}" has been submitted. Our support team will 
       // Save assistant message to Supabase
       if (currentChatId) {
         try {
-          await addChatMessage(currentChatId, "assistant", formatted, {});
+          // Ensure content is a string before saving
+          const contentToSave = String(formatted || "");
+          await addChatMessage(currentChatId, "assistant", contentToSave, {});
         } catch (error) {
           console.error("Error saving assistant message:", error);
         }
@@ -1879,7 +2221,9 @@ Error: ${err.message || "Unknown error"}`;
       // Save error message to Supabase
       if (currentChatId) {
         try {
-          await addChatMessage(currentChatId, "assistant", errorMsg, {
+          // Ensure content is a string before saving
+          const contentToSave = String(errorMsg || "");
+          await addChatMessage(currentChatId, "assistant", contentToSave, {
             error: true,
           });
         } catch (error) {
@@ -2015,6 +2359,25 @@ Error: ${err.message || "Unknown error"}`;
               <AnimatePresence initial={false}>
                 {messages.map((msg) => {
                   const isUser = msg.role === "user";
+
+                  // Ensure content is always a string
+                  let messageContent = "";
+                  if (typeof msg.content === "string") {
+                    messageContent = msg.content;
+                  } else if (msg.content && typeof msg.content === "object") {
+                    // If content is an object, try to extract text or stringify
+                    messageContent =
+                      msg.content.text ||
+                      msg.content.message ||
+                      JSON.stringify(msg.content);
+                    console.warn(
+                      "⚠️ Message content was an object, converted to string:",
+                      msg.id
+                    );
+                  } else {
+                    messageContent = String(msg.content || "");
+                  }
+
                   return (
                     <motion.div
                       key={msg.id}
@@ -2046,7 +2409,7 @@ Error: ${err.message || "Unknown error"}`;
                       >
                         <div className="prose prose-sm max-w-none">
                           <MarkdownRenderer isUser={isUser}>
-                            {msg.content}
+                            {messageContent}
                           </MarkdownRenderer>
                         </div>
 
@@ -2172,17 +2535,66 @@ Error: ${err.message || "Unknown error"}`;
               layout
               className="flex items-end gap-2 sm:gap-3 backdrop-blur-sm border border-border rounded-2xl p-2 sm:p-3 shadow-lg bg-card/80"
             >
-              <textarea
-                ref={textareaRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Whats on your mind?"
-                rows={1}
-                className="flex-1 min-h-[44px] sm:min-h-[50px] max-h-[150px] resize-none px-3 sm:px-4 py-2 sm:py-3 bg-transparent border-0 focus:outline-none focus:ring-0 text-4xl sm:text-base leading-relaxed text-foreground placeholder:text-muted-foreground"
-              />
+              <div className="flex-1 flex flex-col min-w-0">
+                {uploadedImagePreview && (
+                  <div className="relative mb-2 inline-block">
+                    <img
+                      src={uploadedImagePreview}
+                      alt="Uploaded preview"
+                      className="max-w-[200px] max-h-[100px] object-contain rounded-lg border border-border"
+                    />
+                    <button
+                      onClick={clearImagePreview}
+                      className="absolute -top-2 -right-2 bg-destructive text-destructive-foreground rounded-full p-1 hover:bg-destructive/90 transition-colors"
+                      title="Remove image"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
+                <textarea
+                  ref={textareaRef}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder={
+                    isProcessingOCR
+                      ? "Processing image..."
+                      : "Type a message and press Enter to send"
+                  }
+                  rows={1}
+                  disabled={isProcessingOCR}
+                  className="flex-1 min-h-[50px] max-h-[150px] resize-none px-4 py-3 bg-transparent border-0 focus:outline-none focus:ring-0 text-base leading-relaxed text-foreground placeholder:text-muted-foreground disabled:opacity-50"
+                />
+              </div>
 
               <div className="flex items-center gap-2 flex-shrink-0">
+                {/* Image Upload Button */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  className="hidden"
+                  id="image-upload-input"
+                  disabled={isProcessingOCR || isLoading}
+                />
+                <label
+                  htmlFor="image-upload-input"
+                  className={`cursor-pointer p-2 rounded-lg transition-colors ${
+                    isProcessingOCR || isLoading
+                      ? "opacity-50 cursor-not-allowed"
+                      : "hover:bg-muted/80 active:bg-muted"
+                  }`}
+                  title="Upload image for OCR (Extract text from image)"
+                >
+                  {isProcessingOCR ? (
+                    <Loader2 className="h-5 w-5 text-primary animate-spin" />
+                  ) : (
+                    <ImageIcon className="h-5 w-5 text-muted-foreground hover:text-foreground transition-colors" />
+                  )}
+                </label>
+
                 {/* Voice Input Button */}
                 <VoiceInputButtonAdvanced
                   onTranscript={async (text) => {
@@ -2193,43 +2605,58 @@ Error: ${err.message || "Unknown error"}`;
                       );
                       console.log("🎤 Voice: Text:", trimmedText);
                       console.log("🎤 Voice: Text length:", trimmedText.length);
+                      console.log(
+                        "🎤 Voice: Message will be processed through normal pipeline (KB → Tickets → Commands)"
+                      );
 
-                      // Set input first for visual feedback
+                      // Set input first for visual feedback (user can see what was transcribed)
                       setInput(trimmedText);
-                      console.log("🎤 Voice: Input state updated");
+                      console.log("🎤 Voice: Input state updated for preview");
 
-                      // Wait a moment for state to update, then send
-                      // Use a function that checks current state, not closure
+                      // Wait a moment for state to update, then send through normal pipeline
+                      // This ensures voice input goes through the same flow as typed messages:
+                      // 1. optimizeUserPrompt() - analyzes intent
+                      // 2. /api/chatreq - processes through pipeline
+                      // 3. Knowledge Base search
+                      // 4. Ticket creation (if needed)
+                      // 5. Command execution (if needed)
                       const attemptSend = async () => {
-                        // Check current isLoading state by using a state getter pattern
-                        // Since we can't access current state in closure, we'll just try to send
-                        // handleSend will check isLoading internally
                         console.log(
-                          "🎤 Voice: About to call handleSend with:",
-                          trimmedText
+                          "🎤 Voice: Sending through handleSend (normal chatbot pipeline)..."
+                        );
+                        console.log(
+                          "🎤 Voice: Message will be processed exactly like typed input"
                         );
                         try {
-                          // Call handleSend directly with the message
-                          // handleSend checks isLoading internally, so if it's true, it will return early
-                          // But we'll log it so we can see what's happening
-                          const result = await handleSend(trimmedText);
+                          // Call handleSend directly with the voice transcript
+                          // handleSend will:
+                          // - Call optimizeUserPrompt() to analyze intent
+                          // - Send to /api/chatreq endpoint
+                          // - Process through KB search → ticket creation → command execution pipeline
+                          await handleSend(trimmedText);
                           console.log(
-                            "✅ Voice: handleSend completed successfully"
+                            "✅ Voice: Message sent through chatbot pipeline successfully"
                           );
-                          console.log("🎤 Voice: ====== MESSAGE SENT ======");
+                          console.log(
+                            "🎤 Voice: ====== PROCESSING COMPLETE ======"
+                          );
                         } catch (error) {
                           console.error(
-                            "❌ Voice: Error in handleSend:",
+                            "❌ Voice: Error processing voice input:",
                             error
                           );
                           console.error(
                             "❌ Voice: Error details:",
                             error.message
                           );
+                          // Show user-friendly error
+                          setError(
+                            `Failed to process voice input: ${error.message}`
+                          );
                         }
                       };
 
-                      // Start the send attempt after a short delay
+                      // Start the send attempt after a short delay to allow UI to update
                       setTimeout(() => attemptSend(), 200);
                     } else {
                       console.warn(

@@ -201,15 +201,15 @@ export function SLAPerformanceChart({ tickets = [], slaTracking = [] }) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Combined SLA Compliance - Compact */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <div className="flex items-center gap-2">
               <Target className="w-5 h-5 text-primary" />
               <CardTitle>Overall SLA Compliance</CardTitle>
             </div>
             <CardDescription>Percentage of SLA targets met</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4">
             <div className="space-y-6">
               {/* Overall Compliance Percentage */}
               <div className="flex items-center justify-center py-4">
@@ -315,12 +315,12 @@ export function SLAPerformanceChart({ tickets = [], slaTracking = [] }) {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="overflow-hidden flex items-center justify-center">
+          <CardContent className="p-4">
             <ChartContainer
               config={{
                 value: { label: "Hours", color: "var(--color-chart-1)" },
               }}
-              className="h-[400px] w-full"
+              className="h-[350px] w-full"
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -354,13 +354,13 @@ export function SLAPerformanceChart({ tickets = [], slaTracking = [] }) {
         </Card>
 
         {/* SLA Metrics Summary */}
-        <Card>
-          <CardHeader>
+        <Card className="flex flex-col">
+          <CardHeader className="shrink-0">
             <CardTitle>SLA Metrics Summary</CardTitle>
             <CardDescription>Key performance indicators</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-4 h-[300px] flex flex-col justify-center">
+          <CardContent className="p-4">
+            <div className="space-y-4">
               <div className="p-4 bg-primary/10 rounded-lg">
                 <div className="text-sm text-muted-foreground mb-1">
                   Total Tickets with SLA

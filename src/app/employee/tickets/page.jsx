@@ -168,33 +168,33 @@ export default function EmployeeTicketsPage() {
     // Apply status filter
     if (statusFilter) {
       filtered = filtered.filter((ticket) => {
-      const ticketStatus = ticket.status_label || ticket.status || "";
-      const normalizedStatus = ticketStatus.toLowerCase().trim();
-      const normalizedFilter = statusFilter.toLowerCase().trim();
+        const ticketStatus = ticket.status_label || ticket.status || "";
+        const normalizedStatus = ticketStatus.toLowerCase().trim();
+        const normalizedFilter = statusFilter.toLowerCase().trim();
 
-      if (normalizedFilter === "new") {
-        return normalizedStatus === "new" || ticket.status_id === 1;
-      } else if (normalizedFilter === "in progress") {
-        return (
-          normalizedStatus.includes("progress") ||
-          normalizedStatus.includes("processing") ||
-          normalizedStatus.includes("assigned") ||
-          ticket.status_id === 2
-        );
-      } else if (normalizedFilter === "pending") {
-        return normalizedStatus === "pending" || ticket.status_id === 4;
-      } else if (normalizedFilter === "solved") {
-        return (
-          normalizedStatus === "solved" ||
-          normalizedStatus === "resolved" ||
-          ticket.status_id === 5
-        );
-      } else if (normalizedFilter === "closed") {
-        return normalizedStatus === "closed" || ticket.status_id === 6;
-      }
+        if (normalizedFilter === "new") {
+          return normalizedStatus === "new" || ticket.status_id === 1;
+        } else if (normalizedFilter === "in progress") {
+          return (
+            normalizedStatus.includes("progress") ||
+            normalizedStatus.includes("processing") ||
+            normalizedStatus.includes("assigned") ||
+            ticket.status_id === 2
+          );
+        } else if (normalizedFilter === "pending") {
+          return normalizedStatus === "pending" || ticket.status_id === 4;
+        } else if (normalizedFilter === "solved") {
+          return (
+            normalizedStatus === "solved" ||
+            normalizedStatus === "resolved" ||
+            ticket.status_id === 5
+          );
+        } else if (normalizedFilter === "closed") {
+          return normalizedStatus === "closed" || ticket.status_id === 6;
+        }
 
-      return ticketStatus === statusFilter;
-    });
+        return ticketStatus === statusFilter;
+      });
     }
 
     // Apply search filter
@@ -258,15 +258,15 @@ export default function EmployeeTicketsPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-10 pr-4 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
             />
-        </div>
-        <button
-          onClick={fetchTickets}
-          disabled={loading}
+          </div>
+          <button
+            onClick={fetchTickets}
+            disabled={loading}
             className="px-4 py-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl transition-all text-sm font-semibold flex items-center gap-2 shadow-sm hover:shadow-md"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
         </div>
       </div>
 

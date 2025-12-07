@@ -131,26 +131,11 @@ const canUserResolveTicket = (user, ticket) => {
       (assignedUserId &&
         user.email &&
         String(assignedUserId).toLowerCase() ===
-        String(user.email).toLowerCase()) ||
+          String(user.email).toLowerCase()) ||
       (assignedUserId &&
         user.username &&
         String(assignedUserId).toLowerCase() ===
-        String(user.username).toLowerCase());
-
-    console.log("canUserResolveTicket - Assignment check:", {
-      isSolman: ticket._is_solman || ticket._source === "solman",
-      assignedUserId,
-      assignedUserIdStr,
-      user: {
-        user_id: user.user_id,
-        user_id_str: userUserIdStr,
-        email: user.email,
-        email_str: userEmailStr,
-        username: user.username,
-        username_str: userUsernameStr,
-      },
-      matches,
-    });
+          String(user.username).toLowerCase());
 
     return matches;
   }
@@ -194,13 +179,8 @@ export default function EnhancedTicketDetail({
   // Effect to open KB modal when kbTicket is set
   useEffect(() => {
     if (kbTicket) {
-      console.log(
-        "useEffect: kbTicket is set, opening KB modal. kbTicket:",
-        kbTicket
-      );
       setShowKBModal(true);
     } else {
-      console.log("useEffect: kbTicket is null, closing KB modal");
       setShowKBModal(false);
     }
   }, [kbTicket]);
@@ -275,8 +255,9 @@ export default function EnhancedTicketDetail({
             seenIds.add(conv.id);
 
             // Also deduplicate by message content and sender within a short time window
-            const messageKey = `${conv.message?.substring(0, 100)}_${conv.sender_id
-              }_${conv.sender_type}`;
+            const messageKey = `${conv.message?.substring(0, 100)}_${
+              conv.sender_id
+            }_${conv.sender_type}`;
             if (seenMessages.has(messageKey)) {
               return false;
             }
@@ -418,14 +399,13 @@ export default function EnhancedTicketDetail({
     const ticketType = ticket._is_solman ? "sap" : "glpi";
     const channelName = `ticket_conversations_${ticketId}_${ticketType}`;
 
-    console.log(
-      "Setting up conversations subscription in EnhancedTicketDetail:",
-      {
-        ticketId,
-        ticketType,
-        channelName,
-      }
-    );
+    // Check if supabase client is available
+    if (!supabase) {
+      console.error(
+        "❌ Supabase client is not initialized. Cannot set up conversations subscription."
+      );
+      return;
+    }
 
     let channel;
     try {
@@ -441,34 +421,16 @@ export default function EnhancedTicketDetail({
           },
           (payload) => {
             try {
-              console.log(
-                "📨 Raw INSERT event received in EnhancedTicketDetail:",
-                payload
-              );
-
               const newConv = payload.new;
               if (!newConv) {
-                console.error("❌ No message data in payload");
                 return;
               }
-
-              console.log(
-                "New conversation message received (real-time) in EnhancedTicketDetail:",
-                {
-                  ticketId,
-                  ticketType: newConv.ticket_type,
-                  senderType: newConv.sender_type,
-                  senderId: newConv.sender_id,
-                  messagePreview: newConv.message?.substring(0, 50),
-                }
-              );
 
               // Only add if it's not already in conversations (avoid duplicates)
               setConversations((prev) => {
                 // Check for duplicates by ID first (most reliable)
                 const existsById = prev.some((c) => c.id === newConv.id);
                 if (existsById) {
-                  console.log("Duplicate message detected by ID, skipping");
                   return prev;
                 }
 
@@ -478,7 +440,7 @@ export default function EnhancedTicketDetail({
                 const existsByContent = prev.some((c) => {
                   const timeDiff = Math.abs(
                     new Date(c.timestamp).getTime() -
-                    new Date(newConv.created_at).getTime()
+                      new Date(newConv.created_at).getTime()
                   );
                   return (
                     c.message === newConv.message &&
@@ -488,13 +450,8 @@ export default function EnhancedTicketDetail({
                 });
 
                 if (existsByContent) {
-                  console.log(
-                    "Duplicate message detected by content, skipping"
-                  );
                   return prev;
                 }
-
-                console.log("Adding new message to conversations");
                 return [
                   ...prev,
                   {
@@ -529,24 +486,10 @@ export default function EnhancedTicketDetail({
           },
           (payload) => {
             try {
-              console.log(
-                "📝 Raw UPDATE event received in EnhancedTicketDetail:",
-                payload
-              );
-
               const updatedConv = payload.new;
               if (!updatedConv) {
-                console.error("❌ No message data in update payload");
                 return;
               }
-
-              console.log(
-                "Conversation message updated (real-time) in EnhancedTicketDetail:",
-                {
-                  messageId: updatedConv.id,
-                  ticketId: updatedConv.ticket_id,
-                }
-              );
 
               // Update the specific message in conversations
               setConversations((prev) => {
@@ -570,74 +513,85 @@ export default function EnhancedTicketDetail({
           }
         )
         .subscribe((status, err) => {
-          const errorMessage =
-            err?.message || err?.toString() || err || "Unknown error";
-          console.log(
-            "🔔 Conversations subscription status in EnhancedTicketDetail:",
-            status,
-            err ? errorMessage : "No error"
-          );
+          // Handle error more gracefully - don't log errors for normal connection closures
+          let errorMessage = "Unknown error";
+          let isConnectionError = false;
 
-          if (status === "SUBSCRIBED") {
-            console.log(
-              "✅ Successfully subscribed to ticket_conversations real-time updates"
-            );
-            console.log("📋 Channel name:", channelName);
-            console.log("🎫 Ticket ID:", ticketId, "Type:", ticketType);
-            console.log(
-              "🧪 To test: Send a message from another window and check console logs"
-            );
-          } else if (status === "CHANNEL_ERROR") {
-            console.error(
-              "❌ Error subscribing to ticket_conversations:",
-              errorMessage
-            );
-            if (err) {
-              console.error("Error details:", err);
+          if (err) {
+            if (typeof err === "string") {
+              errorMessage = err;
+              // Check if it's a connection-related error (these are often normal)
+              isConnectionError =
+                errorMessage.toLowerCase().includes("connection") ||
+                errorMessage.toLowerCase().includes("close") ||
+                errorMessage.toLowerCase().includes("network");
+            } else if (err?.message) {
+              errorMessage = err.message;
+              isConnectionError =
+                errorMessage.toLowerCase().includes("connection") ||
+                errorMessage.toLowerCase().includes("close") ||
+                errorMessage.toLowerCase().includes("network");
+            } else if (err?.toString) {
+              errorMessage = err.toString();
+            } else {
+              errorMessage = JSON.stringify(err);
             }
-            console.error("💡 Troubleshooting steps:");
-            console.error(
-              "   1. Run the migration: 011_enable_realtime_conversations.sql"
-            );
-            console.error(
-              "   2. Check Supabase Dashboard > Database > Replication"
-            );
-            console.error(
-              "   3. Verify ticket_conversations table is enabled for real-time"
-            );
-            console.error(
-              "   4. Check Supabase project settings > API > Realtime is enabled"
-            );
+          }
+
+          // Only log non-connection errors
+          if (status === "SUBSCRIBED") {
+            // Subscription successful - no logging needed
+          } else if (status === "CHANNEL_ERROR") {
+            // Only log if it's not a connection error (connection errors are often normal)
+            if (!isConnectionError) {
+              console.warn(
+                "⚠️ Error subscribing to ticket_conversations:",
+                errorMessage
+              );
+              console.warn("💡 Real-time updates may not be available");
+            }
+            // Silently handle connection errors - they're often temporary
           } else if (status === "TIMED_OUT") {
-            console.error(
-              "⏱️ Subscription timed out - check network connection"
-            );
-            console.error(
-              "   This might indicate a network issue or Supabase Realtime is unavailable"
+            // Timeout is usually a network issue - log as warning but don't error
+            console.warn(
+              "⏱️ Subscription timed out - real-time updates may not be available"
             );
           } else if (status === "CLOSED") {
-            console.warn("⚠️ Subscription closed");
-            if (err) {
-              console.warn("Close reason:", errorMessage);
+            // Connection closed is normal - don't log unless there's an actual error
+            // Only log if there's a non-connection error
+            if (err && !isConnectionError) {
+              console.warn("⚠️ Subscription closed with error:", errorMessage);
             }
+            // Otherwise, silently handle (normal closure)
           } else {
-            console.warn("⚠️ Unknown subscription status:", status);
-            if (err) {
-              console.warn("Additional info:", errorMessage);
+            // Unknown status - log as warning
+            if (err && !isConnectionError) {
+              console.warn(
+                "⚠️ Unknown subscription status:",
+                status,
+                errorMessage
+              );
             }
           }
         });
     } catch (subscriptionError) {
+      // Log error but don't block the component from working
       console.error(
         "❌ Error setting up conversations subscription:",
         subscriptionError
       );
+      console.warn(
+        "⚠️ Component will continue to work, but real-time updates may not be available"
+      );
     }
 
     return () => {
-      console.log("Cleaning up conversation subscription");
-      if (channel) {
-        supabase.removeChannel(channel);
+      if (channel && supabase) {
+        try {
+          supabase.removeChannel(channel);
+        } catch (cleanupError) {
+          console.warn("Error cleaning up subscription channel:", cleanupError);
+        }
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -726,19 +680,19 @@ export default function EnhancedTicketDetail({
         prev.map((m) =>
           m.id === optimisticMessage.id
             ? {
-              id: savedMessage.id,
-              message: savedMessage.message,
-              senderType:
-                savedMessage.sender_type === "requester"
-                  ? "user"
-                  : savedMessage.sender_type,
-              senderName: savedMessage.sender_name || "Unknown",
-              senderId: savedMessage.sender_id,
-              timestamp: savedMessage.created_at,
-              messageType: savedMessage.message_type,
-              isEdited: savedMessage.is_edited,
-              editedAt: savedMessage.edited_at,
-            }
+                id: savedMessage.id,
+                message: savedMessage.message,
+                senderType:
+                  savedMessage.sender_type === "requester"
+                    ? "user"
+                    : savedMessage.sender_type,
+                senderName: savedMessage.sender_name || "Unknown",
+                senderId: savedMessage.sender_id,
+                timestamp: savedMessage.created_at,
+                messageType: savedMessage.message_type,
+                isEdited: savedMessage.is_edited,
+                editedAt: savedMessage.edited_at,
+              }
             : m
         )
       );
@@ -841,14 +795,14 @@ export default function EnhancedTicketDetail({
     (status_id === 1
       ? "New"
       : status_id === 2
-        ? "Processing (assigned)"
-        : status_id === 3
-          ? "Pending"
-          : status_id === 4
-            ? "Solved"
-            : status_id === 5
-              ? "Closed"
-              : "Unknown");
+      ? "Processing (assigned)"
+      : status_id === 3
+      ? "Pending"
+      : status_id === 4
+      ? "Solved"
+      : status_id === 5
+      ? "Closed"
+      : "Unknown");
   const ticketCategory = category || itilcategory_label || "Uncategorized";
   const ticketPriority = priority || priority_label || "Medium";
   const ticketUrgency = urgency_label || "Medium";
@@ -871,6 +825,13 @@ export default function EnhancedTicketDetail({
   const canResolve = canUserResolveTicket(user, ticket);
   const canInitiateRemote = canInitiateRemoteSupport(ticket, user);
 
+  // Check if current user is an admin (admins cannot send messages in conversations)
+  const isAdmin = useMemo(() => {
+    if (!user) return false;
+    const role = user.role?.toLowerCase() || "";
+    return role === "admin" || role === "super admin" || role === "super_admin";
+  }, [user]);
+
   // Check if current user is the ticket requester (for employees to view installation code)
   const isRequester = useMemo(() => {
     if (!user || !ticket) return false;
@@ -890,50 +851,16 @@ export default function EnhancedTicketDetail({
       (requesterId && String(requesterId) === String(user.user_id)) ||
       (requesterEmail &&
         String(requesterEmail).toLowerCase() ===
-        String(user.email).toLowerCase()) ||
+          String(user.email).toLowerCase()) ||
       (requesterUsername &&
         String(requesterUsername).toLowerCase() ===
-        String(user.username).toLowerCase())
+          String(user.username).toLowerCase())
     );
   }, [user, ticket]);
-
-  // Debug logging to help diagnose button visibility
-  useEffect(() => {
-    const isAssigned =
-      ticket._users_id_assign ||
-      ticket.assigned_to_user_id ||
-      ticket.assigned_to;
-    console.log("EnhancedTicketDetail - Button visibility check:", {
-      ticketId: id,
-      status: currentStatus,
-      isResolved,
-      canResolve,
-      isSolman: ticket._is_solman || ticket._source === "solman",
-      user: {
-        user_id: user?.user_id,
-        role: user?.role,
-        team_id: user?.team_id,
-        email: user?.email,
-        username: user?.username,
-      },
-      ticket: {
-        _groups_assign_id: ticket._groups_assign_id,
-        group_assigned_id: ticket.group_assigned_id,
-        category: ticket.category,
-        itilcategory_id: ticket.itilcategory_id,
-        _users_id_assign: ticket._users_id_assign,
-        assigned_to_user_id: ticket.assigned_to_user_id,
-        assigned_to: ticket.assigned_to,
-        isAssigned: isAssigned,
-      },
-      willShowResolveButton: !isResolved && canResolve,
-    });
-  }, [id, currentStatus, isResolved, canResolve, user, ticket]);
 
   const handleResolveClick = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    console.log("Resolve button clicked, opening resolution modal");
     setShowResolutionModal(true);
   };
 
@@ -958,11 +885,7 @@ export default function EnhancedTicketDetail({
   };
 
   const handleCreateKB = (resolvedTicket, resolutionSteps) => {
-    console.log("handleCreateKB called with:", {
-      resolvedTicket,
-      resolutionSteps,
-    });
-
+    // Create KB article from resolved ticket
     // Store ticket with resolution steps for KB creation FIRST
     const ticketWithResolution = {
       ...resolvedTicket,
@@ -976,8 +899,6 @@ export default function EnhancedTicketDetail({
         resolvedTicket.resolution_notes,
       status: resolvedTicket.status || resolvedTicket.status_label || "Solved",
     };
-
-    console.log("handleCreateKB: Setting kbTicket to:", ticketWithResolution);
 
     // Set kbTicket FIRST - this will trigger the useEffect to open the modal
     setKbTicket(ticketWithResolution);
@@ -996,7 +917,6 @@ export default function EnhancedTicketDetail({
   const handleKBSuccess = (article) => {
     setShowKBModal(false);
     setKbTicket(null);
-    console.log("KB Article created:", article);
 
     // Update parent component with resolved ticket status
     if (onTicketUpdated) {
@@ -1027,10 +947,11 @@ export default function EnhancedTicketDetail({
   const timeline = [
     {
       label: "Ticket created",
-      detail: `Submitted by ${ticketRequester?.split("@")[0]?.replace(/\./g, " ") ||
+      detail: `Submitted by ${
+        ticketRequester?.split("@")[0]?.replace(/\./g, " ") ||
         ticketRequester ||
         "Unknown"
-        }`,
+      }`,
       timestamp: ticketCreatedAt,
       icon: <Monitor className="w-4 h-4" />,
     },
@@ -1245,7 +1166,6 @@ export default function EnhancedTicketDetail({
                         ticket={ticket}
                         verificationInfo={verificationInfo}
                         onVerificationComplete={async (result) => {
-                          console.log("Verification completed:", result);
                           // Update ticket status to Solved
                           try {
                             const { error } = await supabase
@@ -1288,7 +1208,7 @@ export default function EnhancedTicketDetail({
                     </h3>
                     <div className="bg-card border rounded-lg p-6">
                       {(ticket.issue_description || ticketDescription) &&
-                        (ticket.issue_description || ticketDescription) !==
+                      (ticket.issue_description || ticketDescription) !==
                         "No description provided" ? (
                         <div className="max-w-none">
                           <ReactMarkdown
@@ -1488,54 +1408,54 @@ export default function EnhancedTicketDetail({
                           urgency_label ||
                           impact_label ||
                           type_label) && (
-                            <div>
-                              <h4 className="font-semibold text-foreground text-sm mb-2">
-                                Request Details
-                              </h4>
-                              <div className="space-y-1">
-                                {requesttypes_label && (
-                                  <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                                    <span className="text-sm text-muted-foreground">
-                                      Request Type
-                                    </span>
-                                    <span className="text-sm font-medium text-foreground">
-                                      {requesttypes_label}
-                                    </span>
-                                  </div>
-                                )}
-                                {type_label && (
-                                  <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                                    <span className="text-sm text-muted-foreground">
-                                      Ticket Type
-                                    </span>
-                                    <span className="text-sm font-medium text-foreground">
-                                      {type_label}
-                                    </span>
-                                  </div>
-                                )}
-                                {urgency_label && (
-                                  <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                                    <span className="text-sm text-muted-foreground">
-                                      Urgency
-                                    </span>
-                                    <span className="text-sm font-medium text-foreground">
-                                      {urgency_label}
-                                    </span>
-                                  </div>
-                                )}
-                                {impact_label && (
-                                  <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
-                                    <span className="text-sm text-muted-foreground">
-                                      Impact
-                                    </span>
-                                    <span className="text-sm font-medium text-foreground">
-                                      {impact_label}
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
+                          <div>
+                            <h4 className="font-semibold text-foreground text-sm mb-2">
+                              Request Details
+                            </h4>
+                            <div className="space-y-1">
+                              {requesttypes_label && (
+                                <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                  <span className="text-sm text-muted-foreground">
+                                    Request Type
+                                  </span>
+                                  <span className="text-sm font-medium text-foreground">
+                                    {requesttypes_label}
+                                  </span>
+                                </div>
+                              )}
+                              {type_label && (
+                                <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                  <span className="text-sm text-muted-foreground">
+                                    Ticket Type
+                                  </span>
+                                  <span className="text-sm font-medium text-foreground">
+                                    {type_label}
+                                  </span>
+                                </div>
+                              )}
+                              {urgency_label && (
+                                <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                  <span className="text-sm text-muted-foreground">
+                                    Urgency
+                                  </span>
+                                  <span className="text-sm font-medium text-foreground">
+                                    {urgency_label}
+                                  </span>
+                                </div>
+                              )}
+                              {impact_label && (
+                                <div className="flex justify-between items-center py-1.5 border-b border-border last:border-0">
+                                  <span className="text-sm text-muted-foreground">
+                                    Impact
+                                  </span>
+                                  <span className="text-sm font-medium text-foreground">
+                                    {impact_label}
+                                  </span>
+                                </div>
+                              )}
                             </div>
-                          )}
+                          </div>
+                        )}
 
                         {/* System Information (for Solman tickets) */}
                         {(system_id || component) && (
@@ -1888,7 +1808,6 @@ export default function EnhancedTicketDetail({
             ticketId={kbTicket.id}
             isOpen={showKBModal}
             onClose={() => {
-              console.log("Closing KB modal");
               setKbTicket(null);
             }}
             onSuccess={handleKBSuccess}
@@ -2193,7 +2112,7 @@ export default function EnhancedTicketDetail({
                     style={{ backdropFilter: "blur(40px)" }}
                   >
                     {ticketDescription &&
-                      ticketDescription !== "No description provided" ? (
+                    ticketDescription !== "No description provided" ? (
                       <div className="max-w-none">
                         <ReactMarkdown
                           components={{
@@ -2297,54 +2216,54 @@ export default function EnhancedTicketDetail({
                       urgency_label ||
                       impact_label ||
                       type_label) && (
-                        <div>
-                          <h4 className="font-semibold text-gray-900 text-sm mb-2">
-                            Request Details
-                          </h4>
-                          <div className="space-y-1">
-                            {requesttypes_label && (
-                              <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
-                                <span className="text-sm text-gray-600">
-                                  Request Type
-                                </span>
-                                <span className="text-sm font-medium text-gray-900">
-                                  {requesttypes_label}
-                                </span>
-                              </div>
-                            )}
-                            {type_label && (
-                              <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
-                                <span className="text-sm text-gray-600">
-                                  Ticket Type
-                                </span>
-                                <span className="text-sm font-medium text-gray-900">
-                                  {type_label}
-                                </span>
-                              </div>
-                            )}
-                            {urgency_label && (
-                              <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
-                                <span className="text-sm text-gray-600">
-                                  Urgency
-                                </span>
-                                <span className="text-sm font-medium text-gray-900">
-                                  {urgency_label}
-                                </span>
-                              </div>
-                            )}
-                            {impact_label && (
-                              <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
-                                <span className="text-sm text-gray-600">
-                                  Impact
-                                </span>
-                                <span className="text-sm font-medium text-gray-900">
-                                  {impact_label}
-                                </span>
-                              </div>
-                            )}
-                          </div>
+                      <div>
+                        <h4 className="font-semibold text-gray-900 text-sm mb-2">
+                          Request Details
+                        </h4>
+                        <div className="space-y-1">
+                          {requesttypes_label && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Request Type
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {requesttypes_label}
+                              </span>
+                            </div>
+                          )}
+                          {type_label && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Ticket Type
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {type_label}
+                              </span>
+                            </div>
+                          )}
+                          {urgency_label && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Urgency
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {urgency_label}
+                              </span>
+                            </div>
+                          )}
+                          {impact_label && (
+                            <div className="flex justify-between items-center py-1.5 border-b border-white/30 last:border-0">
+                              <span className="text-sm text-gray-600">
+                                Impact
+                              </span>
+                              <span className="text-sm font-medium text-gray-900">
+                                {impact_label}
+                              </span>
+                            </div>
+                          )}
                         </div>
-                      )}
+                      </div>
+                    )}
 
                     {/* System Information (for Solman tickets) */}
                     {(system_id || component) && (
@@ -2467,7 +2386,6 @@ export default function EnhancedTicketDetail({
           ticketId={kbTicket.id}
           isOpen={showKBModal}
           onClose={() => {
-            console.log("Closing KB modal");
             setKbTicket(null); // This will trigger useEffect to close the modal
           }}
           onSuccess={handleKBSuccess}

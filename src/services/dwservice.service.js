@@ -59,6 +59,28 @@ export async function assignInstallationCode(
         existingAgent.ticket_id === ticketId &&
         existingAgent.ticket_source === ticketSource
       ) {
+        // Code already assigned to this ticket - check if notification was sent
+        // If not, send notification now via API route (server-side only)
+        if (typeof window === "undefined") {
+          const appUrl =
+            process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+          fetch(`${appUrl}/api/remote-support/notify`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              ticket_id: ticketId,
+              ticket_source: ticketSource,
+              installation_code: installationCode,
+              requester_user_id: requesterUserId,
+            }),
+          }).catch((error) => {
+            // Don't fail the assignment if notification fails
+            console.error("Error sending notification to employee:", error);
+          });
+        }
+
         return {
           success: true,
           agentId: existingAgent.id,
@@ -111,6 +133,29 @@ export async function assignInstallationCode(
       assignedByUserId,
       ticketSource
     );
+
+    // Send notification to the employee (requester) about the installation code
+    // Call API route instead of importing email service directly (to avoid client-side bundling issues)
+    // Use dynamic import to ensure this only runs server-side
+    if (typeof window === "undefined") {
+      // Server-side: make internal API call
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+      fetch(`${appUrl}/api/remote-support/notify`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ticket_id: ticketId,
+          ticket_source: ticketSource,
+          installation_code: installationCode,
+          requester_user_id: requesterUserId,
+        }),
+      }).catch((error) => {
+        // Don't fail the assignment if notification fails
+        console.error("Error sending notification to employee:", error);
+      });
+    }
 
     return {
       success: true,
