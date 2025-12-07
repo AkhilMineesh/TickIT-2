@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { MessageSquare, Trash2, Plus, Clock } from "lucide-react";
+import { MessageSquare, Trash2, Plus, Clock, Check } from "lucide-react";
 
 export default function ChatHistorySidebar({
   sidebarOpen,
@@ -17,6 +17,7 @@ export default function ChatHistorySidebar({
   onClearHistory,
   onClearAllChats,
   formatDate,
+  confirmDeleteChatId,
 }) {
   return (
     <>
@@ -29,45 +30,46 @@ export default function ChatHistorySidebar({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+              className="cursor-pointer fixed inset-0 bg-black/50 z-40 lg:hidden"
               onClick={() => setSidebarOpen(false)}
             />
             {/* Sidebar */}
             <motion.aside
-              initial={{ x: -320 }}
+              initial={{ x: -256 }}
               animate={{ x: 0 }}
-              exit={{ x: -320 }}
+              exit={{ x: -256 }}
               transition={{ duration: 0.3, ease: "easeInOut" }}
-              className="fixed left-0 top-0 h-screen w-80 bg-card border-r border-border z-40 flex flex-col shadow-xl lg:relative lg:h-screen lg:w-80 lg:z-30 flex-shrink-0"
+              className="fixed left-0 top-0 h-screen w-64 bg-card border-r border-border z-40 flex flex-col shadow-xl lg:relative lg:h-screen lg:w-64 lg:z-30 flex-shrink-0"
               style={{ overflow: 'hidden' }}
             >
               {/* Sidebar Header */}
               <div className="p-4 border-b border-border flex-shrink-0">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-semibold text-foreground">
+                <div className="flex items-center justify-between pl-5">
+                  <h2 className="text-lg font-semibold text-foreground -left-10">
                     Chat History
                   </h2>
-                  <button
-                    onClick={onNewChat}
-                    className="p-2 rounded-lg hover:bg-muted transition-colors"
-                    aria-label="New chat"
-                  >
-                    <Plus className="w-5 h-5 text-foreground" />
-                  </button>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={onClearHistory}
-                    className="flex-1 px-3 py-2 text-sm font-medium rounded-lg border border-border hover:bg-muted transition-colors text-foreground"
-                  >
-                    {showClearConfirm ? "Confirm Clear" : "Clear Current"}
-                  </button>
-                  <button
-                    onClick={onClearAllChats}
-                    className="flex-1 px-3 py-2 text-sm font-medium rounded-lg border border-border hover:bg-destructive hover:text-destructive-foreground transition-colors text-foreground"
-                  >
-                    {showClearConfirm ? "Confirm All" : "Clear All"}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={onClearAllChats}
+                      className={`cursor-pointer p-2 rounded-lg transition-colors ${
+                        showClearConfirm
+                          ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          : "hover:bg-muted text-foreground"
+                      }`}
+                      aria-label={showClearConfirm ? "Confirm clear all" : "Clear all chats"}
+                      title={showClearConfirm ? "Confirm clear all" : "Clear all chats"}
+                    >
+                      <Trash2 className="w-5 h-5" />
+                    </button>
+                    <button
+                      onClick={onNewChat}
+                      className="cursor-pointer p-2 rounded-lg hover:bg-muted transition-colors"
+                      aria-label="New chat"
+                      title="New chat"
+                    >
+                      <Plus className="w-5 h-5 text-foreground" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -131,15 +133,29 @@ export default function ChatHistorySidebar({
                           </div>
                           <button
                             onClick={(e) => onDeleteChat(session.id, e)}
-                            className={`opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-black/10 transition-opacity flex-shrink-0 ${
-                              currentChatId === session.id
+                            className={`cursor-pointer ${
+                              confirmDeleteChatId === session.id
+                                ? "opacity-100 bg-destructive/20 text-destructive"
+                                : "opacity-0 group-hover:opacity-100"
+                            } p-1 rounded hover:bg-black/10 transition-all flex-shrink-0 ${
+                              currentChatId === session.id && confirmDeleteChatId !== session.id
                                 ? "text-primary-foreground"
-                                : "text-muted-foreground"
+                                : confirmDeleteChatId !== session.id
+                                ? "text-muted-foreground"
+                                : ""
                             }`}
-                            aria-label="Delete chat"
+                            aria-label={
+                              confirmDeleteChatId === session.id
+                                ? "Confirm delete"
+                                : "Delete chat"
+                            }
                             type="button"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            {confirmDeleteChatId === session.id ? (
+                              <Check className="w-4 h-4" />
+                            ) : (
+                              <Trash2 className="w-4 h-4" />
+                            )}
                           </button>
                         </div>
                       </motion.div>

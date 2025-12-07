@@ -34,7 +34,7 @@ export default function KnowledgeBaseArticlePage() {
       try {
         setLoading(true);
         const { data, error } = await supabase
-          .from("knowledge_base_articles")
+          .from("knowledge_articles")
           .select("*")
           .eq("id", articleId)
           .single();
@@ -57,7 +57,7 @@ export default function KnowledgeBaseArticlePage() {
   }, [articleId]);
 
   const handleBack = () => {
-    router.push("/dashboard/knowledge-base");
+    router.push("/knowledge-base");
   };
 
   if (loading) {

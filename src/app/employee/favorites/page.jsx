@@ -301,7 +301,7 @@ export default function FavoritesPage() {
                         variant="outline"
                         size="sm"
                         className="w-full"
-                        onClick={() => router.push(`/kb/${article.id}`)}
+                        onClick={() => router.push(`/knowledge-base/${article.id}`)}
                       >
                         <ExternalLink className="w-4 h-4 mr-2" />
                         Read Article

@@ -8,7 +8,7 @@
 import { createClient } from '@supabase/supabase-js';
 import OpenAI from 'openai';
 
-const KB_TABLE = 'knowledge_base_articles';
+const KB_TABLE = 'knowledge_articles';
 const EMBEDDING_MODEL = 'text-embedding-3-small'; // 1536 dimensions, cost-effective
 
 // Lazy initialization of clients to support both Next.js and Node.js scripts

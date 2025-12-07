@@ -161,7 +161,7 @@ export default function KnowledgeBaseContent() {
   };
 
   const handleView = (article) => {
-    router.push(`/dashboard/knowledge-base/${article.id}`);
+    router.push(`/knowledge-base/${article.id}`);
   };
 
   const addTag = () => {

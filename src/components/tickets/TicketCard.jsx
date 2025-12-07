@@ -88,13 +88,17 @@ export default function TicketCard({ ticket, index, onClick }) {
     >
       {/* Status Badge */}
       <div className="flex items-center justify-between mb-4">
-        <span
-          className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold border ${getStatusBadgeClass(
-            status
-          )}`}
-        >
-          {formatStatusDisplay(status)}
-        </span>
+        <div className="flex flex-row gap-4 items-center">
+          <span className="text-black text-md font-semibold">#{ticket.id}</span>
+          <span
+            className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold border ${getStatusBadgeClass(
+              status
+            )}`}
+          >
+            {formatStatusDisplay(status)}
+          </span>
+        </div>
+        
         {urgencyId && (
           <span
             className={`px-2.5 py-1 rounded-lg text-xs font-bold ${

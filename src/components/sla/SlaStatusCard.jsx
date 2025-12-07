@@ -154,12 +154,13 @@ export default function SlaStatusCard({ ticketId }) {
   const slaDef = slaData?.sla_definitions || {};
   const resolutionTotal = slaDef.resolution_time || 480;
 
-  // Maintain consistent container size
+  // Maintain consistent container size - fixed height responsive to parent, scrollable content
   return (
-    <div className="bg-card border rounded-lg p-4 space-y-4 h-full overflow-y-scroll">
-      {loading ? (
-        // Loading state - maintains size, only content is muted
-        <div className="space-y-4 opacity-50">
+    <div className="bg-card border rounded-lg h-full flex flex-col overflow-hidden">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
+        {loading ? (
+          // Loading state - maintains size, only content is muted
+          <div className="space-y-4 opacity-50">
           <div className="animate-pulse space-y-4">
             <div className="flex items-center justify-between">
               <div className="h-4 bg-gray-200 rounded w-1/3"></div>
@@ -180,7 +181,7 @@ export default function SlaStatusCard({ ticketId }) {
         </div>
       ) : error || !slaData ? (
         // Error state
-        <div className="flex items-center justify-center overflow-y-scroll">
+        <div className="flex items-center justify-center h-full">
           <p className="text-sm text-muted-foreground text-center">
             {error || "No SLA tracking available for this ticket"}
           </p>
@@ -295,6 +296,7 @@ export default function SlaStatusCard({ ticketId }) {
             )}
         </>
       )}
+      </div>
     </div>
   );
 }
