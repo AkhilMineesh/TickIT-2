@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Monitor,
   Tag,
+  Link as LinkIcon,
 } from "lucide-react";
 import SlaStatusCard from "../sla/SlaStatusCard";
 import { getUser } from "@/lib/auth";
@@ -1126,6 +1127,18 @@ export default function EnhancedTicketDetail({
                     </h3>
                     <div className="space-y-1">
                       <InfoRow label="Ticket ID" value={`#${id}`} />
+                      {ticket?.is_linked && (
+                        <div className="flex justify-between items-center py-2.5 border-b border-gray-200/50">
+                          <span className="text-sm font-medium text-gray-600 flex items-center gap-1.5 flex-shrink-0 pr-4">
+                            <LinkIcon className="w-3.5 h-3.5" />
+                            Linked Ticket
+                          </span>
+                          <span className="text-xs text-primary font-semibold">
+                            Parent: {ticket.parent_ticket_type?.toUpperCase()}#
+                            {ticket.parent_ticket_id}
+                          </span>
+                        </div>
+                      )}
                       <InfoRow label="Status" value={ticketStatus} />
                       {ticketPriority && (
                         <InfoRow label="Priority" value={ticketPriority} />

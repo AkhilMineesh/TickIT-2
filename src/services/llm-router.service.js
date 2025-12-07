@@ -25,7 +25,7 @@ export async function determineGLPIAction(userMessage) {
     `;
 
     const response = await openai.chat.completions.create({
-      model: "gpt-4o-mini", // Using cost-effective model (cheaper than gpt-3.5-turbo)
+      model: "gpt-3.5-turbo",
       temperature: 0.1,
       messages: [{ role: "user", content: prompt }],
       max_tokens: 10,

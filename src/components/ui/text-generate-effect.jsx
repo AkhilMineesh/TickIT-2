@@ -7,7 +7,7 @@ export const TextGenerateEffect = ({
   words,
   className,
   filter = true,
-  duration = 4
+  duration = 1
 }) => {
   const [scope, animate] = useAnimate();
   const isInView = useInView(scope, { once: true });

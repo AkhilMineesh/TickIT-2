@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { fast2smsService } from "@/services/fast2sms.service";
 import { csatService } from "@/services/csat.service";
+import {
+  propagateResolutionToLinkedTickets,
+} from "@/services/ticket-similarity.service";
 
 // Server-side Supabase client
 const supabase = createClient(
@@ -127,6 +130,39 @@ export async function PUT(request, { params }) {
         { error: "Failed to update ticket", details: error.message },
         { status: 500 }
       );
+    }
+
+    // Propagate resolution to linked tickets when ticket is resolved (status = "Solved")
+    if (updateData.status === "Solved" || data?.status === "Solved") {
+      try {
+        // Get resolution steps from the resolved ticket
+        const resolutionSteps =
+          updateData.resolution_notes ||
+          updateData.resolution ||
+          data?.resolution_notes ||
+          data?.resolution ||
+          "Resolution steps not available";
+
+        // Propagate resolution to linked tickets
+        if (resolutionSteps) {
+          const linkedCount = await propagateResolutionToLinkedTickets(
+            parseInt(id),
+            "solman",
+            resolutionSteps
+          );
+          if (linkedCount > 0) {
+            console.log(
+              `✅ Resolution propagated to ${linkedCount} linked ticket(s) for parent Solman ticket ${id}`
+            );
+          }
+        }
+      } catch (propagationError) {
+        console.error(
+          "Error propagating resolution to linked tickets (non-critical):",
+          propagationError
+        );
+        // Don't fail ticket resolution if propagation fails
+      }
     }
 
     // Send SMS notification to ticket requester when ticket is resolved (status = "Solved")

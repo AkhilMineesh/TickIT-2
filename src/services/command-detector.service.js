@@ -156,7 +156,7 @@ Respond with JSON only, no other text.`;
 
     try {
       const response = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-3.5-turbo",
         temperature: 0.1,
         messages: [{ role: "user", content: prompt }],
         max_tokens: 200,

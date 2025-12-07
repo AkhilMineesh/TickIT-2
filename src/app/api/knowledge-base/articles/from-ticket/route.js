@@ -75,7 +75,7 @@ Provide only the root cause explanation, no additional text.`;
             'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
           },
           body: JSON.stringify({
-            model: 'gpt-4o-mini',
+            model: 'gpt-3.5-turbo',
             messages: [{ role: 'user', content: aiPrompt }],
             max_tokens: 200,
             temperature: 0.7,
@@ -104,7 +104,7 @@ Provide only the root cause explanation, no additional text.`;
             'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
           },
           body: JSON.stringify({
-            model: 'gpt-4o-mini',
+            model: 'gpt-3.5-turbo',
             messages: [{ role: 'user', content: aiPrompt }],
             max_tokens: 100,
             temperature: 0.7,
@@ -132,7 +132,7 @@ Provide only the root cause explanation, no additional text.`;
             'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
           },
           body: JSON.stringify({
-            model: 'gpt-4o-mini',
+            model: 'gpt-3.5-turbo',
             messages: [{ role: 'user', content: aiPrompt }],
             max_tokens: 200,
             temperature: 0.7,
@@ -160,7 +160,7 @@ Provide only the root cause explanation, no additional text.`;
             'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
           },
           body: JSON.stringify({
-            model: 'gpt-4o-mini',
+            model: 'gpt-3.5-turbo',
             messages: [{ role: 'user', content: aiPrompt }],
             max_tokens: 200,
             temperature: 0.7,
@@ -188,7 +188,7 @@ Provide only the root cause explanation, no additional text.`;
             'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
           },
           body: JSON.stringify({
-            model: 'gpt-4o-mini',
+            model: 'gpt-3.5-turbo',
             messages: [{ role: 'user', content: aiPrompt }],
             max_tokens: 150,
             temperature: 0.7,

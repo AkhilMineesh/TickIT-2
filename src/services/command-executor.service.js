@@ -388,7 +388,7 @@ Now analyze the output above and provide your summary:`;
       }
 
       const response = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-3.5-turbo",
         temperature: 0.2,
         messages: [
           {

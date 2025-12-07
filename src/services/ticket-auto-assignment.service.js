@@ -269,7 +269,7 @@ suggested_category_id should be the ITIL category ID (1-12) if different from pr
 
     try {
       const response = await openai.chat.completions.create({
-        model: 'gpt-4o-mini', // Using cost-effective model
+        model: 'gpt-3.5-turbo',
         temperature: 0.2, // Low temperature for consistent assignments
         messages: [{ role: 'user', content: prompt }],
         max_tokens: 300,

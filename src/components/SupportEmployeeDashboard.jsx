@@ -2047,7 +2047,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
             key_findings: [],
             resolved_by: String(user.user_id),
             resolved_at: new Date().toISOString(),
-            ai_model: "gpt-4",
+            ai_model: "gpt-3.5-turbo",
             ai_confidence_score: 0.9,
             status: "approved",
           });

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Calendar, Tag, ArrowRight } from "lucide-react";
+import { Calendar, Tag, ArrowRight, Link as LinkIcon } from "lucide-react";
 
 export default function TicketCard({ ticket, index, onClick }) {
   const status = ticket.status_label || ticket.status || "New";
@@ -97,6 +97,15 @@ export default function TicketCard({ ticket, index, onClick }) {
           >
             {formatStatusDisplay(status)}
           </span>
+          {ticket.is_linked && (
+            <span
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-100 text-purple-700 border border-purple-200"
+              title={`Linked to ${ticket.parent_ticket_type?.toUpperCase()}#${ticket.parent_ticket_id}`}
+            >
+              <LinkIcon className="w-3 h-3" />
+              Linked
+            </span>
+          )}
         </div>
         
         {urgencyId && (

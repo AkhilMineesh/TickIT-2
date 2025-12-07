@@ -3,6 +3,9 @@ import { createClient } from "@supabase/supabase-js";
 import { slaEngine } from "@/services/sla-engine.service";
 import { fast2smsService } from "@/services/fast2sms.service";
 import { csatService } from "@/services/csat.service";
+import {
+  propagateResolutionToLinkedTickets,
+} from "@/services/ticket-similarity.service";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -108,6 +111,41 @@ export async function POST(request) {
     } catch (slaError) {
       console.error("SLA update error (non-critical):", slaError);
       // Don't fail the update if SLA update fails
+    }
+
+    // Propagate resolution to linked tickets when ticket is resolved (status_id = 5)
+    if (status_id === 5) {
+      try {
+        // Get resolution steps from request body or from the resolved ticket
+        // Note: body is already parsed at the top of the function
+        const resolutionSteps =
+          body.resolution_notes ||
+          body.resolution ||
+          updatedTicket?.resolution_notes ||
+          updatedTicket?.resolution ||
+          updatedTicket?.troubleshooting_attempted ||
+          "Resolution steps not available";
+
+        // Propagate resolution to linked tickets
+        if (resolutionSteps) {
+          const linkedCount = await propagateResolutionToLinkedTickets(
+            ticket_id,
+            "glpi",
+            resolutionSteps
+          );
+          if (linkedCount > 0) {
+            console.log(
+              `✅ Resolution propagated to ${linkedCount} linked ticket(s) for parent ticket ${ticket_id}`
+            );
+          }
+        }
+      } catch (propagationError) {
+        console.error(
+          "Error propagating resolution to linked tickets (non-critical):",
+          propagationError
+        );
+        // Don't fail ticket resolution if propagation fails
+      }
     }
 
     // Send SMS notification and CSAT survey when ticket is resolved (status_id = 5)

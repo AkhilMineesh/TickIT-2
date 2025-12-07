@@ -536,6 +536,16 @@ export async function processUserRequest(
         const incidentType =
           categoryMap[requestBody.itilcategories_id] || "General IT";
 
+        // Check for similar parent ticket before creating
+        const { findSimilarParentTicket } = await import(
+          "./ticket-similarity.service.js"
+        );
+        const parentTicketMatch = await findSimilarParentTicket({
+          title: requestBody.name || "SAP Issue",
+          description: requestBody.content || userMessage,
+          category: incidentType,
+        });
+
         // Prepare solman_tickets record
         const solmanTicket = {
           title: requestBody.name || "SAP Issue",
@@ -545,13 +555,31 @@ export async function processUserRequest(
           priority: priorityText,
           requester_email: userEmail,
           requester_name: requesterName,
-          assigned_to: null, // Will be set after assignment
+          assigned_to: null, // Will be set after assignment (unless linked)
           category: incidentType,
           group_assigned_id:
             requestBody._groups_id_assign ||
             requestBody._groups_assign_id ||
             null,
+          // Link to parent ticket if found
+          ...(parentTicketMatch
+            ? {
+                parent_ticket_id: parentTicketMatch.parent_ticket_id,
+                parent_ticket_type: parentTicketMatch.parent_ticket_type,
+                is_linked: true,
+                linked_ticket_status: "pending_resolution",
+                assigned_to: null, // Linked tickets are not assigned
+                group_assigned_id: null, // Linked tickets are not assigned to teams
+                status: "New", // Linked tickets start as "New"
+              }
+            : {}),
         };
+
+        if (parentTicketMatch) {
+          console.log(
+            `🔗 Linking new ticket to parent ${parentTicketMatch.parent_ticket_type}#${parentTicketMatch.parent_ticket_id} (similarity: ${(parentTicketMatch.similarity_score * 100).toFixed(1)}%)`
+          );
+        }
 
         console.log(`📝 Creating SAP ticket in solman_tickets table...`);
         const { data: solmanResult, error: solmanError } = await supabaseClient
@@ -833,6 +861,43 @@ export async function processUserRequest(
             ticket_created: false,
           };
         }
+
+        // Check for similar parent ticket before creating GLPI ticket
+        const { findSimilarParentTicket } = await import(
+          "./ticket-similarity.service.js"
+        );
+        const categoryMap = {
+          1: "VPN Access",
+          2: "Network Issues",
+          3: "Software Installation",
+          4: "Hardware Repair",
+          5: "Phone/Telecom",
+          6: "Permissions & Access",
+          7: "Database Issues",
+          8: "Server Issues",
+          9: "Security Incidents",
+          10: "Application Access/Onboarding",
+          11: "System Integration",
+          12: "General IT",
+        };
+        const categoryLabel =
+          categoryMap[requestBody.itilcategories_id] || "General IT";
+
+        const parentTicketMatch = await findSimilarParentTicket({
+          title: requestBody.name || userMessage.substring(0, 100),
+          description: requestBody.content || userMessage,
+          category: categoryLabel,
+        });
+
+        // Store parent ticket info for later use in Supabase sync
+        if (parentTicketMatch) {
+          requestBody._parent_ticket_id = parentTicketMatch.parent_ticket_id;
+          requestBody._parent_ticket_type = parentTicketMatch.parent_ticket_type;
+          requestBody._is_linked = true;
+          console.log(
+            `🔗 Will link new GLPI ticket to parent ${parentTicketMatch.parent_ticket_type}#${parentTicketMatch.parent_ticket_id} (similarity: ${(parentTicketMatch.similarity_score * 100).toFixed(1)}%)`
+          );
+        }
       }
 
       console.log("⚡ PART 3: Executing GLPI API call for action:", action);
@@ -874,6 +939,22 @@ export async function processUserRequest(
               ...requestBody,
               ...(glpiResponse?.id ? { id: glpiResponse.id } : {}),
             };
+
+            // Add linking information if parent ticket was found
+            if (action === "create" && requestBody._is_linked) {
+              supabasePayload.parent_ticket_id = requestBody._parent_ticket_id;
+              supabasePayload.parent_ticket_type = requestBody._parent_ticket_type;
+              supabasePayload.is_linked = true;
+              supabasePayload.linked_ticket_status = "pending_resolution";
+              // Linked tickets are not assigned
+              supabasePayload._groups_assign_id = null;
+              supabasePayload._groups_id_assign = null;
+              supabasePayload._users_id_assign = null;
+              // Linked tickets start as "New"
+              supabasePayload.status_id = 1;
+              supabasePayload.status_label = "New";
+            }
+
             await executeTicketAction(action, supabasePayload);
             syncSuccess = true;
 
@@ -944,7 +1025,12 @@ export async function processUserRequest(
 
           // Assign ticket to team member (if team is assigned)
           // Only attempt if ticket exists in Supabase
-          if (action === "create" && glpiResponse?.id) {
+          // Skip assignment for linked tickets
+          if (
+            action === "create" &&
+            glpiResponse?.id &&
+            !requestBody._is_linked
+          ) {
             if (
               requestBody._groups_id_assign ||
               requestBody._groups_assign_id

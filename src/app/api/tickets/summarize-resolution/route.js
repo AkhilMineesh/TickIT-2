@@ -21,7 +21,7 @@ export async function POST(request) {
     const prompt = `Extract and summarize the resolution steps from the following ticket conversation. Provide a clear, step-by-step resolution summary that can be used as resolution notes:\n\n${ticketContext}\n\nPlease provide:\n1. A brief summary of the issue\n2. Detailed step-by-step resolution instructions\n3. Root cause (if identified)\n4. Key findings\nFormat the response as JSON with: summary, resolution_steps (array of steps with step number, description, and action_taken), root_cause, key_findings (array)`;
 
     const response = await openai.chat.completions.create({
-      model: "gpt-4",
+      model: "gpt-3.5-turbo",
       temperature: 0.3,
       messages: [{ role: "user", content: prompt }],
       max_tokens: 2000,

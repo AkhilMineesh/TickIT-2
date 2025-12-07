@@ -189,7 +189,7 @@ async function generateCreateRequestWithAI(
 
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-4o-mini", // Using cost-effective model (switched from gpt-4 to avoid quota issues)
+      model: "gpt-3.5-turbo",
       temperature: 0.1,
       messages: [{ role: "user", content: prompt }],
       max_tokens: 1000,

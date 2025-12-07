@@ -225,7 +225,7 @@ Respond with ONLY valid JSON in this exact format:
 If canAutoResolve is false, you can omit solution, troubleshootingSteps, systemDetails, and resolutionNotes.`;
 
       const response = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-3.5-turbo",
         temperature: 0.2,
         messages: [
           {

@@ -147,6 +147,12 @@ function buildTicketRecord(payload = {}) {
     system_details: payload.system_details ?? null,
     // Assignment field
     _users_id_assign: payload._users_id_assign ?? null,
+    // Ticket linking fields
+    parent_ticket_id: payload.parent_ticket_id ?? null,
+    parent_ticket_type: payload.parent_ticket_type ?? null,
+    is_linked: payload.is_linked ?? false,
+    linked_ticket_status: payload.linked_ticket_status ?? null,
+    provided_resolution_steps: payload.provided_resolution_steps ?? null,
   };
 
   return cleanObject(record);

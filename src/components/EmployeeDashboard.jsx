@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import TicketStats from "./dashboard/TicketStats";
 import EmployeePerformanceCharts from "./EmployeePerformanceCharts";
 import EmployeeCharts from "../components/dashboard/EmployeeCharts";
+import EnhancedAnalytics from "./dashboard/EnhancedAnalytics";
 import { supabase } from "@/lib/supabaseClient";
 import { clearUser, getUser } from "@/lib/auth";
 import { BookCopy } from "lucide-react";
@@ -788,15 +789,22 @@ export default function EmployeeDashboard() {
         transition={{ duration: 0.6 }}
       >
         <div className="mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            Analytics & Insights
-          </h2>
-          <p className="text-gray-600 text-sm">
-            Visual insights into your ticket data and trends
-          </p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                Analytics & Insights
+              </h2>
+              <p className="text-gray-600 text-sm">
+                Comprehensive insights into your ticket performance and trends
+              </p>
+            </div>
+          </div>
         </div>
-        {/* <EmployeePerformanceCharts tickets={tickets} user={user} /> */}
-        <EmployeeCharts tickets={tickets} user={user} />
+        <EnhancedAnalytics
+          tickets={tickets}
+          stats={stats}
+          timeRange={statsTimeRange}
+        />
       </motion.div>
     </div>
   );

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import EnhancedTicketDetail from "@/components/tickets/EnhancedTicketDetail";
+import LinkedTicketResolutionModal from "@/components/tickets/LinkedTicketResolutionModal";
 import { supabase } from "@/lib/supabaseClient";
 import { getUser } from "@/lib/auth";
 
@@ -13,6 +14,7 @@ export default function EmployeeTicketDetailPage() {
   const [ticket, setTicket] = useState(null);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
+  const [showLinkedResolutionModal, setShowLinkedResolutionModal] = useState(false);
 
   useEffect(() => {
     setUser(getUser());
@@ -43,10 +45,21 @@ export default function EmployeeTicketDetailPage() {
             .single();
 
         if (!ticketDetailsError && ticketDetailsData) {
-          setTicket({
+          const ticketData = {
             ...ticketDetailsData,
             _is_solman: false,
-          });
+          };
+          setTicket(ticketData);
+          
+          // Show linked resolution modal if ticket is linked and has resolution provided
+          if (
+            ticketData.is_linked &&
+            ticketData.linked_ticket_status === "resolution_provided" &&
+            ticketData.provided_resolution_steps
+          ) {
+            setShowLinkedResolutionModal(true);
+          }
+          
           setLoading(false);
           return;
         }
@@ -126,6 +139,40 @@ export default function EmployeeTicketDetailPage() {
     router.push("/employee/tickets");
   };
 
+  const handleLinkedTicketAction = (action, updatedTicket) => {
+    setShowLinkedResolutionModal(false);
+    // Refresh ticket data
+    if (updatedTicket) {
+      setTicket(updatedTicket);
+    } else {
+      // Refetch ticket
+      const ticketIdNum = parseInt(ticketId);
+      if (ticket?._is_solman) {
+        supabase
+          .from("solman_tickets")
+          .select("*")
+          .eq("id", ticketIdNum)
+          .single()
+          .then(({ data, error }) => {
+            if (!error && data) {
+              setTicket({ ...data, _is_solman: true });
+            }
+          });
+      } else {
+        supabase
+          .from("ticket_details")
+          .select("*")
+          .eq("id", ticketIdNum)
+          .single()
+          .then(({ data, error }) => {
+            if (!error && data) {
+              setTicket({ ...data, _is_solman: false });
+            }
+          });
+      }
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -162,6 +209,16 @@ export default function EmployeeTicketDetailPage() {
           isFullPage={true}
         />
       </div>
+      
+      {/* Linked Ticket Resolution Modal */}
+      {ticket && (
+        <LinkedTicketResolutionModal
+          ticket={ticket}
+          isOpen={showLinkedResolutionModal}
+          onClose={() => setShowLinkedResolutionModal(false)}
+          onAction={handleLinkedTicketAction}
+        />
+      )}
     </div>
   );
 }

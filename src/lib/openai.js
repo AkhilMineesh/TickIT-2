@@ -77,7 +77,7 @@ export async function testOpenAI() {
 
     const client = getOpenAIClient();
     const response = await client.chat.completions.create({
-      model: "gpt-4o-mini", // Using cost-effective model (cheaper than gpt-3.5-turbo)
+      model: "gpt-3.5-turbo",
       messages: [{ role: "user", content: "Say hello!" }],
       max_tokens: 10,
     });

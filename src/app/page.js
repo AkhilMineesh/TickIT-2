@@ -1816,39 +1816,84 @@ export default function LandingPage() {
           </div>
 
           {/* RIGHT COLUMN: Key Stats / Visuals */}
-          <div className="flex flex-col gap-6">
+          <div className="flex grid grid-cols-2 gap-6">
             {[
               {
                 label: "Tickets Resolved Faster",
                 value: "3x",
-                color: "bg-blue-600",
+                gradient: "from-blue-500 to-blue-700",
+                icon: Zap,
+                bgGradient: "from-blue-50 to-blue-100",
               },
               {
                 label: "Zero Misrouted Requests",
                 value: "100%",
-                color: "bg-green-600",
+                gradient: "from-green-500 to-emerald-600",
+                icon: CheckCircle,
+                bgGradient: "from-green-50 to-emerald-100",
               },
               {
                 label: "Employee Empowerment",
                 value: "70%",
-                color: "bg-purple-600",
+                gradient: "from-purple-500 to-purple-700",
+                icon: Rocket,
+                bgGradient: "from-purple-50 to-purple-100",
               },
-            ].map((stat, idx) => (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: idx * 0.2 }}
-                className={`p-6 rounded-2xl shadow-xl text-white ${stat.color} relative overflow-hidden hover:-translate-y-2 transition-transform duration-500`}
-              >
-                <div className="text-3xl font-black">{stat.value}</div>
-                <div className="text-sm mt-2 font-medium">{stat.label}</div>
-                {/* Floating Icon */}
-                <div className="absolute -top-3 -right-3 w-12 h-12 bg-black  rounded-full flex items-center justify-center">
-                  <Zap className="w-6 h-6" />
-                </div>
-              </motion.div>
-            ))}
+              {
+                label: "Customer Satisfaction",
+                value: "95%",
+                gradient: "from-orange-500 to-orange-600",
+                icon: Target,
+                bgGradient: "from-orange-50 to-orange-100",
+              },
+              {
+                label: "Response Time Reduction",
+                value: "80%",
+                gradient: "from-teal-500 to-cyan-600",
+                icon: BarChart3,
+                bgGradient: "from-teal-50 to-cyan-100",
+              },
+              {
+                label: "Cost Savings",
+                value: "50%",
+                gradient: "from-indigo-500 to-indigo-700",
+                icon: Gem,
+                bgGradient: "from-indigo-50 to-indigo-100",
+              },
+            ].map((stat, idx) => {
+              const IconComponent = stat.icon;
+              return (
+                <motion.div
+                  key={idx}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: idx * 0.1 }}
+                  whileHover={{ y: -8, scale: 1.02 }}
+                  className={`group relative bg-gradient-to-br ${stat.bgGradient} rounded-3xl border border-gray-200 p-6 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden`}
+                >
+                  {/* Decorative gradient overlay on hover */}
+                  <div className={`absolute inset-0 bg-gradient-to-br ${stat.gradient} opacity-0 group-hover:opacity-5 transition-opacity duration-300`}></div>
+                  
+                  {/* Icon */}
+                  <div className={`absolute -top-2 -right-2 w-16 h-16 bg-gradient-to-br ${stat.gradient} rounded-2xl flex items-center justify-center shadow-lg opacity-10 group-hover:opacity-20 transition-opacity duration-300`}>
+                    <IconComponent className="w-8 h-8 text-white" />
+                  </div>
+                  
+                  {/* Content */}
+                  <div className="relative z-10">
+                    <div className={`text-4xl font-black bg-gradient-to-br ${stat.gradient} bg-clip-text text-transparent mb-2`}>
+                      {stat.value}
+                    </div>
+                    <div className="text-sm font-semibold text-gray-700 leading-tight">
+                      {stat.label}
+                    </div>
+                  </div>
+                  
+                  {/* Subtle border accent */}
+                  <div className={`absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r ${stat.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`}></div>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </section >

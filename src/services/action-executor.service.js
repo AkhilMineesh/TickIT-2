@@ -186,7 +186,7 @@ Respond with ONLY valid JSON in this exact format:
 If no clear action can be determined, set action to null and canExecute to false.`;
 
       const response = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-3.5-turbo",
         temperature: 0.2,
         messages: [
           {

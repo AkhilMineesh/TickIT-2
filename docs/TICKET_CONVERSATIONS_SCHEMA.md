@@ -65,7 +65,7 @@ Stores AI-generated summaries and resolution steps from conversations.
 - `key_findings` (TEXT[]) - Array of key insights
 - `resolved_by` (INTEGER) - User who resolved (FK to users)
 - `resolved_at` (TIMESTAMPTZ) - Resolution timestamp
-- `ai_model` (TEXT) - AI model used (e.g., 'gpt-4')
+- `ai_model` (TEXT) - AI model used (e.g., 'gpt-3.5-turbo')
 - `ai_confidence_score` (DECIMAL) - Confidence score 0.00-1.00
 - `status` (TEXT) - 'draft', 'approved', 'rejected', or 'published'
 
@@ -222,7 +222,7 @@ const { data, error } = await supabase
     ],
     root_cause: "Service restart required",
     resolved_by: user.user_id,
-    ai_model: 'gpt-4',
+    ai_model: 'gpt-3.5-turbo',
     ai_confidence_score: 0.95,
     status: 'draft'
   });

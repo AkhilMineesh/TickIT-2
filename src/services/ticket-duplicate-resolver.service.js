@@ -277,7 +277,7 @@ Respond with ONLY a JSON object:
 }`;
 
       const response = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-3.5-turbo",
         temperature: 0.1,
         messages: [
           {

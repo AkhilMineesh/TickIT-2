@@ -95,6 +95,16 @@ export async function POST(request) {
       );
     }
 
+    // Check for similar parent ticket before creating
+    const { findSimilarParentTicket } = await import(
+      "@/services/ticket-similarity.service"
+    );
+    const parentTicketMatch = await findSimilarParentTicket({
+      title: title.trim(),
+      description: description.trim(),
+      category: category || incident_type,
+    });
+
     // Build ticket record
     // Generate timestamps dynamically using current server time
     const currentTimestamp = new Date().toISOString();
@@ -103,20 +113,35 @@ export async function POST(request) {
       description: description.trim(),
       incident_type,
       priority,
-      status,
+      status: parentTicketMatch ? "New" : status, // Linked tickets start as "New"
       requester_email: requester_email?.trim() || null,
       requester_name: requester_name?.trim() || null,
-      assigned_to: assigned_to?.trim() || null,
+      assigned_to: parentTicketMatch ? null : assigned_to?.trim() || null, // Linked tickets are not assigned
       category: category?.trim() || null,
       system_id: system_id?.trim() || null,
       component: component?.trim() || null,
       created_at: currentTimestamp,
       updated_at: currentTimestamp,
+      // Link to parent ticket if found
+      ...(parentTicketMatch
+        ? {
+            parent_ticket_id: parentTicketMatch.parent_ticket_id,
+            parent_ticket_type: parentTicketMatch.parent_ticket_type,
+            is_linked: true,
+            linked_ticket_status: "pending_resolution",
+          }
+        : {}),
     };
 
-    // Check if ticket needs auto-assignment (if no assigned_to)
+    if (parentTicketMatch) {
+      console.log(
+        `🔗 Linking new Solman ticket to parent ${parentTicketMatch.parent_ticket_type}#${parentTicketMatch.parent_ticket_id} (similarity: ${(parentTicketMatch.similarity_score * 100).toFixed(1)}%)`
+      );
+    }
+
+    // Check if ticket needs auto-assignment (if no assigned_to and not linked)
     let autoAssignmentResult = null;
-    if (!assigned_to) {
+    if (!assigned_to && !parentTicketMatch) {
       try {
         console.log("🤖 Checking if ticket needs auto-assignment...");
         const { ticketAutoAssignment } = await import(
