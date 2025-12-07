@@ -773,13 +773,13 @@ export default function SupportAnalyticsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
+                <CardTitle className="text-base font-semibold">
                   Total Tickets
                 </CardTitle>
-                <Ticket className="h-4 w-4 text-muted-foreground" />
+                <Ticket className="h-5 w-5 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{stats.total}</div>
+                <div className="text-3xl font-bold">{stats.total}</div>
                 <p className="text-xs text-muted-foreground">
                   All assigned tickets
                 </p>
@@ -788,13 +788,13 @@ export default function SupportAnalyticsPage() {
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
+                <CardTitle className="text-base font-semibold">
                   Resolved
                 </CardTitle>
-                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                <CheckCircle2 className="h-5 w-5 text-green-500" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{stats.resolved}</div>
+                <div className="text-3xl font-bold">{stats.resolved}</div>
                 <p className="text-xs text-muted-foreground">
                   {stats.resolutionRate}% resolution rate
                 </p>
@@ -803,13 +803,13 @@ export default function SupportAnalyticsPage() {
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
+                <CardTitle className="text-base font-semibold">
                   In Progress
                 </CardTitle>
-                <Clock className="h-4 w-4 text-blue-500" />
+                <Clock className="h-5 w-5 text-blue-500" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{stats.processing}</div>
+                <div className="text-3xl font-bold">{stats.processing}</div>
                 <p className="text-xs text-muted-foreground">
                   Currently being worked on
                 </p>
@@ -846,7 +846,7 @@ export default function SupportAnalyticsPage() {
                     <ChartContainer config={chartConfig} className="h-[450px] w-full">
                       <BarChart 
                         data={timeSeriesData}
-                        margin={{ top: 10, right: 20, bottom: 40, left: 10 }}
+                        margin={{ top: 60, right: 20, bottom: 50, left: 10 }}
                       >
                         <defs>
                           <linearGradient id="fillCreated" x1="0" y1="0" x2="0" y2="1">
@@ -891,14 +891,29 @@ export default function SupportAnalyticsPage() {
                               day: "numeric",
                             });
                           }}
-                        />
-                        <YAxis tickLine={false} axisLine={false} width={40} />
+                        >
+                          <Label
+                            value="Date"
+                            position="insideBottom"
+                            offset={-5}
+                            style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
+                          />
+                        </XAxis>
+                        <YAxis tickLine={false} axisLine={false} width={40}>
+                          <Label
+                            value="Number of Tickets"
+                            angle={-90}
+                            position="insideLeft"
+                            style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
+                          />
+                        </YAxis>
                         <ChartTooltip
                           cursor={{ fill: "rgba(0, 0, 0, 0.05)", radius: 8 }}
                           contentStyle={{ padding: 0, backgroundColor: "transparent", border: "none" }}
                           wrapperStyle={{ padding: 0, backgroundColor: "transparent", border: "none", boxShadow: "none" }}
                           content={
                             <ChartTooltipContent
+                              className="px-4 py-3 gap-2"
                               labelFormatter={(value) => {
                                 return new Date(value).toLocaleDateString(
                                   "en-US",
@@ -912,7 +927,12 @@ export default function SupportAnalyticsPage() {
                             />
                           }
                         />
-                        <Legend />
+                        <Legend 
+                          wrapperStyle={{ paddingTop: "10px", paddingBottom: "10px" }}
+                          iconSize={12}
+                          verticalAlign="top"
+                          align="center"
+                        />
                         <Bar
                           dataKey="created"
                           fill="url(#fillCreated)"
@@ -945,7 +965,7 @@ export default function SupportAnalyticsPage() {
                     <ChartContainer config={priorityChartConfig} className="h-[450px] w-full">
                       <LineChart 
                         data={priorityDistributionOverTimeData}
-                        margin={{ top: 10, right: 20, bottom: 40, left: 10 }}
+                        margin={{ top: 60, right: 20, bottom: 50, left: 10 }}
                       >
                         <CartesianGrid strokeDasharray="3 3" vertical={false} />
                         <XAxis
@@ -964,14 +984,29 @@ export default function SupportAnalyticsPage() {
                               day: "numeric",
                             });
                           }}
-                        />
-                        <YAxis tickLine={false} axisLine={false} width={40} />
+                        >
+                          <Label
+                            value="Date"
+                            position="insideBottom"
+                            offset={-5}
+                            style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
+                          />
+                        </XAxis>
+                        <YAxis tickLine={false} axisLine={false} width={40}>
+                          <Label
+                            value="Number of Tickets"
+                            angle={-90}
+                            position="insideLeft"
+                            style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
+                          />
+                        </YAxis>
                         <ChartTooltip
                           cursor={{ stroke: "hsl(217, 91%, 60%)", strokeWidth: 1 }}
                           contentStyle={{ padding: 0, backgroundColor: "transparent", border: "none" }}
                           wrapperStyle={{ padding: 0, backgroundColor: "transparent", border: "none", boxShadow: "none" }}
                           content={
                             <ChartTooltipContent
+                              className="px-4 py-3 gap-2"
                               labelFormatter={(value) => {
                                 return new Date(value).toLocaleDateString(
                                   "en-US",
@@ -985,7 +1020,12 @@ export default function SupportAnalyticsPage() {
                             />
                           }
                         />
-                        <Legend />
+                        <Legend 
+                          wrapperStyle={{ paddingTop: "10px", paddingBottom: "10px" }}
+                          iconSize={12}
+                          verticalAlign="top"
+                          align="center"
+                        />
                         <Line
                           type="monotone"
                           dataKey="Very High"
@@ -1038,217 +1078,191 @@ export default function SupportAnalyticsPage() {
 
                 {/* Row 2, Col 1: Tickets by Status - Stacked Radial Chart */}
                 <Card className="flex flex-col">
-                  <CardHeader className="items-center pb-1 pt-3">
-                    <CardTitle className="text-base">Tickets by Status</CardTitle>
+                  <CardHeader className="items-center pb-0.5 pt-1.5">
+                    <CardTitle className="text-sm md:text-base">Tickets by Status</CardTitle>
                     <CardDescription className="text-xs">
                       Processing and Resolved tickets distribution
                     </CardDescription>
                   </CardHeader>
-                  <CardContent className="flex flex-1 items-center justify-center pb-0 px-2 pt-1">
+                  <CardContent className="flex flex-col items-center justify-center flex-1 pb-2 px-4 pt-4">
                     <ChartContainer
                       config={{
                         Processing: {
                           label: "Processing",
-                          color: COLORS.status[2],
+                          color: "hsl(199, 89%, 48%)", // Pleasant cyan/blue
                         },
                         Resolved: {
                           label: "Resolved",
-                          color: COLORS.status[5],
+                          color: "hsl(158, 64%, 52%)", // Pleasant emerald green
                         },
                       }}
-                      className="mx-auto aspect-square w-full max-w-[350px] h-full  "
+                      className="w-full h-[200px] sm:h-[250px] md:h-[280px]"
                     >
-                      <RadialBarChart
-                        data={[
-                          {
-                            name: "Status",
-                            Processing: statusChartData.find((d) => d.name === "Processing")?.value || 0,
-                            Resolved: statusChartData.find((d) => d.name === "Resolved")?.value || 0,
-                          },
-                        ]}
-                        endAngle={180}
-                        innerRadius={100}
-                        outerRadius={160}
-                      >
-                        <ChartTooltip
-                          cursor={false}
-                          contentStyle={{ padding: 0, backgroundColor: "transparent", border: "none" }}
-                          wrapperStyle={{ padding: 0, backgroundColor: "transparent", border: "none", boxShadow: "none" }}
-                          content={(props) => {
-                            if (!props || !props.active || !props.payload || !props.payload.length) {
-                              return null;
-                            }
-                            
-                            const total = statusChartData.reduce((sum, item) => sum + item.value, 0);
-                            
-                            // Filter out items with 0 value
-                            const filteredPayload = props.payload.filter((item) => item.value && item.value > 0);
-                            
-                            if (!filteredPayload.length) return null;
-                            
-                            return (
-                              <ChartTooltipContent
-                                {...props}
-                                payload={filteredPayload}
-                                hideLabel
-                                className="px-4 py-3 gap-4"
-                                formatter={(value, name) => {
-                                  if (!value || value === 0) return null;
-                                  const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-                                  return [`${value} tickets (${percentage}%)  - `, name];
-                                }}
-                              />
-                            );
-                          }}
-                        />
-                        <PolarRadiusAxis tick={false} tickLine={false} axisLine={false}>
-                          <Label
-                            content={({ viewBox }) => {
-                              if (viewBox && "cx" in viewBox && "cy" in viewBox) {
-                                const totalTickets = statusChartData.reduce(
-                                  (sum, item) => sum + item.value,
-                                  0
-                                );
-                                return (
-                                  <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle">
-                                    <tspan
-                                      x={viewBox.cx}
-                                      y={(viewBox.cy || 0) - 16}
-                                      className="fill-foreground text-2xl font-bold"
-                                    >
-                                      {totalTickets.toLocaleString()}
-                                    </tspan>
-                                    <tspan
-                                      x={viewBox.cx}
-                                      y={(viewBox.cy || 0) + 4}
-                                      className="fill-muted-foreground text-sm"
-                                    >
-                                      Total Tickets
-                                    </tspan>
-                                  </text>
-                                );
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={statusChartData}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={60}
+                            outerRadius={100}
+                            paddingAngle={2}
+                            dataKey="value"
+                            label={({ name, percent }) => `${(percent * 100).toFixed(0)}%`}
+                            labelLine={false}
+                          >
+                            {statusChartData.map((entry, index) => {
+                              const color = entry.name === "Processing" 
+                                ? "hsl(199, 89%, 48%)" // Pleasant cyan/blue
+                                : "hsl(158, 64%, 52%)"; // Pleasant emerald green
+                              return (
+                                <Cell key={`cell-${index}`} fill={color} />
+                              );
+                            })}
+                          </Pie>
+                          <ChartTooltip
+                            contentStyle={{ padding: 0, backgroundColor: "transparent", border: "none" }}
+                            wrapperStyle={{ padding: 0, backgroundColor: "transparent", border: "none", boxShadow: "none" }}
+                            content={(props) => {
+                              if (!props || !props.active || !props.payload || !props.payload.length) {
+                                return null;
                               }
+                              const data = props.payload[0];
+                              const total = statusChartData.reduce((sum, item) => sum + item.value, 0);
+                              const percentage = total > 0 ? ((data.value / total) * 100).toFixed(1) : 0;
+                              return (
+                                <ChartTooltipContent
+                                  {...props}
+                                  hideLabel
+                                  className="px-4 py-3 gap-2"
+                                  formatter={(value) => [`${value} tickets (${percentage}%) `, data.name]}
+                                />
+                              );
                             }}
                           />
-                        </PolarRadiusAxis>
-                        <RadialBar
-                          dataKey="Processing"
-                          stackId="a"
-                          cornerRadius={5}
-                          fill="var(--color-Processing)"
-                          className="stroke-transparent stroke-2"
-                          cursor="pointer"
-                        />
-                        <RadialBar
-                          dataKey="Resolved"
-                          fill="var(--color-Resolved)"
-                          stackId="a"
-                          cornerRadius={5}
-                          className="stroke-transparent stroke-2"
-                          cursor="pointer"
-                        />
-                      </RadialBarChart>
+                        </PieChart>
+                      </ResponsiveContainer>
                     </ChartContainer>
+                    <div className="flex flex-col items-center gap-3 mt-4 w-full">
+                      <div className="flex items-center justify-center gap-1.5 leading-none font-medium text-xs sm:text-sm">
+                        {(() => {
+                          const processing = statusChartData.find((d) => d.name === "Processing")?.value || 0;
+                          const resolved = statusChartData.find((d) => d.name === "Resolved")?.value || 0;
+                          const total = processing + resolved;
+                          const resolvedPercentage = total > 0 ? ((resolved / total) * 100).toFixed(1) : 0;
+                          return `${resolvedPercentage}% resolved`;
+                        })()}
+                        <CheckCircle className="h-3 w-3 sm:h-4 sm:w-4" />
+                      </div>
+                      <div className="flex items-center justify-center gap-4 w-full">
+                        {statusChartData.map((item, index) => {
+                          const color = item.name === "Processing" 
+                            ? "hsl(199, 89%, 48%)" // Pleasant cyan/blue
+                            : "hsl(158, 64%, 52%)"; // Pleasant emerald green
+                          const total = statusChartData.reduce((sum, i) => sum + i.value, 0);
+                          const percentage = total > 0 ? ((item.value / total) * 100).toFixed(1) : 0;
+                          return (
+                            <div key={index} className="flex items-center gap-2">
+                              <div 
+                                className="w-3 h-3 rounded-full" 
+                                style={{ backgroundColor: color }}
+                              />
+                              <span className="text-xs text-muted-foreground">
+                                {item.name}: {item.value} ({percentage}%)
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </CardContent>
-                  <CardFooter className="flex-col gap-2 text-sm -mt-6 pb-3">
-                    <div className="flex items-center justify-center gap-2 leading-none font-medium">
-                      {(() => {
-                        const processing = statusChartData.find((d) => d.name === "Processing")?.value || 0;
-                        const resolved = statusChartData.find((d) => d.name === "Resolved")?.value || 0;
-                        const total = processing + resolved;
-                        const resolvedPercentage = total > 0 ? ((resolved / total) * 100).toFixed(1) : 0;
-                        return `${resolvedPercentage}% resolved`;
-                      })()}
-                      <CheckCircle className="h-4 w-4" />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 w-full">
-                      <div className="flex flex-col items-center justify-center p-2 rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/30">
-                        <div className="text-xl font-bold text-amber-700 dark:text-amber-400">
-                          {statusChartData.find((d) => d.name === "Processing")?.value || 0}
-                        </div>
-                        <div className="text-xs text-amber-600 dark:text-amber-500 font-medium mt-0.5">
-                          Processing
-                        </div>
-                        <div className="text-xs text-amber-500 dark:text-amber-600">
-                          {(() => {
-                            const processing = statusChartData.find((d) => d.name === "Processing")?.value || 0;
-                            const total = statusChartData.reduce((sum, item) => sum + item.value, 0);
-                            return total > 0 ? `${((processing / total) * 100).toFixed(1)}%` : "0%";
-                          })()}
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-center justify-center p-2 rounded-lg bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900/30">
-                        <div className="text-xl font-bold text-green-700 dark:text-green-400">
-                          {statusChartData.find((d) => d.name === "Resolved")?.value || 0}
-                        </div>
-                        <div className="text-xs text-green-600 dark:text-green-500 font-medium mt-0.5">
-                          Resolved
-                        </div>
-                        <div className="text-xs text-green-500 dark:text-green-600">
-                          {(() => {
-                            const resolved = statusChartData.find((d) => d.name === "Resolved")?.value || 0;
-                            const total = statusChartData.reduce((sum, item) => sum + item.value, 0);
-                            return total > 0 ? `${((resolved / total) * 100).toFixed(1)}%` : "0%";
-                          })()}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="text-center text-xs text-muted-foreground">
-                      Total: {statusChartData.reduce((sum, item) => sum + item.value, 0)} tickets
-                    </div>
-                  </CardFooter>
                 </Card>
 
                 {/* Row 2, Col 2: Tickets by Source - Horizontal Bar */}
                 {sourceChartData.length > 0 && (
                   <Card>
-                    <CardHeader>
-                      <CardTitle className="text-base">Tickets by Source</CardTitle>
-                      <CardDescription className="text-xs">
-                        Distribution of tickets by source
+                    <CardHeader className="pb-1 pt-1.5">
+                      <CardTitle className="text-sm md:text-base">Tickets by Source</CardTitle>
+                      <CardDescription className="text-sm">
+                        Total tickets from <span className="font-bold text-primary">{sourceChartData.length}</span> different sources
                       </CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="pb-2 pt-2 flex items-center justify-center">
                       <ChartContainer
-                        config={{
-                          source: {
-                            label: "Source",
-                            color: "var(--chart-1)",
-                          },
-                        }}
-                        className="h-[300px] w-full"
+                        config={(() => {
+                          const config = {};
+                          sourceChartData.forEach((entry) => {
+                            config[entry.name] = {
+                              label: entry.name,
+                              color: entry.fill,
+                            };
+                          });
+                          return config;
+                        })()}
+                        className="h-[200px] sm:h-[250px] md:h-[300px] w-full flex items-center justify-center"
                       >
                         <BarChart
                           accessibilityLayer
-                          data={sourceChartData}
+                          data={sourceChartData.sort((a, b) => b.value - a.value)}
                           layout="vertical"
                           margin={{
-                            left: 100,
-                            right: 20,
-                            top: 10,
-                            bottom: 10,
+                            left: 70,
+                            right: 30,
+                            top: 70,
+                            bottom: 50,
                           }}
                         >
-                          <XAxis type="number" dataKey="value" hide />
+                          <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
+                          <XAxis 
+                            type="number" 
+                            dataKey="value"
+                            tickLine={false}
+                            axisLine={false}
+                            tick={{ fontSize: 12 }}
+                            padding={{ left: 10, right: 10 }}
+                          >
+                            <Label
+                              value="Number of Tickets"
+                              position="insideBottom"
+                              offset={-10}
+                              style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 13, fontWeight: 500, paddingTop: "10px" }}
+                            />
+                          </XAxis>
                           <YAxis
                             dataKey="name"
                             type="category"
                             tickLine={false}
                             tickMargin={10}
                             axisLine={false}
-                            width={90}
+                            width={65}
                             tick={{ fontSize: 11 }}
                             interval={0}
-                          />
+                            padding={{ top: 10, bottom: 10 }}
+                          >
+                            <Label
+                              value="Source"
+                              angle={-90}
+                              position="insideLeft"
+                              offset={-5}
+                              style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 13, fontWeight: 500, paddingLeft: "10px" }}
+                            />
+                          </YAxis>
                           <ChartTooltip
-                            cursor={false}
+                            cursor={{ fill: "rgba(0, 0, 0, 0.05)" }}
                             contentStyle={{ padding: 0, backgroundColor: "transparent", border: "none" }}
                             wrapperStyle={{ padding: 0, backgroundColor: "transparent", border: "none", boxShadow: "none" }}
-                            content={<ChartTooltipContent hideLabel />}
+                            content={<ChartTooltipContent hideLabel className="px-4 py-3 gap-2" />}
+                          />
+                          <Legend 
+                            wrapperStyle={{ paddingTop: "15px", paddingBottom: "15px", paddingLeft: "10px", paddingRight: "10px" }}
+                            iconSize={14}
+                            verticalAlign="top"
+                            align="center"
                           />
                           <Bar 
                             dataKey="value" 
-                            radius={5}
+                            radius={[0, 5, 5, 0]}
+                            name="Tickets"
                           >
                             {sourceChartData.map((entry, index) => (
                               <Cell
@@ -1260,13 +1274,10 @@ export default function SupportAnalyticsPage() {
                         </BarChart>
                       </ChartContainer>
                     </CardContent>
-                    <CardFooter className="flex-col items-start gap-2 text-sm pb-0">
-                      <div className="flex gap-2 leading-none font-medium text-xs">
-                        Total tickets from {sourceChartData.length} different sources
-                      </div>
-                      <div className="text-muted-foreground leading-none text-xs">
+                    <CardFooter className="flex-col items-start gap-0.5 text-sm pb-1.5 pt-0.5">
+                      {/* <div className="text-muted-foreground leading-none text-xs">
                         Showing ticket distribution across all sources
-                      </div>
+                      </div>  */}
                     </CardFooter>
                   </Card>
                 )}
@@ -1296,7 +1307,7 @@ export default function SupportAnalyticsPage() {
                           left: 80,
                           right: 80,
                           top: 20,
-                          bottom: 20,
+                          bottom: 40,
                         }}
                       >
                         <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
@@ -1306,7 +1317,14 @@ export default function SupportAnalyticsPage() {
                           tickLine={false}
                           axisLine={false}
                           tick={{ fontSize: 11 }}
-                        />
+                        >
+                          <Label
+                            value="Count / Percentage"
+                            position="insideBottom"
+                            offset={-5}
+                            style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
+                          />
+                        </XAxis>
                         <YAxis
                           dataKey="category"
                           type="category"
@@ -1314,7 +1332,14 @@ export default function SupportAnalyticsPage() {
                           axisLine={false}
                           width={70}
                           tick={{ fontSize: 12, fontWeight: 500 }}
-                        />
+                        >
+                          <Label
+                            value="Category"
+                            angle={-90}
+                            position="insideLeft"
+                            style={{ textAnchor: "middle", fill: "#6b7280", fontSize: 12, fontWeight: 500 }}
+                          />
+                        </YAxis>
                         <ChartTooltip
                           cursor={{ fill: "rgba(0, 0, 0, 0.05)" }}
                           contentStyle={{ padding: 0, backgroundColor: "transparent", border: "none" }}
@@ -1323,25 +1348,25 @@ export default function SupportAnalyticsPage() {
                             if (active && payload && payload.length) {
                               const data = payload[0].payload;
                               return (
-                                <div className="bg-card border border-border rounded-lg p-3 shadow-lg">
-                                  <p className="font-semibold mb-2">{label}</p>
-                                  <div className="space-y-1 text-sm">
-                                    <p>
-                                      <span className="text-blue-600">Total: </span>
-                                      {data.total} tickets
+                                <div className="bg-card border border-border rounded-lg p-4 shadow-lg">
+                                  <p className="font-semibold mb-3 text-base">{label}</p>
+                                  <div className="space-y-2 text-sm">
+                                    <p className="flex items-center gap-2">
+                                      <span className="text-blue-600 font-medium">Total:</span>
+                                      <span>{data.total} tickets</span>
                                     </p>
-                                    <p>
-                                      <span className="text-green-600">Resolved: </span>
-                                      {data.resolved} tickets
+                                    <p className="flex items-center gap-2">
+                                      <span className="text-green-600 font-medium">Resolved:</span>
+                                      <span>{data.resolved} tickets</span>
                                     </p>
-                                    <p>
-                                      <span className="text-primary">Resolution Rate: </span>
-                                      {data.resolutionRate}%
+                                    <p className="flex items-center gap-2">
+                                      <span className="text-primary font-medium">Resolution Rate:</span>
+                                      <span>{data.resolutionRate}%</span>
                                     </p>
                                     {data.contribution !== null && (
-                                      <p>
-                                        <span className="text-amber-600">Your Contribution: </span>
-                                        {data.contribution}% of team resolved
+                                      <p className="flex items-center gap-2">
+                                        <span className="text-amber-600 font-medium">Your Contribution:</span>
+                                        <span>{data.contribution}% of team resolved</span>
                                       </p>
                                     )}
                                   </div>
@@ -1352,8 +1377,11 @@ export default function SupportAnalyticsPage() {
                           }}
                         />
                         <Legend 
-                          wrapperStyle={{ paddingTop: "20px" }}
+                          wrapperStyle={{ paddingTop: "20px", paddingBottom: "10px" }}
                           iconType="circle"
+                          iconSize={12}
+                          verticalAlign="top"
+                          align="center"
                         />
                         <Bar 
                           dataKey="total" 
