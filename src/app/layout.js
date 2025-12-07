@@ -2,6 +2,8 @@ import { Outfit } from "next/font/google";
 import "./globals.css";
 import { emailService } from "@/services/email-pipeline.service";
 import { LanguageProviderWrapper } from "@/components/LanguageProviderWrapper";
+// Initialize background services (GLPI poller, etc.)
+import "@/lib/init-background-services";
 
 const outfit = Outfit({
   subsets: ["latin"],
