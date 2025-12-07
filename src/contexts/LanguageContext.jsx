@@ -1,7 +1,16 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { loadTranslations, clearTranslationCache } from "@/lib/translationService";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
+import {
+  loadTranslations,
+  clearTranslationCache,
+} from "@/lib/translationService";
 
 const LanguageContext = createContext({
   language: "en",
@@ -22,7 +31,8 @@ export function LanguageProvider({ children, defaultLanguage = "en" }) {
       setIsLoading(true);
       try {
         // Check localStorage for persisted language preference
-        const savedLanguage = localStorage.getItem("app_language") || defaultLanguage;
+        const savedLanguage =
+          localStorage.getItem("app_language") || defaultLanguage;
         setLanguageState(savedLanguage);
 
         const loadedTranslations = await loadTranslations(savedLanguage);
@@ -117,7 +127,3 @@ export function useTranslation() {
   const { t, language, isLoading } = useLanguage();
   return { t, language, isLoading };
 }
-
-
-
-

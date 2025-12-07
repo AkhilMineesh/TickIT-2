@@ -3,7 +3,8 @@ import { processUserRequest } from "@/services/pipeline.service";
 
 export async function POST(request) {
   try {
-    const { message, user_email, skip_kb_search } = await request.json();
+    const { message, user_email, skip_kb_search, language } =
+      await request.json();
 
     if (!message) {
       return NextResponse.json(
@@ -13,13 +14,14 @@ export async function POST(request) {
     }
 
     // Execute the 4-part pipeline (now includes general/self-service)
-    // Pass 'chat' as source, user_email, and skipKB flag if user explicitly requested ticket
+    // Pass 'chat' as source, user_email, skipKB flag, and language preference
     // skip_kb_search is set to true when user clicks "I still need help" after viewing KB articles
     const pipelineResult = await processUserRequest(
       message,
       "chat",
       user_email || null,
-      skip_kb_search || false
+      skip_kb_search || false,
+      language || "en" // Pass language parameter for multi-language support
     );
 
     // Check if rate limited

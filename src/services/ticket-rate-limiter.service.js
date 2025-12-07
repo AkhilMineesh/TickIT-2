@@ -2,7 +2,7 @@
  * Ticket Rate Limiter Service
  * Prevents users from spamming tickets by enforcing rate limits:
  * - 1 ticket every 2 minutes (time-based)
- * - Maximum 5 tickets per day (count-based)
+ * - Maximum 20 tickets per day (count-based)
  */
 
 import "dotenv/config";
@@ -16,7 +16,7 @@ const supabase = createClient(
 class TicketRateLimiterService {
   // Rate limit configuration
   static MIN_TIME_BETWEEN_TICKETS_MS = 2 * 60 * 1000; // 2 minutes
-  static MAX_TICKETS_PER_DAY = 5;
+  static MAX_TICKETS_PER_DAY = 20;
 
   /**
    * Check if user can create a ticket based on rate limits
@@ -137,7 +137,7 @@ class TicketRateLimiterService {
         })),
       });
 
-      // Check 1: Daily limit (max 5 tickets per day)
+      // Check 1: Daily limit (max 20 tickets per day)
       const ticketsToday = allRecentTickets.filter((ticket) => {
         const ticketDate = new Date(ticket.created_at);
         return ticketDate >= todayStart;
