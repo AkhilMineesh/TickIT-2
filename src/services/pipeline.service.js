@@ -54,12 +54,14 @@ export async function processUserRequest(
   userMessage,
   source = "chat",
   userEmail = null,
-  skipKB = false // Flag to skip KB search (e.g., when user explicitly requests ticket after viewing KB)
+  skipKB = false, // Flag to skip KB search (e.g., when user explicitly requests ticket after viewing KB)
+  language = "en" // Language preference for multi-language support (en, hi, hinglish)
 ) {
   console.log("=== STARTING 3-PART PIPELINE ===");
   console.log("📥 PART 1: Collected message:", userMessage.substring(0, 100));
   console.log("📧 Source:", source, userEmail ? `| User: ${userEmail}` : "");
   console.log("🔍 Skip KB search:", skipKB);
+  console.log("🌐 Language:", language);
 
   try {
     // PART 0.5: Check for direct password reset requests FIRST (before KB search and ticket creation)
@@ -365,7 +367,7 @@ export async function processUserRequest(
 
     // PART 2: Analysis & Routing
     console.log("🤖 PART 2: Analyzing with LLM router...");
-    const action = await determineGLPIAction(userMessage);
+    const action = await determineGLPIAction(userMessage, language);
     console.log("LLM determined action:", action);
 
     // Check if this is an SAP-related ticket (should NOT go to GLPI)
@@ -382,7 +384,10 @@ export async function processUserRequest(
     if (action === "general") {
       // Self-service - no GLPI API call needed
       console.log("💡 PART 3: Handling general query (self-service)");
-      const selfServiceResponse = await handleGeneralQuery(userMessage);
+      const selfServiceResponse = await handleGeneralQuery(
+        userMessage,
+        language
+      );
       result = {
         success: true,
         message: selfServiceResponse,
@@ -420,7 +425,8 @@ export async function processUserRequest(
         userMessage,
         action,
         source,
-        userEmail
+        userEmail,
+        language
       );
       console.log("Generated request body:", requestBody);
 
@@ -766,7 +772,8 @@ export async function processUserRequest(
         userMessage,
         action,
         source,
-        userEmail
+        userEmail,
+        language
       );
       console.log("Generated request body:", requestBody);
 
