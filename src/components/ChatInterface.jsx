@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import VoiceInputButtonAdvanced from "@/components/VoiceInputButtonAdvanced";
+import AzureVoiceInputButton from "@/components/AzureVoiceInputButton";
+import { useLanguage } from "@/contexts/LanguageContext";
 import ReactMarkdown from "react-markdown";
 import { Menu, X, Bot, CheckCircle, XCircle, BookOpen, ExternalLink, ImageIcon, Loader2 } from "lucide-react";
 import ChatHistorySidebar from "./ChatHistorySidebar";
@@ -690,6 +691,7 @@ const getUserInitials = (user) => {
 // Main Component
 // ------------------------------
 export default function ChatInterface() {
+  const { language } = useLanguage();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -717,6 +719,10 @@ export default function ChatInterface() {
   const [lastUserMessage, setLastUserMessage] = useState(null); // Store last user message for command analysis
   const [isProcessingOCR, setIsProcessingOCR] = useState(false);
   const [uploadedImagePreview, setUploadedImagePreview] = useState(null);
+  const [deletingChatId, setDeletingChatId] = useState(null);
+  const [isDeletingAll, setIsDeletingAll] = useState(false);
+  const [isClearingHistory, setIsClearingHistory] = useState(false);
+  const [confirmDeleteChatId, setConfirmDeleteChatId] = useState(null);
   const [deletingChatId, setDeletingChatId] = useState(null);
   const [isDeletingAll, setIsDeletingAll] = useState(false);
   const [isClearingHistory, setIsClearingHistory] = useState(false);
@@ -1015,12 +1021,12 @@ export default function ChatInterface() {
     if (deletingChatId === chatId || isDeletingAll) {
       return;
     }
-    
+
     // Clear any pending delete confirmation when selecting a different chat
     if (confirmDeleteChatId && confirmDeleteChatId !== chatId) {
       setConfirmDeleteChatId(null);
     }
-    
+
     // Update ref immediately to prevent title updates for wrong session
     messagesSessionIdRef.current = chatId;
     setCurrentChatId(chatId);
@@ -1034,27 +1040,27 @@ export default function ChatInterface() {
 
   const handleDeleteChat = async (chatId, e) => {
     e?.stopPropagation();
-    
+
     // If this chat is already in confirmation mode, proceed with deletion
     if (confirmDeleteChatId === chatId) {
       // Prevent deletion if another operation is in progress
       if (deletingChatId || isDeletingAll || isClearingHistory) {
         return;
       }
-      
+
       // Clear confirmation state
       setConfirmDeleteChatId(null);
-      
+
       // Optimistic update: remove from UI immediately
       const deletedSession = chatSessions.find((s) => s.id === chatId);
       const wasCurrentChat = chatId === currentChatId;
-      
+
       setChatSessions((prev) => prev.filter((s) => s.id !== chatId));
       setDeletingChatId(chatId);
 
       try {
         const { error } = await deleteChatSession(chatId);
-        
+
         if (error) {
           // Revert optimistic update on error
           setChatSessions((prev) => {
@@ -1067,7 +1073,7 @@ export default function ChatInterface() {
             }
             return updated;
           });
-          
+
           console.error("Error deleting chat session:", error);
           return;
         }
@@ -1128,10 +1134,10 @@ export default function ChatInterface() {
       if (deletingChatId || isDeletingAll || isClearingHistory) {
         return;
       }
-      
+
       // Confirm: Clear all chats
       setIsDeletingAll(true);
-      
+
       // Optimistic update: clear UI immediately
       const previousSessions = [...chatSessions];
       setChatSessions([]);
@@ -1140,7 +1146,7 @@ export default function ChatInterface() {
 
       try {
         const { error } = await deleteAllChatSessions();
-        
+
         if (error) {
           // Revert optimistic update on error
           setChatSessions(previousSessions);
@@ -1178,7 +1184,7 @@ export default function ChatInterface() {
       if (deletingChatId || isDeletingAll || isClearingHistory) {
         return;
       }
-      
+
       // Confirm: Clear current chat messages from backend
       if (!currentChatId) {
         setMessages([]);
@@ -1188,7 +1194,7 @@ export default function ChatInterface() {
       }
 
       setIsClearingHistory(true);
-      
+
       // Optimistic update: clear UI immediately
       const previousMessages = [...messages];
       setMessages([]);
@@ -1196,7 +1202,7 @@ export default function ChatInterface() {
 
       try {
         const { error } = await deleteChatMessages(currentChatId);
-        
+
         if (error) {
           // Revert optimistic update on error
           setMessages(previousMessages);
@@ -1557,8 +1563,80 @@ export default function ChatInterface() {
       setUploadedImagePreview(null);
     }
 
-    // Optimize the user prompt
-    const { optimizedPrompt, intent, context } = optimizeUserPrompt(trimmed);
+    // Translate non-English input to English before processing
+    let translatedMessage = trimmed;
+    let detectedLanguage = "en";
+
+    try {
+      // Dynamically import Azure Translator service
+      const { azureTranslator } = await import(
+        "@/services/azure-translator.service"
+      );
+
+      console.log("🔄 Azure Translator: Checking configuration...");
+      const isConfigured = azureTranslator.isConfigured();
+      console.log(`🔄 Azure Translator configured: ${isConfigured}`);
+
+      if (isConfigured) {
+        console.log(
+          "🔄 Azure Translator: Detecting language and translating if needed..."
+        );
+        console.log(
+          `🔄 Input text (first 150 chars): ${trimmed.substring(0, 150)}`
+        );
+
+        // First, detect the language
+        const detection = await azureTranslator.detectLanguage(trimmed);
+        detectedLanguage = detection.language || "en";
+
+        console.log(
+          `🌐 Detected language: ${detectedLanguage} (confidence: ${
+            detection.score || 0
+          })`
+        );
+
+        // If the detected language is not English, translate to English
+        if (detectedLanguage !== "en") {
+          console.log(`🔄 Translating from ${detectedLanguage} to English...`);
+          const translationResult = await azureTranslator.translate(
+            trimmed,
+            "en",
+            detectedLanguage
+          );
+          translatedMessage = translationResult.translatedText;
+
+          console.log(`✅ Translation complete:`);
+          console.log(
+            `   Original (${detectedLanguage}): ${trimmed.substring(0, 200)}`
+          );
+          console.log(
+            `   Translated (en): ${translatedMessage.substring(0, 200)}`
+          );
+        } else {
+          console.log(
+            "✅ Message is already in English, no translation needed"
+          );
+        }
+      } else {
+        console.warn(
+          "⚠️ Azure Translator not configured - check TRANSLATE_KEY and TRANSLATE_ENDPOINT in .env"
+        );
+        console.warn(
+          "⚠️ Proceeding with original message (may cause issues with non-English input)"
+        );
+      }
+    } catch (translationError) {
+      console.error(
+        "⚠️ Translation error (non-critical, proceeding with original message):",
+        translationError
+      );
+      // Continue with original message if translation fails
+      translatedMessage = trimmed;
+    }
+
+    // Optimize the user prompt (use translated message)
+    const { optimizedPrompt, intent, context } =
+      optimizeUserPrompt(translatedMessage);
 
     // Ensure we have a chat session
     let sessionId = currentChatId;
@@ -1581,12 +1659,13 @@ export default function ChatInterface() {
     }
 
     // Ensure content is always a string
+    // Store original message for display, but use translated message for processing
     const messageContent = String(trimmed || "");
 
     const userMessage = {
       id: `temp_${Date.now()}`,
       role: "user",
-      content: messageContent,
+      content: messageContent, // Show original message to user
     };
 
     console.log("💬 Creating user message:", {
@@ -1601,8 +1680,9 @@ export default function ChatInterface() {
 
     // IMPORTANT: Store user message BEFORE making API call
     // This ensures it's available when processing the response
-    setLastUserMessage(trimmed);
-    console.log("💾 Stored lastUserMessage:", trimmed);
+    // Store the translated message for command analysis and processing
+    setLastUserMessage(translatedMessage); // Store translated message for processing
+    console.log("💾 Stored lastUserMessage (translated):", translatedMessage);
     if (messageToSend === null) {
       setInput("");
     }
@@ -1624,10 +1704,11 @@ export default function ChatInterface() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: trimmed, // Send raw user message - the pipeline will handle optimization
+          message: translatedMessage, // Send translated English message to pipeline
           user_email: user?.email || null,
           intent: intent,
           context: context,
+          language: language || "en", // Pass language preference for voice input processing
         }),
       });
 
@@ -2106,7 +2187,7 @@ ${
 }${waitMessage}
 
 **Current Limits:**
-- Maximum 5 tickets per day
+- Maximum 20 tickets per day
 - Minimum 2 minutes between tickets
 
 If you need urgent assistance, please contact support directly.`;
@@ -2312,7 +2393,7 @@ Error: ${err.message || "Unknown error"}`;
             )}
           </button>
         ) : null}
-        
+
         {/* Chat Title - Show when chat is initiated, fixed at top */}
         {messages.length > 0 && (
           <motion.div
@@ -2626,77 +2707,56 @@ Error: ${err.message || "Unknown error"}`;
                   )}
                 </label>
 
-                {/* Voice Input Button */}
-                <VoiceInputButtonAdvanced
+                {/* Azure Voice Input Button */}
+                <AzureVoiceInputButton
+                  language={
+                    language === "hi" || language === "hinglish"
+                      ? "hi-IN"
+                      : "en-US"
+                  }
                   onTranscript={async (text) => {
                     if (text && text.trim()) {
                       const trimmedText = text.trim();
                       console.log(
-                        "🎤 Voice: ====== TRANSCRIPT RECEIVED ======"
+                        "🎤 Azure Voice: Transcript received:",
+                        trimmedText
                       );
-                      console.log("🎤 Voice: Text:", trimmedText);
-                      console.log("🎤 Voice: Text length:", trimmedText.length);
                       console.log(
-                        "🎤 Voice: Message will be processed through normal pipeline (KB → Tickets → Commands)"
+                        "🎤 Azure Voice: Language:",
+                        language || "en"
                       );
+                      console.log(
+                        "🎤 Azure Voice: Message will be processed through full chatbot pipeline:"
+                      );
+                      console.log(
+                        "   1. Translation (if non-English) - converts to English"
+                      );
+                      console.log(
+                        "   2. optimizeUserPrompt() - analyzes intent"
+                      );
+                      console.log(
+                        "   3. /api/chatreq - processes through pipeline"
+                      );
+                      console.log("   4. Knowledge Base search");
+                      console.log("   5. Ticket creation (if needed)");
+                      console.log("   6. Command execution (if needed)");
 
-                      // Set input first for visual feedback (user can see what was transcribed)
+                      // Set input for visual feedback
                       setInput(trimmedText);
-                      console.log("🎤 Voice: Input state updated for preview");
 
-                      // Wait a moment for state to update, then send through normal pipeline
-                      // This ensures voice input goes through the same flow as typed messages:
-                      // 1. optimizeUserPrompt() - analyzes intent
-                      // 2. /api/chatreq - processes through pipeline
-                      // 3. Knowledge Base search
-                      // 4. Ticket creation (if needed)
-                      // 5. Command execution (if needed)
-                      const attemptSend = async () => {
-                        console.log(
-                          "🎤 Voice: Sending through handleSend (normal chatbot pipeline)..."
-                        );
-                        console.log(
-                          "🎤 Voice: Message will be processed exactly like typed input"
-                        );
-                        try {
-                          // Call handleSend directly with the voice transcript
-                          // handleSend will:
-                          // - Call optimizeUserPrompt() to analyze intent
-                          // - Send to /api/chatreq endpoint
-                          // - Process through KB search → ticket creation → command execution pipeline
-                          await handleSend(trimmedText);
-                          console.log(
-                            "✅ Voice: Message sent through chatbot pipeline successfully"
-                          );
-                          console.log(
-                            "🎤 Voice: ====== PROCESSING COMPLETE ======"
-                          );
-                        } catch (error) {
-                          console.error(
-                            "❌ Voice: Error processing voice input:",
-                            error
-                          );
-                          console.error(
-                            "❌ Voice: Error details:",
-                            error.message
-                          );
-                          // Show user-friendly error
-                          setError(
-                            `Failed to process voice input: ${error.message}`
-                          );
-                        }
-                      };
-
-                      // Start the send attempt after a short delay to allow UI to update
-                      setTimeout(() => attemptSend(), 200);
-                    } else {
-                      console.warn(
-                        "⚠️ Voice: Empty or invalid transcript received:",
-                        text
-                      );
+                      // Process through full chatbot pipeline
+                      // handleSend will:
+                      // - Detect and translate to English if needed
+                      // - Optimize the prompt
+                      // - Send to /api/chatreq with language parameter
+                      // - Process through KB search → ticket creation → command execution
+                      setTimeout(() => {
+                        handleSend(trimmedText);
+                      }, 200);
                     }
                   }}
                   disabled={isLoading}
+                  className="shrink-0"
                 />
 
                 <motion.button

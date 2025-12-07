@@ -22,7 +22,8 @@ export function LanguageToggle({ variant = "default" }) {
     }
   };
 
-  const currentLanguage = languages.find((lang) => lang.code === language) || languages[0];
+  const currentLanguage =
+    languages.find((lang) => lang.code === language) || languages[0];
 
   if (variant === "dropdown") {
     return (
@@ -33,7 +34,9 @@ export function LanguageToggle({ variant = "default" }) {
           disabled={isLoading}
         >
           <Languages className="w-4 h-4" />
-          <span className="text-sm font-medium">{currentLanguage.nativeName}</span>
+          <span className="text-sm font-medium">
+            {currentLanguage.nativeName}
+          </span>
         </button>
 
         {isOpen && (
@@ -50,7 +53,9 @@ export function LanguageToggle({ variant = "default" }) {
                   className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-100 transition-colors ${
                     language === lang.code ? "bg-blue-50 text-blue-600" : ""
                   } ${lang.code === languages[0].code ? "rounded-t-lg" : ""} ${
-                    lang.code === languages[languages.length - 1].code ? "rounded-b-lg" : ""
+                    lang.code === languages[languages.length - 1].code
+                      ? "rounded-b-lg"
+                      : ""
                   }`}
                 >
                   <div className="font-medium">{lang.nativeName}</div>
@@ -73,9 +78,7 @@ export function LanguageToggle({ variant = "default" }) {
           onClick={() => handleLanguageChange(lang.code)}
           disabled={isLoading}
           className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
-            language === lang.code
-              ? "bg-white text-gray-900"
-              : "text-white"
+            language === lang.code ? "bg-white text-gray-900" : "text-white"
           }`}
         >
           {lang.nativeName}
@@ -84,7 +87,3 @@ export function LanguageToggle({ variant = "default" }) {
     </div>
   );
 }
-
-
-
-

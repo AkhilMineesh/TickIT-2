@@ -3,6 +3,8 @@ import "./globals.css";
 // Email service import removed - it's only used in API routes to avoid client-side bundling issues
 // import { emailService } from "@/services/email-pipeline.service";
 import { LanguageProviderWrapper } from "@/components/LanguageProviderWrapper";
+// Initialize background services (GLPI poller, etc.)
+import "@/lib/init-background-services";
 
 const outfit = Outfit({
   subsets: ["latin"],

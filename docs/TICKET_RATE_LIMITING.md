@@ -5,7 +5,7 @@
 This system prevents users from spamming tickets by enforcing two types of rate limits:
 
 1. **Time-based limit**: 1 ticket every 2 minutes
-2. **Daily limit**: Maximum 5 tickets per day
+2. **Daily limit**: Maximum 20 tickets per day
 
 ## Implementation Details
 
@@ -22,7 +22,7 @@ The service provides:
 
 ```javascript
 MIN_TIME_BETWEEN_TICKETS_MS = 2 * 60 * 1000; // 2 minutes
-MAX_TICKETS_PER_DAY = 5;
+MAX_TICKETS_PER_DAY = 20;
 ```
 
 ### Integration Points
@@ -52,7 +52,7 @@ When a user exceeds the rate limit, they see:
 [Reason message]
 
 **Current Limits:**
-- Maximum 5 tickets per day
+- Maximum 20 tickets per day
 - Minimum 2 minutes between tickets
 
 If you need urgent assistance, please contact support directly.
@@ -67,7 +67,7 @@ If you need urgent assistance, please contact support directly.
 
 ### Daily Limit
 
-- **Message**: "You have reached the daily limit of 5 tickets. Please wait until tomorrow to create more tickets."
+- **Message**: "You have reached the daily limit of 20 tickets. Please wait until tomorrow to create more tickets."
 - **Wait Time**: Time until midnight (when the daily limit resets)
 
 ## Database Queries

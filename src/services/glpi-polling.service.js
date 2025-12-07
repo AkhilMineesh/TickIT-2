@@ -198,7 +198,6 @@ class GLPIPollingService {
       );
     }
 
-
     const normalized = {
       id: ticket.id,
       name: cleanName,
@@ -724,7 +723,13 @@ class GLPIPollingService {
         console.log(
           `✅ Mapped GLPI user ID ${glpiUserId} to Supabase user ID: ${data.user_id}`
         );
-        return data.user_id;
+        // Ensure user_id is a number (bigint)
+        const userId = parseInt(data.user_id, 10);
+        if (isNaN(userId)) {
+          console.warn(`⚠️ Supabase user_id "${data.user_id}" is not numeric`);
+          return null;
+        }
+        return userId;
       }
 
       // User not found in Supabase - log warning
@@ -737,6 +742,55 @@ class GLPIPollingService {
         `⚠️ Failed to map GLPI user ID ${glpiUserId}:`,
         error.message
       );
+      return null;
+    }
+  }
+
+  /**
+   * Find a valid numeric user_id from the users table
+   * Used as fallback when GLPI user cannot be mapped
+   * @returns {Promise<number|null>} Numeric user_id or null if none found
+   */
+  async findValidNumericUserId() {
+    try {
+      // Get all users and find one with numeric user_id
+      const { data: users, error } = await getSupabaseClient()
+        .from("users")
+        .select("user_id")
+        .limit(100);
+
+      if (error) {
+        console.error("❌ Error fetching users for fallback:", error.message);
+        return null;
+      }
+
+      if (!users || users.length === 0) {
+        console.error("❌ No users found in database");
+        return null;
+      }
+
+      // Find first user with numeric user_id
+      for (const user of users) {
+        const userId = parseInt(user.user_id, 10);
+        if (!isNaN(userId) && userId > 0) {
+          // Verify user exists
+          const { data: verifyUser } = await getSupabaseClient()
+            .from("users")
+            .select("user_id")
+            .eq("user_id", userId.toString())
+            .maybeSingle();
+
+          if (verifyUser) {
+            console.log(`✅ Found valid numeric user_id: ${userId}`);
+            return userId;
+          }
+        }
+      }
+
+      console.error("❌ No numeric user_id found in users table");
+      return null;
+    } catch (error) {
+      console.error("❌ Error finding valid numeric user_id:", error.message);
       return null;
     }
   }
@@ -782,11 +836,13 @@ class GLPIPollingService {
               normalized._groups_assign_label =
                 assignment.team_name || `Team ${assignment.team_id}`;
               console.log(
-                `✅ Auto-assigned ticket ${normalized.id} to Team ${assignment.team_id
+                `✅ Auto-assigned ticket ${normalized.id} to Team ${
+                  assignment.team_id
                 } (${assignment.team_name || "Unknown"})`
               );
               console.log(
-                `   Confidence: ${assignment.confidence || "N/A"
+                `   Confidence: ${
+                  assignment.confidence || "N/A"
                 }% | Reasoning: ${assignment.reasoning || "N/A"}`
               );
             } else {
@@ -805,82 +861,64 @@ class GLPIPollingService {
         }
       }
 
-      // Map GLPI requester ID to Supabase user_id (foreign key constraint requires valid user_id)
-      const glpiRequesterId = normalized._users_requester_id;
-      let supabaseRequesterId = null;
+      // Map GLPI requester ID to Supabase user_id (CRITICAL: must map before upsert)
+      // GLPI uses its own user IDs, but Supabase users table uses user_id with glpi_id mapping
+      let finalRequesterId = null;
+      if (
+        normalized._users_requester_id &&
+        normalized._users_requester_id !== 0
+      ) {
+        console.log(
+          `🔄 Mapping GLPI requester ID ${normalized._users_requester_id} to Supabase user_id for ticket ${normalized.id}...`
+        );
 
-      if (glpiRequesterId && glpiRequesterId !== 0) {
-        // Map GLPI user ID to Supabase user_id
-        supabaseRequesterId = await this.mapGLPIUserIdToSupabaseUserId(glpiRequesterId);
-        
-        if (!supabaseRequesterId) {
+        // Try to map GLPI user ID to Supabase user_id
+        finalRequesterId = await this.mapGLPIUserIdToSupabaseUserId(
+          normalized._users_requester_id
+        );
+
+        if (!finalRequesterId) {
+          // If mapping fails, try to find a valid numeric user_id as fallback
           console.warn(
-            `⚠️ GLPI requester ID ${glpiRequesterId} not found in Supabase users table for ticket ${normalized.id}`
+            `⚠️ Failed to map GLPI user ID ${normalized._users_requester_id} to Supabase user_id for ticket ${normalized.id}`
           );
-          // Try to find a valid default user (user_id = 1 or first available user)
-          const { data: defaultUser } = await getSupabaseClient()
-            .from("users")
-            .select("user_id")
-            .eq("user_id", 1)
-            .maybeSingle();
-          
-          if (defaultUser) {
-            supabaseRequesterId = 1;
-            console.warn(
-              `⚠️ Using default user ID 1 for ticket ${normalized.id} (GLPI requester ${glpiRequesterId} not found)`
+
+          // Find a valid numeric user_id from the users table
+          finalRequesterId = await this.findValidNumericUserId();
+
+          if (finalRequesterId) {
+            console.log(
+              `✅ Using fallback user_id ${finalRequesterId} for ticket ${normalized.id}`
             );
           } else {
-            // Find any valid user_id as fallback
-            const { data: anyUser } = await getSupabaseClient()
-              .from("users")
-              .select("user_id")
-              .limit(1)
-              .maybeSingle();
-            
-            if (anyUser) {
-              supabaseRequesterId = anyUser.user_id;
-              console.warn(
-                `⚠️ Using fallback user ID ${supabaseRequesterId} for ticket ${normalized.id} (GLPI requester ${glpiRequesterId} not found)`
-              );
-            } else {
-              console.error(
-                `❌ No users found in database! Cannot set _users_requester_id for ticket ${normalized.id}`
-              );
-            }
-          }
-        }
-      } else {
-        // No requester ID from GLPI - use default user
-        const { data: defaultUser } = await getSupabaseClient()
-          .from("users")
-          .select("user_id")
-          .eq("user_id", 1)
-          .maybeSingle();
-        
-        if (defaultUser) {
-          supabaseRequesterId = 1;
-          console.warn(
-            `⚠️ No requester ID found for ticket ${normalized.id}, using default user ID: 1`
-          );
-        } else {
-          // Find any valid user_id as fallback
-          const { data: anyUser } = await getSupabaseClient()
-            .from("users")
-            .select("user_id")
-            .limit(1)
-            .maybeSingle();
-          
-          if (anyUser) {
-            supabaseRequesterId = anyUser.user_id;
-            console.warn(
-              `⚠️ No requester ID found for ticket ${normalized.id}, using fallback user ID: ${supabaseRequesterId}`
+            throw new Error(
+              `No valid Supabase user_id found. GLPI user ID ${normalized._users_requester_id} cannot be mapped, and no fallback user exists. Please ensure at least one user has a numeric user_id in the users table.`
             );
           }
+        } else {
+          console.log(
+            `✅ Mapped GLPI user ID ${normalized._users_requester_id} to Supabase user_id ${finalRequesterId} for ticket ${normalized.id}`
+          );
         }
-      }
+      } else {
+        // No requester ID from GLPI - find a valid numeric user_id as fallback
+        console.warn(
+          `⚠️ No requester ID found for ticket ${normalized.id}, finding fallback user...`
+        );
 
-      // Update normalized data with mapped Supabase user_id
-      normalized._users_requester_id = supabaseRequesterId;
+        // Find a valid numeric user_id from the users table
+        finalRequesterId = await this.findValidNumericUserId();
+
+        if (!finalRequesterId) {
+          throw new Error(
+            `No valid Supabase user_id found for ticket ${normalized.id}. Please ensure at least one user has a numeric user_id in the users table.`
+          );
+        }
+
+        console.log(
+          `✅ Using fallback user_id ${finalRequesterId} for ticket ${normalized.id}`
+        );
+      }
 
       // Ensure all required fields have values (especially labels)
       // Import the mapping function from supabase service
@@ -905,6 +943,8 @@ class GLPIPollingService {
       const { content, ...normalizedWithoutContent } = normalized;
       const finalData = {
         ...normalizedWithoutContent,
+        // Use mapped Supabase user_id (not GLPI user ID)
+        _users_requester_id: finalRequesterId,
         status_label:
           normalized.status_label || labels.status_label || "Unknown",
         requesttypes_label:
@@ -925,10 +965,6 @@ class GLPIPollingService {
           normalized._users_requester_label ||
           normalized._users_requester_id ||
           "",
-        // _users_requester_id is already mapped to Supabase user_id above
-        // Ensure it's set (database requires NOT NULL)
-        _users_requester_id:
-          normalized._users_requester_id || 1,
         // Use default group ID (1) if not set (database requires NOT NULL for _groups_assign_id)
         // Convert 0 or null to default group ID 1
         _groups_assign_id:
@@ -956,6 +992,47 @@ class GLPIPollingService {
 
       if (error) {
         throw error;
+      }
+
+      // After syncing, ensure ticket is assigned based on workload if it has a team but no user assignment
+      // Only assign if:
+      // 1. Ticket has a team assignment (_groups_assign_id) and it's not the default (1)
+      // 2. Ticket doesn't have a user assignment (_users_id_assign is null or 0)
+      // 3. Ticket is not solved/closed (status_id 5 or 6)
+      const syncedTicket = data;
+      const isClosed =
+        syncedTicket.status_id === 5 || syncedTicket.status_id === 6; // Solved or Closed
+      const hasTeam =
+        syncedTicket._groups_assign_id &&
+        syncedTicket._groups_assign_id !== 0 &&
+        syncedTicket._groups_assign_id !== 1;
+      const hasNoUserAssignment =
+        !syncedTicket._users_id_assign || syncedTicket._users_id_assign === 0;
+
+      if (hasTeam && hasNoUserAssignment && !isClosed) {
+        try {
+          console.log(
+            `👤 Ticket ${syncedTicket.id} has team ${syncedTicket._groups_assign_id} but no user assignment. Assigning based on workload...`
+          );
+
+          const { ticketAssignment } = await import(
+            "./ticket-assignment.service.js"
+          );
+          const assignmentResult = await ticketAssignment.assignTicketToMember(
+            syncedTicket.id,
+            syncedTicket._groups_assign_id
+          );
+
+          console.log(
+            `✅ Ticket ${syncedTicket.id} assigned to ${assignmentResult.assignedToName} (workload-based assignment after sync)`
+          );
+        } catch (assignmentError) {
+          // Non-critical: log error but don't fail the sync
+          console.error(
+            `⚠️ Failed to assign ticket ${syncedTicket.id} after sync (non-critical):`,
+            assignmentError.message
+          );
+        }
       }
 
       return {
