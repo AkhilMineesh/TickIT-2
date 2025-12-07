@@ -6,7 +6,7 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
-const KB_TABLE = 'knowledge_base_articles';
+const KB_TABLE = 'knowledge_articles';
 const KB_INTERACTIONS_TABLE = 'knowledge_base_interactions';
 
 /**
@@ -254,17 +254,46 @@ export async function getAllArticles(filters = {}) {
  */
 export async function createArticle(articleData) {
   try {
+    const insertData = {
+      title: articleData.title.trim(),
+      content: articleData.content.trim(),
+      summary: articleData.summary?.trim() || null,
+      category: articleData.category || 'General',
+      tags: articleData.tags || [],
+      status: articleData.status || 'draft',
+      created_by: articleData.created_by || null,
+      // New schema fields
+      problem_summary: articleData.problem_summary?.trim() || null,
+      symptoms: articleData.symptoms || null,
+      error_messages: articleData.error_messages?.trim() || null,
+      affected_systems: articleData.affected_systems || null,
+      os_versions: articleData.os_versions || null,
+      software_versions: articleData.software_versions || null,
+      network_environment: articleData.network_environment?.trim() || null,
+      user_role: articleData.user_role?.trim() || null,
+      device_info: articleData.device_info?.trim() || null,
+      troubleshooting: articleData.troubleshooting || null,
+      root_cause: articleData.root_cause?.trim() || null,
+      contributing_factors: articleData.contributing_factors?.trim() || null,
+      resolution_steps: articleData.resolution_steps || null,
+      verification_steps: articleData.verification_steps || null,
+      conversation_user_issue: articleData.conversation_user_issue?.trim() || null,
+      conversation_support_summary: articleData.conversation_support_summary?.trim() || null,
+      conversation_resolution_path: articleData.conversation_resolution_path?.trim() || null,
+      user_confirmation: articleData.user_confirmation?.trim() || null,
+      prevention: articleData.prevention?.trim() || null,
+      best_practices: articleData.best_practices?.trim() || null,
+      related_articles: articleData.related_articles || null,
+      related_tickets: articleData.related_tickets || null,
+      external_resources: articleData.external_resources || null,
+      priority: articleData.priority || null,
+      complexity: articleData.complexity || null,
+      target_audience: articleData.target_audience?.trim() || null,
+    };
+
     const { data, error } = await supabase
       .from(KB_TABLE)
-      .insert({
-        title: articleData.title.trim(),
-        content: articleData.content.trim(),
-        summary: articleData.summary?.trim() || null,
-        category: articleData.category || 'General',
-        tags: articleData.tags || [],
-        status: articleData.status || 'draft',
-        created_by: articleData.created_by || null,
-      })
+      .insert(insertData)
       .select()
       .single();
 
@@ -273,11 +302,17 @@ export async function createArticle(articleData) {
     }
 
     // Generate embeddings for the article (async, don't block response)
-    // Combine title, summary, and content for embedding generation
+    // Combine all relevant fields for better semantic search
     const embeddingText = [
       articleData.title.trim(),
       articleData.summary?.trim() || '',
+      articleData.problem_summary?.trim() || '',
       articleData.content.trim(),
+      articleData.root_cause?.trim() || '',
+      articleData.resolution_steps?.join(' ') || '',
+      articleData.symptoms?.join(' ') || '',
+      articleData.conversation_user_issue?.trim() || '',
+      articleData.conversation_support_summary?.trim() || '',
     ]
       .filter(text => text.length > 0)
       .join('\n\n');
@@ -346,14 +381,50 @@ export async function updateArticle(id, updates) {
     const contentChanged = 
       updates.title !== undefined ||
       updates.content !== undefined ||
-      updates.summary !== undefined;
+      updates.summary !== undefined ||
+      updates.problem_summary !== undefined ||
+      updates.root_cause !== undefined ||
+      updates.resolution_steps !== undefined ||
+      updates.symptoms !== undefined ||
+      updates.conversation_user_issue !== undefined ||
+      updates.conversation_support_summary !== undefined;
 
+    // Core fields
     if (updates.title !== undefined) updateData.title = updates.title.trim();
     if (updates.content !== undefined) updateData.content = updates.content.trim();
     if (updates.summary !== undefined) updateData.summary = updates.summary?.trim() || null;
     if (updates.category !== undefined) updateData.category = updates.category;
     if (updates.tags !== undefined) updateData.tags = updates.tags;
     if (updates.status !== undefined) updateData.status = updates.status;
+
+    // New schema fields
+    if (updates.problem_summary !== undefined) updateData.problem_summary = updates.problem_summary?.trim() || null;
+    if (updates.symptoms !== undefined) updateData.symptoms = updates.symptoms;
+    if (updates.error_messages !== undefined) updateData.error_messages = updates.error_messages?.trim() || null;
+    if (updates.affected_systems !== undefined) updateData.affected_systems = updates.affected_systems;
+    if (updates.os_versions !== undefined) updateData.os_versions = updates.os_versions;
+    if (updates.software_versions !== undefined) updateData.software_versions = updates.software_versions;
+    if (updates.network_environment !== undefined) updateData.network_environment = updates.network_environment?.trim() || null;
+    if (updates.user_role !== undefined) updateData.user_role = updates.user_role?.trim() || null;
+    if (updates.device_info !== undefined) updateData.device_info = updates.device_info?.trim() || null;
+    if (updates.troubleshooting !== undefined) updateData.troubleshooting = updates.troubleshooting;
+    if (updates.root_cause !== undefined) updateData.root_cause = updates.root_cause?.trim() || null;
+    if (updates.contributing_factors !== undefined) updateData.contributing_factors = updates.contributing_factors?.trim() || null;
+    if (updates.resolution_steps !== undefined) updateData.resolution_steps = updates.resolution_steps;
+    if (updates.verification_steps !== undefined) updateData.verification_steps = updates.verification_steps;
+    if (updates.conversation_user_issue !== undefined) updateData.conversation_user_issue = updates.conversation_user_issue?.trim() || null;
+    if (updates.conversation_support_summary !== undefined) updateData.conversation_support_summary = updates.conversation_support_summary?.trim() || null;
+    if (updates.conversation_resolution_path !== undefined) updateData.conversation_resolution_path = updates.conversation_resolution_path?.trim() || null;
+    if (updates.user_confirmation !== undefined) updateData.user_confirmation = updates.user_confirmation?.trim() || null;
+    if (updates.prevention !== undefined) updateData.prevention = updates.prevention?.trim() || null;
+    if (updates.best_practices !== undefined) updateData.best_practices = updates.best_practices?.trim() || null;
+    if (updates.related_articles !== undefined) updateData.related_articles = updates.related_articles;
+    if (updates.related_tickets !== undefined) updateData.related_tickets = updates.related_tickets;
+    if (updates.external_resources !== undefined) updateData.external_resources = updates.external_resources;
+    if (updates.priority !== undefined) updateData.priority = updates.priority;
+    if (updates.complexity !== undefined) updateData.complexity = updates.complexity;
+    if (updates.target_audience !== undefined) updateData.target_audience = updates.target_audience?.trim() || null;
+    if (updates.view_count !== undefined) updateData.view_count = updates.view_count;
 
     const { data, error } = await supabase
       .from(KB_TABLE)

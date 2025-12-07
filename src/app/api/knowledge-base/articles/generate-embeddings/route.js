@@ -7,7 +7,7 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
-const KB_TABLE = 'knowledge_base_articles';
+const KB_TABLE = 'knowledge_articles';
 
 /**
  * POST /api/knowledge-base/articles/generate-embeddings
@@ -43,7 +43,7 @@ async function generateEmbeddingForArticle(articleId) {
     // Fetch the article
     const { data: article, error: fetchError } = await supabase
       .from(KB_TABLE)
-      .select('id, title, summary, content')
+      .select('id, title, summary, content, problem_summary, root_cause, resolution_steps, symptoms, conversation_user_issue, conversation_support_summary')
       .eq('id', articleId)
       .single();
 
@@ -54,11 +54,17 @@ async function generateEmbeddingForArticle(articleId) {
       );
     }
 
-    // Combine title, summary, and content for embedding
+    // Combine all relevant fields for better semantic search
     const embeddingText = [
       article.title || '',
       article.summary || '',
+      article.problem_summary || '',
       article.content || '',
+      article.root_cause || '',
+      Array.isArray(article.resolution_steps) ? article.resolution_steps.join(' ') : '',
+      Array.isArray(article.symptoms) ? article.symptoms.join(' ') : '',
+      article.conversation_user_issue || '',
+      article.conversation_support_summary || '',
     ]
       .filter(text => text && text.trim().length > 0)
       .join('\n\n');
@@ -104,7 +110,7 @@ async function generateEmbeddingsForAll() {
     // Fetch all published articles without embeddings
     const { data: articles, error: fetchError } = await supabase
       .from(KB_TABLE)
-      .select('id, title, summary, content')
+      .select('id, title, summary, content, problem_summary, root_cause, resolution_steps, symptoms, conversation_user_issue, conversation_support_summary')
       .eq('status', 'published')
       .is('embedding', null);
 
@@ -134,7 +140,13 @@ async function generateEmbeddingsForAll() {
         const embeddingText = [
           article.title || '',
           article.summary || '',
+          article.problem_summary || '',
           article.content || '',
+          article.root_cause || '',
+          Array.isArray(article.resolution_steps) ? article.resolution_steps.join(' ') : '',
+          Array.isArray(article.symptoms) ? article.symptoms.join(' ') : '',
+          article.conversation_user_issue || '',
+          article.conversation_support_summary || '',
         ]
           .filter(text => text && text.trim().length > 0)
           .join('\n\n');

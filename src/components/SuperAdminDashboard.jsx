@@ -4127,11 +4127,11 @@ export default function SuperAdminDashboard() {
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={() => {
-                      router.push("/kb");
+                      router.push("/dashboard/knowledge-base");
                       setSidebarOpen(false);
                     }}
                     className={`w-full text-left flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all duration-300 ${
-                      pathname === "/kb"
+                      pathname === "/dashboard/knowledge-base"
                         ? "bg-slate-800 text-slate-100 shadow-lg border border-slate-700/50"
                         : "text-slate-300 hover:bg-slate-800/50 hover:text-slate-100 border border-slate-800/50"
                     }`}

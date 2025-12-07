@@ -3151,6 +3151,7 @@ ${(suggestedActions[ticket.id] || []).join("\n")}
           ticketSource={currentTicketForResolution.requesttypes_label || "glpi"}
           ticketData={currentTicketForResolution}
           resolutionSteps={aiResolutionSteps || aiGeneratedSummary || ""}
+          conversations={conversations[currentTicketForResolution.id] || []}
         />
       )}
     </>
