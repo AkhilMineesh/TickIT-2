@@ -127,7 +127,28 @@ export function requireRole(allowedRoles) {
   const userRoleNormalized = normalizeRole(user.role);
   const allowedRolesNormalized = allowedRoles.map((r) => normalizeRole(r));
 
-  // Strict role matching - user role must exactly match one of the allowed roles
-  // No cross-matching between employee and support_employee
-  return allowedRolesNormalized.includes(userRoleNormalized);
+  // Check if normalized role matches
+  if (allowedRolesNormalized.includes(userRoleNormalized)) {
+    return true;
+  }
+
+  // Special case: "employee" should also match "support employee"
+  if (
+    allowedRolesNormalized.includes("employee") &&
+    (userRoleNormalized === "employee" ||
+      userRoleNormalized === "support_employee")
+  ) {
+    return true;
+  }
+
+  // Special case: "support employee" should also match "employee"
+  if (
+    allowedRolesNormalized.includes("support_employee") &&
+    (userRoleNormalized === "employee" ||
+      userRoleNormalized === "support_employee")
+  ) {
+    return true;
+  }
+
+  return false;
 }

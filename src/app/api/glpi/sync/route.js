@@ -66,25 +66,17 @@ export async function POST(request) {
 
 /**
  * GET endpoint - Handles both cron calls and status requests
- * Works with both Vercel Cron and Render Cron
+ * Vercel Cron sends GET requests by default
  */
 export async function GET(request) {
   try {
-    // Check if this is a cron request
-    // Vercel adds x-vercel-cron header, Render can be identified by cron query param or user agent
+    // Check if this is a cron request (Vercel adds a header)
     const cronHeader = request.headers.get("x-vercel-cron");
-    const userAgent = request.headers.get("user-agent") || "";
-    const url = new URL(request.url);
-    const isCronRequest = 
-      cronHeader === "1" || 
-      url.searchParams.get("cron") === "true" ||
-      url.searchParams.get("trigger") === "cron" ||
-      userAgent.includes("curl") || // Render cron uses curl
-      userAgent.includes("Render");
+    const isCronRequest = cronHeader === "1" || request.url.includes("cron=true");
 
     if (isCronRequest) {
       // This is a cron execution - run the sync
-      console.log("🕐 Cron job triggered GLPI sync...");
+      console.log("🕐 Vercel Cron triggered GLPI sync...");
 
       const results = await glpiPollingService.syncTicketsFromGLPI({
         sinceMinutes: null, // Use last sync time
@@ -94,7 +86,7 @@ export async function GET(request) {
 
       return NextResponse.json({
         success: true,
-        triggered_by: "cron",
+        triggered_by: "vercel-cron",
         ...results,
       });
     }
