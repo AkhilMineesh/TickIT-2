@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { getUser, getToken, isAuthenticated, requireRole, verifySession, clearUser } from "@/lib/auth";
+import {
+  getUser,
+  getToken,
+  isAuthenticated,
+  requireRole,
+  verifySession,
+  clearUser,
+} from "@/lib/auth";
 
 export default function RouteGuard({ children, allowedRoles = [] }) {
   const router = useRouter();
@@ -17,11 +24,18 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
         // If already logged in, verify session and redirect based on role
         const token = getToken();
         if (token) {
+          if (typeof verifySession !== "function") {
+            console.error("verifySession is not a function");
+            clearUser();
+            setIsAuthorized(true);
+            setIsChecking(false);
+            return;
+          }
           const user = await verifySession();
           if (user) {
             const userRole = user?.role?.toLowerCase() || "";
             let destination = "/employee";
-            
+
             if (userRole === "super admin" || userRole === "super_admin") {
               destination = "/super_admin";
             } else if (userRole === "admin") {
@@ -31,11 +45,14 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
               } else {
                 destination = "/dashboard";
               }
-            } else if (userRole === "support employee" || userRole === "support_employee") {
+            } else if (
+              userRole === "support employee" ||
+              userRole === "support_employee"
+            ) {
               // Support employees should go to support dashboard
               destination = "/support";
             }
-            
+
             router.push(destination);
             return;
           } else {
@@ -55,6 +72,14 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
       }
 
       // Verify token with server
+      if (typeof verifySession !== "function") {
+        console.error("verifySession is not a function. Available exports:", {
+          verifySession,
+        });
+        clearUser();
+        router.push("/login");
+        return;
+      }
       const user = await verifySession();
       if (!user) {
         // Token is invalid or expired, clear storage and redirect to login
@@ -69,7 +94,7 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
           // User doesn't have required role, redirect to their dashboard
           const userRole = user?.role?.toLowerCase() || "";
           let destination = "/employee";
-          
+
           if (userRole === "super admin" || userRole === "super_admin") {
             destination = "/super_admin";
           } else if (userRole === "admin") {
@@ -79,11 +104,14 @@ export default function RouteGuard({ children, allowedRoles = [] }) {
             } else {
               destination = "/dashboard";
             }
-          } else if (userRole === "support employee" || userRole === "support_employee") {
+          } else if (
+            userRole === "support employee" ||
+            userRole === "support_employee"
+          ) {
             // Support employees should go to support dashboard
             destination = "/support";
           }
-          
+
           router.push(destination);
           return;
         }
