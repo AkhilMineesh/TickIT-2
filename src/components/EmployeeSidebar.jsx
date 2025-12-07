@@ -83,7 +83,7 @@ export function EmployeeSidebar({ ...props }) {
     navSecondary: [
       {
         title: "Get Help",
-        url: "#",
+        url: "/dashboard/help",
         icon: IconHelp,
       },
       {

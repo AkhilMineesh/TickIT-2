@@ -26,7 +26,17 @@ import { TeamPerformanceChart } from "./charts/TeamPerformanceChart";
 import { RootCauseChart } from "./charts/RootCauseChart";
 import { TicketLifecycleFunnel } from "./charts/TicketLifecycleFunnel";
 import { AIInsightsChart } from "./charts/AIInsightsChart";
-import { Loader2 } from "lucide-react";
+import {
+  Loader2,
+  BarChart3,
+  TrendingUp,
+  PieChart,
+  CheckCircle2,
+  Users,
+  FolderTree,
+  Workflow,
+  Sparkles,
+} from "lucide-react";
 
 export default function ReportsContent() {
   const [loading, setLoading] = useState(true);
@@ -206,67 +216,93 @@ export default function ReportsContent() {
         </Select>
       </div>
 
-      {/* Navigation Tabs */}
+      {/* Navigation - Horizontal Scrollable Pills */}
       <Tabs
         value={activeSection}
         onValueChange={setActiveSection}
         className="w-full"
       >
         <div className="w-full mb-6">
-          <TabsList className="grid grid-cols-4 w-full h-auto p-3 gap-3 rounded-lg">
-            <TabsTrigger
-              value="volume"
-              className="px-5 py-2.5 text-sm whitespace-nowrap"
-            >
-              Volume Analytics
-            </TabsTrigger>
-            <TabsTrigger
-              value="sla"
-              className="px-5 py-2.5 text-sm whitespace-nowrap"
-            >
-              SLA Performance
-            </TabsTrigger>
-            <TabsTrigger
-              value="priority"
-              className="px-5 py-2.5 text-sm whitespace-nowrap"
-            >
-              Priority & Severity
-            </TabsTrigger>
-            <TabsTrigger
-              value="resolution"
-              className="px-5 py-2.5 text-sm whitespace-nowrap"
-            >
-              Resolution Quality
-            </TabsTrigger>
-            <TabsTrigger
-              value="team"
-              className="px-5 py-2.5 text-sm whitespace-nowrap"
-            >
-              Team Performance
-            </TabsTrigger>
-            <TabsTrigger
-              value="rootcause"
-              className="px-5 py-2.5 text-sm whitespace-nowrap"
-            >
-              Root Cause
-            </TabsTrigger>
-            <TabsTrigger
-              value="lifecycle"
-              className="px-5 py-2.5 text-sm whitespace-nowrap"
-            >
-              Lifecycle Funnel
-            </TabsTrigger>
-            <TabsTrigger
-              value="insights"
-              className="px-5 py-2.5 text-sm whitespace-nowrap"
-            >
-              AI Insights
-            </TabsTrigger>
-          </TabsList>
+          <div className="flex gap-2 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+            {[
+              {
+                id: "volume",
+                label: "Overview",
+                icon: BarChart3,
+                color: "bg-blue-500",
+              },
+              {
+                id: "sla",
+                label: "Performance",
+                icon: TrendingUp,
+                color: "bg-green-500",
+              },
+              {
+                id: "priority",
+                label: "Distribution",
+                icon: PieChart,
+                color: "bg-purple-500",
+              },
+              {
+                id: "resolution",
+                label: "Quality",
+                icon: CheckCircle2,
+                color: "bg-emerald-500",
+              },
+              {
+                id: "team",
+                label: "Team Stats",
+                icon: Users,
+                color: "bg-orange-500",
+              },
+              {
+                id: "rootcause",
+                label: "Categories",
+                icon: FolderTree,
+                color: "bg-indigo-500",
+              },
+              {
+                id: "lifecycle",
+                label: "Workflow",
+                icon: Workflow,
+                color: "bg-pink-500",
+              },
+              {
+                id: "insights",
+                label: "Trends",
+                icon: Sparkles,
+                color: "bg-amber-500",
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveSection(item.id)}
+                  className={`
+                    flex items-center gap-2 px-5 py-3 rounded-full 
+                    transition-all duration-200 whitespace-nowrap font-medium
+                    ${
+                      isActive
+                        ? `${item.color} text-white shadow-lg scale-105 ring-2 ring-offset-2 ring-offset-background`
+                        : "bg-muted/80 text-muted-foreground hover:bg-accent hover:text-accent-foreground border border-border/50"
+                    }
+                  `}
+                >
+                  <Icon className={`h-4 w-4 ${isActive ? "text-white" : ""}`} />
+                  <span className="text-sm">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Ticket Volume Analytics */}
-        <TabsContent value="volume" className="flex items-center justify-center space-y-6">
+        <TabsContent
+          value="volume"
+          className="flex items-center justify-center space-y-6"
+        >
           <TicketVolumeAnalytics tickets={allTickets} />
         </TabsContent>
 

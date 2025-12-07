@@ -250,6 +250,12 @@ export default function VoiceInputButtonAdvanced({
 
   const startListening = () => {
     try {
+      // Don't start if already listening
+      if (isListening) {
+        console.log("⚠️ Voice: Already listening, ignoring start request");
+        return;
+      }
+
       console.log("🖱️ Voice: Button clicked - starting...");
       setError(null);
       setTranscript("");
@@ -276,24 +282,38 @@ export default function VoiceInputButtonAdvanced({
       }
 
       // Add timeout to detect if recognition doesn't start
+      // Use a longer timeout to account for permission prompts
       startTimeoutRef.current = setTimeout(() => {
         // Check if we're still not listening after timeout
         setIsListening((current) => {
           if (!current) {
             console.error(
-              "❌ Voice: Recognition didn't start within 3 seconds"
+              "❌ Voice: Recognition didn't start within 5 seconds"
             );
             setError(
               "Speech recognition didn't start. Please check microphone permissions and try again."
             );
             setStatus("Error: Timeout - Check microphone");
             setWasClicked(false);
+            // Try to stop any recognition that might be stuck
+            try {
+              const module = speechRecognitionModuleRef.current;
+              const recognitionToStop =
+                module && module.type === "native" && module.recognition
+                  ? module.recognition
+                  : recognitionRef.current;
+              if (recognitionToStop) {
+                recognitionToStop.stop();
+              }
+            } catch (e) {
+              // Ignore errors
+            }
             return false;
           }
           return current;
         });
         startTimeoutRef.current = null;
-      }, 3000);
+      }, 5000); // Increased to 5 seconds for permission prompts
 
       // Determine which recognition to use - prefer module, fallback to recognitionRef
       let recognitionToUse = null;
@@ -325,13 +345,30 @@ export default function VoiceInputButtonAdvanced({
           navigator.mediaDevices
             .getUserMedia({ audio: true })
             .then(() => {
-              console.log("✅ Voice: Microphone permission granted");
-              // Clear timeout since we're starting
-              if (startTimeoutRef.current) {
-                clearTimeout(startTimeoutRef.current);
-                startTimeoutRef.current = null;
+              console.log(
+                "✅ Voice: Microphone permission granted, starting recognition..."
+              );
+              // Don't clear timeout here - let onstart handler clear it
+              // This ensures we only clear timeout when recognition actually starts
+              try {
+                recognitionToUse.start();
+              } catch (startErr) {
+                // If start fails, clear timeout and show error
+                if (startTimeoutRef.current) {
+                  clearTimeout(startTimeoutRef.current);
+                  startTimeoutRef.current = null;
+                }
+                console.error(
+                  "❌ Voice: Error starting recognition:",
+                  startErr
+                );
+                setError(
+                  "Failed to start speech recognition. Please try again."
+                );
+                setStatus("Error: Start failed");
+                setWasClicked(false);
+                setIsListening(false);
               }
-              recognitionToUse.start();
             })
             .catch((permErr) => {
               if (startTimeoutRef.current) {
