@@ -60,14 +60,24 @@ export async function GET(request) {
     }
 
     // Check if session exists and is active in database
+    // Use maybeSingle() instead of single() to handle missing sessions gracefully
     const { data: session, error: sessionError } = await supabaseServer
       .from('user_sessions')
       .select('*')
       .eq('session_token', payload.session_token)
       .eq('is_active', true)
-      .single();
+      .maybeSingle();
 
-    if (sessionError || !session) {
+    // Only return error if there's a database error (not if session is simply not found)
+    if (sessionError) {
+      console.error('Session lookup error:', sessionError);
+      return NextResponse.json(
+        { success: false, error: 'Session lookup failed.' },
+        { status: 500 }
+      );
+    }
+
+    if (!session) {
       return NextResponse.json(
         { success: false, error: 'Session not found or inactive.' },
         { status: 401 }

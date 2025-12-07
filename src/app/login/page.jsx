@@ -46,9 +46,7 @@ export default function LoginPage() {
                   
                 </div>
                 <p className="mt-6 text-center lg:text-left text-base lg:text-lg text-muted-foreground max-w-xl mx-auto lg:mx-0 leading-relaxed">
-              Consolidate tickets from GLPI, Solman, and email into one
-              intelligent platform. Automated classification, smart routing, and
-              AI-powered self-service for faster resolution.
+                Unify multi-channel tickets into a single AI-driven platform.
             </p>  
               </div>
             </motion.div>

@@ -870,6 +870,13 @@ export default function EnhancedTicketDetail({
   const canResolve = canUserResolveTicket(user, ticket);
   const canInitiateRemote = canInitiateRemoteSupport(ticket, user);
 
+  // Check if current user is an admin (admins cannot send messages in conversations)
+  const isAdmin = useMemo(() => {
+    if (!user) return false;
+    const role = user.role?.toLowerCase() || "";
+    return role === "admin" || role === "super admin" || role === "super_admin";
+  }, [user]);
+
   // Check if current user is the ticket requester (for employees to view installation code)
   const isRequester = useMemo(() => {
     if (!user || !ticket) return false;
