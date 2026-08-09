@@ -172,6 +172,7 @@ export default function EmployeeDashboard() {
      - loads tickets on component mount
      - handles loading and error states
      ----------------------------- */
+  
   useEffect(() => {
     // Get user outside fetchTickets so it's available for cleanup
     const currentUser = getUser();

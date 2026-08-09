@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import AzureVoiceInputButton from "@/components/AzureVoiceInputButton";
-import { useLanguage } from "@/contexts/LanguageContext";
 import ReactMarkdown from "react-markdown";
 import { Menu, X, Bot, CheckCircle, XCircle, BookOpen, ExternalLink, ImageIcon, Loader2 } from "lucide-react";
 import ChatHistorySidebar from "./ChatHistorySidebar";
@@ -11,6 +10,7 @@ import ChatFAQs from "./ChatFAQs";
 import { getUser } from "@/lib/auth";
 import VerificationModal from "@/components/verification/VerificationModal";
 import { useVerification } from "@/components/verification/useVerification";
+import { useLanguage } from "@/contexts/LanguageContext";
 import CommandConfirmationModal from "@/components/CommandConfirmationModal";
 import {
   getUserChatSessions,
@@ -691,7 +691,6 @@ const getUserInitials = (user) => {
 // Main Component
 // ------------------------------
 export default function ChatInterface() {
-  const { language } = useLanguage();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -724,6 +723,7 @@ export default function ChatInterface() {
   const [isClearingHistory, setIsClearingHistory] = useState(false);
   const [confirmDeleteChatId, setConfirmDeleteChatId] = useState(null);
   const fileInputRef = useRef(null);
+  const { language = "en" } = useLanguage();
 
   // Persist verification state to localStorage
   useEffect(() => {

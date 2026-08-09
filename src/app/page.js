@@ -38,8 +38,6 @@ import { EncryptedText } from "@/components/ui/encrypted-text";
 import { TextGenerateEffect } from "@/components/ui/text-generate-effect";
 import ticketlogo from "../../public/image.png";
 import { Bitcount_Prop_Single } from "next/font/google";
-import { LanguageToggle } from "@/components/LanguageToggle";
-import { useTranslation } from "@/contexts/LanguageContext";
 // import { LineShadowText } from "@/components/ui/line-shadow-text"
 
 const bitcount = Bitcount_Prop_Single({
@@ -526,7 +524,6 @@ function TestimonialInfiniteCards({ testimonials }) {
 export default function LandingPage() {
   const [activeTab, setActiveTab] = useState("features");
   const [loading, setLoading] = useState(true);
-  const { t } = useTranslation();
 
   useEffect(() => {
     // hide splash after mount if not already hidden by Splash timeout
@@ -691,14 +688,11 @@ export default function LandingPage() {
                 e.currentTarget.style.display = "none";
               }}
             />
-            {t("header.government", "Government of India | भारत सरकार")}
+            Government of India | भारत सरकार
           </span>
           <div className="flex flex-row items-center gap-2">
-            <span>
-              {t("header.powergrid", "Power Grid Corporation of India Limited")}{" "}
-            </span>
+            <span>Power Grid Corporation of India Limited</span>
             <span className="text-2xl">|</span>
-            <LanguageToggle variant="default" />
           </div>
         </div>
 
@@ -759,7 +753,7 @@ export default function LandingPage() {
                 onClick={() => (window.location.href = item.link)}
                 suppressHydrationWarning
               >
-                {t(item.key)}
+                {item.key}
               </button>
             ))}
 
@@ -777,7 +771,7 @@ export default function LandingPage() {
               "
               suppressHydrationWarning
             >
-              {t("nav.login", "Login")}
+              Login
             </button>
           </nav>
         </div>

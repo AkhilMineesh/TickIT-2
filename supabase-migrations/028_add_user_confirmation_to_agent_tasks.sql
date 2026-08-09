@@ -1,4 +1,4 @@
--- Migration: Add user confirmation fields to agent_tasks
+p-- Migration: Add user confirmation fields to agent_tasks
 -- This enables requiring user approval before executing commands on their machine
 -- 
 -- NOTE: If you're running migration 027 fresh, this migration is NOT needed

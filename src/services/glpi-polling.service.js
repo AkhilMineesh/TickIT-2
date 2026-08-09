@@ -556,7 +556,7 @@ class GLPIPollingService {
       }
 
       // Handle null/empty responses after fallback
-      if (!response) {
+      if (!response || response === null) {
         console.log("ℹ️ No tickets found matching criteria");
         return {
           tickets: [],
@@ -570,6 +570,17 @@ class GLPIPollingService {
       // Handle various response structures
       let ticketData = [];
       let totalCount = 0;
+
+      // Check if response is an empty object or has no data
+      if (typeof response === "object" && Object.keys(response).length === 0) {
+        console.log("ℹ️ GLPI returned empty object (no tickets found)");
+        return {
+          tickets: [],
+          hasMore: false,
+          totalCount: 0,
+          nextStart: null,
+        };
+      }
 
       if (Array.isArray(response)) {
         // Direct array response
@@ -591,9 +602,16 @@ class GLPIPollingService {
         ticketData = Array.from(response);
         totalCount = ticketData.length;
       } else {
-        console.warn("⚠️ Unexpected GLPI response format:", typeof response);
-        console.warn("Response structure:", Object.keys(response || {}));
-        ticketData = [];
+        // Log more details for debugging, but treat as empty result
+        console.log("ℹ️ GLPI response format not recognized, treating as empty result");
+        console.log("Response type:", typeof response);
+        console.log("Response keys:", response ? Object.keys(response) : "null");
+        return {
+          tickets: [],
+          hasMore: false,
+          totalCount: 0,
+          nextStart: null,
+        };
       }
 
       console.log(

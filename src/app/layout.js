@@ -2,7 +2,6 @@ import { Outfit } from "next/font/google";
 import "./globals.css";
 // Email service import removed - it's only used in API routes to avoid client-side bundling issues
 // import { emailService } from "@/services/email-pipeline.service";
-import { LanguageProviderWrapper } from "@/components/LanguageProviderWrapper";
 // Initialize background services (GLPI poller, etc.)
 import "@/lib/init-background-services";
 
@@ -29,9 +28,7 @@ export default function RootLayout({ children }) {
       <body
         className={`${outfit.className} bg-white text-black w-full overflow-x-hidden antialiased pt-4 md:pt-0`}
       >
-        <LanguageProviderWrapper>
-          <main>{children}</main>
-        </LanguageProviderWrapper>
+        <main>{children}</main>
       </body>
     </html>
   );

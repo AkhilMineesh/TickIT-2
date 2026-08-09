@@ -118,7 +118,8 @@ class GLPIAPI {
       const text = await response.text()
       
       if (!text || text.trim().length === 0) {
-        console.warn('⚠️ GLPI API returned empty response')
+        // Empty response is valid when no results match (e.g., no tickets found)
+        console.log('ℹ️ GLPI API returned empty response (no results found)')
         return null
       }
 
